@@ -4542,14 +4542,16 @@ renderSubway = ((f) => function () { const out = f.apply(this, arguments); fitSu
 // data, Take turns, countdowns) wait until the page is still, then run
 // together, and the reader's place is kept by the row at the top of the
 // screen. Anything the reader taps or picks redraws at once, as before.
-const gate = { touching: false, lastScroll: 0, lastLift: 0, lastUser: 0, progAt: 0, userEvt: 0, pending: new Map(), timer: 0, queued: false, running: false, held: 0 };
+const gate = { touching: false, lastInput: 0, lastScroll: 0, lastLift: 0, lastUser: 0, progAt: 0, userEvt: 0, pending: new Map(), timer: 0, queued: false, running: false, held: 0 };
 const scrollBusy = () => gate.touching || performance.now() - gate.lastScroll < 350;
 // The reader moved the page (a touch, a wheel, a scroll the board didn't make)
 // since time t: the board's own place-keeping then never pulls against them.
 const userMovedSince = (t) => gate.touching || gate.lastUser > t;
 // The board's own scrolls, told apart from the reader's.
 function progScroll(f) { gate.progAt = performance.now(); f(); }
-addEventListener('touchstart', () => { gate.touching = true; gate.lastUser = performance.now(); }, { passive: true, capture: true });
+addEventListener('touchstart', () => { gate.touching = true; gate.lastUser = gate.lastInput = performance.now(); }, { passive: true, capture: true });
+// (Input the reader gives that can scroll: a finger, a wheel, a key, a mouse on the scroll bar.)
+['wheel', 'keydown', 'mousedown', 'click'].forEach((t) => addEventListener(t, () => { gate.lastInput = performance.now(); }, { passive: true, capture: true }));
 const liftFinger = () => { gate.touching = false; gate.lastScroll = gate.lastLift = performance.now(); };
 addEventListener('touchend', liftFinger, { passive: true, capture: true });
 addEventListener('touchcancel', liftFinger, { passive: true, capture: true });
@@ -4585,9 +4587,15 @@ function quietRun(jobs) {
     }
   }
   const before = document.documentElement.scrollHeight;
+  // A button left focused by a tap (Take turns, All late trains): iPhone
+  // Safari can scroll the page back to it when the board redraws (owner,
+  // Nov 30: a 1,762 px jump to the toggles, no touch). Timed redraws let go of
+  // it first. (Not text boxes or menus someone is using.)
+  const f = document.activeElement;
+  if (f && f !== document.body && f.matches('button, a, summary') && !f.closest('dialog')) f.blur();
   gate.running = true;
   try { for (const [, j] of jobs) { try { j(); } catch (e) { setTimeout(() => { throw e; }); } } } finally { gate.running = false; }
-  gate.lastRun = { at: performance.now(), names: jobs.map(([n]) => n), y0, key, h0: before, h1: document.documentElement.scrollHeight };
+  gate.lastRun = { at: performance.now(), names: jobs.map(([n]) => n), y0, key, h0: before, h1: document.documentElement.scrollHeight, focus: f && f !== document.body ? `${f.tagName.toLowerCase()} ${(f.textContent || '').trim().slice(0, 20)}` : '' };
   const runAt = performance.now();
   const settle = () => {
     if (userMovedSince(runAt)) return;
@@ -4600,12 +4608,26 @@ function quietRun(jobs) {
     if (y0 > 2 && Math.abs(window.scrollY - y0) >= 1 && Math.abs(window.scrollY - y0) < innerHeight) { gate.comp = { at: performance.now(), d: Math.round(y0 - window.scrollY) }; progScroll(() => window.scrollTo(0, y0)); }
   };
   settle(); requestAnimationFrame(settle);
+  // And for a second after, any move the reader didn't make is undone: the
+  // browser on its own (Safari bringing something into view) mustn't carry
+  // them off. A move bigger than 40 px is put back where the redraw left it.
+  let want = null;
+  requestAnimationFrame(() => { want = window.scrollY; });
+  const guard = () => {
+    if (performance.now() - runAt > 1000 || gate.touching || gate.lastInput > runAt) { removeEventListener('scroll', guard, true); return; }
+    if (want == null || performance.now() - gate.progAt < 150) return;
+    if (Math.abs(window.scrollY - want) > 40) {
+      gate.undone = { at: performance.now(), from: Math.round(window.scrollY), to: Math.round(want), focus: gate.lastRun.focus };
+      progScroll(() => window.scrollTo(0, want));
+    }
+  };
+  addEventListener('scroll', guard, { passive: true, capture: true });
 }
 (function scrollDebug() {
   if (!/debug=scroll/.test(location.search)) return;
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:9999;max-width:min(30rem,90vw);max-height:40vh;overflow:auto;background:rgba(0,0,0,.85);color:#9f9;font:12px/1.35 monospace;padding:6px 8px;border-radius:6px;pointer-events:none;white-space:pre-wrap';
-  box.textContent = 'scroll debug v2 on (your own scrolling and its glide are not logged)';
+  box.textContent = 'scroll debug v3 on (your own scrolling and its glide are not logged)';
   document.body.appendChild(box);
   const log = (msg) => { const t = new Date().toLocaleTimeString('en-US', { timeZone: 'America/New_York' }); box.textContent = `${t} ${msg}\n` + box.textContent.split('\n').slice(0, 14).join('\n'); };
   // (The reader's own: a finger down, or still gliding after one: scroll events
@@ -4619,9 +4641,11 @@ function quietRun(jobs) {
     if (!gate.touching && now - prevEvt > 250 && now - gate.lastLift > 250) gliding = false;
     prevEvt = now;
     if (gate.comp && now - gate.comp.at < 120) { log(`kept your place (content above changed ${gate.comp.d}px)`); gate.comp = null; lastY = y; lastH = h; return; }
+    if (gate.undone && now - gate.undone.at < 120) { log(`UNDID a jump y${gate.undone.to}→${gate.undone.from} the browser made${gate.undone.focus ? ` (focus was ${gate.undone.focus})` : ''}`); gate.undone = null; lastY = y; lastH = h; return; }
     if (!gliding && !gate.touching && Math.abs(y - lastY) >= 4) {
       const r = gate.lastRun && now - gate.lastRun.at < 600 ? ` after redraw [${gate.lastRun.names.join(', ')}] anchor ${gate.lastRun.key || 'none'}` : ' no redraw';
-      log(`JUMP y${Math.round(lastY)}→${Math.round(y)} page h${lastH}→${h}${r}`);
+      const fe = document.activeElement, fo = fe && fe !== document.body ? ` focus ${fe.tagName.toLowerCase()} ${(fe.textContent || '').trim().slice(0, 16)}` : '';
+      log(`JUMP y${Math.round(lastY)}→${Math.round(y)} page h${lastH}→${h}${r}${fo}`);
     }
     lastY = y; lastH = h;
   }, { passive: true });

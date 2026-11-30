@@ -1132,3 +1132,12 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
   - The "No Q trains" label sits on that stretch.
   - Checked zoomed to Lower Manhattan with a mock notice (`scratchpad/qmap.js`).
 
+
+## Browser-made jumps after a redraw (Nov 30, debug v3)
+
+- **The report:** iPhone, Times Square, `?debug=scroll`. The log showed `JUMP y604→2366 page h3202→3202 after redraw [renderSubway] anchor 127|S` with no touch, landing on the Take turns / Delay pills toggles. The board's own place-keeping can't make that move (it's capped at one screen and logs "kept your place"), so Safari moved the page itself. The likely cause is bringing the still-focused toggle button (focused by `keepToggles`) into view.
+- **Fix 1:** `quietRun` blurs a focused button, link or summary before a timed redraw. It leaves dialogs and text boxes alone.
+- **Fix 2:** for 1 s after each timed redraw, a scroll guard puts the page back where the redraw left it if it moves more than 40 px without the reader's input. Reader input means touch, wheel, key, mouse button or click, tracked in `gate.lastInput`; a scroll event alone doesn't count as input.
+- **Debug v3:** logs "UNDID a jump y→y the browser made (focus was …)", and JUMP lines now name the focused element.
+- **Tests:** in Chromium (scratchpad `undo.js`), a fake browser jump is undone, a touch scroll after a redraw is kept, and the soak test shows 0 moves.
+- **Not changed:** the small decreasing "no redraw" JUMPs in the same log (1195→1112→…→843 within a second) look like the reader's own glide being missed by the logger's glide detection, not the board.
