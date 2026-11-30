@@ -10,7 +10,11 @@ bus, and (JFK, Lefferts Blvd) the free AirTrain to the terminals. Times are
 timetable medians, half the bus's daytime gap for the wait. The board shows
 the bus's live arrivals (MTA Bus Time, stop code `board`).
 
-    python3 scripts/build-airport-buses.py [--from gct] gtfs_subway.zip gtfs_q.zip gtfs_b.zip gtfs_busco.zip gtfs_m.zip
+    python3 scripts/build-airport-buses.py [--from <hub>] gtfs_subway.zip gtfs_q.zip gtfs_b.zip gtfs_busco.zip gtfs_m.zip
+
+Every hub in docs/hub.js (scripts/hubs.py) unless --from names one: Penn writes
+docs/airport-buses.json, every other hub docs/airport-buses-<hub id>.json, so a
+new hub gets its airport buses with no change here (owner, Nov 30).
 """
 import csv, io, json, math, statistics, sys, zipfile
 from collections import defaultdict
@@ -18,11 +22,11 @@ from pathlib import Path
 
 DOCS = Path(__file__).resolve().parent.parent / 'docs'
 OUT = DOCS / 'airport-buses.json'
-PENN = {'A28': ('A', 'C', 'E'), '128': ('1', '2', '3')}
-# Grand Central's stations (owner, Nov 25: the airport helper at every hub):
-# --from gct writes docs/airport-buses-gct.json.
-HUBS = {'penn': (PENN, DOCS / 'airport-buses.json'),
-        'gct': ({'631': ('4', '5', '6'), '723': ('7',), '901': ('GS',)}, DOCS / 'airport-buses-gct.json')}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hubs import hubs as _hubs  # noqa: E402
+HUBS = {hid: ({st: tuple(ls) for st, ls in h['stations'].items()}, DOCS / ('airport-buses.json' if hid == 'nyp' else f'airport-buses-{hid}.json'))
+        for hid, h in _hubs().items()}
+PENN, OUT = HUBS['nyp']
 WALK_PENN = 8            # minutes between the two Penn subway stations
 NEAR_M = 250             # a bus stop this close to a subway station
 WALK_M_PER_MIN = 75
@@ -200,9 +204,14 @@ def main(subway_zip, bus_zips):
 
 if __name__ == '__main__':
     args = sys.argv[1:]
+    only = None
     if args[:1] == ['--from']:
-        PENN, OUT = HUBS[args[1]]
+        only = {'penn': 'nyp'}.get(args[1], args[1])
         args = args[2:]
     if len(args) < 2:
         sys.exit(__doc__)
-    main(args[0], args[1:])
+    for hid, (PENN, OUT) in HUBS.items():
+        if only and hid != only:
+            continue
+        print(f'== {hid}')
+        main(args[0], args[1:])

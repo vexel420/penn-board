@@ -1065,3 +1065,12 @@ body.in-split, html:has(body.in-split) { overscroll-behavior: contain; }
    the header keeps one height (owner, Nov 30: the page jumping on iPhone). */
 .mast .clock { font-variant-numeric: tabular-nums; flex-shrink: 0; text-align: right; }
 .mast h1 { min-width: 0; }
+/* Newark Airport Express: the pickups (owner, Nov 30), in Coach USA's partner colour like its pill. */
+.ewr-pl, .ewr-num, .bus-dot.ewr-dot { background: #6b3fa0; }
+.bus-dot.ewr-dot.on { background: #d4512b; }
+.ewr-line .sdest .al-map { margin-left: .3rem; }
+.legs .al-map, .meta .al-map { margin-left: .3rem; vertical-align: .05em; }
+/* The board keeps the reader's place itself (app.js quietRun); the browser's
+   own scroll anchoring (newer Safari too) picked bad anchors and jumped the
+   page to the bottom on a redraw (owner, Nov 30). */
+html, body, * { overflow-anchor: none; }

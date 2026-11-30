@@ -123,6 +123,8 @@ function setBoardStyle(flip) {
 }
 let lastClock = '';
 
+// Where the Newark Airport Express boards at Port Authority (its own file says W 41 St).
+const ewrSideText = (k) => { const x = typeof ewrExpress !== 'undefined' && ewrExpress && ewrExpress.stops && ewrExpress.stops[k]; return x && x.side ? ` · boards on the ${esc(x.side)} side` : ''; };
 function trackCell(r, extra = '') {
   if (r.track) {
     const fresh = seenTracks.has(r.id) && seenTracks.get(r.id) !== r.track;
@@ -457,7 +459,7 @@ function rowHtml(r) {
   if (r.sched && Math.abs(r.sched - r.time) >= 120) notes.push(`scheduled ${clock(r.sched).hm}`);
   if (view === 'arrivals' && r.continuesTo) notes.push(`continues to ${esc(r.continuesTo)}, leaves ${clock(r.departsAt).hm}`);
   const sched = notes.length ? `<small>${notes.join(', ')}</small>` : '';
-  const via = r.meta ? `<div class="meta">${esc(r.meta)}${r.gateUsual ? ' · usual gate' : ''}</div>` : r.via && r.via.length ? viaHtml(r) : `<div class="meta">${r.where ? `${esc(r.where)}, ` : ''}${esc(r.line)}, train ${esc(r.train)}${fareTag(r)}</div>`;
+  const via = r.meta ? `<div class="meta">${esc(r.meta)}${r.gateUsual ? ' · usual gate' : ''}${r.boardAt && typeof ewrWhereBtn === 'function' ? `${ewrSideText(r.boardAt)}${ewrWhereBtn(r.boardAt)}` : ''}</div>` : r.via && r.via.length ? viaHtml(r) : `<div class="meta">${r.where ? `${esc(r.where)}, ` : ''}${esc(r.line)}, train ${esc(r.train)}${fareTag(r)}</div>`;
   // Departures never fade by the clock: only a train its railroad reports
   // gone ("Departed") is dimmed. (Arrivals past their time still fade.)
   // A cancelled train keeps full colour until its last 30 s on the board.
@@ -4579,11 +4581,14 @@ function flushGate() {
 // scroll position. Never a move of more than a screen.
 function quietRun(jobs) {
   const y0 = window.scrollY;
+  // The anchor row's place on the page (not the screen): a browser that
+  // scrolls on its own during the redraw can't fool it (owner, Nov 30: two
+  // jumps to the very bottom of the page inside a redraw, before the next frame).
   let key = null, top0 = 0;
   if (y0 > 2) {
     for (const el of document.querySelectorAll('[data-k]')) {
       const r = el.getBoundingClientRect();
-      if (r.height > 0 && r.top >= 0 && r.top < innerHeight) { key = el.dataset.k; top0 = r.top; break; }
+      if (r.height > 0 && r.top >= 0 && r.top < innerHeight) { key = el.dataset.k; top0 = r.top + y0; break; }
     }
   }
   const before = document.documentElement.scrollHeight;
@@ -4597,25 +4602,36 @@ function quietRun(jobs) {
   try { for (const [, j] of jobs) { try { j(); } catch (e) { setTimeout(() => { throw e; }); } } } finally { gate.running = false; }
   gate.lastRun = { at: performance.now(), names: jobs.map(([n]) => n), y0, key, h0: before, h1: document.documentElement.scrollHeight, focus: f && f !== document.body ? `${f.tagName.toLowerCase()} ${(f.textContent || '').trim().slice(0, 20)}` : '' };
   const runAt = performance.now();
-  const settle = () => {
-    if (userMovedSince(runAt)) return;
+  // Where the reader should be: as far down as their row moved on the page
+  // (content above it grew or shrank), never more than a screen from before.
+  let want = null;
+  const target = () => {
     const el = key && document.querySelector(`[data-k="${CSS.escape(key)}"]`);
     if (el && el.getBoundingClientRect().height > 0) {
-      const d = el.getBoundingClientRect().top - top0;
-      if (Math.abs(d) >= 1 && Math.abs(d) < innerHeight) { gate.comp = { at: performance.now(), d: Math.round(d) }; progScroll(() => window.scrollBy(0, d)); }
-      return;
+      const shift = el.getBoundingClientRect().top + window.scrollY - top0;
+      return Math.abs(shift) < innerHeight ? y0 + shift : null;
     }
-    if (y0 > 2 && Math.abs(window.scrollY - y0) >= 1 && Math.abs(window.scrollY - y0) < innerHeight) { gate.comp = { at: performance.now(), d: Math.round(y0 - window.scrollY) }; progScroll(() => window.scrollTo(0, y0)); }
+    return y0 > 2 ? y0 : null;
+  };
+  const settle = () => {
+    if (userMovedSince(runAt)) return;
+    const t = target();
+    if (t == null) return;
+    want = t;
+    const d = t - window.scrollY;
+    if (Math.abs(d) < 1) return;
+    if (Math.abs(d) > 40 && Math.abs(window.scrollY - y0) > 40) gate.undone = { at: performance.now(), from: Math.round(window.scrollY), to: Math.round(t), focus: gate.lastRun.focus };
+    else gate.comp = { at: performance.now(), d: Math.round(d) };
+    progScroll(() => window.scrollTo(0, t));
   };
   settle(); requestAnimationFrame(settle);
   // And for a second after, any move the reader didn't make is undone: the
-  // browser on its own (Safari bringing something into view) mustn't carry
-  // them off. A move bigger than 40 px is put back where the redraw left it.
-  let want = null;
-  requestAnimationFrame(() => { want = window.scrollY; });
+  // browser on its own (Safari bringing something into view, or anchoring)
+  // mustn't carry them off. A move bigger than 40 px is put back.
+  if (want == null) want = window.scrollY;
   const guard = () => {
     if (performance.now() - runAt > 1000 || gate.touching || gate.lastInput > runAt) { removeEventListener('scroll', guard, true); return; }
-    if (want == null || performance.now() - gate.progAt < 150) return;
+    if (performance.now() - gate.progAt < 150) return;
     if (Math.abs(window.scrollY - want) > 40) {
       gate.undone = { at: performance.now(), from: Math.round(window.scrollY), to: Math.round(want), focus: gate.lastRun.focus };
       progScroll(() => window.scrollTo(0, want));
@@ -4773,6 +4789,17 @@ function renderHubBuses() {
     const chg = ns.length ? pills(dropPill(`bus|${b.stop}|${ln}`, 'Service change', 'warn', ns)) : '';
     return `<div class="sline">${busBadge(ln)}<span class="sdest"><span class="dname">${esc(b.label)}</span> <small>${esc(b.where)}</small>${chg}</span><span class="smins">${when}</span></div>`;
   }));
+  // The Newark Airport Express from a pickup within a walk (owner, Nov 30):
+  // Coach USA's scheduled times, and where to board.
+  if (typeof ewrNearHub === 'function') {
+    if (typeof loadEwrExpress === 'function') loadEwrExpress();
+    const midnight = t / 1000 - nyNow().mins * 60 - ((t / 1000) % 60);
+    for (const [k, x] of ewrNearHub()) {
+      const next = ewrTimes(k, nyNow().mins, 3);
+      const when = next.length ? next.map(({ m }, i) => { const mm = Math.max(0, Math.round(m - nyNow().mins)); return i === 0 && mm < 60 ? (mm < 1 ? '<b class="now">now</b>' : `<b>${mm}</b> min`) : clock(midnight + m * 60).hm; }).join(', ') : '<span class="sb-dim">none today</span>';
+      rows.push(`<div class="sline ewr-line"><span class="bus-pl ewr-pl" title="Newark Airport Express (Coach USA)">EWR</span><span class="sdest"><span class="dname">Newark Airport Express</span> <small>${esc(x.name)}${x.side ? `, ${esc(x.side)} side` : ''} · scheduled</small>${ewrWhereBtn(k)}</span><span class="smins">${when}</span></div>`);
+    }
+  }
   // The MTA's alerts for these routes, folded under one line; the rows they touch say "Service change".
   const al = busAlerts.length ? `<details class="bus-al-all" data-k="bal-all"><summary>${busAlerts.length} MTA alert${busAlerts.length > 1 ? 's' : ''} for these buses</summary>${busAlertsHtml()}</details>` : '';
   setKeepOpen(el, `${al}<section class="stn">${rows.join('')}</section><button type="button" class="al-map bus-map-btn" data-busmap>Map of the stops</button>`);
@@ -4783,7 +4810,9 @@ async function openBusMap() {
   $('chg-kind').textContent = `Buses at ${HUB.short}`;
   $('chg-h').textContent = 'Where the bus stops are';
   $('chg-top').innerHTML = '<p class="cm-sum">Tap a stop below to zoom in to it on the map. Tap a route for the MTA’s route map and schedule (opens in a new tab).</p>';
-  $('chg-below').innerHTML = `<ul class="cm-stns">${HUB_BUS_STOPS.map((b, i) => `<li class="cm-stn bus-stop-li" data-busstop="${i}" tabindex="0" role="button" aria-label="Show stop ${i + 1} on the map"><div class="opt-h"><span class="bus-num">${i + 1}</span>${b.lines.map(busBadge).join(' ')}</div><span class="cm-dir">${esc(b.label)}, ${esc(b.where)}</span></li>`).join('')}</ul>`;
+  if (typeof loadEwrExpress === 'function') await loadEwrExpress();
+  const ewrLis = (typeof ewrNearHub === 'function' ? ewrNearHub() : []).map(([k, x]) => `<li class="cm-stn"><div class="opt-h"><span class="bus-num ewr-num">✈</span><b>Newark Airport Express</b></div><span class="cm-dir">${esc(x.name)}${x.side ? `, ${esc(x.side)} side` : ''} (Coach USA)${ewrWhereBtn(k)}</span></li>`).join('');
+  $('chg-below').innerHTML = `<ul class="cm-stns">${ewrLis}${HUB_BUS_STOPS.map((b, i) => `<li class="cm-stn bus-stop-li" data-busstop="${i}" tabindex="0" role="button" aria-label="Show stop ${i + 1} on the map"><div class="opt-h"><span class="bus-num">${i + 1}</span>${b.lines.map(busBadge).join(' ')}</div><span class="cm-dir">${esc(b.label)}, ${esc(b.where)}</span></li>`).join('')}</ul>`;
   openSheet();
   const box = $('chg-map');
   box.hidden = false;
@@ -4806,10 +4835,16 @@ async function openBusMap() {
         .bindPopup(`<b>${i + 1}. ${b.lines.map(esc).join(', ')}</b><br>${esc(b.label)}<br>${esc(b.where)}`).addTo(changeMap);
       busMarkers[i].on('click', () => markBusStop(i));
     });
+    // The Newark Airport Express pickups within a walk (owner, Nov 30).
+    const ewr = typeof ewrNearHub === 'function' ? ewrNearHub() : [];
+    for (const [k, x] of ewr) {
+      Lf.marker(x.ll, { title: `Newark Airport Express: ${x.name}`, icon: Lf.divIcon({ className: '', iconSize: [0, 0], html: '<div class="bus-dot ewr-dot">✈</div>' }) })
+        .bindPopup(`<b>Newark Airport Express</b><br>${esc(x.name)}${x.side ? `, ${esc(x.side)} side` : ''}<br><button type="button" class="al-map" data-ewrmap="${esc(k)}">Times and directions</button>`).addTo(changeMap);
+    }
     const ctl = Lf.control({ position: 'topright' });
     ctl.onAdd = () => { const d = Lf.DomUtil.create('div'); d.innerHTML = '<button type="button" class="bus-all" data-busall hidden>Show all stops</button>'; Lf.DomEvent.disableClickPropagation(d); return d; };
     ctl.addTo(changeMap);
-    busAllBounds = Lf.latLngBounds([HUB.ll, ...HUB_BUS_STOPS.map((b) => b.ll)]).pad(0.2);
+    busAllBounds = Lf.latLngBounds([HUB.ll, ...HUB_BUS_STOPS.map((b) => b.ll), ...ewr.map(([, x]) => x.ll)]).pad(0.2);
     changeMap.fitBounds(busAllBounds);
   } catch { box.hidden = true; }
 }
@@ -5069,54 +5104,166 @@ function gctAirportOptions(code, nowS) {
         legs: [[seven.time, `${lineName('7')} to 74 St-Broadway`], [bus, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free) from Roosevelt Av, about every 10 min`]] });
     }
   } else if (code === 'EWR') {
-    // To Penn on the subway, then NJ Transit (live from NJ Transit).
-    const ready = nowS + (TO_PENN_MIN + 3) * 60;
-    const n = njtPenn.filter((r) => (r.leaves ?? r.time) >= ready && (r.via || []).concat(r.place).some((v) => /^Newark Airport\b/i.test(v))).sort((a, b) => (a.leaves ?? a.time) - (b.leaves ?? b.time))[0];
-    if (n) {
-      const dep = n.leaves ?? n.time;
-      o.push({ at: dep + (AIR_MIN.njtEwr + AIR_MIN.change + AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60, fare: FARES.njtEwr + FARES.subway,
-        fareText: `${money(FARES.njtEwr)} NJ Transit (AirTrain included), plus ${money(FARES.subway)} for the subway`,
-        legs: [[dep - (TO_PENN_MIN + 3) * 60, `${lineName('S')} to Times Sq, then the ${lineName('1')}, ${lineName('2')} or ${lineName('3')} one stop to 34 St-Penn Station`],
-          [dep, `${airPl('NJ Transit', 'p-njt')} from Penn Station to Newark Airport${n.track ? `, track ${esc(n.track)}` : ''}`],
-          [dep + (AIR_MIN.njtEwr + AIR_MIN.change) * 60, `${airPl('AirTrain', 'p-air')} to your terminal (included)`]] });
-    }
-    // Amtrak from Penn (reservation required), after the subway to Penn.
-    const m = amtrakEwr.find((x) => x.dep >= ready);
-    if (m) {
-      o.push({ at: (m.arr || m.dep + AIR_MIN.amtrakEwr * 60) + (AIR_MIN.change + AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60, fare: null, fareText: `Amtrak fare varies by train, plus ${money(FARES.subway)} for the subway`,
-        note: 'Reservation required: buy an Amtrak ticket for this train before you board. NJ Transit tickets aren’t valid on Amtrak.',
-        legs: [[m.dep - (TO_PENN_MIN + 3) * 60, `${lineName('S')} to Times Sq, then the ${lineName('1')}, ${lineName('2')} or ${lineName('3')} one stop to 34 St-Penn Station`],
-          [m.dep, `${airPl('Amtrak', 'p-amtrak')} ${esc(m.line || '')} from Penn Station to Newark Airport`],
-          [(m.arr || m.dep + AIR_MIN.amtrakEwr * 60) + AIR_MIN.change * 60, `${airPl('AirTrain', 'p-air')} to your terminal (included)`]] });
-    }
-    // PATH to Newark Penn, then NJ Transit one stop or the 62 bus (shared with Penn: newarkPennOptions).
-    const night = nyNow().mins < 6 * 60 || nyNow().mins >= 23 * 60;
-    // a) Walk to the 33 St station (cheapest: no subway fare), change at Journal Square.
-    // PATH's feed looks about 20 min ahead, so past the walk there may be no
-    // live train yet: then the usual gap (every 10 min by day, 20 at night), marked Estimated.
-    const live33 = pathFromStation('33S', /journal square/i, nowS + WALK_33ST_MIN * 60);
-    const p = live33 || { dest: 'Journal Square', time: nowS + (WALK_33ST_MIN + (night ? 10 : 5)) * 60, est: true };
-    if (p) {
-      const atNewark = p.time + ((/hoboken/i.test(p.dest) ? AIR_MIN.pathJsqViaHob : AIR_MIN.pathJsq) + AIR_MIN.change + (night ? AIR_MIN.pathNewarkWaitNight : AIR_MIN.pathNewarkWait) + AIR_MIN.pathNewark) * 60;
-      o.push(...newarkPennOptions([[p.time - WALK_33ST_MIN * 60, 'Walk to the 33 St PATH station (6 Av & 32 St), about 18 min'],
-        [p.time, `${airPl('PATH', 'p-path')} to ${esc(p.dest)}, then change for Newark${p.est ? `, about every ${night ? 20 : 10} min` : ''}`]], atNewark, night, FARES.path, 'PATH', p.est ? false : undefined));
-    }
-    // b) The 4 or 5 to Fulton St, then PATH from World Trade Center straight to Newark.
-    const lex = ['4', '5'].map((r) => { const t = subwayFromTo(r, '631', '418', nowS); return t && { ...t, route: r }; }).filter(Boolean).sort((x, y) => x.time - y.time)[0];
-    if (lex) {
-      const w = pathFromStation('WTC', /newark/i, lex.time + (10 + FULTON_TO_WTC_PATH_MIN) * 60);
-      if (w) {
-        o.push(...newarkPennOptions([[lex.time, `${lineName(lex.route)} to Fulton St, then walk through to the World Trade Center PATH station`],
-          [w.time, `${airPl('PATH', 'p-path')} to Newark`]], w.time + (PATH_WTC_NEWARK_MIN) * 60, night, FARES.subway + FARES.path, 'subway + PATH'));
-      }
+    o.push(...ewrViaPenn(nowS, { toPenn: TO_PENN_MIN, toPennText: `${lineName('S')} to Times Sq, then the ${lineName('1')}, ${lineName('2')} or ${lineName('3')} one stop to 34 St-Penn Station`, walk33: WALK_33ST_MIN,
+      wtc: { routes: ['4', '5'], from: '631', to: '418', ride: 10, walk: FULTON_TO_WTC_PATH_MIN, text: (r) => `${lineName(r)} to Fulton St, then walk through to the World Trade Center PATH station` } }));
+  }
+  return o;
+}
+// Newark from Midtown without the hub's own NJ Transit trains (Grand Central,
+// and every hub without a railroad): the subway to Penn for NJ Transit
+// (live) or Amtrak; PATH from 33 St (a walk) with a change at Journal Square;
+// or the subway to World Trade Center and PATH straight to Newark. The
+// Newark Penn connections are shared (newarkPennOptions).
+// c: { toPenn, toPennText, walk33, walk33Text?, wtc: { routes, from, to, ride, walk, text(route) } | null }
+function ewrViaPenn(nowS, c) {
+  const o = [];
+  const ready = nowS + (c.toPenn + 3) * 60;
+  const toPennLeg = (dep) => [dep - (c.toPenn + 3) * 60, c.toPennText];
+  const n = njtPenn.filter((r) => (r.leaves ?? r.time) >= ready && (r.via || []).concat(r.place).some((v) => /^Newark Airport\b/i.test(v))).sort((a, b) => (a.leaves ?? a.time) - (b.leaves ?? b.time))[0];
+  if (n) {
+    const dep = n.leaves ?? n.time;
+    o.push({ at: dep + (AIR_MIN.njtEwr + AIR_MIN.change + AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60, fare: FARES.njtEwr + FARES.subway,
+      fareText: `${money(FARES.njtEwr)} NJ Transit (AirTrain included), plus ${money(FARES.subway)} for the subway`,
+      legs: [toPennLeg(dep),
+        [dep, `${airPl('NJ Transit', 'p-njt')} from Penn Station to Newark Airport${n.track ? `, track ${esc(n.track)}` : ''}`],
+        [dep + (AIR_MIN.njtEwr + AIR_MIN.change) * 60, `${airPl('AirTrain', 'p-air')} to your terminal (included)`]] });
+  }
+  // Amtrak from Penn (reservation required), after the subway to Penn.
+  const m = amtrakEwr.find((x) => x.dep >= ready);
+  if (m) {
+    o.push({ at: (m.arr || m.dep + AIR_MIN.amtrakEwr * 60) + (AIR_MIN.change + AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60, fare: null, fareText: `Amtrak fare varies by train, plus ${money(FARES.subway)} for the subway`,
+      note: 'Reservation required: buy an Amtrak ticket for this train before you board. NJ Transit tickets aren’t valid on Amtrak.',
+      legs: [toPennLeg(m.dep),
+        [m.dep, `${airPl('Amtrak', 'p-amtrak')} ${esc(m.line || '')} from Penn Station to Newark Airport`],
+        [(m.arr || m.dep + AIR_MIN.amtrakEwr * 60) + AIR_MIN.change * 60, `${airPl('AirTrain', 'p-air')} to your terminal (included)`]] });
+  }
+  const night = nyNow().mins < 6 * 60 || nyNow().mins >= 23 * 60;
+  // a) Walk to the 33 St PATH station (cheapest: no subway fare), change at Journal Square.
+  // PATH's feed looks about 20 min ahead, so past the walk there may be no
+  // live train yet: then the usual gap (every 10 min by day, 20 at night), marked Estimated.
+  const live33 = pathFromStation('33S', /journal square/i, nowS + c.walk33 * 60);
+  const p = live33 || { dest: 'Journal Square', time: nowS + (c.walk33 + (night ? 10 : 5)) * 60, est: true };
+  const atNewark = p.time + ((/hoboken/i.test(p.dest) ? AIR_MIN.pathJsqViaHob : AIR_MIN.pathJsq) + AIR_MIN.change + (night ? AIR_MIN.pathNewarkWaitNight : AIR_MIN.pathNewarkWait) + AIR_MIN.pathNewark) * 60;
+  o.push(...newarkPennOptions([[p.time - c.walk33 * 60, c.walk33Text || `Walk to the 33 St PATH station (6 Av & 32 St), about ${c.walk33} min`],
+    [p.time, `${airPl('PATH', 'p-path')} to ${esc(p.dest)}, then change for Newark${p.est ? `, about every ${night ? 20 : 10} min` : ''}`]], atNewark, night, FARES.path, 'PATH', p.est ? false : undefined));
+  // b) The subway to World Trade Center, then PATH straight to Newark.
+  const w0 = c.wtc && c.wtc.routes.map((r) => { const t = subwayFromTo(r, c.wtc.from, c.wtc.to, nowS); return t && { ...t, route: r }; }).filter(Boolean).sort((x, y) => x.time - y.time)[0];
+  if (w0) {
+    const w = pathFromStation('WTC', /newark/i, w0.time + (c.wtc.ride + c.wtc.walk) * 60);
+    if (w) {
+      o.push(...newarkPennOptions([[w0.time, c.wtc.text(w0.route)],
+        [w.time, `${airPl('PATH', 'p-path')} to Newark`]], w.time + PATH_WTC_NEWARK_MIN * 60, night, FARES.subway + FARES.path, 'subway + PATH'));
     }
   }
   return o;
 }
+
+// ---------- airport helper: every other hub (owner, Nov 30) ----------
+// "Built in from the start": a hub without routes of its own here (Times
+// Square, Port Authority, and any hub added to hub.js later) gets the airport
+// helper from what it has: its subway lines (live, from the board), the
+// subway to Penn for the LIRR (timetable) and NJ Transit/Amtrak (live), PATH,
+// the hub's own airport buses (docs/airport-buses-<hub>.json, built for every
+// hub), and the shared Newark Airport Express, Islip and Stewart in airport.js.
+// Walks are worked out from where the hub is (hub.js `ll`).
+const distM = ([a, b], [c, d]) => 6371000 * Math.hypot((d - b) * Math.PI / 180 * Math.cos((a + c) / 2 * Math.PI / 180), (c - a) * Math.PI / 180);
+const walkMin = (a, b) => Math.max(2, Math.round(distM(a, b) * 1.3 / 80)); // city blocks, about 80 m a minute
+const PENN_STN_LL = [40.7506, -73.9935], PABT_LL = [40.7569, -73.9908], GCT_LL = [40.7527, -73.9772], PATH33_LL = [40.7491, -73.9883];
+const hubLines = () => new Set(HUB.stations.flatMap((x) => x.lines));
+const hubStationFor = (route) => (HUB.stations.find((x) => x.lines.includes(route)) || {}).id;
+// The subway to Penn from this hub: the 1 2 3 or the A C E when it has them, else a walk.
+function hubToPenn() {
+  const ls = hubLines();
+  const ride = (rs) => rs.filter((r) => ls.has(r)).map((r) => lineName(r)).join(', ').replace(/, ([^,]*)$/, ' or $1');
+  if (['1', '2', '3'].some((r) => ls.has(r))) return { min: 8, text: `${ride(['1', '2', '3'])} to 34 St-Penn Station` };
+  if (['A', 'C', 'E'].some((r) => ls.has(r))) return { min: 8, text: `${ride(['A', 'C', 'E'])} to 34 St-Penn Station` };
+  const w = walkMin(HUB.ll, PENN_STN_LL);
+  return { min: w, text: `Walk to Penn Station, about ${w} min` };
+}
+function hubToGct() {
+  const ls = hubLines();
+  if (ls.has('GS')) return { min: 7, text: () => `${lineName('S')} to Grand Central` };
+  if (ls.has('7')) return { min: 7, text: () => `${lineName('7')} to Grand Central` };
+  // Port Authority: the tunnel to Times Sq (hub.js says so), then the S.
+  if (HUB.stations.some((x) => /tunnel/i.test(x.note || '') && /Times Sq/i.test(x.note || ''))) return { min: 12, text: () => `Through the tunnel to Times Sq–42 St, then the ${lineName('S')} to Grand Central` };
+  const w = walkMin(HUB.ll, GCT_LL);
+  return { min: w, text: () => `Walk to Grand Central, about ${w} min` };
+}
+function genericHubAir() {
+  const pabtWalk = walkMin(HUB.ll, PABT_LL), toPenn = hubToPenn(), toGct = hubToGct();
+  const atPabt = pabtWalk <= 3;
+  return {
+    id: HUB.id, from: HUB.short, buses: `airport-buses-${HUB.id}.json`,
+    ewrFrom: 'near', // every Newark Airport Express pickup within a walk (ewr-express.json stops)
+    toPabt: pabtWalk, toPabtText: atPabt ? 'At Port Authority: Coach USA (ShortLine) leaves from the terminal’s gates; check the screens' : `Walk to Port Authority Bus Terminal (8 Av & 42 St), about ${pabtWalk} min`,
+    toGct: toGct.min, toGctText: toGct.text,
+    toPenn: toPenn.min, toPennText: toPenn.text, lirrFrom: ' from Penn Station',
+  };
+}
+// The LIRR from Penn by its timetable (this hub has no LIRR on its board):
+// the first train you can reach after the subway to Penn.
+function lirrViaPenn(station, nowS) {
+  if (typeof lirrTT === 'undefined' || !lirrTT || !lirrData) return null;
+  const id = Object.keys(lirrData.stops).find((k) => normName2(lirrData.stops[k][0]) === normName2(station));
+  if (!id) return null;
+  return ttPlans(lirrTT, TT.lirr.change, new Set([id]), null, nowS + (HUB_AIR.toPenn + 3) * 60, 3).get(id) || null;
+}
+function genericAirportLoad() { loadLirrTT(); loadLirrData().then(() => { if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport(); }).catch(() => {}); loadNjtPenn(); loadPathFeed(); loadAmtrakEwr(); loadNjtStop(NEWARK_PENN_62_STOP); loadSubwayGuide(); }
+function genericAirportOptions(code, nowS) {
+  const o = [];
+  const toPennLeg = (dep) => [dep - (HUB_AIR.toPenn + 3) * 60, HUB_AIR.toPennText];
+  // A subway line from this hub straight to a station (live first train), then the rest.
+  const ride = (route, to, fallback) => {
+    const from = hubStationFor(route);
+    const t = from && subwayFromTo(route, from, to, nowS);
+    return t ? { t, from, mins: subRide(`${route}|${from}|${to}`, fallback) } : null;
+  };
+  const lirr = (station, fallbackMin) => {
+    const p = lirrViaPenn(station, nowS);
+    if (!p) return null;
+    const pk = peakOut(p.leave);
+    return { leave: p.leave, arrive: p.arrive || p.leave + fallbackMin * 60, train: p.first.train, fare: pk ? FARES.cityPeak : FARES.cityOff, pk };
+  };
+  if (code === 'JFK') {
+    const l = lirr('Jamaica', 20);
+    if (l) {
+      const air = l.arrive + AIR_MIN.change * 60;
+      o.push({ at: air + (AIR_MIN.airtrainJfkWait + AIR_MIN.airtrainJfkRide) * 60, fare: FARES.subway + l.fare + FARES.airtrainJfk, live: false, tag: 'Scheduled',
+        fareText: `${money(FARES.subway + l.fare + FARES.airtrainJfk)} one way (subway, LIRR CityTicket${l.pk ? ' peak' : ''}, AirTrain)`,
+        legs: [toPennLeg(l.leave), [l.leave, `${airPl('LIRR', 'p-lirr')} train ${esc(l.train)} to Jamaica from Penn Station (timetable)`], [air, `${airPl('AirTrain', 'p-air')} to your terminal`]] });
+    }
+    for (const [route, to, name, fb] of [['E', 'G06', 'Sutphin Blvd-Archer Av-JFK', 34], ['A', 'H03', 'Howard Beach-JFK', 48]]) {
+      const r = ride(route, to, fb);
+      if (!r) continue;
+      const air = r.t.time + (r.mins + AIR_MIN.change) * 60;
+      o.push({ at: air + (AIR_MIN.airtrainJfkWait + AIR_MIN.airtrainJfkRide) * 60, fare: FARES.subway + FARES.airtrainJfk, legs: [[r.t.time, `${lineName(route)} to ${name}`], [air, `${airPl('AirTrain', 'p-air')} to your terminal`]] });
+    }
+  } else if (code === 'LGA') {
+    const l = lirr('Woodside', 11);
+    if (l) {
+      const bus = l.arrive + (AIR_MIN.change + AIR_MIN.q70Wait) * 60;
+      o.push({ at: bus + AIR_MIN.q70FromWoodside * 60, fare: FARES.subway + l.fare, live: false, tag: 'Scheduled',
+        fareText: `${money(FARES.subway + l.fare)} one way (subway and LIRR CityTicket${l.pk ? ' peak' : ''}; the Q70 is free)`,
+        legs: [toPennLeg(l.leave), [l.leave, `${airPl('LIRR', 'p-lirr')} train ${esc(l.train)} to Woodside from Penn Station (timetable)`], [bus, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free), about every 10 min`]] });
+    }
+    // The 7 to 74 St-Broadway, then the Q70 (the bus plans file has the E/R to Jackson Hts).
+    const r = ride('7', '710', 22);
+    if (r) {
+      const bus = r.t.time + (r.mins + AIR_MIN.change + AIR_MIN.q70Wait) * 60;
+      o.push({ at: bus + AIR_MIN.q70FromJacksonHts * 60, fare: FARES.subway, fareText: `${money(FARES.subway)} one way (the Q70 is free)`,
+        legs: [[r.t.time, `${lineName('7')} to 74 St-Broadway`], [bus, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free) from Roosevelt Av, about every 10 min`]] });
+    }
+  } else if (code === 'EWR') {
+    const e = hubStationFor('E');
+    o.push(...ewrViaPenn(nowS, { toPenn: HUB_AIR.toPenn, toPennText: HUB_AIR.toPennText, walk33: walkMin(HUB.ll, PATH33_LL),
+      wtc: e ? { routes: ['E'], from: e, to: 'E01', ride: subRide(`E|${e}|E01`, 12), walk: 5, text: () => `${lineName('E')} to World Trade Center, then walk through to the PATH station` } : null }));
+  }
+  return o;
+}
 // This hub's part of the airport helper (airport.js calls these).
-const HUB_AIR = IS_PENN ? PENN_AIR : GCT_AIR;
-const hubAirportOptions = (code, nowS) => (IS_PENN ? pennAirportOptions(code, nowS) : gctAirportOptions(code, nowS));
-const hubAirportLoad = () => (IS_PENN ? pennAirportLoad() : gctAirportLoad());
+const HUB_AIR = IS_PENN ? PENN_AIR : HUB.id === 'gct' ? GCT_AIR : genericHubAir();
+const hubAirportOptions = (code, nowS) => (IS_PENN ? pennAirportOptions(code, nowS) : HUB.id === 'gct' ? gctAirportOptions(code, nowS) : genericAirportOptions(code, nowS));
+const hubAirportLoad = () => (IS_PENN ? pennAirportLoad() : HUB.id === 'gct' ? gctAirportLoad() : genericAirportLoad());
 
 // ---------- Buses tab (testing) ----------
 // For NJ Transit rail outages and strikes: pick your station, see how to get

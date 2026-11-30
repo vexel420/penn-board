@@ -692,7 +692,8 @@ function busTerminalRows(live, tt) {
         rows.push({ id: `bus-${who}-${route}-${at}-${dest}`, carrier: 'bus', bus: true, group: kind, plate: route ? `${route}` : who.replace(/ \(.*\)$/, '').replace(/ (Transit|Coaches|Lines)$/, ''),
           plateClass: BUS_KIND_PLATE[kind], time: at, leaves: at, place: dest,
           meta: `${who}${route ? `, route ${route}` : ''}${!gate && who === 'Greyhound' ? ` · ${GREYHOUND_GATES}` : ''}`,
-          track: gate, gateUsual: !!gate, status: 'Scheduled', tone: 'ok' });
+          track: gate, gateUsual: !!gate, status: 'Scheduled', tone: 'ok',
+          boardAt: who === 'Newark Airport Express' ? 'days' : undefined }); // "Where to board" (owner, Nov 30)
       }
     }
   }

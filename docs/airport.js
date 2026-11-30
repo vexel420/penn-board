@@ -207,31 +207,123 @@ document.addEventListener('click', (e) => {
 // Scheduled times (Coach USA publishes no live data).
 let ewrExpress;
 let ewrExpressLoading = null;
-const loadEwrExpress = () => ewrExpressLoading || (ewrExpressLoading = fetch('ewr-express.json').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => { ewrExpress = d; if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport(); }));
+const loadEwrExpress = () => ewrExpressLoading || (ewrExpressLoading = fetch('ewr-express.json').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => { ewrExpress = d; if (typeof renderHubBuses === 'function') renderHubBuses(); if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport(); }));
+if (HUB.buses) setTimeout(loadEwrExpress, 1500); // the bus panel's Newark Airport Express rows
+// Departures from one pickup ('days' Port Authority, 'gct' Grand Central,
+// 'bp' Bryant Park) from minute `from` (minutes since today's midnight):
+// [{ m, term: { A, B, C } }], soonest first.
+function ewrTimes(key, from, n = 1) {
+  if (!ewrExpress || !ewrExpress[key]) return [];
+  const k = { weekday: 'wk', saturday: 'sa', sunday: 'su' };
+  const times = ewrExpress[key];
+  const today = nyNow(), yest = nyNow(-1), tom = nyNow(1);
+  // (Times past midnight belong to the day before's schedule.)
+  const list = [
+    ...(times[k[yest.day]] || []).filter(([m]) => m >= 1440).map(([m, t]) => [m - 1440, t]),
+    ...(times[k[today.day]] || []),
+    ...(times[k[tom.day]] || []).map(([m, t]) => [m + 1440, Object.fromEntries(Object.entries(t).map(([x, v]) => [x, v + 1440]))]),
+  ];
+  return list.filter(([m]) => m >= from).sort((a, b) => a[0] - b[0]).slice(0, n).map(([m, term]) => ({ m, term }));
+}
+// The pickups this hub can walk to, with the minutes: the hub's own setting
+// (Penn: Port Authority; Grand Central: 41 St), or every pickup within about
+// 15 minutes' walk ('near': Times Square has Port Authority and Bryant Park).
+const EWR_NEAR_M = 900; // about a 15-minute walk
+function ewrPickups() {
+  const st = (ewrExpress && ewrExpress.stops) || {};
+  if (HUB_AIR.ewrFrom !== 'near') return [{ key: HUB_AIR.ewrFrom, walk: HUB_AIR.ewrWalk, text: HUB_AIR.ewrWalkText, name: HUB_AIR.ewrStop }];
+  return Object.entries(st).filter(([, x]) => distM(HUB.ll, x.ll) <= EWR_NEAR_M).map(([key, x]) => {
+    const walk = walkMin(HUB.ll, x.ll);
+    const here = distM(HUB.ll, x.ll) < 250;
+    return { key, walk, name: x.name, text: `${here ? 'Go to' : 'Walk to'} the Newark Airport Express stop at ${x.name}${x.side ? ` (${x.side} side)` : ''}${here ? '' : `, about ${walk} min`}` };
+  });
+}
+const ewrWhereBtn = (key) => ` <button type="button" class="al-map" data-ewrmap="${esc(key)}">Where to board</button>`;
 function ewrExpressOptions(nowS) {
   loadEwrExpress();
   if (!ewrExpress) return [];
-  const key = { weekday: 'wk', saturday: 'sa', sunday: 'su' };
-  // This hub's pickup: Port Authority (Penn) or Grand Central (41 St).
-  const times = ewrExpress[HUB_AIR.ewrFrom] || {};
-  const today = nyNow(), yest = nyNow(-1), tom = nyNow(1);
-  const midnight = nowS - today.mins * 60 - (nowS % 60);
-  // (Times past midnight belong to the day before's schedule.)
-  const list = [
-    ...(times[key[yest.day]] || []).filter(([m]) => m >= 1440).map(([m, t]) => [m - 1440, t]),
-    ...(times[key[today.day]] || []),
-    ...(times[key[tom.day]] || []).map(([m, t]) => [m + 1440, Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v + 1440]))]),
-  ];
-  const ready = (nowS - midnight) / 60 + HUB_AIR.ewrWalk;
-  const next = list.filter(([m]) => m >= ready).sort((a, b) => a[0] - b[0])[0];
-  if (!next) return [];
-  const [m, term] = next;
-  const first = Math.min(...Object.values(term));
-  const order = Object.entries(term).sort((a, b) => a[1] - b[1]).map(([k]) => k).join(', ');
-  return [{ at: midnight + first * 60, fare: FARES.ewrExpress, live: false, tag: 'Scheduled', legs: [
-    [midnight + (m - HUB_AIR.ewrWalk) * 60, HUB_AIR.ewrWalkText],
-    [midnight + m * 60, `${airPl('Newark Airport Express', 'p-partner')} from ${esc(HUB_AIR.ewrStop)} to Terminals ${esc(order)}`]] }];
+  const midnight = nowS - nyNow().mins * 60 - (nowS % 60);
+  const out = [];
+  for (const pk of ewrPickups()) {
+    const next = ewrTimes(pk.key, (nowS - midnight) / 60 + pk.walk)[0];
+    if (!next) continue;
+    const { m, term } = next;
+    const first = Math.min(...Object.values(term));
+    const order = Object.entries(term).sort((a, b) => a[1] - b[1]).map(([k]) => k).join(', ');
+    out.push({ at: midnight + first * 60, fare: FARES.ewrExpress, live: false, tag: 'Scheduled', legs: [
+      [midnight + (m - pk.walk) * 60, pk.text],
+      [midnight + m * 60, `${airPl('Newark Airport Express', 'p-partner')} from ${esc(pk.name)} to Terminals ${esc(order)}${ewrWhereBtn(pk.key)}`]] });
+  }
+  // Two pickups in reach: only the one that gets there first.
+  return out.sort((a, b) => a.at - b.at).slice(0, 1);
 }
+
+// ---------- "Where to board" the Newark Airport Express (owner, Nov 30) ----------
+// The pickups on a map, from Coach USA's own timetable file (where each stop
+// is, and the curb when it says: Port Authority's is on W 41 St), with the
+// next departures from each and walking directions. Opened from the airport
+// helper, the Port Authority departures and the bus panel.
+let ewrMarkers = {};
+async function openEwrMap(key, back) {
+  await loadEwrExpress();
+  const st = (ewrExpress && ewrExpress.stops) || {};
+  if (!st[key]) return;
+  changeOpen = { id: 'ewrmap', view: 1, back };
+  const nowS = Date.now() / 1000, midnight = nowS - nyNow().mins * 60 - (nowS % 60);
+  const order = [key, ...Object.keys(st).filter((k) => k !== key)];
+  $('chg-kind').textContent = 'Newark Airport Express';
+  $('chg-h').textContent = 'Where to board';
+  $('chg-top').innerHTML = `${back ? '<button type="button" class="cm-back" data-ewrback>← To the airport</button>' : ''}<p class="cm-sum">Coach USA’s bus to Newark Airport (Terminals A, B and C), ${money(FARES.ewrExpress)} one way. Where each stop is comes from Coach USA’s timetable. Tap a stop to see it on the map.</p>`;
+  $('chg-below').innerHTML = `<ul class="cm-stns">${order.map((k) => {
+    const x = st[k];
+    const times = ewrTimes(k, nyNow().mins, 3).map(({ m }) => hm(midnight + m * 60)).join(', ');
+    const walk = walkMin(HUB.ll, x.ll);
+    const g = `https://www.google.com/maps/dir/?api=1&destination=${x.ll[0]},${x.ll[1]}&travelmode=walking`;
+    const a = `https://maps.apple.com/?daddr=${x.ll[0]},${x.ll[1]}&q=${encodeURIComponent(`Newark Airport Express, ${x.name}`)}&dirflg=w`;
+    return `<li class="cm-stn bus-stop-li${k === key ? ' on' : ''}" data-ewrstop="${esc(k)}" tabindex="0" role="button"><div class="opt-h"><b>${esc(x.name)}</b>${x.side ? ` <span class="sb-dim">${esc(x.side)} side</span>` : ''}</div>
+      <span class="cm-dir">${times ? `Next: ${times} (scheduled)` : 'No more buses today'} · about ${walk} min walk from ${esc(HUB.short)}</span>
+      <span class="cm-dir">Walking directions: <a href="${esc(g)}" target="_blank" rel="noopener">Google Maps</a> · <a href="${esc(a)}" target="_blank" rel="noopener">Apple Maps</a></span></li>`;
+  }).join('')}</ul><p class="cm-live">Times are Coach USA’s schedule. Check newarkairportexpress.com before you travel.</p>`;
+  openSheet();
+  const box = $('chg-map');
+  box.hidden = false;
+  try {
+    const Lf = await loadLeaflet();
+    if (!changeOpen || changeOpen.id !== 'ewrmap') return;
+    if (changeMap) changeMap.remove();
+    changeMap = Lf.map(box, nycMap({ zoomSnap: 0.25, scrollWheelZoom: false }));
+    Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'cm-tiles', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Stops: Coach USA' }).addTo(changeMap);
+    Lf.marker(HUB.ll, { interactive: false, icon: Lf.divIcon({ className: '', iconSize: [0, 0], html: '<div class="hub-star" aria-label="This station">★</div>' }) }).addTo(changeMap);
+    ewrMarkers = {};
+    for (const k of order) {
+      const x = st[k];
+      ewrMarkers[k] = Lf.marker(x.ll, { title: `Newark Airport Express: ${x.name}`, icon: Lf.divIcon({ className: '', iconSize: [0, 0], html: `<div class="bus-dot ewr-dot${k === key ? ' on' : ''}" data-ewrdot="${esc(k)}">✈</div>` }) })
+        .bindPopup(`<b>Newark Airport Express</b><br>${esc(x.name)}${x.side ? `, ${esc(x.side)} side` : ''}`).addTo(changeMap);
+      ewrMarkers[k].on('click', () => markEwr(k));
+    }
+    changeMap.setView(st[key].ll, 17);
+    setTimeout(() => { if (changeMap && changeOpen && changeOpen.id === 'ewrmap') { changeMap.invalidateSize(); ewrMarkers[key].openPopup(); } }, 80);
+  } catch { box.hidden = true; }
+}
+function markEwr(k) {
+  document.querySelectorAll('#chg-below [data-ewrstop]').forEach((li) => li.classList.toggle('on', li.dataset.ewrstop === k));
+  document.querySelectorAll('#chg-map [data-ewrdot]').forEach((d) => d.classList.toggle('on', d.dataset.ewrdot === k));
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ewrmap]');
+  if (b) { e.preventDefault(); e.stopPropagation(); openEwrMap(b.dataset.ewrmap, !!(changeOpen && changeOpen.id === 'airport' && $('change').open)); return; }
+  if (e.target.closest('[data-ewrback]')) { openAirport(); return; }
+  const li = e.target.closest('[data-ewrstop]');
+  if (li && !e.target.closest('a') && changeMap && ewrMarkers[li.dataset.ewrstop]) {
+    const k = li.dataset.ewrstop;
+    markEwr(k);
+    $('chg-map').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    changeMap.flyTo(ewrMarkers[k].getLatLng(), 17.5, { duration: 0.6 });
+    changeMap.once('moveend', () => ewrMarkers[k].openPopup());
+  }
+}, true);
+// The pickups near this hub, for the bus panel and the bus map.
+const ewrNearHub = () => Object.entries((ewrExpress && ewrExpress.stops) || {}).filter(([, x]) => distM(HUB.ll, x.ll) <= EWR_NEAR_M).sort((a, b) => distM(HUB.ll, a[1].ll) - distM(HUB.ll, b[1].ll));
 
 // ---------- Islip (Long Island MacArthur) ----------
 // LIRR to Ronkonkoma (live), then a taxi or ride-hail, about 5 minutes, per
@@ -261,7 +353,7 @@ function ispOptions(nowS) {
   if (l) {
     const dep = l.leaves ?? l.time;
     const arr = lirrArrivalAt(l, 'Ronkonkoma') || dep + 80 * 60;
-    const f = railFare(HUB.lirrCode, 'RON'), pk = l.fare ? l.fare === 'peak' : peakOut(dep);
+    const f = railFare(HUB.lirrCode || 'NYK', 'RON'), pk = l.fare ? l.fare === 'peak' : peakOut(dep);
     out.push({ at: arr + 8 * 60, fare: null, fareText: `${railFareText(f, pk, 'LIRR', 'Ronkonkoma')}, plus the taxi`, live: true,
       legs: [[dep, `${airPl('LIRR', 'p-lirr')} to Ronkonkoma${HUB_AIR.lirrFrom || ''}${l.track ? `, track ${esc(l.track)}` : ''}`], [arr + 3 * 60, 'Taxi or ride-hail to the terminal, about 5 min']] });
   }
@@ -273,7 +365,7 @@ function ispOptions(nowS) {
     const arr = lirrArrivalAt(t, station);
     const bus = arr && ispBusAfter(station, arr + 3 * 60);
     if (!bus || bus.leave - arr > 50 * 60) continue; // no bus soon enough after the train
-    const f = railFare(HUB.lirrCode, ISP_CODES[station]), pk = t.fare ? t.fare === 'peak' : peakOut(dep);
+    const f = railFare(HUB.lirrCode || 'NYK', ISP_CODES[station]), pk = t.fare ? t.fare === 'peak' : peakOut(dep);
     const busFare = ispBus.fare || 2.25;
     out.push({ at: bus.arrive, fare: f ? railCost(f, pk) + busFare : null, fareText: `${railFareText(f, pk, 'LIRR', station)}, plus ${money(busFare)} for the bus`, live: true,
       legs: [[dep, `${airPl('LIRR', 'p-lirr')} to ${station}${HUB_AIR.lirrFrom || ''}${t.track ? `, track ${esc(t.track)}` : ''}`], [bus.leave, `${airPl('Suffolk 6', 'p-partner')} bus from ${station} station to the terminal (scheduled)`]] });
@@ -293,7 +385,9 @@ function ispScheduled(nowS) {
   }
   const idOf = (name) => Object.keys(lirrData.stops).find((k) => normName2(lirrData.stops[k][0]) === normName2(name));
   const ids = { Ronkonkoma: idOf('Ronkonkoma'), 'Central Islip': idOf('Central Islip'), Patchogue: idOf('Patchogue') };
-  const plans = ttPlans(lirrTT, TT.lirr.change, new Set(Object.values(ids).filter(Boolean)), null, nowS + 60, 30);
+  // (A hub without the LIRR: its trains from Penn, after the subway there.)
+  const toPenn = HUB.lirrStop ? 0 : (HUB_AIR.toPenn || 0) + 3;
+  const plans = ttPlans(lirrTT, TT.lirr.change, new Set(Object.values(ids).filter(Boolean)), null, nowS + 60 + toPenn * 60, 30);
   const today = nyNow().date;
   const out = [];
   for (const [station, id] of Object.entries(ids)) {
@@ -302,10 +396,10 @@ function ispScheduled(nowS) {
     // The first train on the live board, on time: its live time and track.
     const r = ((board && board.departures) || []).find((x) => x.carrier === 'lirr' && trainNo(x.train) === p.first.train && x.tone !== 'stop');
     const onTime = r && Math.abs((r.leaves ?? r.time) - p.leave) < 120;
-    const ride = [[p.leave, `${airPl('LIRR', 'p-lirr')} train ${esc(p.first.train)} to ${esc(p.change ? ttStopName('lirr', p.change.at) : station)}${HUB_AIR.lirrFrom || ''}${onTime && r.track ? `, track ${esc(r.track)}` : ''}`]];
+    const ride = [...(toPenn ? [[p.leave - toPenn * 60, HUB_AIR.toPennText]] : []), [p.leave, `${airPl('LIRR', 'p-lirr')} train ${esc(p.first.train)} to ${esc(p.change ? ttStopName('lirr', p.change.at) : station)}${HUB_AIR.lirrFrom || ''}${onTime && r.track ? `, track ${esc(r.track)}` : ''}`]];
     if (p.change) ride.push([p.change.time, `Change at ${esc(ttStopName('lirr', p.change.at))} for train ${esc(p.change.second.train)} to ${esc(station)}`]);
     const only = nyDayAt(p.leave).date !== today ? 'Tomorrow' : '';
-    const f = railFare(HUB.lirrCode, ISP_CODES[station]), pk = onTime && r.fare ? r.fare === 'peak' : peakOut(p.leave);
+    const f = railFare(HUB.lirrCode || 'NYK', ISP_CODES[station]), pk = onTime && r.fare ? r.fare === 'peak' : peakOut(p.leave);
     if (station === 'Ronkonkoma') {
       out.push({ at: p.arrive + 8 * 60, fare: null, fareText: `${railFareText(f, pk, 'LIRR', 'Ronkonkoma')}, plus the taxi`, live: !!onTime, tag: 'Scheduled', only,
         legs: [...ride, [p.arrive + 3 * 60, 'Taxi or ride-hail to the terminal, about 5 min']] });

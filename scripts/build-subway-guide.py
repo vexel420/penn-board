@@ -58,9 +58,13 @@ HUBS = {
 }
 PERIODS = {'day': (6 * 60, 21 * 60), 'night': (0, 5 * 60)}
 # Subway rides the airport helper needs (route, from, to): median minutes.
-RIDES = [('E', 'A28', 'G06'),  # Penn to Sutphin Blvd-Archer Av-JFK (AirTrain JFK)
-         ('A', 'A28', 'H03'),  # Penn to Howard Beach-JFK (AirTrain JFK)
-         ('E', 'A28', 'G14')]  # Penn to Jackson Hts-Roosevelt Av (Q70 to LaGuardia)
+# From every hub's stations (scripts/hubs.py), on each of its lines, to the
+# airport connections: Sutphin Blvd-Archer Av-JFK and Howard Beach-JFK
+# (AirTrain JFK), Jackson Hts-Roosevelt Av / 74 St-Broadway (Q70 to
+# LaGuardia), World Trade Center (PATH to Newark). A pair a line doesn't
+# serve simply finds no ride.
+AIR_TARGETS = ['G06', 'H03', 'G14', '710', 'E01']
+RIDES = [(r, stn, t) for stn, lines in PENN.items() for r in lines for t in AIR_TARGETS]
 CHANGE_PENALTY = 2
 MAX_LEGS = 3
 KEEP = 4

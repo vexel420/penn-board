@@ -8,14 +8,14 @@ The owner is spending the rest of this week's usage on **bugs only**. New featur
 wait for next week. Add to this list instead of building them now.
 
 **Asked for by the owner**
-- [ ] **"To the airport" on the Times Square–42 St board** (owner, Nov 26). The
+- [x] (done Nov 30, see "Airport helper on every hub" below) **"To the airport" on the Times Square–42 St board** (owner, Nov 26). The
   button is hidden there now (`airport: false` in hub.js). It needs routes from
   Times Sq: the subway to Penn/Grand Central/Port Authority connections, the A/E to
   JFK via Howard Beach/Jamaica, the M60-SBS/Q70 for LaGuardia, and NJ Transit or
   Newark Airport Express from Port Authority for Newark. Same fastest/cheapest sort.
 
 **Carried over from earlier (offered or open; confirm with the owner first)**
-- [ ] "To the airport" on the Port Authority board too (also hidden; the Newark
+- [x] (done Nov 30) "To the airport" on the Port Authority board too (also hidden; the Newark
   Airport Express already leaves from there).
 - [ ] A note under the Times Square 7 about 42 St–Bryant Park: no in-station
   walkway; ride the 7 one stop to 5 Av, or walk two avenue blocks (offered Nov 26).
@@ -30,7 +30,7 @@ wait for next week. Add to this list instead of building them now.
 
 - [ ] **Crowding on trains and MTA buses** (owner, Nov 28; only show when a vehicle is getting full). Done: NJ Transit buses at Port Authority ("Getting full" / "Full" pills from NJ Transit's `passload`). To do: MTA buses (Bus Time SIRI may carry occupancy for some routes), LIRR/Metro-North (TrainTime has car loads on some trains), NJ Transit rail (check whether the rail API gives a load). Subway has no public crowding feed.
 
-- [ ] **Newark Airport Express: where it is** (owner, Nov 28; tabled until Monday). Show where the bus
+- [x] (done Nov 30: pickups and "Where to board"; no live bus location exists) **Newark Airport Express: where it is** (owner, Nov 28; tabled until Monday). Show where the bus
   is and where it stops (likely a map, like the MTA bus stop map). First check for a live vehicle
   location source (Coach USA / Newark Airport Express publishes a GTFS timetable via Trillium; look
   for GTFS-realtime vehicle positions or a public tracker API before building). If none, show the
@@ -1141,3 +1141,33 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
 - **Debug v3:** logs "UNDID a jump y→y the browser made (focus was …)", and JUMP lines now name the focused element.
 - **Tests:** in Chromium (scratchpad `undo.js`), a fake browser jump is undone, a touch scroll after a redraw is kept, and the soak test shows 0 moves.
 - **Not changed:** the small decreasing "no redraw" JUMPs in the same log (1195→1112→…→843 within a second) look like the reader's own glide being missed by the logger's glide detection, not the board.
+
+## Airport helper on every hub; Newark Airport Express pickups (Nov 30)
+
+- **Every hub by default:** `airport: false` is gone from hub.js. A hub gets "To the airport" unless its entry says `airport: false`.
+- **Shared engine:** Penn and Grand Central keep their own routes. Any other hub (Times Square, Port Authority, and any hub added later) uses `genericAirportOptions` / `genericHubAir()` in app.js. It builds everything from hub.js (stations, lines, `ll`):
+  - **JFK:** E to Sutphin Blvd and A to Howard Beach (live first train), and the subway to Penn plus the LIRR to Jamaica (timetable, "Scheduled").
+  - **LaGuardia:** 7 to 74 St plus the Q70, and the LIRR to Woodside plus the Q70.
+  - **Newark:** `ewrViaPenn`, shared with Grand Central (the old Grand Central block moved into it): NJ Transit or Amtrak from Penn, PATH from 33 St (walk worked out from `ll`), and the E to World Trade Center plus PATH.
+  - **Shared parts in airport.js:** the hub's airport buses, the Newark Airport Express, Islip (LIRR from Penn after the subway, `toPenn`) and Stewart (`toGct`: the S or 7, the tunnel from Port Authority, else a walk; `toPabt`).
+- **Data builds cover every hub automatically:**
+  - `build-airport-buses.py` loops over every hub in hub.js (`--from <id>` for one). Penn writes `airport-buses.json`, every other hub `airport-buses-<id>.json`. The workflow is one call.
+  - `build-subway-guide.py` rides: every hub station × its lines × the airport targets (G06, H03, G14, 710, E01).
+  - Only the `rides` part of subway-guide.json was refreshed locally (from the Nov 26 subway file); the weekly build refreshes the rest.
+- **Newark Airport Express pickups:**
+  - **Data:** `build-ewr-express.py` now also writes `bp` (Bryant Park departures) and `stops` (each pickup's location from Coach USA's own stops.txt, plus the curb when Coach USA gives one: Port Authority's is the W 41 St side). Port Authority and Grand Central times are unchanged. Rebuilt from the Coach USA file (scratchpad `cusa/`).
+  - **Airport helper:** a hub with `ewrFrom: 'near'` uses every pickup within 900 m (Times Square: Port Authority and Bryant Park) and shows the one that gets there first.
+  - **"Where to board" button:** in the airport helper's Newark Airport Express leg, on Port Authority's Newark Airport Express departures (`boardAt: 'days'` from feeds.js, plus "boards on the W 41 St side"), in the bus panel rows and in the bus map popups. It opens `openEwrMap(key)`: the pickups on the map (✈ pins), the next three scheduled times from each, walking directions in Google or Apple Maps, and "← To the airport" when opened from there.
+  - **Bus panel:** each hub's bus panel lists the Newark Airport Express from pickups within 900 m. The bus map has ✈ pins for them and list items.
+  - **No live position:** Coach USA publishes no live vehicle data, so times are marked scheduled.
+
+## Scrolling: browser anchoring jumps (Nov 30, later)
+
+- **What the logs showed:** two v3 logs had jumps inside `renderSubway` straight to the bottom of the page (y413→2272 and 604→2366, each the page's maximum scroll). They happened before the next frame, so the 1-second net missed them (it armed one frame later), and the place-keeping refused to move back more than a screen.
+- **Likely cause:** Safari's scroll anchoring (newer Safari supports `overflow-anchor`).
+- **Fix:**
+  - `html, body, * { overflow-anchor: none }` in style.css; the board's own `quietRun` keeps the reader's place.
+  - `quietRun` now anchors by the row's place on the page (rect top + scrollY), not on the screen. The target is `y0 + shift` (shift under one screen), so any browser scroll during the redraw is undone and logged as "UNDID a jump".
+  - The net is armed straight away.
+- **Testing note:** scripted scrolls with no touch, wheel, key or click within 1 s after a timed redraw now count as browser jumps and are undone. Tests must send a touch first (taptest.js line 26 and undo.js do).
+

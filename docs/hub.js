@@ -1,6 +1,8 @@
 // Hubs (owner, Nov 25: "port all of the same features to both"): every
 // station board runs the same engine (feeds.js + app.js + airport.js); this
-// file is what differs between them. The data builds (scripts/hubs.py) read
+// file is what differs between them. Every hub gets every shared feature
+// ("To the airport" included, owner Nov 30) unless its entry turns one off
+// (`airport: false`). The data builds (scripts/hubs.py) read
 // each hub's subway stations from here too, so a new hub needs only an entry. A page picks its hub by setting
 // window.HUB_ID before loading this file ('nyp' if it doesn't).
 (function () {
@@ -65,7 +67,7 @@
       directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Port+Authority+Bus+Terminal+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Port+Authority+Bus+Terminal+New+York&dirflg=r' },
       // The bus terminal (owner, Nov 26): departures are buses (NJ Transit live,
       // other companies from their timetables, docs/pabt-departures.json).
-      busTerminal: true, airport: false, mainLabel: 'bus departures',
+      busTerminal: true, mainLabel: 'bus departures',
       stations: [{ id: 'A27', lines: ['A', 'C', 'E'], note: 'Connected by an underground tunnel to Times Sq–42 St for the 1 2 3, 7, N Q R W and shuttle: follow the signs for Times Sq. About 5 min.', noteLink: { href: 'tsq.html', label: 'Times Square–42 St board' } }],
       subwayName: '42 St–Port Authority Bus Terminal', subwayWalk: 5,
       dirs: { A27: { N: 'Uptown and Queens', S: 'Downtown and Brooklyn' } },
@@ -90,7 +92,7 @@
       directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Times+Sq-42+St+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Times+Square+New+York&dirflg=r' },
       // A subway station (owner, Nov 26): the subway is the main view, one card per
       // platform (they're far apart), and the side panel has only buses.
-      layout: 'subway', airport: false, mainLabel: 'subway',
+      layout: 'subway', mainLabel: 'subway',
       stations: [
         { id: '127', lines: ['1', '2', '3'], platform: 'Broadway–7 Av line' },
         { id: 'R16', lines: ['N', 'Q', 'R', 'W'], platform: 'Broadway line' },
