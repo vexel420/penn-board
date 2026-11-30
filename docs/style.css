@@ -1060,3 +1060,8 @@ body.in-split, html:has(body.in-split) { overscroll-behavior: contain; }
 .main-sub h2#sub-h, .subway h2#sub-h { font-size: 1.65rem; }
 
 .njt-alt .njt-honor { margin: .55rem 0 0; font-weight: 700; }
+
+/* The clock's digits all the same width, and the name beside it free to shrink:
+   the header keeps one height (owner, Nov 30: the page jumping on iPhone). */
+.mast .clock { font-variant-numeric: tabular-nums; flex-shrink: 0; text-align: right; }
+.mast h1 { min-width: 0; }

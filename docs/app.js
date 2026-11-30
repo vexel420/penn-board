@@ -4,6 +4,19 @@ const CARRIERS = { lirr: 'LIRR', njt: 'NJ Transit', amtrak: 'Amtrak', path: 'PAT
 const IS_PENN = HUB.id === 'nyp';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Write a part of the page only when its content changed (owner, Nov 30: the
+// page jumping on iPhone and iPad). Replacing identical content still makes
+// Safari re-lay out the page; skipping it keeps the page perfectly still.
+// (Skipped only if nothing else has replaced the part's content since.)
+const htmlShown = new WeakMap();
+function setHTML(el, html) {
+  if (!el) return false;
+  const was = htmlShown.get(el);
+  if (was && was.html === html && was.first === el.firstChild && was.n === el.childNodes.length) return false;
+  el.innerHTML = html;
+  htmlShown.set(el, { html, first: el.firstChild, n: el.childNodes.length });
+  return true;
+}
 
 let board = null;
 let lastGood = 0;
@@ -451,7 +464,7 @@ function rowHtml(r) {
   const nowS2 = Date.now() / 1000;
   const fading = r.tone === 'stop' ? nowS2 > r.time + CANCELLED_SHOWN_S - 30
     : view === 'arrivals' && left === 'gone' && !gone && !due && !heldBy;
-  return `<li class="row ${r.tone}${fading ? ' gone' : ''}">
+  return `<li class="row ${r.tone}${fading ? ' gone' : ''}" data-k="rail|${esc(String(r.id))}">
     <div class="time"><b>${flipText(`${r.id}|t`, t.hm)}<small>${t.ap}</small></b><span>${due ? 'due' : r.tone === 'final' ? finalLeft(r) : left === 'gone' ? '' : left}</span></div>
     <div class="carrier"><span class="plate ${r.plateClass || r.carrier}">${esc(r.plate || CARRIERS[r.carrier])}</span></div>
     <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${njtLastHtml(r)}${railHolidayHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
@@ -517,7 +530,7 @@ function renderRail() {
   scheduleFinalCall(rows);
   $('col-place').textContent = view === 'arrivals' ? 'From' : 'To';
   if (flipMode && rows.length) patchRows(rows);
-  else $('rows').innerHTML = rows.length ? rows.map(rowHtml).join('') : `<li class="empty">${esc(emptyMessage())}</li>`;
+  else setHTML($('rows'), rows.length ? rows.map(rowHtml).join('') : `<li class="empty">${esc(emptyMessage())}</li>`);
   for (const r of rows) seenTracks.set(r.id, r.track);
   runFlips($('rows'));
   refreshOpenProgress();
@@ -1377,7 +1390,7 @@ function renderPathPattern() {
   // Late night or weekend, not both (owner: keep the two patterns distinct).
   if (st && st.phase === 'night') tags.push(`<span class="tag night">${ICON.moon}Late-night service</span>`);
   else if (day === 'saturday' || day === 'sunday') tags.push(`<span class="tag wknd">${ICON.cal}Weekend service</span>`);
-  $('path-h').innerHTML = `PATH${tags.join('')}<span>33 St station, Sixth Av at 32 St</span>`;
+  setHTML($('path-h'), `PATH${tags.join('')}<span>33 St station, Sixth Av at 32 St</span>`);
   if (!st) return '';
   if (st.phase === 'countdown') {
     // Live times where PATH has them, so the banner agrees with the rows below.
@@ -1496,7 +1509,8 @@ function keepToggles(value, redraw) {
   const btn = document.querySelector(`#sub-toggles [data-sstyle="${value}"], #sub-toggles [data-latepills="${value}"]`);
   if (btn) btn.focus({ preventScroll: true });
   if (before == null) return;
-  const fix = () => { const after = $('sub-toggles').getBoundingClientRect().top; if (Math.abs(after - before) > 1) window.scrollBy(0, after - before); };
+  const tapAt = performance.now();
+  const fix = () => { if (userMovedSince(tapAt)) return; const after = $('sub-toggles').getBoundingClientRect().top; if (Math.abs(after - before) > 1) progScroll(() => window.scrollBy(0, after - before)); };
   fix(); requestAnimationFrame(fix); setTimeout(fix, 120);
 }
 const subwayStyleHtml = () => `<div class="sub-style"><span>Rows with more than one destination</span><div class="style-seg">
@@ -1545,6 +1559,7 @@ function holdHeights(root) {
 let subwayEmptySince = 0;
 // (Also between redraws: the bus list and alerts change on their own timers.)
 setInterval(() => {
+  if (typeof scrollBusy === 'function' && scrollBusy()) return;
   const h = document.body.offsetHeight;
   if (h > pageMax) { pageMax = h; document.body.style.minHeight = `${h}px`; }
 }, 1000);
@@ -1565,7 +1580,7 @@ function renderSubway() {
     // the reader to the top (owner, Nov 26: "every 20 seconds it force goes to the top").
     subwayEmptySince = subwayEmptySince || Date.now();
     if ($('subway').querySelector('.stn') && Date.now() - subwayEmptySince < 120000) return;
-    $('subway').innerHTML = `<p class="empty">${board.sources.subway.error ? 'Subway times didn’t load. Trying again shortly.' : 'No subway trains reported right now.'}</p>`;
+    setHTML($('subway'), `<p class="empty">${board.sources.subway.error ? 'Subway times didn’t load. Trying again shortly.' : 'No subway trains reported right now.'}</p>`);
     // The heading's tags still say which service is running.
     renderSubwayTags(HUB.stations.flatMap((stn) => stn.lines.flatMap((line) => ['N', 'S'].map((dir) => switchState(stn.id, line, dir)))).filter(Boolean));
     return;
@@ -1582,7 +1597,7 @@ function renderSubway() {
   // in the right box.
   const STATIONS = HUB.stations;
   const states = [];
-  $('subway').innerHTML = STATIONS.map((stn) => {
+  setHTML($('subway'), STATIONS.map((stn) => {
   const here = mergeScheduled(board.subway.filter((g) => (g.trains[0] && g.trains[0].stops ? g.trains[0].stops[0] : '') === stn.id));
   const dirs = ['N', 'S'].map((dir) => {
     // Lines at this station that switch between express and local, and where
@@ -1766,8 +1781,8 @@ function renderSubway() {
       return `<div class="plats fixed-cols" style="--pcols:${HUB.platCols.length}">${cols.join('')}${rest}</div>`;
     }
     return `<div class="plats">${all.map(card).join('')}</div>`;
-  }, '');
-  $('sub-toggles').innerHTML = subwayStyleHtml();
+  }, ''));
+  setHTML($('sub-toggles'), subwayStyleHtml());
   renderSubwayTags(states);
   // The holiday/weather pill on each train only while late-night service is
   // starting or ending at this hub (some train or line still on late nights);
@@ -1807,7 +1822,7 @@ function renderSubwayTags(states) {
   if (holiday) tags.push(`<span class="tag hol">${ICON.star}Holiday service</span>`);
   else if (weekend) tags.push(`<span class="tag wknd">${ICON.cal}Weekend service</span>`);
   if (weatherNotice()) tags.push(`<span class="tag wx">${ICON.snow}Severe weather service</span>`);
-  $('sub-h').innerHTML = `Subway${tags.join('')}<span>${esc(HUB.subwayName || HUB.name)}</span>`;
+  setHTML($('sub-h'), `Subway${tags.join('')}<span>${esc(HUB.subwayName || HUB.name)}</span>`);
 }
 
 // ---------- reroute map ----------
@@ -3536,7 +3551,7 @@ function renderPath() {
   }
   if (!byDest.size) { renderPathSchedule(); return; }
   loadPathSchedule(); // its switch times drive the tags and banner
-  $('path').innerHTML = renderPathPattern() + [...byDest].map(([dest, g]) => {
+  setHTML($('path'), renderPathPattern() + [...byDest].map(([dest, g]) => {
     const mins = g.mins.slice(0, 3);
     const firstMin = mins[0] === 0 ? '<b class="now">now</b>' : `<b>${mins[0]}</b> min`;
     const rest = mins.length > 1 ? `, ${mins.slice(1).join(', ')}` : '';
@@ -3544,7 +3559,7 @@ function renderPath() {
     const lateP = pathLateNight(dest, nowS + (mins[0] || 0) * 60);
     const pill = lateP ? LATE_PILL : (holidayOn(nowS + (mins[0] || 0) * 60) ? HOLIDAY_PILL : '');
     return `<div class="sline" data-k="path|${esc(dest)}"><span class="pdots" aria-hidden="true">${dots}</span><span class="sdest">${esc(dest)}${pills(pill, pathTrouble(dest, g.first))}</span><span class="smins">${firstMin}${rest}</span></div>`;
-  }).join('') + '<p class="sched-note live-note">Live times from PATH.</p>';
+  }).join('') + '<p class="sched-note live-note">Live times from PATH.</p>');
   holdHeights($('path'));
 }
 
@@ -3590,9 +3605,9 @@ function nextScheduledPath() {
 }
 
 function renderPathSchedule() {
-  if (pathSchedule === undefined) { loadPathSchedule(); $('path').innerHTML = '<p class="empty">Loading PATH times…</p>'; return; }
+  if (pathSchedule === undefined) { loadPathSchedule(); setHTML($('path'), '<p class="empty">Loading PATH times…</p>'); return; }
   if (!pathSchedule) {
-    $('path').innerHTML = '<p class="empty">PATH times aren’t available right now. Trains from 33 St run to Hoboken and Journal Square.</p>';
+    setHTML($('path'), '<p class="empty">PATH times aren’t available right now. Trains from 33 St run to Hoboken and Journal Square.</p>');
     return;
   }
   const { byDest, today } = nextScheduledPath();
@@ -3612,7 +3627,7 @@ function renderPathSchedule() {
     const every = gaps.length ? `<span class="every-sub">About every ${gaps[Math.floor(gaps.length / 2)]} min</span>` : '';
     return `<div class="sline"><span class="pdots" aria-hidden="true">${dots}</span><span class="sdest">${esc(dest)}${pills(pill, pathTrouble(dest))}${every}</span><span class="smins"><b>${first}</b>${rest.length ? ', ' + rest.join(', ') : ''}</span></div>`;
   }).join('');
-  $('path').innerHTML = renderPathPattern() + (lines || '<p class="empty">No PATH trains are scheduled from 33 St in the next hour.</p>') + note;
+  setHTML($('path'), renderPathPattern() + (lines || '<p class="empty">No PATH trains are scheduled from 33 St in the next hour.</p>') + note);
 }
 
 // ---------- service notices ----------
@@ -3676,10 +3691,10 @@ function renderServiceNotices() {
       (n.carrier === 'lirr' ? board.notices.rail : board.notices.subway).push(p);
     }
   }
-  $('rail-notices').innerHTML = noticeStrip(board.notices.rail, 'rail');
-  $('subway-notices').innerHTML = noticeStrip(board.notices.subway, 'subway');
-  $('path-notices').innerHTML = noticeStrip(board.notices.path, 'path');
-  $('njt-alt').innerHTML = railAltHtml();
+  setHTML($('rail-notices'), noticeStrip(board.notices.rail, 'rail'));
+  setHTML($('subway-notices'), noticeStrip(board.notices.subway, 'subway'));
+  setHTML($('path-notices'), noticeStrip(board.notices.path, 'path'));
+  setHTML($('njt-alt'), railAltHtml());
   renderAlertsTab();
 }
 // ---------- elevator and escalator outages at Penn (owner, Nov 25) ----------
@@ -3988,7 +4003,7 @@ renderCarriers();
 // Redraws keep folded sections the reader opened (data-k) open.
 function setKeepOpen(el, html) {
   const open = new Set([...el.querySelectorAll('details[open][data-k]')].map((d) => d.dataset.k));
-  el.innerHTML = html;
+  if (!setHTML(el, html)) return; // (unchanged: nothing touched, open sections stay open)
   if (open.size) el.querySelectorAll('details[data-k]').forEach((d) => { if (open.has(d.dataset.k)) d.open = true; });
 }
 function renderEvents() {
@@ -4037,7 +4052,7 @@ function renderNotices() {
   if (s.subway.error) out.push('Subway times didn’t load. Showing the last times received.');
   if (s.njtbus && s.njtbus.error) out.push('NJ Transit bus times didn’t load. Showing other companies’ schedules.');
   if (s.buses && s.buses.error) out.push('Other bus companies’ schedules didn’t load.');
-  $('notices').innerHTML = out.map((m) => `<p>${m}</p>`).join('');
+  setHTML($('notices'), out.map((m) => `<p>${m}</p>`).join(''));
 }
 
 function renderStamp() {
@@ -4353,7 +4368,8 @@ document.addEventListener('click', (e) => {
     // Opening or closing a notice changes nothing above its row, so the page
     // simply goes back to exactly where it was (owner's debug log, Nov 29:
     // lining up on the pill moved the page 727 px when it found another copy).
-    const fix = () => { if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y); };
+    const tapAt = performance.now();
+    const fix = () => { if (userMovedSince(tapAt)) return; if (Math.abs(window.scrollY - y) > 1) progScroll(() => window.scrollTo(0, y)); };
     const now = rowKey && document.querySelector(`[data-k="${CSS.escape(rowKey)}"] [data-drop="${CSS.escape(k)}"]`);
     if (now) now.focus({ preventScroll: true });
     fix(); requestAnimationFrame(fix); setTimeout(fix, 150); setTimeout(fix, 400);
@@ -4430,7 +4446,7 @@ document.querySelector('.chips').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   carrier = b.dataset.carrier;
   try { localStorage.setItem(`carrier:${HUB.id}`, carrier); } catch {}
-  setPressed('.chips', 'carrier', carrier); renderRail(); $('njt-alt').innerHTML = railAltHtml();
+  setPressed('.chips', 'carrier', carrier); renderRail(); setHTML($('njt-alt'), railAltHtml());
 });
 $('rows').addEventListener('toggle', (e) => {
   const id = e.target.dataset && e.target.dataset.id; if (!id) return;
@@ -4452,14 +4468,28 @@ function tick() {
     // Tiles turn only when the minute changes.
     if (lastClock !== t.hm + t.ap) { $('clock').innerHTML = flipText('clock', t.hm); $('clock-ap').innerHTML = flipText('clock-ap', t.ap); runFlips($('clock').parentNode); lastClock = t.hm + t.ap; }
     $('clock-s').textContent = ''; // no seconds on the flip board
+    holdClock();
     renderStamp();
     return;
   }
   $('clock').textContent = t.hm;
   $('clock-s').textContent = ':' + nySecs.format(new Date()).padStart(2, '0');
   $('clock-ap').textContent = t.ap;
+  holdClock();
   renderStamp();
 }
+// The clock never gets narrower (owner, Nov 30: the page jumping on iPhone):
+// the station name sits beside it, and a clock a few pixels narrower or wider
+// ("1" vs "0") re-wrapped a long name ("Times Square–42 St"), changing the
+// header's height and moving the whole page, as often as every second.
+let clockW = 0;
+function holdClock() {
+  const c = document.querySelector('.mast .clock');
+  if (!c) return;
+  const w = Math.ceil(c.getBoundingClientRect().width);
+  if (w > clockW) { clockW = w; c.style.minWidth = `${w}px`; }
+}
+addEventListener('resize', () => { const c = document.querySelector('.mast .clock'); if (c && innerWidth !== holdClock.w) { holdClock.w = innerWidth; clockW = 0; c.style.minWidth = ''; holdClock(); } });
 // Tick on the second, so the seconds never skip or stall.
 function everySecond() { setTimeout(() => { tick(); everySecond(); }, 1000 - (Date.now() % 1000) + 5); }
 setPressed('.chips', 'carrier', carrier);
@@ -4471,30 +4501,117 @@ renderSubway = ((f) => function () { const out = f.apply(this, arguments); fitSu
 // add ?debug=scroll to the address (side by side passes it to its boards). A
 // small box lists every jump of 20+ px that no touch, wheel or key caused, with
 // the page height before and after and what redrew just before.
+// ---------- Hold still while the reader scrolls (owner, Nov 30) ----------
+// iPhone and iPad Safari jump or stutter when a page replaces its content
+// while a finger is on it or it's still gliding after one. Timed redraws (new
+// data, Take turns, countdowns) wait until the page is still, then run
+// together, and the reader's place is kept by the row at the top of the
+// screen. Anything the reader taps or picks redraws at once, as before.
+const gate = { touching: false, lastScroll: 0, lastLift: 0, lastUser: 0, progAt: 0, userEvt: 0, pending: new Map(), timer: 0, queued: false, running: false, held: 0 };
+const scrollBusy = () => gate.touching || performance.now() - gate.lastScroll < 350;
+// The reader moved the page (a touch, a wheel, a scroll the board didn't make)
+// since time t: the board's own place-keeping then never pulls against them.
+const userMovedSince = (t) => gate.touching || gate.lastUser > t;
+// The board's own scrolls, told apart from the reader's.
+function progScroll(f) { gate.progAt = performance.now(); f(); }
+addEventListener('touchstart', () => { gate.touching = true; gate.lastUser = performance.now(); }, { passive: true, capture: true });
+const liftFinger = () => { gate.touching = false; gate.lastScroll = gate.lastLift = performance.now(); };
+addEventListener('touchend', liftFinger, { passive: true, capture: true });
+addEventListener('touchcancel', liftFinger, { passive: true, capture: true });
+addEventListener('scroll', () => { const n = performance.now(); gate.lastScroll = n; if (n - gate.progAt > 150) gate.lastUser = n; }, { passive: true, capture: true });
+addEventListener('wheel', () => { gate.lastScroll = gate.lastLift = gate.lastUser = performance.now(); }, { passive: true, capture: true });
+// (On window, in the capture phase: before any of the page's own handlers.)
+['click', 'change', 'input', 'keydown', 'submit'].forEach((t) => addEventListener(t, () => { gate.userEvt = performance.now(); }, true));
+function gated(name, fn) {
+  return function (...args) {
+    // (Inside a run already, or straight from something the reader did: now.)
+    if (gate.running || performance.now() - gate.userEvt < 100) return fn.apply(this, args);
+    gate.pending.set(name, () => fn.apply(this, args));
+    if (!gate.queued) { gate.queued = true; queueMicrotask(flushGate); }
+  };
+}
+function flushGate() {
+  gate.queued = false;
+  if (!gate.pending.size) return;
+  if (scrollBusy()) { gate.held += 1; clearTimeout(gate.timer); gate.timer = setTimeout(flushGate, 200); return; }
+  const jobs = [...gate.pending.entries()]; gate.pending.clear();
+  quietRun(jobs);
+}
+// Run redraws and keep the reader where they were: by the first keyed row
+// (a train, a direction) at the top of the screen; failing that, the same
+// scroll position. Never a move of more than a screen.
+function quietRun(jobs) {
+  const y0 = window.scrollY;
+  let key = null, top0 = 0;
+  if (y0 > 2) {
+    for (const el of document.querySelectorAll('[data-k]')) {
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top >= 0 && r.top < innerHeight) { key = el.dataset.k; top0 = r.top; break; }
+    }
+  }
+  const before = document.documentElement.scrollHeight;
+  gate.running = true;
+  try { for (const [, j] of jobs) { try { j(); } catch (e) { setTimeout(() => { throw e; }); } } } finally { gate.running = false; }
+  gate.lastRun = { at: performance.now(), names: jobs.map(([n]) => n), y0, key, h0: before, h1: document.documentElement.scrollHeight };
+  const runAt = performance.now();
+  const settle = () => {
+    if (userMovedSince(runAt)) return;
+    const el = key && document.querySelector(`[data-k="${CSS.escape(key)}"]`);
+    if (el && el.getBoundingClientRect().height > 0) {
+      const d = el.getBoundingClientRect().top - top0;
+      if (Math.abs(d) >= 1 && Math.abs(d) < innerHeight) { gate.comp = { at: performance.now(), d: Math.round(d) }; progScroll(() => window.scrollBy(0, d)); }
+      return;
+    }
+    if (y0 > 2 && Math.abs(window.scrollY - y0) >= 1 && Math.abs(window.scrollY - y0) < innerHeight) { gate.comp = { at: performance.now(), d: Math.round(y0 - window.scrollY) }; progScroll(() => window.scrollTo(0, y0)); }
+  };
+  settle(); requestAnimationFrame(settle);
+}
 (function scrollDebug() {
   if (!/debug=scroll/.test(location.search)) return;
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:9999;max-width:min(30rem,90vw);max-height:40vh;overflow:auto;background:rgba(0,0,0,.85);color:#9f9;font:12px/1.35 monospace;padding:6px 8px;border-radius:6px;pointer-events:none;white-space:pre-wrap';
-  box.textContent = 'scroll debug on';
+  box.textContent = 'scroll debug v2 on (your own scrolling and its glide are not logged)';
   document.body.appendChild(box);
-  let lastInput = 0, lastY = scrollY, lastH = document.documentElement.scrollHeight;
-  const recent = [];
-  ['touchstart', 'touchmove', 'wheel', 'keydown', 'mousedown'].forEach((t) => addEventListener(t, () => { lastInput = performance.now(); }, { passive: true, capture: true }));
-  for (const name of ['renderSubway', 'renderRail', 'renderPath', 'renderEvents', 'renderElevators', 'renderHubBuses', 'renderBuses', 'renderNotices', 'renderServiceNotices', 'fitSubZoom']) {
-    const f = window[name]; if (typeof f !== 'function') continue;
-    window[name] = function (...a) { const h0 = document.documentElement.scrollHeight; const out = f.apply(this, a); recent.push([performance.now(), name, h0, document.documentElement.scrollHeight]); if (recent.length > 20) recent.shift(); return out; };
-  }
-  const log = (msg) => { const t = new Date().toLocaleTimeString('en-US', { timeZone: 'America/New_York' }); box.textContent = `${t} ${msg}\n` + box.textContent.split('\n').slice(0, 12).join('\n'); };
+  const log = (msg) => { const t = new Date().toLocaleTimeString('en-US', { timeZone: 'America/New_York' }); box.textContent = `${t} ${msg}\n` + box.textContent.split('\n').slice(0, 14).join('\n'); };
+  // (The reader's own: a finger down, or still gliding after one: scroll events
+  // keep coming less than 250 ms apart since the finger or wheel.)
+  let prevEvt = 0, gliding = false;
+  addEventListener('touchstart', () => { gliding = true; }, { passive: true, capture: true });
+  addEventListener('wheel', () => { gliding = true; }, { passive: true, capture: true });
+  let lastY = scrollY, lastH = document.documentElement.scrollHeight;
   addEventListener('scroll', () => {
-    const y = scrollY, h = document.documentElement.scrollHeight, now = performance.now();
-    if (Math.abs(y - lastY) >= 20 && now - lastInput > 700) {
-      const why = recent.filter((r) => now - r[0] < 400).map((r) => `${r[1]}${r[2] !== r[3] ? ` h${r[2]}→${r[3]}` : ''}`).join(', ') || 'no redraw';
-      log(`jump y${Math.round(lastY)}→${Math.round(y)} page h${lastH}→${h} [${why}]`);
+    const now = performance.now(), y = scrollY, h = document.documentElement.scrollHeight;
+    if (!gate.touching && now - prevEvt > 250 && now - gate.lastLift > 250) gliding = false;
+    prevEvt = now;
+    if (gate.comp && now - gate.comp.at < 120) { log(`kept your place (content above changed ${gate.comp.d}px)`); gate.comp = null; lastY = y; lastH = h; return; }
+    if (!gliding && !gate.touching && Math.abs(y - lastY) >= 4) {
+      const r = gate.lastRun && now - gate.lastRun.at < 600 ? ` after redraw [${gate.lastRun.names.join(', ')}] anchor ${gate.lastRun.key || 'none'}` : ' no redraw';
+      log(`JUMP y${Math.round(lastY)}→${Math.round(y)} page h${lastH}→${h}${r}`);
     }
     lastY = y; lastH = h;
   }, { passive: true });
-  setInterval(() => { const h = document.documentElement.scrollHeight; if (Math.abs(h - lastH) >= 20) { log(`page h${lastH}→${h} (y ${Math.round(scrollY)})`); lastH = h; } }, 500);
+  // Content moving with no scroll at all (something above it changed height).
+  let refKey = null, refTop = 0;
+  setInterval(() => {
+    if (gate.touching || gliding) { refKey = null; return; }
+    const el = refKey && document.querySelector(`[data-k="${CSS.escape(refKey)}"]`);
+    if (el) {
+      const t = el.getBoundingClientRect().top;
+      if (Math.abs(t - refTop) >= 4) {
+        const r = gate.lastRun && performance.now() - gate.lastRun.at < 600 ? `redraw [${gate.lastRun.names.join(', ')}]` : 'no redraw';
+        log(`MOVED ${Math.round(t - refTop)}px, scroll y${Math.round(scrollY)} (${refKey.slice(0, 24)}) ${r}`);
+      }
+      refTop = t; return;
+    }
+    for (const x of document.querySelectorAll('[data-k]')) { const r = x.getBoundingClientRect(); if (r.height > 0 && r.top >= 0 && r.top < innerHeight) { refKey = x.dataset.k; refTop = r.top; break; } }
+  }, 200);
+  let held = 0;
+  setInterval(() => { if (gate.held > held) { log(`held ${gate.held - held} redraw(s) while you scrolled`); held = gate.held; } }, 1000);
 })();
+// (Timed redraws wait while the reader scrolls: see "Hold still" above.)
+for (const name of ['renderRail', 'renderSubway', 'renderPath', 'renderNotices', 'renderServiceNotices', 'renderBuses', 'renderHubBuses', 'renderEvents', 'renderElevators', 'renderAlertsTab']) {
+  if (typeof window[name] === 'function') window[name] = gated(name, window[name]);
+}
 // A reload (tapping the station name, or the browser's refresh) comes back to
 // the same tab and the same place on the page (owner, Nov 26: "jumping back to
 // the top on each refresh"). The board fills in after the page loads, so the
@@ -4529,7 +4646,7 @@ renderSubway = ((f) => function () { const out = f.apply(this, arguments); fitSu
   (function again() {
     if (stop || Date.now() - started > 8000) return;
     if (document.documentElement.scrollHeight >= saved.y + innerHeight - 4) {
-      ours = true; scrollTo(0, saved.y); setTimeout(() => { ours = false; }, 50);
+      ours = true; progScroll(() => scrollTo(0, saved.y)); setTimeout(() => { ours = false; }, 50);
       return; // once
     }
     setTimeout(again, 150);
@@ -4584,7 +4701,7 @@ const busBadge = (ln) => `<a class="bus-pl" href="${busRouteUrl(ln)}" target="_b
 function renderHubBuses() {
   const el = $('hub-buses');
   if (!el) return;
-  if (!hubBuses.size) { el.innerHTML = `<p class="empty">${window.PENN_RELAY ? 'Loading buses…' : 'Bus times aren’t available here.'}</p>`; return; }
+  if (!hubBuses.size) { setHTML(el, `<p class="empty">${window.PENN_RELAY ? 'Loading buses…' : 'Bus times aren’t available here.'}</p>`); return; }
   const t = Date.now();
   const mins = (times) => times.map((x, i) => { const m = Math.max(0, Math.round((x - t / 1000) / 60)); return i === 0 ? (m < 1 ? '<b class="now">now</b>' : `<b>${m}</b> min`) : String(m); }).join(', ');
   const rows = HUB_BUS_STOPS.flatMap((b) => b.lines.map((ln) => {
@@ -5064,7 +5181,7 @@ function renderBuses() {
   if (open) return;  // don't redraw under an open picker
   // NJ Transit's own word that rail tickets are good on its buses (a storm, a rail outage).
   const xh = ((board && board.notices && board.notices.rail) || []).filter((n) => n.carrier === 'njt' && /cross[- ]?honou?r/i.test(n.text) && /bus/i.test(n.text));
-  if ($('njt-bus-note')) $('njt-bus-note').innerHTML = xh.length ? `<div class="njt-xh"><b>Cross-honoring:</b> ${noticeText(xh[0].text)}</div>` : '';
+  if ($('njt-bus-note')) setHTML($('njt-bus-note'), xh.length ? `<div class="njt-xh"><b>Cross-honoring:</b> ${noticeText(xh[0].text)}</div>` : '');
   let html = `<p class="bf-intro">Pick your NJ Transit station to see the buses from Port Authority Bus Terminal that stop near it: for when trains aren’t running, or rail tickets are good on buses.</p>
     <select id="bf-station" class="bf-select" aria-label="Your station"><option value="">Choose your station</option>${stations.map(([c, x]) => `<option value="${esc(c)}"${c === busStation ? ' selected' : ''}>${esc(x.name)}${x.lines.length ? ` (${esc([...new Set(x.lines.map((l) => NJT_LINE_NAMES[l] || l))].join(', '))})` : ''}</option>`).join('')}</select>`;
   if (st) {
@@ -5100,7 +5217,7 @@ function renderBuses() {
     }
   }
   html += `<p class="cm-live">NJ Transit bus times are live from NJ Transit and may not be real-time data. Other companies show their published schedules. Buy tickets from each bus company.${busLive && busLive.error ? ' Live NJ Transit bus times didn’t load; showing schedules.' : ''}</p>`;
-  box.innerHTML = html;
+  setHTML(box, html);
 }
 document.addEventListener('change', (e) => {
   if (e.target.id !== 'bf-station') return;

@@ -56,7 +56,7 @@ wait for next week. Add to this list instead of building them now.
   zoom still line up. Keep north-up as a fallback if a map spans beyond NYC (e.g. EWR, Islip).
 
 **Bugs still open going into next week**
-- [ ] **MAJOR: scrolling on the owner's iPad AND iPhone (Safari), worst at Times Square** (owner, Nov 26–28; Nov 28: "jumping down and up on iPhone too"; emulated iPhone in Chromium: page height steady, no movement):
+- [x] (Rebuilt Nov 30, see "Scrolling rebuild" below; reopen if the owner still sees jumps with ?debug=scroll v2.) **MAJOR: scrolling on the owner's iPad AND iPhone (Safari), worst at Times Square** (owner, Nov 26–28; Nov 28: "jumping down and up on iPhone too"; emulated iPhone in Chromium: page height steady, no movement):
   the page scrolls/jumps on its own, sometimes to the top. Can't be reproduced in Chromium (this
   environment has no WebKit; `playwright install` isn't allowed). Already done: rows/sections/page
   hold their tallest height (`holdHeights`, body min-height), no keepAnchor scroll adjustments,
@@ -1115,3 +1115,19 @@ Subway notices that close or reroute part of a line ("Planned - Part Suspended",
 - lateNightTrain: a live trip id that isn't an exact timetable night trip but is within 5 min (±500) of one falls through to the clock check (inside the night window → late night). Owner, Nov 28 4:33 AM: the uptown 7 (live 027150 vs timetable 027650) showed "Weekend schedule" instead of "Late night" at Times Square and Grand Central.
 - Bus crowding pills in plain words (owner, Nov 28): "Few seats left", "Standing room only", "Full: standing room may be gone", "Full: may not pick up more riders" (crushed / not accepting); hover title says it is NJ Transit's load data.
 - Pill tap, final (owner debug log Nov 29: "jump y527→1254 [renderRail…renderBuses]" on iPad): after the redraw the page simply goes back to the exact scroll position it had (opening/closing a notice changes nothing above its row); no more lining up on a pill copy. Tested at iPad size: 3 pills open/close, scroll unchanged.
+
+## Scrolling rebuild (Nov 30; owner: top priority, iPhone and iPad)
+Diagnosis from the owner's ?debug=scroll screenshots and Chromium with scroll anchoring off:
+- Most logged "jumps" were the reader's own glide after lifting a finger (the old logger counted them).
+- Redraws ran while a finger was down or the page was gliding; iOS/iPadOS Safari stutters/jumps when content is replaced mid-scroll.
+- The header: station name and clock side by side (flex); proportional digits changed the clock's width every second, which could re-wrap a long name (Times Square–42 St) and change the header's height — moving the whole page without any scroll event.
+- The tap/toggle place-keeping re-checked 150/400 ms later and pulled back a reader who had started scrolling.
+What changed (docs/app.js, style.css):
+1. `gate` / `gated()` / `flushGate()` (the "Hold still" block): timed redraws (renderRail, renderSubway, renderPath, renderNotices, renderServiceNotices, renderBuses, renderHubBuses, renderEvents, renderElevators, renderAlertsTab) wait while a finger is down or scroll events are < 350 ms apart, then run together in `quietRun()`. Anything from a tap/click/key (marked on window, capture phase) redraws at once.
+2. `quietRun()` keeps the reader's place by the first `[data-k]` row at the top of the screen (rail rows now have `data-k="rail|id"`), else the same scroll position; never more than a screen; gives way if the reader moved (`userMovedSince`). The board's own scrolls go through `progScroll()` so they aren't mistaken for the reader's.
+3. `setHTML(el, html)`: periodic parts are written only when their content changed (WeakMap of last html + first child), so identical refreshes don't touch the page; `setKeepOpen` uses it.
+4. Clock: tabular digits, `flex-shrink: 0`, and `holdClock()` keeps its width from ever shrinking (reset on width change); `.mast h1 { min-width: 0 }`.
+5. Pill tap / toggles: follow-up position fixes stop as soon as the reader touches or scrolls.
+6. The page-height hold interval skips while scrolling.
+7. `?debug=scroll` v2: ignores the reader's own scrolling and glide; logs JUMP (scroll moved with no reader input, with the redraw before it), MOVED (a row moved on screen with no scroll), "kept your place" (the board's compensation) and "held N redraws while you scrolled".
+Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts + rests on Times Square and Penn: 0 movements while still; redraws held during scrolling; unchanged redraws leave the page untouched; 180 px added above → row stays put; header height constant over 12 s; pills open/close instantly with no scroll change; tap-then-scroll never pulled back; toggles stay under the finger; full-screen subway 0 changes; split 2/4 boards load; station menu and reload place OK; no errors.
