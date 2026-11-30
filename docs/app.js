@@ -1828,18 +1828,31 @@ function renderSubwayTags(states) {
 // ---------- reroute map ----------
 const LEAFLET = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
 let leafletLoading = null;
+// Maps turned to Manhattan's street grid, like the MTA's subway map: the
+// avenues run straight up the screen (owner, Nov 30). Manhattan's grid runs
+// about 29° east of true north. leaflet-rotate (GPL-3.0) is loaded from the
+// CDN at run time, like Leaflet, and isn't part of this site; if it doesn't
+// load, maps are simply north-up as before.
+const LEAFLET_ROTATE = 'https://cdn.jsdelivr.net/npm/leaflet-rotate@0.6.2/dist/leaflet-rotate.js';
+const NYC_BEARING = -29;
+// The plugin needs a view before it can turn, so start over Midtown; each map then fits its own bounds.
+const nycMap = (opts) => ({ center: [40.754, -73.984], zoom: 12, ...opts, rotate: true, bearing: NYC_BEARING, rotateControl: false, touchRotate: false, shiftKeyRotate: false, pitchDrag: false, compassBearing: false });
 function loadLeaflet() {
-  if (window.L) return Promise.resolve(window.L);
+  if (window.L && window.L.__rotateTried) return Promise.resolve(window.L);
   if (!leafletLoading) {
+    const script = (src) => new Promise((resolve, reject) => {
+      const js = document.createElement('script');
+      js.src = src; js.onload = resolve; js.onerror = () => reject(new Error(`${src} did not load`));
+      document.head.append(js);
+    });
     leafletLoading = new Promise((resolve, reject) => {
       const css = document.createElement('link');
       css.rel = 'stylesheet'; css.href = LEAFLET + 'leaflet.min.css';
       document.head.append(css);
-      const js = document.createElement('script');
-      js.src = LEAFLET + 'leaflet.min.js';
-      js.onload = () => resolve(window.L);
-      js.onerror = () => { leafletLoading = null; reject(new Error('map library did not load')); };
-      document.head.append(js);
+      (window.L ? Promise.resolve() : script(LEAFLET + 'leaflet.min.js'))
+        .then(() => script(LEAFLET_ROTATE).catch((e) => console.warn('maps stay north-up:', e.message)))
+        .then(() => { window.L.__rotateTried = true; resolve(window.L); })
+        .catch((e) => { leafletLoading = null; reject(e); });
     });
   }
   return leafletLoading;
@@ -1876,7 +1889,7 @@ async function openReroute({ route, svc, train }) {
     const L = await loadLeaflet();
     box.classList.remove('unavailable');
     if (rerouteMap) rerouteMap.remove();
-    rerouteMap = L.map(box, { scrollWheelZoom: false, attributionControl: true });
+    rerouteMap = L.map(box, nycMap({ scrollWheelZoom: false, attributionControl: true }));
     // OpenStreetMap's own tiles (free, with credit), darkened in CSS to suit the board.
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18, className: 'rr-tiles',
@@ -1984,20 +1997,24 @@ const findStations = (name, prefer) => [...new Set(String(name).split('/').map((
 // route in reverse).
 function readVia(desc, route) {
   // "[4] trains run via the [2] from Nevins St to Flatbush Av", "Brooklyn-bound
-  // [A][C] trains are running via the [F] from W 4 St to Jay St": headline or details.
-  const sentence = String(desc || '').split(/\n|(?<=\.)\s+(?=[A-Z\[])/).find((x) => new RegExp(`\\[${route}\\][^.]*\\b(?:runs?|running|operates?|operating|travels?|go(?:es)?)\\s+via the \\[`).test(x));
-  if (!sentence) return [];
-  const out = [];
-  let from = null;
-  for (const m of sentence.matchAll(/via the \[([A-Z0-9]{1,2})\](?: from (.+?))? to (.+?)(?= and via|\.|$)/g)) {
-    const line = m[1];
-    if (!subwayData.routes[line]) continue;
-    const a = m[2] ? findStation(m[2], [line]) : from;
-    const b = findStation(m[3], [line]);
-    if (a && b) out.push({ line, from: a, to: b });
-    from = b;
+  // [A][C] trains are running via the [F] from W 4 St to Jay St", "[Q] trains
+  // run via the [R] between DeKalb Av and Canal St": headline or details, the
+  // first sentence that names the stations.
+  const said = new RegExp(`\\[${route}\\][^.]*\\b(?:runs?|running|operates?|operating|travels?|go(?:es)?)\\s+via the \\[`);
+  for (const sentence of String(desc || '').split(/\n|(?<=\.)\s+(?=[A-Z\[])/).filter((x) => said.test(x))) {
+    const out = [];
+    let from = null;
+    for (const m of sentence.matchAll(/via the \[([A-Z0-9]{1,2})\](?: (?:from|between) (.+?))? (?:to|and) (.+?)(?= and via|\.|$)/g)) {
+      const line = m[1];
+      if (!subwayData.routes[line]) continue;
+      const a = m[2] ? findStation(m[2], [line]) : from;
+      const b = findStation(m[3], [line]);
+      if (a && b) out.push({ line, from: a, to: b });
+      from = b;
+    }
+    if (out.length) return out;
   }
-  return out;
+  return [];
 }
 
 // The MTA's alternatives, read from the notice's text.
@@ -2095,7 +2112,7 @@ function lineSegments(route, closed) {
     if (on.length) { ends.add(on[0].id); ends.add(on[on.length - 1].id); }
     for (let i = 0; i < on.length - 1; i++) {
       const a = on[i], b = on[i + 1];
-      segs.push({ a: a.id, b: b.id, pts: between(path, a.s, b.s, LL(a.id), LL(b.id)), closed: closed.has(a.id) && closed.has(b.id) });
+      segs.push({ a: a.id, b: b.id, path, sa: a.s, sb: b.s, pts: between(path, a.s, b.s, LL(a.id), LL(b.id)), closed: closed.has(a.id) && closed.has(b.id) });
     }
   }
   return { segs, ends };
@@ -2203,7 +2220,7 @@ async function openChange(id, view = 1) {
     const [Lf] = await Promise.all([loadLeaflet(), loadSubwayShapes()]);
     if (!changeOpen || changeOpen.id !== id || changeOpen.view !== view) return; // another view opened meanwhile
     if (changeMap) changeMap.remove();
-    changeMap = Lf.map(box, { zoomSnap: 0.25, scrollWheelZoom: false });
+    changeMap = Lf.map(box, nycMap({ zoomSnap: 0.25, scrollWheelZoom: false }));
     Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18, className: 'cm-tiles',
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Lines: MTA',
@@ -2262,9 +2279,24 @@ function entMarker([la, lo, t, way], z) {
 }
 
 function drawChange(map, model, view) {
-  const { route, closed, alt } = model;
+  const { route, alt } = model;
   const info = lineInfo(route);
+  // A line on a temporary route ("[Q] trains run via the [R] from DeKalb Av to
+  // Canal St"): the MTA lists the stations of the temporary route among the
+  // affected ones, but those are where the trains DO run. The closed part is
+  // the line's own track that's bypassed (the Q: the Manhattan Bridge), found
+  // along its track between where it leaves and rejoins it (owner, Nov 30).
+  const normal = new Set(subwayData.routes[route].normal);
+  const via = model.via || [];
+  const closed = via.length ? new Set([...model.closed].filter((id) => normal.has(id) || !via.some((v) => stationLines(id).has(v.line)))) : model.closed;
   const { segs, ends } = lineSegments(route, closed);
+  const bypass = [];
+  for (const v of via) for (const s of segs) {
+    const fa = along(s.path, LL(v.from)), fb = along(s.path, LL(v.to));
+    if (fa.d > 0.003 || fb.d > 0.003) continue;
+    const lo = Math.min(fa.s, fb.s) - 0.01, hi = Math.max(fa.s, fb.s) + 0.01;
+    if (Math.min(s.sa, s.sb) >= lo && Math.max(s.sa, s.sb) <= hi) { s.closed = true; bypass.push(s); }
+  }
   const live = liveDetours(route);
   const casing = (pts, w) => L.polyline(pts, { color: '#fff', weight: w + 4, interactive: false }).addTo(map);
   const bullets = (ls) => ls.map((l) => bulletHtml(l, 'tiny')).join('');
@@ -2402,8 +2434,11 @@ function drawChange(map, model, view) {
     labels.push({ at: LL(id), must: true, cls: 'here', html: `★ ${esc(name(id))}<small>You are here</small>`, w: textWidth(name(id)) + 10, h: 36 });
   }
   const closedList = [...closed].filter((id) => subwayData.stops[id]);
-  const mid = closedList[Math.floor(closedList.length / 2)];
-  if (mid) labels.push({ at: LL(mid), must: true, cls: 'off', html: model.skip ? `${lineLabel(info)} trains skip` : `No ${lineLabel(info)} trains`, w: textWidth(model.skip ? `${info.label} trains skip` : `No ${info.label} trains`) });
+  // On the bypassed track when there's one (it may have no stations of its
+  // own); else the middle closed station.
+  const bySeg = bypass[Math.floor(bypass.length / 2)];
+  const mid = bySeg ? bySeg.pts[Math.floor(bySeg.pts.length / 2)] : closedList.length && LL(closedList[Math.floor(closedList.length / 2)]);
+  if (mid) labels.push({ at: mid, must: true, cls: 'off', html: model.skip ? `${lineLabel(info)} trains skip` : `No ${lineLabel(info)} trains`, w: textWidth(model.skip ? `${info.label} trains skip` : `No ${info.label} trains`) });
   if (view === 1) {
     // Where the line ends and starts again around the closed part, and its far ends.
     const open = (id) => segs.some((s) => !s.closed && (s.a === id || s.b === id));
@@ -2659,7 +2694,7 @@ async function freshMap() {
   const box = $('chg-map');
   box.hidden = false;
   if (changeMap) changeMap.remove();
-  changeMap = Lf.map(box, { zoomSnap: 0.25, scrollWheelZoom: false });
+  changeMap = Lf.map(box, nycMap({ zoomSnap: 0.25, scrollWheelZoom: false }));
   Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 18, className: 'cm-tiles',
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · PATH: Port Authority',
@@ -3920,7 +3955,7 @@ async function openCityEvent(id) {
     const Lf = await loadLeaflet();
     if (!changeOpen || changeOpen.id !== `city-${id}`) return;
     if (changeMap) changeMap.remove();
-    changeMap = Lf.map(box, { zoomSnap: 0.25, scrollWheelZoom: false });
+    changeMap = Lf.map(box, nycMap({ zoomSnap: 0.25, scrollWheelZoom: false }));
     Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'cm-tiles', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(changeMap);
     Lf.polyline(e.route, { color: '#d4512b', weight: 7, opacity: 0.85 }).addTo(changeMap);
     Lf.marker(HUB.ll, { interactive: false, icon: Lf.divIcon({ className: '', iconSize: [0, 0], html: '<div class="hub-star" aria-label="This station">★</div>' }) }).addTo(changeMap);
@@ -4732,7 +4767,7 @@ async function openBusMap() {
     const Lf = await loadLeaflet();
     if (!changeOpen || changeOpen.id !== 'busmap') return;
     if (changeMap) changeMap.remove();
-    changeMap = Lf.map(box, { zoomSnap: 0.25, scrollWheelZoom: false });
+    changeMap = Lf.map(box, nycMap({ zoomSnap: 0.25, scrollWheelZoom: false }));
     Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'cm-tiles', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Stops: MTA' }).addTo(changeMap);
     Lf.marker(HUB.ll, { interactive: false, icon: Lf.divIcon({ className: '', iconSize: [0, 0], html: '<div class="hub-star" aria-label="This station">★</div>' }) }).addTo(changeMap);
     // Numbered dots (the routes are in the list below); stops on the same

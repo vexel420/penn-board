@@ -37,23 +37,9 @@ wait for next week. Add to this list instead of building them now.
   route and stops from the timetable (Port Authority, Bryant Park/42 St, Grand Central, EWR
   terminals) with scheduled times.
 
-- [ ] **Reroute map for "runs via another line" is confusing** (owner, Nov 28, 96 St-bound Q via the R
-  from DeKalb Av to Canal St). Diagnosis: `changeModel` uses the notice's `affected` stations as
-  `closed`, but for a via-reroute those are the stations on the TEMPORARY route (Whitehall,
-  Rector, Cortlandt, City Hall), so the "No Q trains" label lands on the temporary route; and the
-  bypassed normal stretch (Manhattan Bridge, DeKalb→Canal) has no stations, so it stays solid
-  "running". Also the via notice names the R's platforms (R30 DeKalb, R23 Canal) while the Q's
-  Canal is Q01. Tried (reverted, not verified): mark segments along the Q's track between the
-  points nearest v.from/v.to as closed and put the label there. Note `subwayData.routes[r].normal`
-  is not in track order; `subwayShapes` loads only when a map opens. Check with the map zoomed to
-  Lower Manhattan.
+- [x] **Reroute map for "runs via another line"**: done Nov 30, see "Maps turned to the grid; Q via the R (Nov 30)" below.
 
-- [ ] **Rotate every map to Manhattan's grid, like the MTA subway map** (owner, Nov 28): avenues run
-  up the screen (Manhattan's grid is about 29° east of true north). Applies to all maps: reroute /
-  service-change maps, the bus stop maps, PATH maps, airport/walk maps. Leaflet has no built-in
-  rotation: options are the leaflet-rotate plugin (pinned version from cdnjs/jsDelivr) or rotating
-  the map container with CSS and counter-rotating labels/markers; check labels, tooltips, taps and
-  zoom still line up. Keep north-up as a fallback if a map spans beyond NYC (e.g. EWR, Islip).
+- [x] **Rotate every map to Manhattan's grid**: done Nov 30 (same section).
 
 **Bugs still open going into next week**
 - [x] (Rebuilt Nov 30, see "Scrolling rebuild" below; reopen if the owner still sees jumps with ?debug=scroll v2.) **MAJOR: scrolling on the owner's iPad AND iPhone (Safari), worst at Times Square** (owner, Nov 26–28; Nov 28: "jumping down and up on iPhone too"; emulated iPhone in Chromium: page height steady, no movement):
@@ -1131,3 +1117,18 @@ What changed (docs/app.js, style.css):
 6. The page-height hold interval skips while scrolling.
 7. `?debug=scroll` v2: ignores the reader's own scrolling and glide; logs JUMP (scroll moved with no reader input, with the redraw before it), MOVED (a row moved on screen with no scroll), "kept your place" (the board's compensation) and "held N redraws while you scrolled".
 Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts + rests on Times Square and Penn: 0 movements while still; redraws held during scrolling; unchanged redraws leave the page untouched; 180 px added above → row stays put; header height constant over 12 s; pills open/close instantly with no scroll change; tap-then-scroll never pulled back; toggles stay under the finger; full-screen subway 0 changes; split 2/4 boards load; station menu and reload place OK; no errors.
+
+## Maps turned to the grid; Q via the R (Nov 30)
+
+- **Rotation:** every NYC map is turned −29° (`NYC_BEARING`), so the avenues run up the screen like the MTA map. This covers the service-change/reroute maps, the PATH guide and issue maps, the city-event map and the bus-stop map. The LIRR change map stays north-up (Long Island).
+  - It uses leaflet-rotate 0.6.2 (GPL-3.0), loaded at run time from jsDelivr right after Leaflet in `loadLeaflet()`. It is not copied into the repo.
+  - If the plugin doesn't load, the maps are just north-up.
+  - `nycMap(opts)` adds `rotate`, `bearing`, a starting view over Midtown (the plugin throws "Set map center and zoom first" without one) and turns off every way to rotate by hand (no compass, touch-rotate or shift-drag).
+  - Sign check: Fifth Ave 59→110 St draws vertical at −29 (+29 doubles the tilt).
+- **Q via the R:**
+  - `readVia` now also reads "via the [R] between X and Y", and it tries every sentence that mentions the reroute, not just the first (the headline often says "between", the details "from … to").
+  - In `drawChange`, notice stations that aren't on the line's normal route but are on the borrowed line (Whitehall, Rector, Cortlandt, City Hall) no longer count as closed.
+  - The line's own track between where it leaves and rejoins its route (along the track shape, within 0.003° of `v.from`/`v.to`) is drawn dashed grey. For the Q that's the Manhattan Bridge.
+  - The "No Q trains" label sits on that stretch.
+  - Checked zoomed to Lower Manhattan with a mock notice (`scratchpad/qmap.js`).
+
