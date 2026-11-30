@@ -5197,7 +5197,8 @@ function genericHubAir() {
     ewrFrom: 'near', // every Newark Airport Express pickup within a walk (ewr-express.json stops)
     toPabt: pabtWalk, toPabtText: atPabt ? 'At Port Authority: Coach USA (ShortLine) leaves from the terminal’s gates; check the screens' : `Walk to Port Authority Bus Terminal (8 Av & 42 St), about ${pabtWalk} min`,
     toGct: toGct.min, toGctText: toGct.text,
-    toPenn: toPenn.min, toPennText: toPenn.text, lirrFrom: ' from Penn Station',
+    // (Built when shown: at load the line colours aren't in yet, owner Nov 30: grey 1 2 3.)
+    toPenn: toPenn.min, get toPennText() { return hubToPenn().text; }, lirrFrom: ' from Penn Station',
   };
 }
 // The LIRR from Penn by its timetable (this hub has no LIRR on its board):

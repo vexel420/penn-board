@@ -1171,3 +1171,4 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
   - The net is armed straight away.
 - **Testing note:** scripted scrolls with no touch, wheel, key or click within 1 s after a timed redraw now count as browser jumps and are undone. Tests must send a touch first (taptest.js line 26 and undo.js do).
 
+- Fix (Nov 30): the 1 2 3 bullets in "to 34 St-Penn Station" were grey on Times Square's airport helper. `genericHubAir()` runs at load, before subway-data.json (line colours) is in, so `toPennText` is now a getter built when the card is drawn.
