@@ -577,6 +577,7 @@ function parseNjt(items) {
       via: (it.STOPS || []).map((x) => x.STATIONNAME).filter((x) => x && !/^new york penn/i.test(x)).slice(0, -1),
       // The same stops as NJ Transit's station codes (for its timetable), last stop included.
       viaCodes: (it.STOPS || []).map((x) => x.STATION_2CHAR).filter((c) => c && c !== 'NY'),
+      capacity: Array.isArray(it.CAPACITY) && it.CAPACITY.length ? it.CAPACITY : null, // NJ Transit's car loads, when it sends them (owner, Nov 30)
     };
   });
 }

@@ -359,7 +359,11 @@ export default {
           return { line: arr(j.PublishedLineName), dest: arr(j.DestinationName), dir: j.DirectionRef,
             at: c.ExpectedArrivalTime || c.ExpectedDepartureTime || c.AimedArrivalTime || null,
             aimed: c.AimedArrivalTime || c.AimedDepartureTime || null,
-            away: (c.Extensions && c.Extensions.Distances && c.Extensions.Distances.PresentableDistance) || arr(c.ArrivalProximityText) || '' };
+            away: (c.Extensions && c.Extensions.Distances && c.Extensions.Distances.PresentableDistance) || arr(c.ArrivalProximityText) || '',
+            // How full the bus is, where MTA Bus Time says (owner, Nov 30): SIRI's
+            // Occupancy level and the passenger counts in the call's Extensions.
+            occ: arr(j.Occupancy) || null,
+            cap: (c.Extensions && c.Extensions.Capacities) || (j.Extensions && j.Extensions.Capacities) || null };
         });
         const res = json(JSON.stringify({ stop, buses }), 30);
         ctx.waitUntil(cache.put(key, res.clone()));

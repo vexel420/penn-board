@@ -1172,3 +1172,20 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
 - **Testing note:** scripted scrolls with no touch, wheel, key or click within 1 s after a timed redraw now count as browser jumps and are undone. Tests must send a touch first (taptest.js line 26 and undo.js do).
 
 - Fix (Nov 30): the 1 2 3 bullets in "to 34 St-Penn Station" were grey on Times Square's airport helper. `genericHubAir()` runs at load, before subway-data.json (line colours) is in, so `toPennText` is now a getter built when the card is drawn.
+
+## Crowding from every source; the 10-minute rule (Nov 30)
+
+- **NJ Transit buses (Port Authority):** `passload` is the bus's load right now, often on the trip it's still finishing into the city. Sample at noon, 253 departures: 208 no data, 44 HALF_EMPTY, 1 FULL. Only HALF_EMPTY, FULL, "no data" and N/A have been seen. The pill now shows only when the bus is tracked (status isn't "Scheduled") and leaves within 10 min (`CROWD_WINDOW_S`).
+- **MTA buses (all hub bus panels):**
+  - The relay's `/mta-bus-stop` now passes `occ` (SIRI Occupancy: seatsAvailable…) and `cap` (Extensions.Capacities: EstimatedPassengerCount, EstimatedPassengerCapacity, EstimatedPassengerLoadFactor: manySeatsAvailable / fewSeatsAvailable / …). Redeployed Nov 30 (Workers API, the command in this session's notes: PUT the script with `keep_bindings: ["secret_text"]` and the NJT_KV binding).
+  - About 60% of arrivals carry a level and about a third a count.
+  - The next bus on a route gets a pill when it's within 20 min and few seats / standing / full, e.g. "Few seats left · 31 of 80 riders". Mid-route, so the reading is the trip you'd board.
+- **LIRR / Metro-North:**
+  - `loadTrainLoads()` polls TrainTime's `/locations?geometry=NONE&railroad=LIRR|MNR` once a minute on boards with those railroads. It has per-car `loading` and per-stop `occupancy`, but stop occupancy is only filled in after the train has left a stop.
+  - In the Nov 30 noon check, none of the trains about to leave Penn or Grand Central were in the list yet, even with a track posted, so the departure pill (rule: in the list, track posted, within 10 min) rarely fires.
+  - `?debug=crowd` will show whether boarding trains ever appear (rush hour).
+  - "More seats toward the front/rear" comes from the car loads.
+- **NJ Transit trains:** feeds.js keeps `CAPACITY` (`r.capacity`) when it isn't empty. It has been empty on every train checked, and its format is unknown. `njtTrainPct` reads any `*PERCENT*` number loosely and shows "about N% full" from 75% (same 10-minute and track rule).
+- **Levels:** all sources map to `crowdLevel()`: few / stand / full / crush, worded by `CROWD_SAY`. Nothing is shown for empty or seats available. The redesign (mockup `design/njt-bus-crowding-mockup.html`) is still to choose.
+- **`?debug=crowd`:** a panel with every raw reading per source and whether it makes a pill. Tap the panel to fold it.
+

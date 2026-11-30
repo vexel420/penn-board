@@ -425,20 +425,106 @@ function viaHtml(r) {
   return `<details class="via" data-id="${esc(r.id)}"${open ? ' open' : ''}><summary>${r.where ? `${esc(r.where)}, ` : ''}${esc(r.line)}, train ${esc(r.train)}, <u>${r.via.length} stop${r.via.length === 1 ? '' : 's'}</u>${where}${fareTag(r)}</summary><p>${names}${tail}</p><p class="last-stop">Last stop: <b>${esc(last)}</b></p>${checking}</details>`;
 }
 
-// Getting full (owner, Nov 28): only when the operator says a vehicle is
-// filling up; nothing for empty or half-empty. NJ Transit buses for now
-// (its departure screens give a load level); trains and MTA buses: next week.
-function crowdHtml(r) {
-  // Said in plain words, from NJ Transit's own load level (owner, Nov 28:
-  // explain what "full" means). Nothing for empty, half empty or no data.
-  const l = String(r.load || '').toUpperCase();
-  const say = /CRUSH|NOT_ACCEPT/.test(l) ? 'Full: may not pick up more riders'
-    : /^FULL/.test(l) ? 'Full: standing room may be gone'
-      : /STAND/.test(l) ? 'Standing room only'
-        : /FEW_SEATS|NEAR/.test(l) ? 'Few seats left' : '';
-  if (!say) return '';
-  return `<div class="pills"><span class="late-pill warn-pill" title="How full the bus is, from NJ Transit">${say}</span></div>`;
+// ---------- How full it is (owner, Nov 28-30) ----------
+// Only when a vehicle is getting full; nothing for empty or "seats available".
+// Each source says it differently; all end up as one of these levels:
+//   few: few seats left · stand: standing room only · full: full · crush: may not pick up more
+// The reading must be about the trip you'd board (owner, Nov 30: "full at weird
+// times"): a bus or train starting here reports its load on the trip it's still
+// finishing, often riders coming INTO the city, so for those only the last 10
+// minutes before it leaves count (it's at its gate or platform by then).
+const CROWD_SAY = { few: 'Few seats left', stand: 'Standing room only', full: 'Full: standing room may be gone', crush: 'Full: may not pick up more riders' };
+const CROWD_RANK = { few: 1, stand: 2, full: 3, crush: 4 };
+function crowdLevel(x) {
+  const l = String(x || '').toUpperCase().replace(/[\s-]/g, '_');
+  if (/CRUSH|NOT_ACCEPT/.test(l)) return 'crush';
+  if (/^FULL|_FULL$/.test(l)) return 'full';
+  if (/STAND/.test(l)) return 'stand';
+  if (/FEW_?SEATS|NEAR/.test(l)) return 'few';
+  return '';
 }
+const CROWD_WINDOW_S = 10 * 60;
+const nearDeparture = (r) => { const t = r.leaves ?? r.time; return t - Date.now() / 1000 <= CROWD_WINDOW_S; };
+// LIRR and Metro-North: TrainTime's train list (the same source as the board),
+// with each car's load. Polled once a minute on boards with those railroads.
+const trainLoads = new Map(); // "lirr|1950" -> { occ, cars: [level...], hub: stop status }
+let trainLoadsAt = 0;
+function loadTrainLoads() {
+  const rrs = (HUB.rails || []).filter((c) => c === 'lirr' || c === 'mnr');
+  if (!rrs.length || Date.now() - trainLoadsAt < 55000) return;
+  trainLoadsAt = Date.now();
+  const hubCodes = new Set([HUB.lirrCode, HUB.mnrCode].filter(Boolean));
+  Promise.all(rrs.map((c) => fetch(`https://backend-unified.mylirr.org/locations?geometry=NONE&railroad=${c === 'lirr' ? 'LIRR' : 'MNR'}`, { headers: { 'accept-version': '3.0' }, cache: 'no-store' })
+    .then((x) => (x.ok ? x.json() : [])).catch(() => []).then((list) => {
+      for (const t of Array.isArray(list) ? list : []) {
+        const cars = ((t.consist && t.consist.cars) || []).filter((x) => x.revenue !== false && !x.locomotive);
+        const at = ((t.details && t.details.stops) || []).find((x) => hubCodes.has(x.code));
+        trainLoads.set(`${c}|${trainNo(t.train_num)}`, { occ: t.consist && t.consist.occupancy, cars: cars.map((x) => x.loading), pax: cars.map((x) => x.passengers), hubStatus: at && at.stop_status, at: Date.now() });
+      }
+    }))).then(() => { if (typeof renderRail === 'function') renderRail(); });
+}
+// Where the seats are on a train with car-by-car loads: "front", "rear" or ''.
+function seatsWhere(cars) {
+  const lv = cars.map((x) => CROWD_RANK[crowdLevel(x)] || 0);
+  if (lv.length < 4 || !lv.some((x) => x >= 2)) return '';
+  const h = Math.floor(lv.length / 2), sum = (a) => a.reduce((x, y) => x + y, 0);
+  const f = sum(lv.slice(0, h)), b = sum(lv.slice(-h));
+  return f + 2 <= b ? 'front' : b + 2 <= f ? 'rear' : '';
+}
+// NJ Transit trains: its CAPACITY list (empty in every check so far). Read
+// loosely: any percentage in it, the highest one.
+function njtTrainPct(cap) {
+  let best = null;
+  const walk = (o) => { if (!o || typeof o !== 'object') return; for (const [k, v] of Object.entries(o)) { if (/PERCENT/i.test(k) && Number.isFinite(+v) && v !== '') best = Math.max(best ?? 0, +v); else if (typeof v === 'object') walk(v); } };
+  walk(cap);
+  return best;
+}
+// One row's crowding: { level, note } or null.
+function rowCrowd(r) {
+  if (r.carrier === 'njtbus') {
+    // Tracked and leaving within 10 min: the bus at its gate.
+    if (!nearDeparture(r) || r.status === 'Scheduled') return null;
+    const level = crowdLevel(r.load);
+    return level ? { level, src: 'NJ Transit' } : null;
+  }
+  if (r.carrier === 'lirr' || r.carrier === 'mnr') {
+    const t = trainLoads.get(`${r.carrier}|${trainNo(r.train)}`);
+    if (!t || Date.now() - t.at > 3 * 60000) return null;
+    // Starting here: only at the platform, about to leave (the 10-minute rule).
+    if (!nearDeparture(r) || !r.track) return null;
+    const lv = [t.occ, ...t.cars].map(crowdLevel).filter(Boolean).sort((a, b) => CROWD_RANK[b] - CROWD_RANK[a]);
+    const overall = crowdLevel(t.occ) || (t.cars.filter((x) => crowdLevel(x)).length > t.cars.length / 2 ? lv[0] : '');
+    if (!overall) return null;
+    const w = seatsWhere(t.cars);
+    return { level: overall, note: w ? `More seats toward the ${w}` : '', src: 'TrainTime' };
+  }
+  if (r.carrier === 'njt' && r.capacity) {
+    if (!nearDeparture(r) || !r.track) return null;
+    const pct = njtTrainPct(r.capacity);
+    if (pct == null || pct < 75) return null;
+    return { level: pct >= 100 ? 'full' : pct >= 90 ? 'stand' : 'few', note: `about ${Math.round(pct)}% full`, src: 'NJ Transit' };
+  }
+  return null;
+}
+function crowdPill(c, src) {
+  return `<span class="late-pill warn-pill crowd-pill" title="How full it is, from ${esc(src || c.src)}">${CROWD_SAY[c.level]}${c.note ? ` · ${esc(c.note)}` : ''}</span>`;
+}
+function crowdHtml(r) {
+  const c = rowCrowd(r);
+  return c ? `<div class="pills">${crowdPill(c)}</div>` : '';
+}
+// MTA buses (Bus Time): how full the next bus is as it comes to this stop
+// (it's mid-route, so this is the load you'd get on with). SIRI's level,
+// or the passenger count when Bus Time has one.
+function mtaBusCrowd(b) {
+  if (!b) return null;
+  const f = b.cap && b.cap.EstimatedPassengerLoadFactor;
+  const level = crowdLevel(f) || crowdLevel(b.occ) || (/standing/i.test(b.occ || '') ? 'stand' : '');
+  if (!level) return null;
+  const n = b.cap && b.cap.EstimatedPassengerCount, cap = b.cap && b.cap.EstimatedPassengerCapacity;
+  return { level, note: n != null && cap ? `${n} of ${cap} riders` : '', src: 'MTA Bus Time' };
+}
+
 function rowHtml(r) {
   const shown = shownStatus(r, view);
   r = { ...r, status: shown.status, tone: shown.tone };
@@ -4787,7 +4873,11 @@ function renderHubBuses() {
     const nowS = t / 1000;
     const ns = busAlerts.filter((a) => a.start <= nowS && a.mine.includes(ln)).map((a) => ({ id: `bus-${a.id}`, text: a.head, desc: a.desc, periods: [[a.start, a.end]] }));
     const chg = ns.length ? pills(dropPill(`bus|${b.stop}|${ln}`, 'Service change', 'warn', ns)) : '';
-    return `<div class="sline">${busBadge(ln)}<span class="sdest"><span class="dname">${esc(b.label)}</span> <small>${esc(b.where)}</small>${chg}</span><span class="smins">${when}</span></div>`;
+    // How full the next bus is, when Bus Time says it's filling up (owner, Nov 30).
+    const nextBus = (hubBuses.get(b.stop) || []).filter((x) => String(x.line).toUpperCase() === ln && x.at && Date.parse(x.at) >= t - 30000).sort((x, y) => Date.parse(x.at) - Date.parse(y.at))[0];
+    const cr = nextBus && Date.parse(nextBus.at) - t <= 20 * 60000 ? mtaBusCrowd(nextBus) : null;
+    const crowd = cr ? `<div class="pills">${crowdPill(cr)}</div>` : '';
+    return `<div class="sline">${busBadge(ln)}<span class="sdest"><span class="dname">${esc(b.label)}</span> <small>${esc(b.where)}</small>${chg}${crowd}</span><span class="smins">${when}</span></div>`;
   }));
   // The Newark Airport Express from a pickup within a walk (owner, Nov 30):
   // Coach USA's scheduled times, and where to board.
@@ -4873,6 +4963,49 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => { const li = e.target.closest && e.target.closest('[data-busstop]'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); zoomBusStop(+li.dataset.busstop); } });
 loadHubBuses();
 setInterval(loadHubBuses, 60000);
+loadTrainLoads();
+setInterval(loadTrainLoads, 60000);
+// ?debug=crowd (owner, Nov 30: "see what data we get"): every crowding reading
+// the board has right now, raw, source by source, refreshed every 15 s. Tap
+// the panel's header to fold it.
+(function crowdDebug() {
+  if (!/debug=crowd/.test(location.search)) return;
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;z-index:9999;max-height:45vh;overflow:auto;background:rgba(0,0,0,.9);color:#9f9;font:11px/1.35 monospace;padding:6px 8px;border-radius:6px;white-space:pre-wrap';
+  document.body.appendChild(box);
+  let folded = false;
+  box.addEventListener('click', () => { folded = !folded; draw(); });
+  const cnt = (arr) => { const m = {}; for (const x of arr) m[x] = (m[x] || 0) + 1; return Object.entries(m).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'; };
+  const hm2 = (s) => clock(s).hm;
+  function draw() {
+    const out = [`crowd debug (tap to ${folded ? 'open' : 'fold'}) ${new Date().toLocaleTimeString('en-US', { timeZone: 'America/New_York' })}`];
+    if (!folded) {
+      const rows = (board && board.departures) || [];
+      const nb = rows.filter((r) => r.carrier === 'njtbus');
+      if (nb.length) {
+        out.push(`\nNJ TRANSIT BUSES (${nb.length}): ${cnt(nb.map((r) => r.load || 'none'))}`);
+        for (const r of nb.filter((x) => x.load && !/no data|N\/A/i.test(x.load)).slice(0, 12)) out.push(`  ${r.plate} ${hm2(r.leaves ?? r.time)} ${r.status} load ${r.load} -> ${rowCrowd(r) ? rowCrowd(r).level : 'no pill'}`);
+      }
+      const tr = rows.filter((r) => r.carrier === 'lirr' || r.carrier === 'mnr');
+      if (tr.length) {
+        out.push(`\nLIRR / METRO-NORTH (${trainLoads.size} trains running in TrainTime)`);
+        for (const r of tr.slice(0, 14)) { const t = trainLoads.get(`${r.carrier}|${trainNo(r.train)}`); out.push(`  ${r.carrier} ${r.train} ${hm2(r.leaves ?? r.time)} trk ${r.track || '-'} ${t ? `occ ${t.occ} here ${t.hubStatus || '-'} cars ${t.cars.map((x) => String(x).replace('_SEATS', '').slice(0, 5)).join(' ')}` : 'not in the train list yet'} -> ${rowCrowd(r) ? rowCrowd(r).level : 'no pill'}`); }
+      }
+      const nj = rows.filter((r) => r.carrier === 'njt');
+      if (nj.length) {
+        out.push(`\nNJ TRANSIT TRAINS (${nj.length}): ${nj.filter((r) => r.capacity).length} with capacity data`);
+        for (const r of nj.filter((x) => x.capacity).slice(0, 6)) out.push(`  ${r.train} ${JSON.stringify(r.capacity).slice(0, 300)}`);
+      }
+      const mb = [...hubBuses.entries()].flatMap(([stop, list]) => list.map((b) => ({ stop, ...b })));
+      if (mb.length) {
+        out.push(`\nMTA BUSES (${mb.length} arrivals): ${cnt(mb.map((b) => (b.cap && b.cap.EstimatedPassengerLoadFactor) || b.occ || 'none'))}`);
+        for (const b of mb.filter((x) => x.occ || x.cap).slice(0, 14)) out.push(`  ${b.line} @${b.stop} ${b.at ? hm2(Date.parse(b.at) / 1000) : ''} ${b.occ || '-'}${b.cap ? ` ${b.cap.EstimatedPassengerCount ?? '?'}/${b.cap.EstimatedPassengerCapacity ?? '?'} ${b.cap.EstimatedPassengerLoadFactor || ''}` : ''} -> ${mtaBusCrowd(b) ? mtaBusCrowd(b).level : 'no pill'}`);
+      }
+    }
+    box.textContent = out.join('\n');
+  }
+  draw(); setInterval(draw, 15000);
+})();
 setInterval(renderHubBuses, 10000);
 
 // ---------- airport helper: Penn's part (owner, Nov 24-25) ----------
