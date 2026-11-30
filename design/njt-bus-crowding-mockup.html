@@ -1,0 +1,184 @@
+<title>Bus Crowding Pills</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<style>
+/* Layout: one column of option panels, each a slice of the Port Authority board.
+   Single dark theme on purpose: it is the board's own enamel-and-gold look. */
+:root {
+  --enamel: #121d18; --enamel-2: #19271f; --enamel-3: #223329; --line: #2c4034;
+  --ivory: #f2ead8; --dim: #a3b0a4; --gold: #e6b751; --go: #74d692; --late: #f0a94a; --stop: #f07f6e;
+  --njt: #8a3db5; --pill: #1b2440; --pill-ink: #c9d3ff;
+  --sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--enamel); color: var(--ivory); font-family: var(--sans); font-size: 16px; line-height: 1.4; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+header h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.4rem); font-stretch: 115%; font-weight: 850; letter-spacing: -.01em; text-wrap: balance; }
+.kicker { color: var(--gold); text-transform: uppercase; letter-spacing: .12em; font-size: .78rem; font-weight: 750; margin: 0 0 6px; }
+header p { color: var(--dim); max-width: 62ch; margin: 10px 0 0; }
+h2 { margin: 0; font-size: 1.25rem; font-stretch: 110%; font-weight: 800; text-wrap: balance; }
+h3 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+p { margin: 0; }
+.finding { background: var(--enamel-2); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 12px; }
+.finding ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 8px; max-width: 70ch; }
+.finding b { color: var(--gold); }
+.counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.count { border-top: 2px solid var(--line); padding-top: 6px; }
+.count .n { font-size: 1.6rem; font-weight: 850; font-stretch: 110%; }
+.count .l { color: var(--dim); font-size: .82rem; }
+.rule { border-left: 4px solid var(--gold); background: var(--enamel-3); padding: 12px 14px; border-radius: 0 8px 8px 0; }
+.rule b { color: var(--ivory); }
+
+.opt { display: grid; gap: 10px; }
+.opt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+.tag { font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; background: var(--enamel-3); color: var(--dim); }
+.tag.rec { background: var(--gold); color: var(--enamel); }
+.tag.now { background: #3a2320; color: var(--stop); }
+.opt > p { color: var(--dim); max-width: 68ch; }
+.proscons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; font-size: .88rem; color: var(--dim); }
+.proscons span::before { content: "+ "; color: var(--go); font-weight: 800; }
+.proscons span.con::before { content: "− "; color: var(--stop); }
+
+/* The board rows, as on Port Authority's departures */
+.board { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--enamel); }
+.row { display: grid; grid-template-columns: 5.2rem 3.6rem minmax(0, 1fr) 7.2rem 3.6rem; column-gap: 14px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.time b { display: block; font-size: 1.25rem; font-weight: 800; }
+.time b small { font-size: .62em; margin-left: 2px; color: var(--dim); font-weight: 700; }
+.time span { color: var(--dim); font-size: .8rem; }
+.plate { display: inline-block; padding: 3px 8px; border-radius: 3px; background: var(--njt); color: #fff; font-weight: 750; font-size: .85rem; }
+.place { font-weight: 750; font-size: 1.05rem; }
+.meta { color: var(--dim); font-size: .82rem; }
+.status { font-weight: 750; font-size: .92rem; }
+.status.ok { color: var(--go); }
+.status small { display: block; color: var(--dim); font-weight: 600; font-size: .78rem; }
+.gate { text-align: center; }
+.gate b { font-size: 1.15rem; font-weight: 850; }
+.gate small { display: block; color: var(--dim); font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; }
+.note { font-size: .8rem; color: var(--dim); padding: 8px 14px; background: var(--enamel-2); border-top: 1px solid var(--line); }
+
+/* A: today */
+.pill { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 1px 8px; border-radius: 99px; background: var(--pill); color: var(--pill-ink); font-size: .74rem; font-weight: 750; }
+.pill.warn { background: #3a2a14; color: var(--late); }
+.pill.wrong { outline: 2px dashed var(--stop); outline-offset: 2px; }
+
+/* B: seat gauge beside the gate */
+.gauge { display: inline-flex; gap: 2px; vertical-align: middle; }
+.gauge i { width: 6px; height: 12px; border-radius: 1px; background: var(--line); }
+.gauge.g1 i:nth-child(-n+1), .gauge.g2 i:nth-child(-n+2) { background: var(--go); }
+.gauge.g3 i { background: var(--late); }
+.load { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: .78rem; font-weight: 700; color: var(--dim); }
+.load.full { color: var(--late); }
+
+/* C: in the status column */
+.status .crowd { display: block; color: var(--late); font-size: .8rem; font-weight: 750; }
+
+/* D: chip that opens an explanation */
+details.chip { margin-top: 4px; }
+details.chip summary { list-style: none; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; padding: 1px 8px; border-radius: 99px; background: #3a2a14; color: var(--late); font-size: .74rem; font-weight: 750; }
+details.chip summary::-webkit-details-marker { display: none; }
+details.chip summary .i { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid currentColor; font-size: .6rem; font-weight: 900; }
+details.chip summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+details.chip p { margin-top: 6px; font-size: .8rem; color: var(--dim); max-width: 46ch; }
+
+/* E: seats, good news included */
+.seat { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 1px 8px; border-radius: 99px; font-size: .74rem; font-weight: 750; }
+.seat.yes { background: #17331f; color: var(--go); }
+.seat.no { background: #3a2a14; color: var(--late); }
+.seat svg { width: 12px; height: 12px; fill: currentColor; }
+
+@media (max-width: 620px) {
+  .row { grid-template-columns: 4.6rem minmax(0, 1fr) 3.2rem; grid-template-areas: "t d k" "t s k"; row-gap: 4px; }
+  .row > .time { grid-area: t; } .row > .carrier { display: none; } .row > .dest { grid-area: d; } .row > .status { grid-area: s; } .row > .gate { grid-area: k; }
+  .proscons { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) { details.chip p { animation: fade .15s ease-out; } @keyframes fade { from { opacity: 0; } } }
+</style>
+
+<div class="wrap">
+<header>
+  <p class="kicker">Port Authority board · design options</p>
+  <h1>How full is the bus?</h1>
+  <p>Five ways to show NJ Transit's load level on a departure, using the same three buses each time. First, what the data can and can't tell us.</p>
+</header>
+
+<section class="finding" aria-labelledby="f-h">
+  <h2 id="f-h">What NJ Transit's load level really means</h2>
+  <ul>
+    <li><b>It's the bus's load right now, not on your trip.</b> A 192X leaving at 2:20 PM, two hours away, already reported "half empty": that bus is still out on another run.</li>
+    <li><b>Why "full" shows at odd times:</b> before it reaches its gate, a bus is usually bringing riders <i>into</i> Manhattan, and they all get off at Port Authority. A morning bus can read "full" and leave nearly empty.</li>
+    <li><b>Only three levels come through:</b> half empty, full, or nothing. The finer levels the board was written for ("few seats", "standing room") never appeared.</li>
+    <li><b>Most buses have no reading at all.</b> Snapshot at 12:08 PM today, all 253 NJ Transit departures in the next few hours:</li>
+  </ul>
+  <div class="counts">
+    <div class="count"><div class="n">208</div><div class="l">no data</div></div>
+    <div class="count"><div class="n">44</div><div class="l">half empty</div></div>
+    <div class="count"><div class="n">1</div><div class="l">full (the 156, leaving in 2 min)</div></div>
+  </div>
+  <p class="rule"><b>Proposed rule for every option below:</b> show a load only when the bus leaves within 10 minutes and NJ Transit is tracking it, since by then it's normally at its gate with the riders for your trip. Further out, show nothing.</p>
+</section>
+
+<!-- A -->
+<section class="opt" aria-labelledby="a-h">
+  <div class="opt-head"><span class="tag now">Today</span><h3 id="a-h">A. Warning pill under the destination</h3></div>
+  <p>What the board shows now: "full" in words, at any distance. The dashed one is the problem: a bus an hour out, flagged from its inbound trip.</p>
+  <div class="board">
+    <div class="row"><div class="time"><b>12:10<small>PM</small></b><span>in 2 min</span></div><div class="carrier"><span class="plate">156</span></div><div class="dest"><div class="place">Englewood Cliffs</div><div class="meta">NJ Transit via Park Ave</div><span class="pill warn">Full: standing room may be gone</span></div><div class="status ok">On time</div><div class="gate"><b>211</b><small>gate</small></div></div>
+    <div class="row"><div class="time"><b>12:14<small>PM</small></b><span>in 6 min</span></div><div class="carrier"><span class="plate">166</span></div><div class="dest"><div class="place">Dumont</div><div class="meta">NJ Transit</div></div><div class="status ok">On time</div><div class="gate"><b>402</b><small>gate</small></div></div>
+    <div class="row"><div class="time"><b>8:05<small>AM</small></b><span>in 52 min</span></div><div class="carrier"><span class="plate">158</span></div><div class="dest"><div class="place">Fort Lee</div><div class="meta">NJ Transit · morning example</div><span class="pill warn wrong">Full: standing room may be gone</span></div><div class="status ok">On time</div><div class="gate"><b>205</b><small>gate</small></div></div>
+  </div>
+  <div class="proscons"><span>Plain words</span><span class="con">Shown for buses that aren't at the gate yet</span><span>Already built</span><span class="con">Long text crowds the row on phones</span></div>
+</section>
+
+<!-- B -->
+<section class="opt" aria-labelledby="b-h">
+  <div class="opt-head"><span class="tag">Option B</span><h3 id="b-h">B. Seat gauge</h3></div>
+  <p>A small three-bar gauge with one word, only for buses about to leave. Half empty fills two bars green; full fills all three in amber. Reads at a glance, like a phone's signal bars.</p>
+  <div class="board">
+    <div class="row"><div class="time"><b>12:10<small>PM</small></b><span>in 2 min</span></div><div class="carrier"><span class="plate">156</span></div><div class="dest"><div class="place">Englewood Cliffs</div><div class="meta">NJ Transit via Park Ave</div><div class="load full"><span class="gauge g3" aria-hidden="true"><i></i><i></i><i></i></span>Full</div></div><div class="status ok">On time</div><div class="gate"><b>211</b><small>gate</small></div></div>
+    <div class="row"><div class="time"><b>12:14<small>PM</small></b><span>in 6 min</span></div><div class="carrier"><span class="plate">166</span></div><div class="dest"><div class="place">Dumont</div><div class="meta">NJ Transit</div><div class="load"><span class="gauge g2" aria-hidden="true"><i></i><i></i><i></i></span>Seats available</div></div><div class="status ok">On time</div><div class="gate"><b>402</b><small>gate</small></div></div>
+    <div class="row"><div class="time"><b>8:05<small>AM</small></b><span>in 52 min</span></div><div class="carrier"><span class="plate">158</span></div><div class="dest"><div class="place">Fort Lee</div><div class="meta">NJ Transit · nothing shown: not at the gate yet</div></div><div class="status ok">On time</div><div class="gate"><b>205</b><small>gate</small></div></div>
+  </div>
+  <div class="proscons"><span>Fast to scan down a long list</span><span class="con">Bars suggest more precision than three levels give</span><span>Good news shows too</span><span class="con">One more visual language on the board</span></div>
+</section>
+
+<!-- C -->
+<section class="opt" aria-labelledby="c-h">
+  <div class="opt-head"><span class="tag">Option C</span><h3 id="c-h">C. In the status column</h3></div>
+  <p>No pill at all. "Full" sits under the bus's status, where you already look to decide whether to run for it. Only full is shown; half empty is the normal case and stays quiet.</p>
+  <div class="board">
+    <div class="row"><div class="time"><b>12:10<small>PM</small></b><span>in 2 min</span></div><div class="carrier"><span class="plate">156</span></div><div class="dest"><div class="place">Englewood Cliffs</div><div class="meta">NJ Transit via Park Ave</div></div><div class="status ok">On time<span class="crowd">Bus is full</span></div><div class="gate"><b>211</b><small>gate</small></div></div>
+    <div class="row"><div class="time"><b>12:14<small>PM</small></b><span>in 6 min</span></div><div class="carrier"><span class="plate">166</span></div><div class="dest"><div class="place">Dumont</div><div class="meta">NJ Transit</div></div><div class="status ok">On time</div><div class="gate"><b>402</b><small>gate</small></div></div>
+    <div class="row"><div class="time"><b>8:05<small>AM</small></b><span>in 52 min</span></div><div class="carrier"><span class="plate">158</span></div><div class="dest"><div class="place">Fort Lee</div><div class="meta">NJ Transit</div></div><div class="status ok">On time</div><div class="gate"><b>205</b><small>gate</small></div></div>
+  </div>
+  <div class="proscons"><span>Quietest: nothing new to learn</span><span class="con">Easy to miss on a busy board</span><span>Fits phones without wrapping</span><span class="con">No room to explain what full means</span></div>
+</section>
+
+<!-- D -->
+<section class="opt" aria-labelledby="d-h">
+  <div class="opt-head"><span class="tag">Option D</span><h3 id="d-h">D. Short chip that explains itself</h3></div>
+  <p>A one-word chip, "Full", with an ⓘ. Tap it for the plain-language meaning and when NJ Transit last counted. Try the first row.</p>
+  <div class="board">
+    <div class="row"><div class="time"><b>12:10<small>PM</small></b><span>in 2 min</span></div><div class="carrier"><span class="plate">156</span></div><div class="dest"><div class="place">Englewood Cliffs</div><div class="meta">NJ Transit via Park Ave</div>
+      <details class="chip"><summary>Full <span class="i" aria-hidden="true">i</span></summary><p>NJ Transit counted this bus as full at 12:08 PM. Standing room may be gone, and the driver may not take more riders. The next 156 leaves at 12:50 PM.</p></details></div><div class="status ok">On time</div><div class="gate"><b>211</b><small>gate</small></div></div>
+    <div class="row"><div class="time"><b>12:14<small>PM</small></b><span>in 6 min</span></div><div class="carrier"><span class="plate">166</span></div><div class="dest"><div class="place">Dumont</div><div class="meta">NJ Transit</div></div><div class="status ok">On time</div><div class="gate"><b>402</b><small>gate</small></div></div>
+    <div class="row"><div class="time"><b>8:05<small>AM</small></b><span>in 52 min</span></div><div class="carrier"><span class="plate">158</span></div><div class="dest"><div class="place">Fort Lee</div><div class="meta">NJ Transit</div></div><div class="status ok">On time</div><div class="gate"><b>205</b><small>gate</small></div></div>
+  </div>
+  <div class="proscons"><span>Short on the row, full story on tap</span><span class="con">The detail needs a tap</span><span>Can point to the next bus on the route</span><span class="con">Only warns; never says "seats free"</span></div>
+</section>
+
+<!-- E -->
+<section class="opt" aria-labelledby="e-h">
+  <div class="opt-head"><span class="tag rec">Suggested</span><h3 id="e-h">E. Seats yes / no, with the next bus</h3></div>
+  <p>Treat it as the question riders ask: can I sit? Green "Seats available" for half empty, amber "Full" for full, both only near departure. A full bus names the next one on the same route, the most useful thing to do with the warning.</p>
+  <div class="board">
+    <div class="row"><div class="time"><b>12:10<small>PM</small></b><span>in 2 min</span></div><div class="carrier"><span class="plate">156</span></div><div class="dest"><div class="place">Englewood Cliffs</div><div class="meta">NJ Transit via Park Ave</div><span class="seat no"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h4v9h6l3 7h-3l-2-4H9a2 2 0 0 1-2-2zM5 21v-8h2v6h6v2z"/></svg>Full · next 156 at 12:50</span></div><div class="status ok">On time</div><div class="gate"><b>211</b><small>gate</small></div></div>
+    <div class="row"><div class="time"><b>12:14<small>PM</small></b><span>in 6 min</span></div><div class="carrier"><span class="plate">166</span></div><div class="dest"><div class="place">Dumont</div><div class="meta">NJ Transit</div><span class="seat yes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h4v9h6l3 7h-3l-2-4H9a2 2 0 0 1-2-2zM5 21v-8h2v6h6v2z"/></svg>Seats available</span></div><div class="status ok">On time</div><div class="gate"><b>402</b><small>gate</small></div></div>
+    <div class="row"><div class="time"><b>8:05<small>AM</small></b><span>in 52 min</span></div><div class="carrier"><span class="plate">158</span></div><div class="dest"><div class="place">Fort Lee</div><div class="meta">NJ Transit</div></div><div class="status ok">On time</div><div class="gate"><b>205</b><small>gate</small></div></div>
+    <div class="note">The same pill would work for LIRR and Metro-North, where TrainTime also says which cars have the most seats ("Seats in the rear cars").</div>
+  </div>
+  <div class="proscons"><span>Answers the rider's real question</span><span class="con">Green pills add more to the board</span><span>Turns a warning into a next step</span><span class="con">"Seats available" could be stale by the time you board</span></div>
+</section>
+</div>
