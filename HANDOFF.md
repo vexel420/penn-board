@@ -17,7 +17,7 @@ wait for next week. Add to this list instead of building them now.
 **Carried over from earlier (offered or open; confirm with the owner first)**
 - [x] (done Nov 30) "To the airport" on the Port Authority board too (also hidden; the Newark
   Airport Express already leaves from there).
-- [ ] A note under the Times Square 7 about 42 St–Bryant Park: no in-station
+- [x] (dropped Dec 1 by the owner: the station's signs cover it; keeps the board tight) A note under the Times Square 7 about 42 St–Bryant Park: no in-station
   walkway; ride the 7 one stop to 5 Av, or walk two avenue blocks (offered Nov 26).
 - [x] (done Dec 1: live direct trains end late-night mode; see below) PATH holiday timetables: today the board uses the weekend timetable on
   holidays, which is close but not exact (Thanksgiving's direct Journal Square
