@@ -1321,13 +1321,13 @@ function renderSubway() {
 //      the 7 moved into its column (hub.js platCols4)
 // Remembered on this device. Express/Local headings are never changed.
 let subDesign = 0;
-try { subDesign = +localStorage.getItem('subDesign') || 0; if (![0, 1, 3, 5].includes(subDesign)) subDesign = 0; } catch {}
+try { subDesign = +localStorage.getItem('subDesign') || 0; if (![0, 1, 5].includes(subDesign)) subDesign = 0; } catch {}
 function setSubDesignClasses() {
   const b = document.body.classList;
   const has = (n) => subDesign >= n && subDesign <= 4;
   // (Its own class too: the place-keeping heights start afresh when the layout changes.)
   for (let n = 0; n <= 5; n++) b.toggle(`subd-v${n}`, subDesign === n);
-  b.toggle('subd-notes', has(1)); b.toggle('subd-fold', has(2)); b.toggle('subd-slim', has(3)); b.toggle('subd-ace', has(4));
+  b.toggle('subd-notes', has(1)); b.toggle('subd-fold', has(2)); b.toggle('subd-ace', has(4));
 }
 setSubDesignClasses();
 document.addEventListener('click', (e) => {
@@ -1341,7 +1341,7 @@ document.addEventListener('click', (e) => {
   const el = $('subway'); if (el) { el.innerHTML = ''; htmlShown.delete(el); }
   renderSubway();
 });
-const subDesignHtml = () => `<span class="subd" role="group" aria-label="Layout trial">${[0, 1, 3, 5].map((i) => `<button type="button" data-subd="${i}" aria-pressed="${subDesign === i}">${i ? i : 'Now'}</button>`).join('')}</span>`;
+const subDesignHtml = () => `<span class="subd" role="group" aria-label="Layout trial">${[0, 1, 5].map((i) => `<button type="button" data-subd="${i}" aria-pressed="${subDesign === i}">${i ? i : 'Now'}</button>`).join('')}</span>`;
 function subNoteShort(span) {
   const c = span.cloneNode(true);
   c.querySelectorAll('.src').forEach((x) => x.remove()); // the "Or walk…" alternative: the full note has it
