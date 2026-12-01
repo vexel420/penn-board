@@ -1314,3 +1314,4 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
   - **Switch:** now Now · 1 · 3 · 5 (2 and 4 removed; 3 is 1 plus the slim top).
   - **`subNoteShort`** edits the note's parts (drops the `.src` alternative, keeps the `.how` advice whole). It used to cut the markup mid-tag, which left "take the Q to Lexington Av/63 St, then the F" as tiny black text.
   - **Times Square, 2-board view, Buses hidden, 4 AM:** Now 729px over (was 799), 1: 424, 3: 240, 5: 648.
+- Design 1/3 short notes: bigger line icons (1.35rem; owner, Dec 1). Measured after: Now 706px over, 1: 463, 3: 280 (the bigger icons cost ~40px).
