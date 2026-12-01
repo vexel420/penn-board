@@ -1270,3 +1270,7 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
   - **Board:** `boardFromHtml(r)` in core.js adds the line under a departure once its track is posted (not "usual" guesses), for railroads only.
   - **Possible follow-up:** ask the author's permission; shorten the Penn line if it's too long on phones (it wraps to 4 lines).
 
+- **Fix (Nov 30, 9:19 PM, owner's screenshot): "[C] service ends early".**
+  - **The notice:** "Planned - Part Suspended", 9:30–11:30 PM Mon–Thu. The banners said "The last C leaves at 9:33 PM. Then no C trains until 11:30 PM", while the live feed still listed downtown C trains at 9:45 and 10:02.
+  - **Last train:** `suspensionNote` now takes the live feed's last train in that direction before the notice's end, once the feed reaches the start (trains already on their way finish their runs). Before that it says "No C trains from 9:30 PM".
+  - **Coming back:** `resumesAt()` returns the line's first train next morning (nightGaps `firstStart`) when the notice ends after its usual last train of the night. "Until 11:30 PM" became "until about 5:15 AM tomorrow" (uptown 5:43). Tested in logic.test.js.

@@ -96,4 +96,19 @@ module.exports = [
       await gct.close2();
     },
   },
+  {
+    name: '"Service ends early" notices: back next morning, not at the notice\'s end',
+    async run(h, t) {
+      const p = await h.open('tsq.html', { settle: 800 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const wed2330 = Date.UTC(2026, 11, 3, 4, 30) / 1000; // Wed Dec 2, 11:30 PM in New York
+        const wed2100 = Date.UTC(2026, 11, 3, 2, 0) / 1000;  // Wed Dec 2, 9:00 PM
+        return { late: resumesAt('A27', 'C', 'S', wed2330), early: resumesAt('A27', 'C', 'S', wed2100) };
+      });
+      t.check(r.late === Date.UTC(2026, 11, 3, 10, 15) / 1000, `ends 11:30 PM, after the C's last train: back at the first morning train (${new Date(r.late * 1000).toISOString()})`);
+      t.check(r.early === Date.UTC(2026, 11, 3, 2, 0) / 1000, 'ends 9 PM: back at 9 PM');
+      await p.close2();
+    },
+  },
 ];

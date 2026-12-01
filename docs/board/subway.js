@@ -392,6 +392,22 @@ function lineAwayNote(stn, here, line, dir, svc, nowS) {
   return `<div class="none-row">${bulletHtml(line)}<span>No ${lineName(line)} trains at ${esc(stationName(stn.id))}${u ? ` ${esc(u)}` : ''}.${howHtml(suggestionHtml(stn, line, dir, here, nowS, n))}${map}</span></div>`;
 }
 
+// When a line comes back after a notice ending at `end` (epoch s): `end`
+// itself, or the first train next morning when the line would have stopped
+// for the night before then anyway (subway-data.json nightGaps: "after" is its
+// usual last train, "firstStart" the first in the morning, minutes).
+function resumesAt(stnId, line, dir, end) {
+  const g = subwayData && subwayData.nightGaps && ((subwayData.nightGaps[stnId] || {})[line] || {})[dir];
+  if (!g) return end;
+  const at = nyDayAt(end);
+  if (at.mins < 12 * 60) return end; // it ends in the morning: back then
+  const T = g[subSched(at)];
+  if (!T || at.mins < T.after) return end; // trains run again before the usual last one
+  const next = nyDayAt(end + 86400);
+  const N = g[subSched(next)] || T;
+  const first = N.firstStart ?? N.until;
+  return end - at.mins * 60 + 1440 * 60 + first * 60;
+}
 // null: no suspension to show here (the usual messages apply).
 function suspensionNote(stn, here, line, dir, svc, nowS) {
   const s = suspensionFor(stn.id, line, nowS);
@@ -406,10 +422,19 @@ function suspensionNote(stn, here, line, dir, svc, nowS) {
   // else the fastest way (suggestionHtml), on its own line.
   const how = suggestionHtml(stn, line, dir, here, nowS, s.n);
   const use = `.${how ? ` ${how}` : ''}`;
-  const until = `until ${clockText(s.end)}`;
-  // The last train before it starts (a late one still counts).
-  const last = here.filter((x) => x.route === line && x.dir === dir).flatMap((x) => x.trains)
-    .map((t) => t.time).filter((t) => t >= nowS - 30 && t <= s.start + 10 * 60).sort((a, b) => b - a)[0];
+  // When the line comes back: the notice's end, or, when that's after the
+  // line's usual last train of the night ("[C] service ends early", 9:30 to
+  // 11:30 PM: the C stops for the night anyway), its first train next morning
+  // (owner, Nov 30: "no C trains until 11:30 PM" was wrong).
+  const back = resumesAt(stn.id, line, dir, s.end);
+  const until = back === s.end ? `until ${clockText(s.end)}` : `until about ${clockText(back)} tomorrow`;
+  // The last train: once the live feed reaches the start, its last train in
+  // this direction before the end (trains already on their way finish their
+  // runs: Nov 30, downtown C at 9:45 and 10:02 after a 9:30 start, listed in
+  // the rows below). Before the feed reaches the start, there's no telling.
+  const times = here.filter((x) => x.route === line && x.dir === dir).flatMap((x) => x.trains).map((t) => t.time).filter((t) => t >= nowS - 30);
+  const reaches = times.some((t) => t >= s.start - 10 * 60);
+  const last = reaches ? times.filter((t) => t < s.end).sort((a, b) => b - a)[0] : null;
   if (last) return `<p class="svc-line night">${ICON.moon}<span><b>The last ${way}${label} train leaves at ${clockText(last)}, ${inText(last, nowS)}.</b> Then no ${way}${label} trains ${until}${use}</span></p>`;
   if (nowS < s.start) return `<p class="svc-line night">${ICON.moon}<span><b>No ${way}${label} trains from ${clockText(s.start)} ${until}</b>${use}</span></p>`;
   return `<div class="none-row">${bulletHtml(line)}<span>No ${way}${label} trains ${until}.${howHtml(how)}</span></div>`;
