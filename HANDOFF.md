@@ -1315,3 +1315,4 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
   - **`subNoteShort`** edits the note's parts (drops the `.src` alternative, keeps the `.how` advice whole). It used to cut the markup mid-tag, which left "take the Q to Lexington Av/63 St, then the F" as tiny black text.
   - **Times Square, 2-board view, Buses hidden, 4 AM:** Now 729px over (was 799), 1: 424, 3: 240, 5: 648.
 - Design 1/3 short notes: bigger line icons (1.35rem; owner, Dec 1). Measured after: Now 706px over, 1: 463, 3: 280 (the bigger icons cost ~40px).
+- Design 1/3 short notes, follow-up (owner, Dec 1: "only alter the notice icons"): only the note's own line icon (`.nc .it > .bullet:first-of-type`, e.g. the 2 in "2 local until 6:04 AM") is enlarged to 1.75rem, centred on the text. A tried grid layout for the whole card was undone at the owner's request and never shipped.
