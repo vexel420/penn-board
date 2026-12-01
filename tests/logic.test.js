@@ -84,9 +84,13 @@ module.exports = [
       const penn = await h.open('index.html', { settle: 800 });
       const a = await penn.evaluate(() => [boardFromHtml({ track: '7', carrier: 'njt' }), boardFromHtml({ track: '19', carrier: 'lirr' }), boardFromHtml({ track: '', trackLikely: '19', carrier: 'lirr' }), document.querySelector('.foot').textContent]);
       t.check(/Moynihan/.test(a[0]) && /NJ Transit/.test(a[0]), `track 7: ${a[0].replace(/<[^>]+>/g, '')}`);
-      t.check(/LIRR concourse/.test(a[1]) && /Central Concourse/.test(a[1]), `track 19: ${a[1].replace(/<[^>]+>/g, '')}`);
+      t.check(/LIRR concourse/.test(a[1]) && /West End Concourse/.test(a[1]) && /Central Concourse/.test(a[1]), `track 19: ${a[1].replace(/<[^>]+>/g, '')}`);
       t.check(a[2] === '', 'nothing until the track is posted');
-      t.check(/Jason Gibbs/.test(a[3]), 'credit in the footer');
+      t.check(/Moynihan Train Hall’s official map/.test(a[3]) && /Jason Gibbs/.test(a[3]), 'credits in the footer');
+      // Moynihan closes 1-5 AM: pretend it's closed all day and check its routes drop out.
+      const night = await penn.evaluate(() => { const c = HUB.boardFromClosed, saved = [c.from, c.to]; c.from = 0; c.to = 1440; const out = [boardFromHtml({ track: '7', carrier: 'njt' }), boardFromHtml({ track: '20', carrier: 'lirr' }), boardFromHtml({ track: '2', carrier: 'njt' })]; [c.from, c.to] = saved; return out; });
+      t.check(!/Board from Moynihan|via the West End/.test(night[0] + night[1]) && /closed until 5 AM/.test(night[0]) && /closed until 5 AM/.test(night[1]), 'while Moynihan is closed, it isn\'t suggested');
+      t.check(/NJ Transit or Main/.test(night[2]) && !/closed/.test(night[2]), 'tracks 1-4 unchanged at night');
       await penn.close2();
       const gct = await h.open('gct.html', { settle: 800 });
       const b = await gct.evaluate(() => [boardFromHtml({ track: '302', carrier: 'lirr' }), boardFromHtml({ track: '105', carrier: 'mnr' }), boardFromHtml({ track: '40', carrier: 'mnr' })]);

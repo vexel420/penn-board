@@ -1274,3 +1274,8 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
   - **The notice:** "Planned - Part Suspended", 9:30–11:30 PM Mon–Thu. The banners said "The last C leaves at 9:33 PM. Then no C trains until 11:30 PM", while the live feed still listed downtown C trains at 9:45 and 10:02.
   - **Last train:** `suspensionNote` now takes the live feed's last train in that direction before the notice's end, once the feed reaches the start (trains already on their way finish their runs). Before that it says "No C trains from 9:30 PM".
   - **Coming back:** `resumesAt()` returns the line's first train next morning (nightGaps `firstStart`) when the notice ends after its usual last train of the night. "Until 11:30 PM" became "until about 5:15 AM tomorrow" (uptown 5:43). Tested in logic.test.js.
+- **Where to board, update (Dec 1): Moynihan from its official map.** The owner supplied Moynihan Train Hall's "Map & Directory" (moynihantrainhall.nyc, 2023-10-04; not committed).
+  - It says: the train hall reaches tracks 5–16; "Access to tracks 17–21 only via the WEC" (West End Concourse, which reaches 5–21), by the stair/elevator marked "Subway & WEC, Tracks 17–21"; the hall is closed 1–5 AM ("please use Penn Station").
+  - Penn's lines now follow it (17–21: "from the LIRR concourse, or from Moynihan via the West End Concourse").
+  - `boardFromClosed` in hub.js swaps in wording without Moynihan from 1 to 5 AM.
+  - Jason Gibbs's guide is still the source for Penn Station's own concourses (Main, Exit, NJ Transit, Central, LIRR). Both are credited in the footer.

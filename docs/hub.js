@@ -23,21 +23,26 @@
       // Railroads on the board, and the LIRR's stop id for this hub in its timetable.
       rails: ['lirr', 'njt', 'amtrak'], lirrStop: '237', lirrCode: 'NYK',
       // Where to board each track (owner, Dec 1), shown once a track is posted.
-      // From Jason Gibbs's unofficial guide to Penn Station (jasongibbs.com,
-      // Rev. 2022-06-15): its Lower Level and Upper Level maps (which concourse
-      // has stairs to which tracks; Moynihan Train Hall reaches the tracks
-      // through the West End Concourse, 5 to 21) and its words on elevators
-      // ("to tracks 1-12 ... at the Exit Concourse and the NJ Transit Concourse";
-      // "to tracks 13-21 ... at the Central Concourse"; "Moynihan Train Hall and
-      // the West End Concourse have elevators to tracks 5-17"). [first, last, text]
+      // Moynihan: its official map (moynihantrainhall.nyc, "Map & Directory",
+      // 2023-10-04): the train hall's concourse gives "Access to: Tracks 5–16";
+      // "Access to tracks 17–21 only via the WEC" (West End Concourse, "Access
+      // to: Tracks 5–21"), by the stair and elevator marked "Subway & WEC,
+      // Tracks 17–21"; closed 1–5 AM ("please use Penn Station").
+      // Penn Station's own concourses: Jason Gibbs's unofficial guide to Penn
+      // Station (jasongibbs.com, Rev. 2022-06-15), its Lower and Upper Level
+      // maps and its words on elevators ("to tracks 1-12 ... at the Exit
+      // Concourse and the NJ Transit Concourse"; "to tracks 13-21 ... at the
+      // Central Concourse"). [first, last, text]; boardFromHtml leaves Moynihan
+      // out while it's closed.
       boardFrom: [
         [1, 4, 'Board from the NJ Transit or Main concourse · elevators: Exit and NJ Transit concourses'],
-        [5, 12, 'Board from Moynihan or the NJ Transit or Main concourse · elevators: Moynihan, Exit and NJ Transit concourses'],
-        [13, 16, 'Board from Moynihan or the LIRR or Main concourse · elevators: Moynihan and the Central Concourse'],
-        [17, 17, 'Board from Moynihan or the LIRR concourse · elevators: Moynihan and the Central Concourse'],
-        [18, 21, 'Board from Moynihan or the LIRR concourse · elevator: Central Concourse'],
+        [5, 12, 'Board from Moynihan Train Hall or the NJ Transit or Main concourse · elevators at all three'],
+        [13, 16, 'Board from Moynihan Train Hall or the LIRR or Main concourse · elevators: Moynihan and the Central Concourse'],
+        [17, 21, 'Board from the LIRR concourse, or from Moynihan via the West End Concourse · elevators: Central Concourse, and Moynihan down to the West End Concourse'],
       ],
-      boardFromCredit: 'Where to board each track: Jason Gibbs’s unofficial guide to Penn Station (jasongibbs.com, 2022); Penn may have changed since.',
+      boardFromCredit: 'Where to board each track: Moynihan Train Hall’s official map (2023) and Jason Gibbs’s unofficial guide to Penn Station (jasongibbs.com, 2022); Penn may have changed since.',
+      // Moynihan Train Hall closes 1–5 AM (its official map): its routes are left out then.
+      boardFromClosed: { name: 'Moynihan', from: 60, to: 300, alt: { 5: 'Board from the NJ Transit or Main concourse (Moynihan is closed until 5 AM) · elevators: Exit and NJ Transit concourses', 13: 'Board from the LIRR or Main concourse (Moynihan is closed until 5 AM) · elevator: Central Concourse', 17: 'Board from the LIRR concourse (Moynihan is closed until 5 AM) · elevator: Central Concourse' } },
       path: true, buses: true,
       elevatorStations: ['34 St-Penn Station'],
       eventVenues: /Madison Square Garden|UBS Arena/i,

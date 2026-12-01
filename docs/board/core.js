@@ -571,7 +571,11 @@ function boardFromHtml(r) {
   if (!HUB.boardFrom || view !== 'departures' || !r.track || r.bus || r.tone === 'departed' || r.tone === 'stop') return '';
   const n = parseInt(r.track, 10);
   const hit = Number.isFinite(n) && HUB.boardFrom.find(([a, b]) => n >= a && n <= b);
-  return hit ? `<div class="board-from">${esc(hit[2])}</div>` : '';
+  if (!hit) return '';
+  // A hall that's closed at this hour (Moynihan, 1-5 AM): its own wording without it.
+  const c = HUB.boardFromClosed, m = nyNow().mins;
+  const text = c && m >= c.from && m < c.to && c.alt[hit[0]] ? c.alt[hit[0]] : hit[2];
+  return `<div class="board-from">${esc(text)}</div>`;
 }
 if (HUB.boardFromCredit) { const f = document.querySelector('.foot'); if (f) { const p = document.createElement('p'); p.textContent = HUB.boardFromCredit; f.append(p); } }
 function rowHtml(r) {
