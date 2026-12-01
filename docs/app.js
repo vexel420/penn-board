@@ -1396,6 +1396,11 @@ function pathState() {
   // left, not until the first direct train (live PATH data, when there is
   // some, says so sooner: no via-Hoboken trains left in it).
   if (m < T.firstDirect) {
+    // A live direct Journal Square train means day service has begun, whatever
+    // the timetable says: late nights only run via Hoboken. Holidays need this
+    // (owner, Nov 30): PATH publishes no holiday timetables, the board uses the
+    // weekend one, and on Thanksgiving direct trains started at 9:40 AM, not 10:10.
+    if (liveDirectJsq()) return { phase: 'day' };
     const nearEnd = T.lastNight == null || m >= T.lastNight - 60;
     const live = nearEnd && board && board.path && board.path.length ? board.path : null;
     const viaLeft = live ? live.some((x) => /via/i.test(x.dest || '')) : true;
@@ -1445,6 +1450,8 @@ function pathNightWindow(day, line) {
 }
 function pathLateNight(dest, epoch) {
   if (!pathSchedule) return false;
+  // A direct Journal Square train is never late-night service (those go via Hoboken).
+  if (/journal/i.test(dest || '') && !/via/i.test(dest || '')) return false;
   const at = nyDayAt(epoch), day = pathKey(at), mins = at.mins;
   const W = pathNightWindow(day, pathLine(dest));
   // The scheduled departure this train is (closest within 8 min), else its own time.
@@ -1455,6 +1462,11 @@ function pathLateNight(dest, epoch) {
     return Y.from == null ? false : Y.from >= 720 || m >= Y.from;
   }
   return W.from != null && W.from >= 720 && m >= W.from;
+}
+// A direct (not via Hoboken) Journal Square train in PATH's live data, from now on.
+function liveDirectJsq() {
+  const nowS = Date.now() / 1000;
+  return ((board && board.path) || []).some((x) => x.live !== false && !x.scheduled && /journal/i.test(x.dest || '') && !/via/i.test(x.dest || '') && x.time >= nowS - 60);
 }
 // The live PATH train that is the timetable's last direct Journal Square one
 // (the latest direct JSQ train from 10 min before to an hour after its time),

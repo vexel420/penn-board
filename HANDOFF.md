@@ -19,7 +19,7 @@ wait for next week. Add to this list instead of building them now.
   Airport Express already leaves from there).
 - [ ] A note under the Times Square 7 about 42 St–Bryant Park: no in-station
   walkway; ride the 7 one stop to 5 Av, or walk two avenue blocks (offered Nov 26).
-- [ ] PATH holiday timetables: today the board uses the weekend timetable on
+- [x] (done Dec 1: live direct trains end late-night mode; see below) PATH holiday timetables: today the board uses the weekend timetable on
   holidays, which is close but not exact (Thanksgiving's direct Journal Square
   trains started 9:40 AM, the weekend's 10:10 AM).
 - [ ] Owner's feedback on the delayed-train layout (mockup E).
@@ -1190,3 +1190,12 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
 - **`?debug=crowd`:** a panel with every raw reading per source and whether it makes a pill. Tap the panel to fold it.
 
 - Testing mode (Dec 1, owner: "implement it on the regular board to test"): `CROWD_ALL = true` in app.js shows every reading, seats too: green "Plenty of seats" / "Many seats" / "Seats available" (`.seat-pill`), amber from "Few seats left". Same timing rules (NJ Transit buses and trains starting here: tracked and within 10 min; MTA buses: next bus within 20 min). Set it to false to go back to warnings only once a design is picked.
+
+## PATH on holidays (Dec 1)
+
+- PATH publishes no holiday timetables: panynj.gov has only the regular weekday/weekend pages and an old Memorial Day weekend page. The holiday paths I tried (holidays/thanksgiving-day-schedule and the like) return 404. Saturday and Sunday are identical (direct Journal Square trains 10:10 AM–9 PM), and Thanksgiving's 9:40 AM start matches neither, so it was a one-off.
+- The board keeps the Sunday timetable on holidays (`pathKey`), but PATH's live trains now overrule it:
+  - `liveDirectJsq()`: a live direct "Journal Square" train (not "via Hoboken") ends the morning late-night state in `pathState()` at once (banner gone).
+  - `pathLateNight()` never marks a direct Journal Square train as late night (PATH's late nights only run via Hoboken).
+- `board.path` is always live (relay), never timetable fill-ins, so the timetable can't trigger this.
+
