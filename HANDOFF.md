@@ -1189,3 +1189,4 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
 - **Levels:** all sources map to `crowdLevel()`: few / stand / full / crush, worded by `CROWD_SAY`. Nothing is shown for empty or seats available. The redesign (mockup `design/njt-bus-crowding-mockup.html`) is still to choose.
 - **`?debug=crowd`:** a panel with every raw reading per source and whether it makes a pill. Tap the panel to fold it.
 
+- Testing mode (Dec 1, owner: "implement it on the regular board to test"): `CROWD_ALL = true` in app.js shows every reading, seats too: green "Plenty of seats" / "Many seats" / "Seats available" (`.seat-pill`), amber from "Few seats left". Same timing rules (NJ Transit buses and trains starting here: tracked and within 10 min; MTA buses: next bus within 20 min). Set it to false to go back to warnings only once a design is picked.

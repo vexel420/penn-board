@@ -1074,3 +1074,5 @@ body.in-split, html:has(body.in-split) { overscroll-behavior: contain; }
    own scroll anchoring (newer Safari too) picked bad anchors and jumped the
    page to the bottom on a redraw (owner, Nov 30). */
 html, body, * { overflow-anchor: none; }
+/* Crowding readings that say there are seats (testing, Dec 1). */
+.late-pill.seat-pill { background: #17331f; color: var(--go); }

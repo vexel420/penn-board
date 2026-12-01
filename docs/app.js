@@ -433,14 +433,22 @@ function viaHtml(r) {
 // times"): a bus or train starting here reports its load on the trip it's still
 // finishing, often riders coming INTO the city, so for those only the last 10
 // minutes before it leaves count (it's at its gate or platform by then).
-const CROWD_SAY = { few: 'Few seats left', stand: 'Standing room only', full: 'Full: standing room may be gone', crush: 'Full: may not pick up more riders' };
-const CROWD_RANK = { few: 1, stand: 2, full: 3, crush: 4 };
+// Testing (owner, Dec 1: "implement it on the regular board to test"): every
+// reading shows, seats included (green), so the data can be judged on the
+// board itself. Set CROWD_ALL to false to go back to warnings only.
+const CROWD_ALL = true;
+const CROWD_SAY = { empty: 'Plenty of seats', many: 'Many seats', seats: 'Seats available', few: 'Few seats left', stand: 'Standing room only', full: 'Full: standing room may be gone', crush: 'Full: may not pick up more riders' };
+const CROWD_RANK = { empty: -3, many: -2, seats: -1, few: 1, stand: 2, full: 3, crush: 4 };
 function crowdLevel(x) {
   const l = String(x || '').toUpperCase().replace(/[\s-]/g, '_');
   if (/CRUSH|NOT_ACCEPT/.test(l)) return 'crush';
   if (/^FULL|_FULL$/.test(l)) return 'full';
   if (/STAND/.test(l)) return 'stand';
   if (/FEW_?SEATS|NEAR/.test(l)) return 'few';
+  if (!CROWD_ALL) return '';
+  if (/MANY_?SEATS/.test(l)) return 'many';
+  if (/HALF_EMPTY|SEATS_?AVAILABLE/.test(l)) return 'seats';
+  if (/^EMPTY$/.test(l)) return 'empty';
   return '';
 }
 const CROWD_WINDOW_S = 10 * 60;
@@ -507,7 +515,7 @@ function rowCrowd(r) {
   return null;
 }
 function crowdPill(c, src) {
-  return `<span class="late-pill warn-pill crowd-pill" title="How full it is, from ${esc(src || c.src)}">${CROWD_SAY[c.level]}${c.note ? ` · ${esc(c.note)}` : ''}</span>`;
+  return `<span class="late-pill ${CROWD_RANK[c.level] > 0 ? 'warn-pill' : 'seat-pill'} crowd-pill" title="How full it is, from ${esc(src || c.src)}">${CROWD_SAY[c.level]}${c.note ? ` · ${esc(c.note)}` : ''}</span>`;
 }
 function crowdHtml(r) {
   const c = rowCrowd(r);
