@@ -1459,7 +1459,7 @@ function renderSubwayTags(states) {
   // "Late night" pills go (owner, Dec 1: "all service is late night now");
   // they stay during the change-overs, when they tell trains apart.
   $('subway').classList.toggle('all-night', allNight);
-  if (allNight || ((holiday || weekend || fridayNight) && someNight)) tags.push(`<span class="tag night">${ICON.moon}Late-night service</span>`);
+  if (allNight || ((holiday || weekend || fridayNight) && someNight)) tags.push(`<a class="tag night" href="${MTA_NIGHT_MAP}" target="_blank" rel="noopener" title="MTA late-night subway map (opens in a new tab)">${ICON.moon}Late-night service<span class="ext" aria-hidden="true">↗&#xFE0E;</span><span class="sr">, MTA late-night map, opens in a new tab</span></a>`); // (opens the MTA late-night map, owner Dec 1)
   if (holiday) tags.push(`<span class="tag hol">${ICON.star}Holiday service</span>`);
   else if (weekend) tags.push(`<span class="tag wknd">${ICON.cal}Weekend service</span>`);
   if (weatherNotice()) tags.push(`<span class="tag wx">${ICON.snow}Severe weather service</span>`);

@@ -1111,3 +1111,7 @@ body.subd-slim .ene-note p { white-space: nowrap; overflow: hidden; text-overflo
 #subway .none-row.merged > .bullets { display: flex; gap: 2px; flex: none; }
 #subway .none-row.merged > .bullets .bullet { width: 1.7rem; height: 1.7rem; font-size: .95rem; }
 #subway .none-row.merged { grid-template-columns: auto minmax(0, 1fr); }
+/* The Late-night service tag opens the MTA late-night map (Dec 1). */
+a.tag { text-decoration: none; }
+a.tag .ext { font-size: .8em; margin-left: .25em; opacity: .8; }
+a.tag:hover, a.tag:focus-visible { filter: brightness(1.2); }
