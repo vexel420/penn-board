@@ -1,0 +1,36 @@
+# The board's tests (tests/run.js) on every push and pull request (owner,
+# Dec 1). They load every board in Chromium against the live data, so a failure
+# can also mean a data source was down: the log says which check failed.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'tests/**', '.github/workflows/tests.yml']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Run the tests
+        env:
+          QUICK: '1'
+        run: node tests/run.js

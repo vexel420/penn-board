@@ -651,7 +651,8 @@ function loadSubwayData() {
       subwayData = d; renderSubway(); renderServiceNotices(); if (typeof renderEvents === "function") renderEvents();
     });
 }
-const lineInfo = (route) => (subwayData && subwayData.routes[route]) || { label: route, color: '#6b7a70', text: '#ffffff' };
+// ("S" is the 42 St Shuttle, "GS" in the MTA's data: Dec 1, a grey S in the airport helper.)
+const lineInfo = (route) => (subwayData && (subwayData.routes[route] || (route === 'S' && subwayData.routes.GS))) || { label: route, color: '#6b7a70', text: '#ffffff' };
 const stationName = (id) => (subwayData && subwayData.stops[id] ? subwayData.stops[id][0] : '');
 // Stations on this train's way that its line doesn't normally serve.
 // A stop the line doesn't usually make. Another platform of a station the

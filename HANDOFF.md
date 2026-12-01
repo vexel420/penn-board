@@ -41,6 +41,25 @@ wait for next week. Add to this list instead of building them now.
 
 - [x] **Rotate every map to Manhattan's grid**: done Nov 30 (same section).
 
+**Improvement ideas, Dec 1 (owner chose 1-3, 6, 7 to build now; these wait)**
+- [ ] **Install it like an app (home-screen icon, works with weak signal).** A web app
+  manifest and icons, plus a service worker that keeps the page and the last data so
+  it opens instantly and still shows the timetable underground. Opens full screen
+  without Safari's bars. Small to medium.
+- [ ] **"Watch my train."** Tap a train to pin it to the top; while the page is open,
+  a track posting, track change or delay is flagged with a sound or vibration.
+  Alerts with the page closed need web push through the relay and only work once
+  it's installed as an app (above). Medium.
+- [ ] **Accessibility pass.** Screen-reader labels on rows, pills and maps, a
+  larger-text option, colour-contrast checks (amber on enamel, the pill colours).
+  Small to medium.
+- [ ] **A name, icon and link preview.** Waits on the app's name. A favicon and
+  home-screen icon, and Open Graph tags so a shared link shows a proper card.
+- [ ] **An "About and data sources" page.** Where each piece of data comes from,
+  its limits (scheduled vs live, crowding caveats, PATH holidays), the
+  not-affiliated notice. Useful for the MTA / NJ Transit / Port Authority licensing
+  conversations. Small.
+
 **Bugs still open going into next week**
 - [x] (Rebuilt Nov 30, see "Scrolling rebuild" below; reopen if the owner still sees jumps with ?debug=scroll v2.) **MAJOR: scrolling on the owner's iPad AND iPhone (Safari), worst at Times Square** (owner, Nov 26–28; Nov 28: "jumping down and up on iPhone too"; emulated iPhone in Chromium: page height steady, no movement):
   the page scrolls/jumps on its own, sometimes to the top. Can't be reproduced in Chromium (this
@@ -1199,3 +1218,16 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
   - `pathLateNight()` never marks a direct Journal Square train as late night (PATH's late nights only run via Hoboken).
 - `board.path` is always live (relay), never timetable fill-ins, so the timetable can't trigger this.
 
+
+## Tests in the repo (Dec 1)
+
+- `tests/` holds the board's tests; `node tests/run.js` (or `npm test`) runs them, `node tests/run.js scroll maps` runs only those files, and `QUICK=1` shortens the scroll soak. They serve `docs/` themselves on port 8099 and use Playwright's Chromium (GitHub installs `playwright@1.63.0` and Chromium; locally, the preinstalled one).
+  - smoke: every board on a phone (no errors, main part drawn, clock, airport button, every timed redraw still wrapped by the scroll gate, no sideways scroll), Penn and Times Square on a computer, side by side.
+  - logic: crowding levels and the 10-minute rule, PATH direct-train rule, `readVia` both wordings.
+  - scroll: still while redraws happen (Times Square and Penn subway), a browser jump after a redraw is undone and the reader's own scroll kept, pill taps and display toggles keep the place.
+  - airport: JFK/LGA/EWR options on all four boards, line bullets in colour, the Newark Airport Express map and bus-panel rows.
+  - maps: the Q-via-R map (bridge grey, temporary route not, bearing 331, label).
+- `.github/workflows/tests.yml` runs them (QUICK) on every push to main that touches `docs/`, `tests/` or the workflow, and on pull requests. They use live data, so a failure can be a source being down: the log names the check.
+- Where jsDelivr is blocked (this cloud sandbox), set `LEAFLET_ROTATE_FILE` to a local leaflet-rotate.js.
+- Scripted scrolls in tests must send a touch first (`h.touch(p)`), or the board's jump guard undoes them.
+- The first run found a bug: "S" (the 42 St Shuttle) is "GS" in the MTA's data, so `lineName('S')` drew a grey bullet in the airport legs. `lineInfo` now maps S to GS.
