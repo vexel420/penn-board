@@ -518,6 +518,96 @@ addEventListener('resize', fitSubCols);
 // number of columns are chosen together, largest size that fits first.
 // Port Authority: the subway part only (the bus list beside it can scroll).
 const tsqFit = { key: '', z: 1 };
+// A subway hub full screen on a computer (owner, Dec 1: "rework the full screen
+// non multi board view to fit them all in"): each direction of each platform is
+// its own card, the cards flow down N columns in station order, and the whole
+// subway part is zoomed so every line is on the screen. Sized once per window
+// width + layout (never per refresh: re-sizing on every refresh made Safari on
+// the iPad scroll around, Nov 26). A refresh keeps the same columns and only
+// steps the size down if the lines no longer fit. Not in the side-by-side page
+// (its frames are sized by split.html) and not on phones.
+const FIT_MIN = 0.6;
+function fitPlatsFull() {
+  const b = document.body, box = document.querySelector('.main-sub'), pl = document.querySelector('#subway .plats');
+  const on = HUB.layout === 'subway' && WIDE.matches && window.self === window.top && b.dataset.view !== 'buses' && b.dataset.view !== 'alerts';
+  b.classList.toggle('sub-fit', on);
+  if (!box) return;
+  if (!on || !pl) { if (box.style.zoom) box.style.zoom = ''; delete box.dataset.fit; return; }
+  if (!pl.classList.contains('fit')) {
+    // One card per direction (the line bullets and name repeated on each).
+    const items = [];
+    pl.querySelectorAll('section.stn').forEach((sec) => {
+      // (In the order they show on the card: CSS puts some directions first.)
+      const dirs = [...sec.querySelectorAll(':scope > .dir')].sort((a, c) => a.getBoundingClientRect().top - c.getBoundingClientRect().top);
+      if (dirs.length < 2) { sec.dataset.fk = dirs[0] ? dirs[0].dataset.k : sec.getAttribute('aria-label'); items.push(sec); return; }
+      const head = sec.querySelector(':scope > .stn-lines');
+      dirs.forEach((d, i) => {
+        const c = i ? sec.cloneNode(false) : sec;
+        if (i) { if (head) c.append(head.cloneNode(true)); c.append(d); c.classList.add('dir-more'); }
+        c.dataset.fk = d.dataset.k;
+        items.push(c);
+      });
+    });
+    pl.classList.add('fit');
+    pl._items = items;
+  }
+  const items = pl._items || [];
+  if (!items.length) return;
+  const place = (groups) => {
+    pl.style.setProperty('--fcols', groups.length);
+    pl.replaceChildren(...groups.map((g) => { const c = document.createElement('div'); c.className = 'pcol'; c.append(...g); return c; }));
+  };
+  const bottom = () => Math.max(...items.map((x) => x.getBoundingClientRect().bottom)) + scrollY;
+  const fits = () => bottom() <= innerHeight - 10;
+  const key = `${innerWidth}|${b.classList.contains('panel-off')}|${b.classList.contains('side-main')}|${flipMode}`;
+  let saved = null;
+  try { saved = box.dataset.fit === key ? JSON.parse(box.dataset.fitCols) : null; } catch {}
+  if (saved && items.every((x) => saved[x.dataset.fk] != null)) {
+    // A refresh: the same columns; smaller only if they no longer fit.
+    const n = Math.max(...Object.values(saved)) + 1;
+    place(Array.from({ length: n }, (_, i) => items.filter((x) => saved[x.dataset.fk] === i)));
+    let z = parseFloat(box.style.zoom) || 1;
+    while (!fits() && z > FIT_MIN + 0.01) { z -= 0.05; box.style.zoom = z.toFixed(2); }
+    return;
+  }
+  // A new layout: the largest size (then the fewest columns) where everything fits.
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const split = (n) => {
+    // Contiguous groups (station order down each column), the tallest as short as possible.
+    place(Array.from({ length: n }, (_, i) => items.filter((_x, j) => j % n === i)));
+    const h = items.map((x) => x.getBoundingClientRect().height + 0.75 * rem);
+    const k = h.length, pre = [0];
+    h.forEach((v) => pre.push(pre[pre.length - 1] + v));
+    const best = Array.from({ length: n + 1 }, () => Array(k + 1).fill(Infinity)), cut = Array.from({ length: n + 1 }, () => Array(k + 1).fill(0));
+    best[0][0] = 0;
+    for (let g = 1; g <= n; g++) for (let j = 1; j <= k; j++) for (let i = g - 1; i < j; i++) {
+      const v = Math.max(best[g - 1][i], pre[j] - pre[i]);
+      if (v < best[g][j]) { best[g][j] = v; cut[g][j] = i; }
+    }
+    const groups = []; let j = k;
+    for (let g = n; g >= 1; g--) { const i = cut[g][j]; groups.unshift(items.slice(i, j)); j = i; }
+    place(groups.filter((x) => x.length));
+  };
+  let pick = null;
+  for (let z = 1; z >= FIT_MIN - 0.001 && !pick; z -= 0.05) {
+    box.style.zoom = z.toFixed(2);
+    for (let n = 3; n <= Math.min(6, items.length); n++) {
+      if (pl.clientWidth / n < 16.5 * rem) break; // columns no narrower than a phone screen's text
+      split(n);
+      if (fits()) { pick = { z, n }; break; }
+    }
+  }
+  if (!pick) {
+    // Nothing fits even at the smallest size: the smallest size, the columns that come closest.
+    box.style.zoom = FIT_MIN.toFixed(2);
+    let bestN = 3, bestB = Infinity;
+    for (let n = 3; n <= Math.min(6, items.length); n++) { if (pl.clientWidth / n < 16.5 * rem) break; split(n); const v = bottom(); if (v < bestB) { bestB = v; bestN = n; } }
+    split(bestN);
+  }
+  const cols = {};
+  [...pl.children].forEach((c, i) => c.querySelectorAll(':scope > section.stn').forEach((x) => { cols[x.dataset.fk] = i; }));
+  box.dataset.fit = key; box.dataset.fitCols = JSON.stringify(cols);
+}
 function fitSubZoom() {
   const b = document.body, merge = b.classList.contains('merge-side');
   // A subway hub (Times Square): the subway is always the main board on a
@@ -529,6 +619,7 @@ function fitSubZoom() {
   if (HUB.layout === 'subway') {
     const plats = document.querySelector('.main-sub .plats');
     if (plats && plats.style.zoom) plats.style.zoom = '';
+    fitPlatsFull();
     return;
   }
   const el = document.querySelector('aside.subway .sub-part'), box = document.querySelector('aside.subway');

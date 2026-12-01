@@ -1088,36 +1088,34 @@ html, body, * { overflow-anchor: none; }
 .cm-label.tap:hover, .cm-name.tap:hover { outline: 2px solid var(--gold); outline-offset: 1px; }
 .stn-zoom { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(230, 183, 81, .5); text-underline-offset: 3px; }
 .leaflet-tooltip.rr-label { pointer-events: auto; }
-/* Layout trials (Dec 1): the Now/1/2/3/4 switch and what each design changes. */
-.subd { display: inline-flex; gap: 2px; margin-left: .6rem; vertical-align: middle; border: 1px solid var(--line); border-radius: 99px; padding: 2px; }
-.subd button { font: inherit; font-size: .72rem; font-weight: 750; padding: .1rem .5rem; border: 0; border-radius: 99px; background: none; color: var(--dim); cursor: pointer; }
-.subd button[aria-pressed="true"] { background: var(--gold); color: var(--enamel); }
+/* Short "not running" notes on computer-width boards (Dec 1, trial 1 kept). */
 #subway .nc { padding: .2rem 0 .35rem; display: grid; gap: .1rem; font-size: .82rem; line-height: 1.3; color: var(--dim); }
-#subway .nc b, #subway .xfold b { color: var(--ivory); font-weight: 650; }
-#subway .nc .bullet, #subway .xfold .bullet { transform: scale(.85); }
-#subway .xfold { padding: .25rem 0 .15rem; font-size: .82rem; line-height: 1.3; color: var(--dim); }
-#subway .ace-mini { display: grid; gap: .3rem; padding-top: .3rem; }
-#subway .ace-mini .r { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
-#subway .ace-mini .dn { color: var(--dim); font-size: .8rem; min-width: 8.5rem; }
-#subway .ace-mini .ts { display: inline-flex; gap: .8rem; flex-wrap: wrap; }
-#subway .ace-mini .t { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; font-weight: 650; }
-#subway .ace-mini .al-map { justify-self: start; margin: .2rem 0 0; }
-/* Trial 5: notes of the same kind combined, bullets side by side. */
-#subway .none-row.merged > .bullets { display: flex; gap: 2px; flex: none; }
-#subway .none-row.merged > .bullets .bullet { width: 1.7rem; height: 1.7rem; font-size: .95rem; }
-#subway .none-row.merged { grid-template-columns: auto minmax(0, 1fr); }
+#subway .nc b { color: var(--ivory); font-weight: 650; }
 /* The Late-night service tag opens the MTA late-night map (Dec 1). */
 a.tag { text-decoration: none; }
 a.tag .ext { font-size: .8em; margin-left: .25em; opacity: .8; }
 a.tag:hover, a.tag:focus-visible { filter: brightness(1.2); }
 /* Pills on one line: thinner and wider, not two lines tall ("Stops skipped"; owner, Dec 1). */
 .late-pill { white-space: nowrap; }
-/* Design 1/3 short notes: bigger line icons (owner, Dec 1). */
+/* Short notes: line icons (owner, Dec 1). */
 #subway .nc .bullet { transform: none; width: 1.35rem; height: 1.35rem; font-size: .82rem; line-height: 1.35rem; vertical-align: -.3em; margin: 0 .1rem; }
 #subway .nc .it { line-height: 1.7; }
-/* Design 1/3 short notes: the note's own line icon larger still (owner, Dec 1: "only alter the notice icons"). */
+/* Short notes: the note's own line icon larger still (owner, Dec 1: "only alter the notice icons"). */
 #subway .nc .it > .bullet:first-of-type { width: 1.75rem; height: 1.75rem; font-size: 1rem; line-height: 1.75rem; vertical-align: middle; margin-right: .2rem; }
 /* Design 1 (owner, Dec 1): note icons the same size as the Now layout on every
    card except the N Q R W, which keeps the larger short-note icons. */
 body.subd-v1 #subway section.stn:not([aria-label^="N, Q, R, W"]) .nc .bullet { width: 1.3em; height: 1.3em; font-size: .78em; line-height: 1.3em; vertical-align: -.22em; margin: 0 .05em; }
 body.subd-v1 #subway section.stn:not([aria-label^="N, Q, R, W"]) .nc .it > .bullet:first-of-type { width: 2rem; height: 2rem; font-size: 1.1rem; line-height: 2rem; vertical-align: middle; margin-right: .3rem; }
+/* Full screen on a computer at a subway hub (Times Square; owner, Dec 1): every
+   line on the screen. One card per direction, flowed down columns (notices.js
+   fitPlatsFull), a shorter masthead and one-line elevator notices. */
+body.sub-fit .mast-in { padding-block: .45rem .75rem; }
+body.sub-fit .mast h1 { font-size: clamp(1.6rem, 3vw, 2.4rem); }
+body.sub-fit .controls { margin-block: .4rem; }
+body.sub-fit #elevators .ene-note { padding-block: .3rem; }
+body.sub-fit #elevators .ene-note details { display: none; }
+body.sub-fit #elevators .ene-note p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.sub-fit #elevators .ene-note > div { min-width: 0; }
+#subway .plats.fit { display: flex !important; flex-direction: row !important; gap: .75rem; align-items: flex-start; columns: auto; }
+#subway .plats.fit > .pcol { display: flex !important; flex-direction: column; gap: .75rem; flex: 1 1 0; min-width: 0; }
+#subway .plats.fit section.stn { margin: 0; order: 0 !important; }
