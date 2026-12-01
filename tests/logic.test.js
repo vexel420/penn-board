@@ -78,4 +78,22 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    name: 'Where to board a posted track (Penn and Grand Central)',
+    async run(h, t) {
+      const penn = await h.open('index.html', { settle: 800 });
+      const a = await penn.evaluate(() => [boardFromHtml({ track: '7', carrier: 'njt' }), boardFromHtml({ track: '19', carrier: 'lirr' }), boardFromHtml({ track: '', trackLikely: '19', carrier: 'lirr' }), document.querySelector('.foot').textContent]);
+      t.check(/Moynihan/.test(a[0]) && /NJ Transit/.test(a[0]), `track 7: ${a[0].replace(/<[^>]+>/g, '')}`);
+      t.check(/LIRR concourse/.test(a[1]) && /Central Concourse/.test(a[1]), `track 19: ${a[1].replace(/<[^>]+>/g, '')}`);
+      t.check(a[2] === '', 'nothing until the track is posted');
+      t.check(/Jason Gibbs/.test(a[3]), 'credit in the footer');
+      await penn.close2();
+      const gct = await h.open('gct.html', { settle: 800 });
+      const b = await gct.evaluate(() => [boardFromHtml({ track: '302', carrier: 'lirr' }), boardFromHtml({ track: '105', carrier: 'mnr' }), boardFromHtml({ track: '40', carrier: 'mnr' })]);
+      t.check(/down from the LIRR mezzanine/.test(b[0]), `GCT 302: ${b[0].replace(/<[^>]+>/g, '')}`);
+      t.check(/Lower level/.test(b[1]) && /45th St/.test(b[1]), `GCT 105: ${b[1].replace(/<[^>]+>/g, '')}`);
+      t.check(/upper level/.test(b[2]) && !/47th/.test(b[2]), `GCT 40: ${b[2].replace(/<[^>]+>/g, '')}`);
+      await gct.close2();
+    },
+  },
 ];

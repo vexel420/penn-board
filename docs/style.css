@@ -1076,3 +1076,6 @@ body.in-split, html:has(body.in-split) { overscroll-behavior: contain; }
 html, body, * { overflow-anchor: none; }
 /* Crowding readings that say there are seats (testing, Dec 1). */
 .late-pill.seat-pill { background: #17331f; color: var(--go); }
+/* Where to board a posted track (Dec 1). */
+.board-from { margin-top: .2rem; color: var(--ivory); font-size: .82rem; opacity: .85; }
+.board-from::before { content: "↧ "; color: var(--gold); }

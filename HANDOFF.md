@@ -1262,4 +1262,11 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
   - **On the board:** `usuallyLate(r)` in core.js adds "usually N min late" under a departure from 5 days of history when the median is 3+ min.
   - **Timing:** expect the first notes about a week after Dec 1.
   - **Not included:** Amtrak trains not on NJ Transit's board (Amtraker's full list is too big for the free plan's per-run CPU).
+- **Where to board (#7):**
+  - **Source:** the owner supplied Jason Gibbs's unofficial guides (jasongibbs.com: Penn, Rev. 2022-06-15; Grand Central, Rev. 2026-05-18). The official sites (amtrak.com, mta.info, grandcentralterminal.com, moynihantrainhall.nyc) refuse automated access, so they couldn't be checked.
+  - **Data:** `boardFrom` in hub.js holds [first track, last track, text] for nyp and gct: facts only, in our own words, with comments saying which page each comes from. Credited in the page footer (`boardFromCredit`).
+  - **Penn:** Moynihan reaches 5–21 through the West End Concourse (stairs on the Lower Level map); elevators per the guide's text (1–12 Exit and NJ Transit concourses, 13–21 Central Concourse, 5–17 Moynihan/West End). The guide predates the LIRR concourse work.
+  - **Grand Central:** Main Concourse 11–42 (47th St cross-passage 11–38); lower level 100–115 (45th St cross-passage 101–115); Madison 201–204 above and 301–304 below the LIRR mezzanine.
+  - **Board:** `boardFromHtml(r)` in core.js adds the line under a departure once its track is posted (not "usual" guesses), for railroads only.
+  - **Possible follow-up:** ask the author's permission; shorten the Penn line if it's too long on phones (it wraps to 4 lines).
 

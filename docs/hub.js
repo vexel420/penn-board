@@ -22,6 +22,22 @@
       subwayAlerts: 'subway',
       // Railroads on the board, and the LIRR's stop id for this hub in its timetable.
       rails: ['lirr', 'njt', 'amtrak'], lirrStop: '237', lirrCode: 'NYK',
+      // Where to board each track (owner, Dec 1), shown once a track is posted.
+      // From Jason Gibbs's unofficial guide to Penn Station (jasongibbs.com,
+      // Rev. 2022-06-15): its Lower Level and Upper Level maps (which concourse
+      // has stairs to which tracks; Moynihan Train Hall reaches the tracks
+      // through the West End Concourse, 5 to 21) and its words on elevators
+      // ("to tracks 1-12 ... at the Exit Concourse and the NJ Transit Concourse";
+      // "to tracks 13-21 ... at the Central Concourse"; "Moynihan Train Hall and
+      // the West End Concourse have elevators to tracks 5-17"). [first, last, text]
+      boardFrom: [
+        [1, 4, 'Board from the NJ Transit or Main concourse · elevators: Exit and NJ Transit concourses'],
+        [5, 12, 'Board from Moynihan or the NJ Transit or Main concourse · elevators: Moynihan, Exit and NJ Transit concourses'],
+        [13, 16, 'Board from Moynihan or the LIRR or Main concourse · elevators: Moynihan and the Central Concourse'],
+        [17, 17, 'Board from Moynihan or the LIRR concourse · elevators: Moynihan and the Central Concourse'],
+        [18, 21, 'Board from Moynihan or the LIRR concourse · elevator: Central Concourse'],
+      ],
+      boardFromCredit: 'Where to board each track: Jason Gibbs’s unofficial guide to Penn Station (jasongibbs.com, 2022); Penn may have changed since.',
       path: true, buses: true,
       elevatorStations: ['34 St-Penn Station'],
       eventVenues: /Madison Square Garden|UBS Arena/i,
@@ -45,6 +61,21 @@
       subwayFeeds: ['gtfs'],
       subwayAlerts: 'subway-gct',
       rails: ['mnr', 'lirr'], lirrStop: '349', lirrCode: 'GCT', mnrStop: '1', mnrCode: '0NY',
+      // Where to board each track (owner, Dec 1). From Jason Gibbs's unofficial
+      // guide to Grand Central (jasongibbs.com, Rev. 2026-05-18): Main Concourse
+      // tracks 11-42; Dining Concourse / Lower Level 100-115; the 47th St
+      // Cross-Passage reaches 11-38 and the 45th St Cross-Passage 101-115; LIRR
+      // tracks 201-204 are above the LIRR mezzanine and 301-304 below it,
+      // reached from the Madison Concourse. [first, last, text]
+      boardFrom: [
+        [11, 38, 'Main Concourse (upper level), or the 47th St cross-passage'],
+        [39, 42, 'Main Concourse (upper level)'],
+        [100, 100, 'Lower level, from the Dining Concourse'],
+        [101, 115, 'Lower level, from the Dining Concourse or the 45th St cross-passage'],
+        [201, 204, 'Grand Central Madison: Madison Concourse, then up from the LIRR mezzanine'],
+        [301, 304, 'Grand Central Madison: Madison Concourse, then down from the LIRR mezzanine'],
+      ],
+      boardFromCredit: 'Where to board each track: Jason Gibbs’s unofficial guide to Grand Central (jasongibbs.com, 2026).',
       path: false, buses: false,
       elevatorStations: ['Grand Central-42 St'],
       eventVenues: /UBS Arena|Yankee Stadium|Citi Field/i,

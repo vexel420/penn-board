@@ -564,6 +564,16 @@ function usuallyLate(r) {
   if (!h || h.n < HIST_MIN_DAYS || h.med < HIST_MIN_LATE) return '';
   return `usually ${h.med} min late`;
 }
+// Where to board a posted track (owner, Dec 1): hub.js boardFrom, from Jason
+// Gibbs's unofficial station guides (credited in the page footer). Departures
+// only, railroads only, once the track is posted (not a "usual" guess).
+function boardFromHtml(r) {
+  if (!HUB.boardFrom || view !== 'departures' || !r.track || r.bus || r.tone === 'departed' || r.tone === 'stop') return '';
+  const n = parseInt(r.track, 10);
+  const hit = Number.isFinite(n) && HUB.boardFrom.find(([a, b]) => n >= a && n <= b);
+  return hit ? `<div class="board-from">${esc(hit[2])}</div>` : '';
+}
+if (HUB.boardFromCredit) { const f = document.querySelector('.foot'); if (f) { const p = document.createElement('p'); p.textContent = HUB.boardFromCredit; f.append(p); } }
 function rowHtml(r) {
   const shown = shownStatus(r, view);
   r = { ...r, status: shown.status, tone: shown.tone };
@@ -596,7 +606,7 @@ function rowHtml(r) {
   return `<li class="row ${r.tone}${fading ? ' gone' : ''}" data-k="rail|${esc(String(r.id))}">
     <div class="time"><b>${flipText(`${r.id}|t`, t.hm)}<small>${t.ap}</small></b><span>${due ? 'due' : r.tone === 'final' ? finalLeft(r) : left === 'gone' ? '' : left}</span></div>
     <div class="carrier"><span class="plate ${r.plateClass || r.carrier}">${esc(r.plate || CARRIERS[r.carrier])}</span></div>
-    <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${njtLastHtml(r)}${railHolidayHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
+    <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
     <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}</div>
     ${trackCell(r, r.tone === 'final' ? ' ring' : '')}
   </li>`;
