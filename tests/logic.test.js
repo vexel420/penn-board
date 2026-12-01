@@ -82,7 +82,8 @@ module.exports = [
     name: 'Where to board a posted track (Penn and Grand Central)',
     async run(h, t) {
       const penn = await h.open('index.html', { settle: 800 });
-      const a = await penn.evaluate(() => [boardFromHtml({ track: '7', carrier: 'njt' }), boardFromHtml({ track: '19', carrier: 'lirr' }), boardFromHtml({ track: '', trackLikely: '19', carrier: 'lirr' }), document.querySelector('.foot').textContent]);
+      // (Daytime wording, whatever the hour: Moynihan's 1-5 AM closing is checked below.)
+      const a = await penn.evaluate(() => { const c = HUB.boardFromClosed, saved = [c.from, c.to]; c.from = c.to = 0; const out = [boardFromHtml({ track: '7', carrier: 'njt' }), boardFromHtml({ track: '19', carrier: 'lirr' }), boardFromHtml({ track: '', trackLikely: '19', carrier: 'lirr' }), document.querySelector('.foot').textContent]; [c.from, c.to] = saved; return out; });
       t.check(/Moynihan/.test(a[0]) && /NJ Transit/.test(a[0]), `track 7: ${a[0].replace(/<[^>]+>/g, '')}`);
       t.check(/LIRR concourse/.test(a[1]) && /West End Concourse/.test(a[1]) && /Central Concourse/.test(a[1]), `track 19: ${a[1].replace(/<[^>]+>/g, '')}`);
       t.check(a[2] === '', 'nothing until the track is posted');
@@ -112,6 +113,44 @@ module.exports = [
       });
       t.check(r.late === Date.UTC(2026, 11, 3, 10, 15) / 1000, `ends 11:30 PM, after the C's last train: back at the first morning train (${new Date(r.late * 1000).toISOString()})`);
       t.check(r.early === Date.UTC(2026, 11, 3, 2, 0) / 1000, 'ends 9 PM: back at 9 PM');
+      await p.close2();
+    },
+  },
+  {
+    name: 'Port Authority: published Lakeland gates and the gates without wheelchair access',
+    async run(h, t) {
+      const p = await h.open('pabt.html', { settle: 1500 });
+      const r = await p.evaluate(() => ({
+        gate: (d) => 0,
+        table: ['Dover via Boonton', 'Dover', 'Rockaway Mall via Dover', 'Sparta', 'Stanhope', 'Bernardsville', 'Bernardsville via Warren P&R', 'Mt. Arlington Park & Ride'].map((d) => { const x = HUB.gateTable.find(([c, re]) => c === 'Lakeland' && re.test(d)); return x ? x[2] : ''; }),
+        lakelandRows: board.departures.filter((x) => /Lakeland/.test(x.meta || '')).map((x) => [x.place, x.track, x.gateUsual]).slice(0, 40),
+        flag: [gateAccessHtml({ track: '53' }), gateAccessHtml({ track: '210' }), gateAccessHtml({ track: '307' })],
+      }));
+      t.check(r.table.join(',') === '8,10,10,12,14,16,20,', `destinations to gates: ${r.table.join(',')}`);
+      const noGate = r.lakelandRows.filter(([d, g]) => !g && !/Arlington/.test(d));
+      t.check(!noGate.length, `Lakeland rows get their published gate (${r.lakelandRows.length} rows${noGate.length ? `; missing: ${noGate.map((x) => x[0]).join(', ')}` : ''})`);
+      t.check(r.lakelandRows.every(([, g, usual]) => !g || usual), 'shown as the usual gate');
+      t.check(/isn’t wheelchair accessible/.test(r.flag[0]) && /212-564-8484/.test(r.flag[1]) && r.flag[2] === '', 'gates 53 and 210 flagged, 307 not');
+      await p.close2();
+    },
+  },
+  {
+    name: 'Late record from the MTA\'s Delay Verification data',
+    async run(h, t) {
+      const p = await h.open('gct.html', { settle: 2500 });
+      await p.waitForFunction(() => typeof railLate !== 'undefined' && railLate, null, { timeout: 20000 });
+      const r = await p.evaluate(() => {
+        const d = nyDayAt(Date.now() / 1000 + 3600);
+        const type = d.day === 'saturday' ? 'sa' : d.day === 'sunday' ? 'su' : 'wk';
+        const sched = Date.now() / 1000 + 3600, saved = railLate;
+        railLate = { days: { mnr: { [type]: 20 } }, trains: { [`gct|mnr|9001|${type}`]: [6, 0, 8], [`gct|mnr|9002|${type}`]: [2, 0, 7], [`gct|mnr|9003|${type}`]: [0, 4, 0] } };
+        const out = [lateRecord({ carrier: 'mnr', train: '9001', sched }), lateRecord({ carrier: 'mnr', train: '9002', sched }), lateRecord({ carrier: 'mnr', train: '9003', sched })];
+        railLate = saved;
+        return out;
+      });
+      t.check(/arrived late 6 of the last 20/.test(r[0]) && /usually 8 min/.test(r[0]), `6 of 20: "${r[0]}"`);
+      t.check(r[1] === '', '2 of 20 (10%): nothing');
+      t.check(/cancelled or cut short 4 of the last 20/.test(r[2]), `cancellations: "${r[2]}"`);
       await p.close2();
     },
   },

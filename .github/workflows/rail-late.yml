@@ -1,0 +1,32 @@
+# Daily: how often each LIRR / Metro-North train from Penn and Grand Central has
+# arrived late in the last 4 weeks (scripts/build-rail-late.py, from the MTA's
+# Delay Verification open data on data.ny.gov). Owner, Dec 1.
+name: Late record (LIRR, Metro-North)
+
+on:
+  schedule:
+    - cron: '41 11 * * *'   # daily, mid-morning in New York
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build docs/rail-late.json
+        run: python3 scripts/build-rail-late.py
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/rail-late.json
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Late record: LIRR and Metro-North (MTA Delay Verification)"
+          git pull --rebase origin main && git push

@@ -1079,3 +1079,5 @@ html, body, * { overflow-anchor: none; }
 /* Where to board a posted track (Dec 1). */
 .board-from { margin-top: .2rem; color: var(--ivory); font-size: .82rem; opacity: .85; }
 .board-from::before { content: "↧ "; color: var(--gold); }
+.board-from.no-wc::before { content: "♿ "; }
+.board-from.no-wc a { color: var(--gold); }

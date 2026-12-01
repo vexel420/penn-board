@@ -578,6 +578,34 @@ function boardFromHtml(r) {
   return `<div class="board-from">${esc(text)}</div>`;
 }
 if (HUB.boardFromCredit) { const f = document.querySelector('.foot'); if (f) { const p = document.createElement('p'); p.textContent = HUB.boardFromCredit; f.append(p); } }
+// How often a LIRR or Metro-North train has arrived late lately (owner, Dec
+// 1): docs/rail-late.json, rebuilt daily from the MTA's Delay Verification
+// open data (late = 6+ min at its destination; about a week behind). Shown
+// when it's late or cancelled on at least 20% of its days (and twice).
+let railLate = null;
+if (/^(nyp|gct)$/.test(HUB.id)) fetch(`rail-late.json?v=${BOARD_V}`).then((x) => (x.ok ? x.json() : null)).then((d) => { if (d && d.trains) { railLate = d; if (typeof renderRail === 'function') renderRail(); } }).catch(() => {});
+const DAY_WORD = { wk: 'weekdays', sa: 'Saturdays', su: 'Sundays' };
+function lateRecord(r) {
+  if (!railLate || !r.sched || (r.carrier !== 'lirr' && r.carrier !== 'mnr')) return '';
+  const d = nyDayAt(r.sched);
+  const type = d.day === 'saturday' ? 'sa' : d.day === 'sunday' ? 'su' : 'wk';
+  const x = railLate.trains[`${HUB.id}|${r.carrier}|${String(r.train).replace(/^0+(?=\d)/, '')}|${type}`];
+  const days = ((railLate.days || {})[r.carrier] || {})[type];
+  if (!x || !days) return '';
+  const [late, cancelled, mins] = x;
+  if (late + cancelled < Math.max(2, Math.ceil(days * 0.2))) return '';
+  const parts = [];
+  if (late) parts.push(`arrived late ${late} of the last ${days} ${DAY_WORD[type]}${mins ? ` (usually ${mins} min)` : ''}`);
+  if (cancelled) parts.push(`${late ? 'cancelled' : 'cancelled or cut short'} ${cancelled} of the last ${days} ${DAY_WORD[type]}`);
+  return parts.join(', ');
+}
+// Port Authority gates that aren't wheelchair accessible (hub.js, the Port
+// Authority's own accessibility page): said on the row, with the number to call.
+function gateAccessHtml(r) {
+  const g = parseInt(r.track, 10);
+  if (!HUB.noWheelchairGates || !Number.isFinite(g) || r.tone === 'departed' || !HUB.noWheelchairGates.some(([a, b]) => g >= a && g <= b)) return '';
+  return `<div class="board-from no-wc">Gate ${esc(String(g))} isn’t wheelchair accessible · for wheelchair pickup call <a href="tel:${esc(HUB.wheelchairPhone.replace(/\D/g, ''))}">${esc(HUB.wheelchairPhone)}</a></div>`;
+}
 function rowHtml(r) {
   const shown = shownStatus(r, view);
   r = { ...r, status: shown.status, tone: shown.tone };
@@ -597,8 +625,7 @@ function rowHtml(r) {
   if (isDelayed(r) && !/late/i.test(r.status) && !gone && !heldBy) notes.push(`${r.lateMin} min late`);
   if (r.sched && Math.abs(r.sched - r.time) >= 120) notes.push(`scheduled ${clock(r.sched).hm}`);
   if (view === 'arrivals' && r.continuesTo) notes.push(`continues to ${esc(r.continuesTo)}, leaves ${clock(r.departsAt).hm}`);
-  const usual = view === 'departures' && !gone && r.tone !== 'stop' ? usuallyLate(r) : '';
-  if (usual) notes.push(usual);
+  if (view === 'departures' && !gone && r.tone !== 'stop') for (const x of [usuallyLate(r), lateRecord(r)]) if (x) notes.push(x);
   const sched = notes.length ? `<small>${notes.join(', ')}</small>` : '';
   const via = r.meta ? `<div class="meta">${esc(r.meta)}${r.gateUsual ? ' · usual gate' : ''}${r.boardAt && typeof ewrWhereBtn === 'function' ? `${ewrSideText(r.boardAt)}${ewrWhereBtn(r.boardAt)}` : ''}</div>` : r.via && r.via.length ? viaHtml(r) : `<div class="meta">${r.where ? `${esc(r.where)}, ` : ''}${esc(r.line)}, train ${esc(r.train)}${fareTag(r)}</div>`;
   // Departures never fade by the clock: only a train its railroad reports
@@ -610,7 +637,7 @@ function rowHtml(r) {
   return `<li class="row ${r.tone}${fading ? ' gone' : ''}" data-k="rail|${esc(String(r.id))}">
     <div class="time"><b>${flipText(`${r.id}|t`, t.hm)}<small>${t.ap}</small></b><span>${due ? 'due' : r.tone === 'final' ? finalLeft(r) : left === 'gone' ? '' : left}</span></div>
     <div class="carrier"><span class="plate ${r.plateClass || r.carrier}">${esc(r.plate || CARRIERS[r.carrier])}</span></div>
-    <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
+    <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${gateAccessHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
     <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}</div>
     ${trackCell(r, r.tone === 'final' ? ' ring' : '')}
   </li>`;

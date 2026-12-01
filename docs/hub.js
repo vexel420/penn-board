@@ -104,6 +104,26 @@
       // The bus terminal (owner, Nov 26): departures are buses (NJ Transit live,
       // other companies from their timetables, docs/pabt-departures.json).
       busTerminal: true, mainLabel: 'bus departures',
+      // Gates the Port Authority itself publishes (panynj.gov, Midtown Bus
+      // Terminal pages; owner, Dec 1: "check open data").
+      // Lakeland Bus Lines, "Lakeland Bus Lines Gate Changes" (as of Oct 2, 2023):
+      // Route 46 to Dover Local (Boonton) Gate 8; Route 46 to Dover EXPRESS (… Dover –
+      // Rockaway Mall – Howard Boulevard) Gate 10; Route 80 to Sparta Gate 12; Route 80
+      // to Newton (… Stanhope – Andover – Newton) Gate 14; Route 78 to Bernardsville
+      // Local Gate 16; Route 78 Express (Warren Park and Ride – …) Gate 20. Matched by
+      // the destination in Lakeland's timetable (it has no route numbers); a
+      // destination the table doesn't name gets no gate. [carrier, destination, gate]
+      gateTable: [
+        ['Lakeland', /^Dover via Boonton$/i, '8'],
+        ['Lakeland', /^(Dover|Rockaway Mall( P&R)? via Dover)$/i, '10'],
+        ['Lakeland', /^Sparta$/i, '12'],
+        ['Lakeland', /^(Stanhope|Newton)$/i, '14'],
+        ['Lakeland', /^Bernardsville$/i, '16'],
+        ['Lakeland', /^Bernardsville via Warren P&R$/i, '20'],
+      ],
+      // "Gates 50-56 and 200-234 are not wheelchair accessible … To arrange for
+      // wheelchair pickup … please call 212-564-8484." (Port Authority, accessibility)
+      noWheelchairGates: [[50, 56], [200, 234]], wheelchairPhone: '212-564-8484',
       stations: [{ id: 'A27', lines: ['A', 'C', 'E'], note: 'Connected by an underground tunnel to Times Sq–42 St for the 1 2 3, 7, N Q R W and shuttle: follow the signs for Times Sq. About 5 min.', noteLink: { href: 'tsq.html', label: 'Times Square–42 St board' } }],
       subwayName: '42 St–Port Authority Bus Terminal', subwayWalk: 5,
       dirs: { A27: { N: 'Uptown and Queens', S: 'Downtown and Brooklyn' } },

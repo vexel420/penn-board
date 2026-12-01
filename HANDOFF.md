@@ -1279,3 +1279,16 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
   - Penn's lines now follow it (17–21: "from the LIRR concourse, or from Moynihan via the West End Concourse").
   - `boardFromClosed` in hub.js swaps in wording without Moynihan from 1 to 5 AM.
   - Jason Gibbs's guide is still the source for Penn Station's own concourses (Main, Exit, NJ Transit, Central, LIRR). Both are credited in the footer.
+
+## Open data check (Dec 1): what was found and built
+
+- **Port Authority's own pages** (`www.panynj.gov/content/bus-terminals/en/port-authority*.model.json`):
+  - Lakeland's gate per route (Oct 2023): now in hub.js `gateTable`, matched by destination in feeds.js `busTerminalRows` and shown as the usual gate. "Mt. Arlington Park & Ride" isn't in the table, so it gets no gate.
+  - "Gates 50-56 and 200-234 are not wheelchair accessible … call 212-564-8484": `noWheelchairGates` in hub.js; `gateAccessHtml` in core.js flags any row at those gates (NJ Transit live gates included).
+  - Express jitney tickets are sold at Gate 56 (not used).
+  - No MyTerminal data feed is referenced anywhere in the site's content.
+- **data.ny.gov:** nothing on tracks or gates. "MTA LIRR Delay Verification" (wkbk-y3dt) and "MTA Metro-North Delay Verification" (crxu-7hda) list every late (6+ min at destination), cancelled or cut-short train by date and number, about a week behind.
+  - `scripts/build-rail-late.py` turns them into `docs/rail-late.json` (trains leaving Penn or Grand Central, last 28 days, by weekday/Saturday/Sunday; days counted from the calendar minus holidays). `.github/workflows/rail-late.yml` rebuilds it daily.
+  - On the board, `lateRecord(r)` in core.js adds "arrived late 6 of the last 20 weekdays (usually 8 min)" when late or cancelled on 20%+ of days (and at least twice), next to the relay's own "usually N min late".
+- **Greyhound's internal endpoint** (`pegasus.greyhound.com`): the owner approved adding the host to the environment, but Claude Code's safety check blocked the request as unauthorized access (it's Greyhound's internal driver-assignment system). Not used. The host is still on the environment's allowed list.
+- **Northbound Amtrak tracks at Penn:** no open source (NJ Transit's board only has trains into New Jersey; Amtraker's NYP platform is empty; TrainTime is LIRR only). Route: an Amtrak data request.

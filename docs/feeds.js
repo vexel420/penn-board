@@ -686,7 +686,10 @@ function busTerminalRows(live, tt) {
       const day = `${y}${String(mo).padStart(2, '0')}${String(d).padStart(2, '0')}`;
       const midnight = nyToEpoch(y, mo, d, 0, 0, 0);
       for (const i of tt.days[day] || []) {
-        const [who, route, dest, gate, mins] = tt.trips[i];
+        const [who, route, dest, gate0, mins] = tt.trips[i];
+        // A gate the Port Authority publishes for this carrier and destination (hub.js gateTable).
+        const pub = !gate0 && (HUBX.gateTable || []).find(([c, re]) => c === who && re.test(dest));
+        const gate = gate0 || (pub ? pub[2] : '');
         const at = midnight + mins * 60;
         if (at < t - 60 || at > until) continue;
         const kind = (tt.kinds && tt.kinds[who]) || 'commuter';
