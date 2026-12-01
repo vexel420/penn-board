@@ -1107,3 +1107,7 @@ body.subd-slim .ene-note p { white-space: nowrap; overflow: hidden; text-overflo
 #subway .ace-mini .ts { display: inline-flex; gap: .8rem; flex-wrap: wrap; }
 #subway .ace-mini .t { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; font-weight: 650; }
 #subway .ace-mini .al-map { justify-self: start; margin: .2rem 0 0; }
+/* Trial 5: notes of the same kind combined, bullets side by side. */
+#subway .none-row.merged > .bullets { display: flex; gap: 2px; flex: none; }
+#subway .none-row.merged > .bullets .bullet { width: 1.7rem; height: 1.7rem; font-size: .95rem; }
+#subway .none-row.merged { grid-template-columns: auto minmax(0, 1fr); }

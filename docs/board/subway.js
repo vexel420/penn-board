@@ -1284,7 +1284,7 @@ function renderSubway() {
     if (i < all.length - 1) return html;
     const card = (y) => y.sec.replace('<section class="stn" style="', `<section class="stn" style="order:${all.indexOf(y)};`);
     // Design 4 (trial): the hub's other-station platform (A C E) small, the 7 moved beside it.
-    const pc = subDesign >= 4 && HUB.platCols4 ? HUB.platCols4 : HUB.platCols;
+    const pc = subDesign === 4 && HUB.platCols4 ? HUB.platCols4 : HUB.platCols;
     if (pc) {
       const placed = new Set(pc.flat());
       const cols = pc.map((ids) => `<div class="pcol">${ids.map((id) => all.find((y) => y.id === id)).filter(Boolean).map(card).join('')}</div>`);
@@ -1316,10 +1316,13 @@ function renderSubway() {
 //      the 7 moved into its column (hub.js platCols4)
 // Remembered on this device. Express/Local headings are never changed.
 let subDesign = 0;
-try { subDesign = Math.max(0, Math.min(4, +localStorage.getItem('subDesign') || 0)); } catch {}
+try { subDesign = Math.max(0, Math.min(5, +localStorage.getItem('subDesign') || 0)); } catch {}
 function setSubDesignClasses() {
   const b = document.body.classList;
-  b.toggle('subd-notes', subDesign >= 1); b.toggle('subd-fold', subDesign >= 2); b.toggle('subd-slim', subDesign >= 3); b.toggle('subd-ace', subDesign >= 4);
+  const has = (n) => subDesign >= n && subDesign <= 4;
+  // (Its own class too: the place-keeping heights start afresh when the layout changes.)
+  for (let n = 0; n <= 5; n++) b.toggle(`subd-v${n}`, subDesign === n);
+  b.toggle('subd-notes', has(1)); b.toggle('subd-fold', has(2)); b.toggle('subd-slim', has(3)); b.toggle('subd-ace', has(4));
 }
 setSubDesignClasses();
 document.addEventListener('click', (e) => {
@@ -1333,7 +1336,7 @@ document.addEventListener('click', (e) => {
   const el = $('subway'); if (el) { el.innerHTML = ''; htmlShown.delete(el); }
   renderSubway();
 });
-const subDesignHtml = () => `<span class="subd" role="group" aria-label="Layout trial">${['Now', '1', '2', '3', '4'].map((x, i) => `<button type="button" data-subd="${i}" aria-pressed="${subDesign === i}">${x}</button>`).join('')}</span>`;
+const subDesignHtml = () => `<span class="subd" role="group" aria-label="Layout trial">${['Now', '1', '2', '3', '4', '5'].map((x, i) => `<button type="button" data-subd="${i}" aria-pressed="${subDesign === i}">${x}</button>`).join('')}</span>`;
 function subNoteShort(span) {
   let h = span.innerHTML.replace(/<span class="how">([\s\S]*?)<\/span>/, ' · $1').replace(/<span class="src">[\s\S]*?<\/span>/g, '');
   h = h.replace(/No express trains late nights\.\s*/, '');
@@ -1342,9 +1345,54 @@ function subNoteShort(span) {
   h = h.replace(/(<span class="bullet[^>]*>[^<]*<\/span>) trains /g, '$1 ');
   return h.replace(/Use the /g, 'use the ').replace(/Take the /g, 'take the ').replace(/\.\s*$/, '');
 }
+// 5 (owner, Dec 1: "keep the same layout … have the N and Q icons as one line … the
+// same one line strategy with the R/W"): neighbouring notes of the same kind in a
+// section become one row, the bullets side by side: "No express trains late
+// nights. N/Q trains run local until 5:52 AM / 5:46 AM", "No R/W trains until
+// 5:50 AM / 6:35 AM. Use the N." (advice once when it's the same, else per line).
+function mergeSubNotes(root) {
+  const read = (r) => {
+    const big = r.querySelector(':scope > .bullet'), txt = r.querySelector(':scope > span:not(.bullet)');
+    if (!big || !txt) return null;
+    const inl = txt.querySelector('.bullet');
+    const how = txt.querySelector('.how');
+    const plain = txt.cloneNode(true); plain.querySelectorAll('.how').forEach((x) => x.remove());
+    const t = plain.textContent.replace(/\s+/g, ' ').trim();
+    let m = /^No express trains late nights\. \S+ trains run local(?: late nights)?,? until (.+?)\.?$/.exec(t);
+    if (m) return { kind: 'local', big, inl, time: m[1], how: '' };
+    m = /^No (uptown |downtown )?\S+ trains(?: uptown| downtown)? until (.+?)\.?$/.exec(t);
+    if (m) return { kind: 'none', way: m[1] || '', big, inl, time: m[2], how: how ? how.innerHTML : '' };
+    return null;
+  };
+  root.querySelectorAll('.svc').forEach((svc) => {
+    const rows = [...svc.querySelectorAll(':scope > .none-row')];
+    let i = 0;
+    while (i < rows.length) {
+      const a = read(rows[i]);
+      let j = i + 1;
+      const grp = a ? [a] : [];
+      while (a && j < rows.length && rows[j] === rows[j - 1].nextElementSibling) { const x = read(rows[j]); if (!x || x.kind !== a.kind || (x.way || '') !== (a.way || '')) break; grp.push(x); j++; }
+      if (grp.length > 1) {
+        const names = grp.map((x) => x.inl.outerHTML).join('/');
+        const times = [...new Set(grp.map((x) => x.time))].join(' / ');
+        const hows = [...new Set(grp.map((x) => x.how))];
+        const advice = hows.length === 1 ? (hows[0] ? `<span class="how">${hows[0]}</span>` : '')
+          : grp.filter((x) => x.how).map((x) => `<span class="how">${x.inl.outerHTML}: ${x.how}</span>`).join('');
+        const text = a.kind === 'local' ? `No express trains late nights. ${names} trains run local until ${times}.` : `No ${a.way}${names} trains until ${times}.${advice}`;
+        const row = document.createElement('div');
+        row.className = 'none-row merged';
+        row.innerHTML = `<span class="bullets">${grp.map((x) => x.big.outerHTML).join('')}</span><span>${text}</span>`;
+        rows[i].before(row);
+        rows.slice(i, j).forEach((r) => r.remove());
+      }
+      i = Math.max(j, i + 1);
+    }
+  });
+}
 function applySubDesign() {
   const root = $('subway');
   if (!root || !subDesign) return;
+  if (subDesign === 5) { mergeSubNotes(root); return; }
   // 1: one short line per "not running" note.
   root.querySelectorAll('.svc').forEach((svc) => {
     const rows = [...svc.querySelectorAll(':scope > .none-row')];
