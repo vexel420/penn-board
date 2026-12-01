@@ -37,6 +37,43 @@ function loadLeaflet() {
 }
 
 let rerouteMap = null;
+// ---------- Tap a station to zoom in (owner, Dec 1) ----------
+// "Click on the station names and have it zoom into the station so you can see
+// the station clearly and the entrances and exits … standard on all maps."
+// Anything carrying data-zoomll="lat,lon" in a map's dialog (a station's name
+// on the map or in a list) flies that map in to street level; a subway station
+// (data-stn) also gets its entrances drawn (MTA open data, docs/subway-entrances.json).
+const STATION_ZOOM = 17.5;
+const zoomAttr = (id) => (subwayData && subwayData.stops[id] ? ` data-zoomll="${subwayData.stops[id][1]},${subwayData.stops[id][2]}" data-stn="${esc(id)}"` : '');
+const zoomAt = ([la, lo]) => ` data-zoomll="${la},${lo}"`;
+document.addEventListener('click', (e) => {
+  const z = e.target.closest('[data-zoomll]');
+  const dlg = z && z.closest('dialog');
+  if (!dlg) return;
+  const map = dlg.id === 'reroute' ? rerouteMap : changeMap;
+  if (!map) return;
+  e.preventDefault();
+  const [la, lo] = z.dataset.zoomll.split(',').map(Number);
+  if (z.dataset.stn && map._entIds) map._entIds.add(z.dataset.stn);
+  const box = map.getContainer();
+  if (!z.closest('.leaflet-container')) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  map.flyTo([la, lo], Math.max(map.getZoom(), STATION_ZOOM), { duration: 0.6 });
+}, true);
+// Entrances for a set of subway stations once zoomed in (ENT_MIN_ZOOM+); a
+// station tapped joins the set (map._entIds).
+function stationEntrances(map, ids) {
+  map._entIds = new Set(ids);
+  const layer = L.layerGroup().addTo(map);
+  const draw = () => {
+    layer.clearLayers();
+    const z = map.getZoom();
+    if (z < ENT_MIN_ZOOM || !subwayEntrances) return;
+    const bnd = map.getBounds().pad(0.2);
+    for (const id of map._entIds) for (const en of subwayEntrances[id] || []) if (bnd.contains([en[0], en[1]])) entMarker(en, z).addTo(layer);
+  };
+  loadSubwayEntrances().then(draw);
+  map.on('zoomend moveend', draw);
+}
 async function openReroute({ route, svc, train }) {
   const l = lineInfo(route);
   const stops = train.stops.filter((id) => subwayData.stops[id]);
@@ -57,8 +94,8 @@ async function openReroute({ route, svc, train }) {
   $('reroute-note').textContent = `This ${l.label} train is ${viaText}, ${svc === 'express' ? 'express' : 'local'} from ${stationName(stops[0])}. ` +
     `${unusual.size === 1 ? 'The station in gold is one' : `The ${unusual.size} stations in gold are ones`} the ${l.label} doesn’t usually stop at.`;
   $('reroute-stops').innerHTML = stops.map((id) => unusual.has(id)
-    ? `<li class="unusual">${esc(stationName(id))} <small>not usual for the ${esc(l.label)}</small></li>`
-    : `<li>${esc(stationName(id))}</li>`).join('');
+    ? `<li class="unusual"><button type="button" class="stn-zoom"${zoomAttr(id)}>${esc(stationName(id))}</button> <small>not usual for the ${esc(l.label)}</small></li>`
+    : `<li><button type="button" class="stn-zoom"${zoomAttr(id)}>${esc(stationName(id))}</button></li>`).join('');
   const dialog = $('reroute');
   if (!dialog.open) dialog.showModal();
 
@@ -84,8 +121,10 @@ async function openReroute({ route, svc, train }) {
       }).addTo(rerouteMap);
       const label = i === 0 ? `${stationName(id)} (you are here)` : stationName(id);
       // Penn and the last stop are always named; the others once zoomed in.
-      m.bindTooltip(label, { permanent: true, direction: 'auto', className: `rr-label${end ? '' : ' rr-mid'}` });
+      m.bindTooltip(`<span${zoomAttr(id)}>${esc(label)}</span>`, { permanent: true, interactive: true, direction: 'auto', className: `rr-label${end ? '' : ' rr-mid'}` });
+      m.on('click', () => { rerouteMap._entIds.add(id); rerouteMap.flyTo(pts[i], STATION_ZOOM, { duration: 0.6 }); });
     });
+    stationEntrances(rerouteMap, []);
     rerouteMap.fitBounds(L.latLngBounds(pts), { padding: [28, 28] });
     const names = () => box.classList.toggle('show-names', rerouteMap.getZoom() >= 14);
     rerouteMap.on('zoomend', names); names();
@@ -196,7 +235,24 @@ function readVia(desc, route) {
 }
 
 // The MTA's alternatives, read from the notice's text.
-function readAlternatives(desc, route) {
+// A station a notice names, for a line: among the line's own stations and the
+// notice's affected ones first, a name containing it too ("110 St" is "Cathedral
+// Pkwy (110 St)" on the A, not the 6's 110 St in East Harlem: owner, Dec 1, a
+// shuttle bus drawn across Manhattan). A match elsewhere only if it's within
+// about a kilometre of the line; otherwise none (better no line than a wrong one).
+function findStationOn(name, route, near = []) {
+  const q = normName(name);
+  if (!q) return null;
+  const pool = [...new Set([...near, ...((subwayData.routes[route] || {}).normal || [])])].filter((id) => subwayData.stops[id]);
+  const nm = (id) => normName(subwayData.stops[id][0]);
+  const hit = pool.find((id) => nm(id) === q) || pool.find((id) => ` ${nm(id)} `.includes(` ${q} `));
+  if (hit) return hit;
+  const any = findStation(name, [route]);
+  if (!any) return null;
+  const [la, lo] = LL(any);
+  return pool.some((id) => { const [a, b] = LL(id); return Math.hypot((a - la) * 111, (b - lo) * 84) < 1.2; }) ? any : null;
+}
+function readAlternatives(desc, route, near = []) {
   const text = String(desc || '').split(/what'?s happening\?/i)[0].trim();
   const lines = text.split('\n').map((x) => x.trim());
   const transfers = [], buses = [];
@@ -226,7 +282,7 @@ function readAlternatives(desc, route) {
       if (b) {
         const via = b[3] ? b[3].split(/,\s*(?:and\s+)?|\s+and\s+/) : null;
         const names = [b[1], ...(via || []), b[2].replace(/,.*$/, '')];
-        const ids = names.map((n) => findStation(n, [route])).filter(Boolean);
+        const ids = names.map((n) => findStationOn(n, route, near)).filter(Boolean);
         const same = (x) => x.ids[0] === ids[0] && x.ids[x.ids.length - 1] === ids[ids.length - 1];
         if (ids.length > 1 && !buses.some(same)) buses.push({ ids, along: !via });
       }
@@ -260,7 +316,7 @@ function changeModel(n) {
   const whole = /suspended/i.test(n.type) && !/part/i.test(n.type);
   if (whole) for (const id of subwayData.routes[route].normal) if (subwayData.stops[id]) closed.add(id);
   if (!closed.size) return null;
-  return { n, route, closed, whole, skip, alt: readAlternatives(n.desc, route), via: readVia(`${n.text}\n${n.desc || ''}`, route) };
+  return { n, route, closed, whole, skip, alt: readAlternatives(n.desc, route, n.affected[route] || []), via: readVia(`${n.text}\n${n.desc || ''}`, route) };
 }
 const changeModels = () => ((board && board.notices && board.notices.subway) || []).map(changeModel).filter(Boolean);
 
@@ -333,7 +389,8 @@ function placeLabels(map, layer, labels) {
     if (!spot && !lb.must) continue;
     if (!spot) { const dx = p.x + 10 + w > size.x ? -w - 10 : 10; spot = [dx, -h / 2, { x: p.x + dx, y: p.y - h / 2, w, h }]; }
     taken.push(spot[2]);
-    L.marker(lb.at, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="cm-label ${lb.cls || ''}" style="transform:translate(${spot[0]}px,${spot[1]}px)">${lb.html}</div>` }) }).addTo(layer);
+    const zoom = lb.stn ? zoomAttr(lb.stn) : zoomAt(lb.at);
+    L.marker(lb.at, { interactive: true, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="cm-label tap ${lb.cls || ''}"${zoom} style="transform:translate(${spot[0]}px,${spot[1]}px)">${lb.html}</div>` }) }).addTo(layer);
   }
 }
 const textWidth = (s, bullets = 0) => Math.round(String(s).length * 7.4 + bullets * 21 + 18);
@@ -600,7 +657,7 @@ function drawChange(map, model, view) {
     const [la, lo] = LL(id);
     if (named.some(([n, a, o]) => n === stationName(id) && Math.hypot(a - la, o - lo) < 0.004)) continue;
     named.push([stationName(id), la, lo]);
-    L.marker(LL(id), { interactive: false, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="cm-name${closed.has(id) && !ls.length ? ' off' : ''}"><span class="nm">${esc(stationName(id))}</span>${skipped(id) ? '<span class="skip-tag">skipped</span>' : ''}${bullets(ls)}</div>` }) }).addTo(names);
+    L.marker(LL(id), { interactive: true, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="cm-name tap${closed.has(id) && !ls.length ? ' off' : ''}"${zoomAttr(id)}><span class="nm">${esc(stationName(id))}</span>${skipped(id) ? '<span class="skip-tag">skipped</span>' : ''}${bullets(ls)}</div>` }) }).addTo(names);
   }
 
   // Labels for the overall picture.
@@ -609,7 +666,7 @@ function drawChange(map, model, view) {
   const hereIds = HUB.stations.map((x) => x.id).filter((id) => lineIds.includes(id));
   if (hereIds.length) {
     const id = hereIds[hereIds.length - 1];
-    labels.push({ at: LL(id), must: true, cls: 'here', html: `★ ${esc(name(id))}<small>You are here</small>`, w: textWidth(name(id)) + 10, h: 36 });
+    labels.push({ at: LL(id), stn: id, must: true, cls: 'here', html: `★ ${esc(name(id))}<small>You are here</small>`, w: textWidth(name(id)) + 10, h: 36 });
   }
   const closedList = [...closed].filter((id) => subwayData.stops[id]);
   // On the bypassed track when there's one (it may have no stations of its
@@ -621,17 +678,17 @@ function drawChange(map, model, view) {
     // Where the line ends and starts again around the closed part, and its far ends.
     const open = (id) => segs.some((s) => !s.closed && (s.a === id || s.b === id));
     const edges = closedList.filter((id) => open(id));
-    for (const id of live.lastStops) labels.push({ at: LL(id), must: true, html: `${esc(name(id))}<small>${lineLabel(info)} trains end here</small>`, w: textWidth(`${lineLabel(info)} trains end here`), h: 36 });
-    for (const id of edges) if (!live.lastStops.has(id)) labels.push({ at: LL(id), html: esc(name(id)), w: textWidth(name(id)) });
-    for (const id of ends) if (!closed.has(id)) labels.push({ at: LL(id), html: esc(name(id)), w: textWidth(name(id)) });
+    for (const id of live.lastStops) labels.push({ at: LL(id), stn: id, must: true, html: `${esc(name(id))}<small>${lineLabel(info)} trains end here</small>`, w: textWidth(`${lineLabel(info)} trains end here`), h: 36 });
+    for (const id of edges) if (!live.lastStops.has(id)) labels.push({ at: LL(id), stn: id, html: esc(name(id)), w: textWidth(name(id)) });
+    for (const id of ends) if (!closed.has(id)) labels.push({ at: LL(id), stn: id, html: esc(name(id)), w: textWidth(name(id)) });
   } else {
     alt.transfers.forEach((t) => {
       // A complex ("42 St-Port Authority/Times Sq-42 St") is labelled by its shortest name.
       const short = t.ids.map((id) => name(id)).sort((a, b) => a.length - b.length)[0];
-      labels.push({ at: LL(t.ids[0]), must: true, html: `${esc(short)}${bullets(t.lines)}`, w: textWidth(short, t.lines.length) });
+      labels.push({ at: LL(t.ids[0]), stn: t.ids[0], must: true, html: `${esc(short)}${bullets(t.lines)}`, w: textWidth(short, t.lines.length) });
     });
     const transferNames = new Set(alt.transfers.flatMap((t) => t.ids.map(stationName)));
-    for (const b of alt.buses) for (const id of [b.ids[0], b.ids[b.ids.length - 1]]) if (!transferNames.has(stationName(id))) labels.push({ at: LL(id), html: `${esc(name(id))}<small>Shuttle bus</small>`, w: textWidth(name(id)), h: 36 });
+    for (const b of alt.buses) for (const id of [b.ids[0], b.ids[b.ids.length - 1]]) if (!transferNames.has(stationName(id))) labels.push({ at: LL(id), stn: id, html: `${esc(name(id))}<small>Shuttle bus</small>`, w: textWidth(name(id)), h: 36 });
   }
   const labelLayer = L.layerGroup().addTo(map);
   const ring = L.layerGroup().addTo(map);
@@ -644,6 +701,7 @@ function drawChange(map, model, view) {
     ...[...closed].flatMap((id) => { const i = lineIds.indexOf(id); return [lineIds[i - 1], lineIds[i + 1]]; }).filter((id) => id && openEdge(id)),
     ...(view === 2 ? alt.transfers.flatMap((t) => t.ids) : []),
     ...HUB.stations.map((x) => x.id).filter((id) => lineIds.includes(id))]);
+  map._entIds = entIds; // (a station tapped on the map joins them)
   const drawEntrances = () => {
     entLayer.clearLayers();
     const z = map.getZoom();
@@ -660,7 +718,18 @@ function drawChange(map, model, view) {
   };
   // Skipped stops: zoomed in on them and the stations either side.
   const near = () => { const ids = new Set(closed); for (const id of closed) { const i = lineIds.indexOf(id); if (i > 0) ids.add(lineIds[i - 1]); if (i >= 0 && i < lineIds.length - 1) ids.add(lineIds[i + 1]); } return [...ids].filter((id) => subwayData.stops[id]); };
-  const fit = view === 2 ? area : model.skip ? L.latLngBounds(near().map(LL)).pad(0.3) : L.latLngBounds([...lineIds, ...closed].map(LL));
+  // The whole line (and the "Whole line" button); the map opens on the part
+  // that's affected (owner, Dec 1: "the default is showing you the entire line,
+  // not the affected area"): the closed or bypassed stretch, the temporary
+  // route, the shuttle buses, with some room around.
+  const wholeLine = L.latLngBounds([...lineIds, ...closed].map(LL));
+  const focus = [...closedList.map(LL), ...bypass.flatMap((x) => x.pts), ...[...borrowed].map(LL), ...alt.buses.flatMap((x) => x.ids.map(LL)), ...(model.via || []).flatMap((v) => [LL(v.from), LL(v.to)])];
+  const fit = view === 2 ? area : model.skip ? L.latLngBounds(near().map(LL)).pad(0.3) : model.whole || !focus.length ? wholeLine : L.latLngBounds(focus).pad(0.25);
+  if (view === 1 && !model.whole && focus.length) {
+    const ctl = L.control({ position: 'topright' });
+    ctl.onAdd = () => { const d = L.DomUtil.create('div'); d.innerHTML = '<button type="button" class="bus-all">Whole line</button>'; L.DomEvent.disableClickPropagation(d); d.firstChild.onclick = () => { const b = d.firstChild, all = b.textContent === 'Whole line'; map.flyToBounds(all ? wholeLine : fit, { duration: 0.6, padding: [24, 24] }); b.textContent = all ? 'Affected part' : 'Whole line'; }; return d; };
+    ctl.addTo(map);
+  }
   map.fitBounds(fit, { padding: [24, 24] });
   // (Only once the map has a view: dots and labels are sized from it.)
   map.on('zoomend moveend', sync);

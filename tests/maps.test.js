@@ -34,4 +34,21 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    name: 'Tapping a station name zooms in and shows its entrances',
+    async run(h, t) {
+      const p = await h.open('gct.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData, null, { timeout: 30000 });
+      await p.evaluate(() => openReroute({ route: '6', svc: 'local', train: { stops: ['631', '630', '629', '628', '627', '626'] } }));
+      await p.waitForFunction(() => typeof rerouteMap !== 'undefined' && rerouteMap && rerouteMap._loaded, null, { timeout: 30000 });
+      await p.waitForTimeout(1200);
+      await p.click('#reroute-stops li:nth-child(4) .stn-zoom');
+      await p.waitForTimeout(2500);
+      const r = await p.evaluate(() => ({ zoom: rerouteMap.getZoom(), ents: document.querySelectorAll('#reroute-map .ent').length }));
+      t.check(r.zoom >= 17, `zoomed to street level (${r.zoom})`);
+      t.check(r.ents > 0, `entrances shown (${r.ents})`);
+      t.check(!p.errors.length, 'no errors');
+      await p.close2();
+    },
+  },
 ];

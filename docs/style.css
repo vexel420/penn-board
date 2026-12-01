@@ -1083,3 +1083,8 @@ html, body, * { overflow-anchor: none; }
 .board-from.no-wc a { color: var(--gold); }
 /* Every line on late-night service: the heading tag says so; no pill on each train (Dec 1). */
 #subway.all-night .ln-pill { display: none; }
+/* Station names on maps zoom in when tapped (Dec 1). */
+.cm-label.tap, .cm-name.tap, .rr-label span[data-zoomll] { cursor: pointer; }
+.cm-label.tap:hover, .cm-name.tap:hover { outline: 2px solid var(--gold); outline-offset: 1px; }
+.stn-zoom { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(230, 183, 81, .5); text-underline-offset: 3px; }
+.leaflet-tooltip.rr-label { pointer-events: auto; }
