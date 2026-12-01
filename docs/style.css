@@ -1081,3 +1081,5 @@ html, body, * { overflow-anchor: none; }
 .board-from::before { content: "↧ "; color: var(--gold); }
 .board-from.no-wc::before { content: "♿ "; }
 .board-from.no-wc a { color: var(--gold); }
+/* Every line on late-night service: the heading tag says so; no pill on each train (Dec 1). */
+#subway.all-night .ln-pill { display: none; }

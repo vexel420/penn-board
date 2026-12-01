@@ -548,7 +548,7 @@ function specialPills(epoch, late) {
   // over to or from late nights; see renderSubway.)
   return (sched ? `<span class="sp-pills">${sched}</span>` : '') + wx;
 }
-const SUB_LATE_PILL = `<a class="late-pill" href="${MTA_NIGHT_MAP}" target="_blank" rel="noopener" title="MTA late-night subway map (opens in a new tab)">${ICON.moon}Late night<span class="ext" aria-hidden="true">↗&#xFE0E;</span><span class="sr">, MTA late-night map, opens in a new tab</span></a>`;
+const SUB_LATE_PILL = `<a class="late-pill ln-pill" href="${MTA_NIGHT_MAP}" target="_blank" rel="noopener" title="MTA late-night subway map (opens in a new tab)">${ICON.moon}Late night<span class="ext" aria-hidden="true">↗&#xFE0E;</span><span class="sr">, MTA late-night map, opens in a new tab</span></a>`;
 // Trouble on a line (delays, skipped stops, reroutes): a pill on its rows.
 // The notice itself, its map and other options are in the service notices.
 const WARN_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 1.5 21h21zM11 9h2v6h-2zm0 8h2v2h-2z" fill="currentColor" fill-rule="evenodd"/></svg>';
@@ -1327,6 +1327,10 @@ function renderSubwayTags(states) {
   // (Not just after midnight Saturday: that's still Friday night's service.)
   const weekend = !holiday && ((day === 'saturday' && nyNow().mins >= 4 * 60) || day === 'sunday') && !subwayHoliday(nyNow().date) && started;
   const fridayNight = day === 'saturday' && nyNow().mins < 4 * 60;
+  // Every line on late nights: the tag by the heading says it, so the per-train
+  // "Late night" pills go (owner, Dec 1: "all service is late night now");
+  // they stay during the change-overs, when they tell trains apart.
+  $('subway').classList.toggle('all-night', allNight);
   if (allNight || ((holiday || weekend || fridayNight) && someNight)) tags.push(`<span class="tag night">${ICON.moon}Late-night service</span>`);
   if (holiday) tags.push(`<span class="tag hol">${ICON.star}Holiday service</span>`);
   else if (weekend) tags.push(`<span class="tag wknd">${ICON.cal}Weekend service</span>`);
