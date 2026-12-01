@@ -1115,3 +1115,5 @@ body.subd-slim .ene-note p { white-space: nowrap; overflow: hidden; text-overflo
 a.tag { text-decoration: none; }
 a.tag .ext { font-size: .8em; margin-left: .25em; opacity: .8; }
 a.tag:hover, a.tag:focus-visible { filter: brightness(1.2); }
+/* Pills on one line: thinner and wider, not two lines tall ("Stops skipped"; owner, Dec 1). */
+.late-pill { white-space: nowrap; }

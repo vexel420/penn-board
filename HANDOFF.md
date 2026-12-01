@@ -1308,3 +1308,9 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
   - When the owner picks one, make it the side-by-side default and remove the switch.
 - **Trial 5 (Dec 1, owner: "keep the same layout … N and Q icons as one line … the same one line strategy with the R/W"):** `mergeSubNotes()` combines neighbouring notes of the same kind in a section into one row with the bullets side by side ("No express trains late nights. N/Q trains run local until 5:52 AM / 5:46 AM"; "No R/W trains until 5:50 AM / 6:35 AM. Use the N."; advice per line when it differs). Every design now sets its own body class `subd-vN`, so `holdHeights` starts afresh on a switch. Measured: N Q R W card 1160 → 1080px; the board is still 718px too tall in the 2-board view (799 today).
 - **Late-night tag opens the map (Dec 1, owner).** The Subway heading's "Late-night service" tag is now a link to the MTA late-night subway map (`MTA_NIGHT_MAP`, new tab, ↗), like the per-train pills that are hidden while every line is on late nights. PATH's tag is unchanged (the MTA map doesn't cover PATH).
+- **Pills and trials, Dec 1 (owner):**
+  - **Pills on one line:** `.late-pill { white-space: nowrap }`, so "Stops skipped" no longer wraps to two lines (all boards, all layouts).
+  - **One "Reroute" pill:** a train with both Stops skipped and a reroute/part-suspended notice gets one "Reroute" pill with both notices and both maps (`changePill(route, dir, key, skip)`).
+  - **Switch:** now Now · 1 · 3 · 5 (2 and 4 removed; 3 is 1 plus the slim top).
+  - **`subNoteShort`** edits the note's parts (drops the `.src` alternative, keeps the `.how` advice whole). It used to cut the markup mid-tag, which left "take the Q to Lexington Av/63 St, then the F" as tiny black text.
+  - **Times Square, 2-board view, Buses hidden, 4 AM:** Now 729px over (was 799), 1: 424, 3: 240, 5: 648.

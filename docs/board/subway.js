@@ -636,10 +636,10 @@ function subwayPills(route, dir, svc, stnId, train) {
   return subwayDelayPill(route, dir, stnId, train)
     + (svc === 'local' && sw.length ? dropPill(k('switch'), mtaType(sw[0].type), 'warn', sw, skipMapBtn(sw)) : '')
     + (e2l.length ? dropPill(k('e2l'), 'Express to local', 'info', e2l) : '')
-    + (skip.length ? dropPill(k('skip'), 'Stops skipped', 'warn', skip, skipMapBtn(skip)) : '')
+    + (skip.length && !changeNoticesFor(route, dir, stnId).length ? dropPill(k('skip'), 'Stops skipped', 'warn', skip, skipMapBtn(skip)) : '')
     + (red.length ? dropPill(k('reduced'), 'Reduced service', 'info', red) : '')
     + (extra.length ? dropPill(k('extra'), 'Extra service', 'info', extra) : '')
-    + changePill(route, dir, k('change'));
+    + changePill(route, dir, k('change'), skip);
 }
 // Part of the line suspended or rerouted (storms, flooding, track work): a
 // pill on the line's rows at the hub, named as the MTA does ("Part
@@ -664,12 +664,17 @@ function headsInto(n, route, dir, stnId) {
     return dir === 'N' ? side > 0 : side < 0;
   });
 }
-function changePill(route, dir, key) {
+const changeNoticesFor = (route, dir, stnId) => subNotices(route, dir, CHANGE_TYPES).filter((n) => !isSwitchNotice(n) && headsInto(n, route, dir, stnId));
+// Stops skipped as well (owner, Dec 1: "merge them and reroute pills together
+// and call them both reroute"): one "Reroute" pill with both notices and maps.
+function changePill(route, dir, key, skip = []) {
   const stnId = key.split('|')[0];
-  const ns = subNotices(route, dir, CHANGE_TYPES).filter((n) => !isSwitchNotice(n) && headsInto(n, route, dir, stnId));
+  const ns = changeNoticesFor(route, dir, stnId);
   if (!ns.length) return '';
   const m = ns.map(changeModel).find(Boolean);
-  return dropPill(key, mtaType(ns[0].type), 'warn', ns, m ? `<button type="button" class="al-map" data-change="${esc(m.n.id)}">See map</button>` : '');
+  const map = m ? `<button type="button" class="al-map" data-change="${esc(m.n.id)}">See map</button>` : '';
+  if (skip.length) return dropPill(key, 'Reroute', 'warn', [...ns, ...skip], map + (skipMapBtn(skip) || ''));
+  return dropPill(key, mtaType(ns[0].type), 'warn', ns, map);
 }
 // "See map" in a skipped-stops dropdown, when the notice names the stations,
 // and the buses to those stations (below).
@@ -1316,7 +1321,7 @@ function renderSubway() {
 //      the 7 moved into its column (hub.js platCols4)
 // Remembered on this device. Express/Local headings are never changed.
 let subDesign = 0;
-try { subDesign = Math.max(0, Math.min(5, +localStorage.getItem('subDesign') || 0)); } catch {}
+try { subDesign = +localStorage.getItem('subDesign') || 0; if (![0, 1, 3, 5].includes(subDesign)) subDesign = 0; } catch {}
 function setSubDesignClasses() {
   const b = document.body.classList;
   const has = (n) => subDesign >= n && subDesign <= 4;
@@ -1336,14 +1341,19 @@ document.addEventListener('click', (e) => {
   const el = $('subway'); if (el) { el.innerHTML = ''; htmlShown.delete(el); }
   renderSubway();
 });
-const subDesignHtml = () => `<span class="subd" role="group" aria-label="Layout trial">${['Now', '1', '2', '3', '4', '5'].map((x, i) => `<button type="button" data-subd="${i}" aria-pressed="${subDesign === i}">${x}</button>`).join('')}</span>`;
+const subDesignHtml = () => `<span class="subd" role="group" aria-label="Layout trial">${[0, 1, 3, 5].map((i) => `<button type="button" data-subd="${i}" aria-pressed="${subDesign === i}">${i ? i : 'Now'}</button>`).join('')}</span>`;
 function subNoteShort(span) {
-  let h = span.innerHTML.replace(/<span class="how">([\s\S]*?)<\/span>/, ' · $1').replace(/<span class="src">[\s\S]*?<\/span>/g, '');
+  const c = span.cloneNode(true);
+  c.querySelectorAll('.src').forEach((x) => x.remove()); // the "Or walk…" alternative: the full note has it
+  const how = c.querySelector('.how');
+  const advice = how ? how.innerHTML.trim() : '';
+  if (how) how.remove();
+  let h = c.innerHTML;
   h = h.replace(/No express trains late nights\.\s*/, '');
   h = h.replace(/(<span class="bullet[^>]*>[^<]*<\/span>)\s*trains run local( late nights)?,?\s*until ([^.<]+)\.?/g, '$1 local until <b>$3</b>');
   h = h.replace(/No ((?:uptown |downtown )?<span class="bullet[^>]*>[^<]*<\/span>) trains( downtown| uptown)? until ([^.<]+)\.?/g, 'No $1 until <b>$3</b>');
-  h = h.replace(/(<span class="bullet[^>]*>[^<]*<\/span>) trains /g, '$1 ');
-  return h.replace(/Use the /g, 'use the ').replace(/Take the /g, 'take the ').replace(/\.\s*$/, '');
+  h = h.replace(/(<span class="bullet[^>]*>[^<]*<\/span>) trains /g, '$1 ').replace(/\.\s*$/, '');
+  return advice ? `${h} · ${advice.replace(/^Use the /, 'use the ').replace(/^Take the /, 'take the ')}` : h;
 }
 // 5 (owner, Dec 1: "keep the same layout … have the N and Q icons as one line … the
 // same one line strategy with the R/W"): neighbouring notes of the same kind in a
@@ -1403,7 +1413,7 @@ function applySubDesign() {
     rows[0].before(box); rows.forEach((r) => r.remove());
   });
   // 2: an Express section with no trains: one line.
-  if (subDesign >= 2) root.querySelectorAll('.dir > .svc').forEach((svc) => {
+  if (subDesign === 2) root.querySelectorAll('.dir > .svc').forEach((svc) => {
     const h = svc.querySelector('h4');
     if (!h || !/express/i.test(h.textContent) || svc.querySelector('.sline')) return;
     const nc = svc.querySelector('.nc');
@@ -1413,7 +1423,7 @@ function applySubDesign() {
     svc.replaceWith(line);
   });
   // 4: the platform in another station (it has a "through the tunnel" line): a small card.
-  if (subDesign >= 4) root.querySelectorAll('section.stn').forEach((sec) => {
+  if (subDesign === 4) root.querySelectorAll('section.stn').forEach((sec) => {
     const where = sec.querySelector('.plat-where');
     if (!where || sec.querySelector('.ace-mini')) return;
     const link = where.querySelector('a');
