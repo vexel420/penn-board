@@ -1117,3 +1117,7 @@ a.tag:hover, a.tag:focus-visible { filter: brightness(1.2); }
 #subway .nc .it { line-height: 1.7; }
 /* Design 1/3 short notes: the note's own line icon larger still (owner, Dec 1: "only alter the notice icons"). */
 #subway .nc .it > .bullet:first-of-type { width: 1.75rem; height: 1.75rem; font-size: 1rem; line-height: 1.75rem; vertical-align: middle; margin-right: .2rem; }
+/* Design 1 (owner, Dec 1): note icons the same size as the Now layout on every
+   card except the N Q R W, which keeps the larger short-note icons. */
+body.subd-v1 #subway section.stn:not([aria-label^="N, Q, R, W"]) .nc .bullet { width: 1.3em; height: 1.3em; font-size: .78em; line-height: 1.3em; vertical-align: -.22em; margin: 0 .05em; }
+body.subd-v1 #subway section.stn:not([aria-label^="N, Q, R, W"]) .nc .it > .bullet:first-of-type { width: 2rem; height: 2rem; font-size: 1.1rem; line-height: 2rem; vertical-align: middle; margin-right: .3rem; }
