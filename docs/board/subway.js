@@ -626,6 +626,9 @@ function subwayPills(route, dir, svc, stnId, train) {
   const sw = subwayExpressSwitch(route, dir);
   const e2l = subNotices(route, dir, /express to local/i);
   const red = subNotices(route, dir, /reduced service/i);
+  // Extra service (owner, Dec 1: the shuttle running at 3 AM looked wrong; the
+  // MTA's "42 Street Shuttle service runs overnight" during planned work).
+  const extra = subNotices(route, dir, /extra service/i);
   // The pill says what the MTA calls it (owner, Nov 24); a notice already on
   // the switch pill isn't shown again as a second pill.
   const swIds = new Set(svc === 'local' ? sw.map((n) => n.id) : []);
@@ -635,6 +638,7 @@ function subwayPills(route, dir, svc, stnId, train) {
     + (e2l.length ? dropPill(k('e2l'), 'Express to local', 'info', e2l) : '')
     + (skip.length ? dropPill(k('skip'), 'Stops skipped', 'warn', skip, skipMapBtn(skip)) : '')
     + (red.length ? dropPill(k('reduced'), 'Reduced service', 'info', red) : '')
+    + (extra.length ? dropPill(k('extra'), 'Extra service', 'info', extra) : '')
     + changePill(route, dir, k('change'));
 }
 // Part of the line suspended or rerouted (storms, flooding, track work): a
