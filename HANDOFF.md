@@ -1298,3 +1298,11 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
   - **Tap a station to zoom in.** Any station name, in a map's list or on the map (`placeLabels` labels on every map, subway station names, the train-route map's tooltips and stop list), flies the map to street level (17.5). For subway stations it also draws that station's entrances (stairs, elevators, exit-only, from docs/subway-entrances.json): `data-zoomll`/`data-stn`, `zoomAttr()`, `stationEntrances()` in maps.js. LIRR and PATH names zoom in, but have no entrance data.
   - **Wrong shuttle-bus station.** "Free shuttle buses run between 168 St and 110 St" was matched to the 4/6's 110 St in East Harlem (a bus line drawn across Manhattan). `findStationOn()` matches a notice's station names among the line's own and the notice's affected stations first, including a name containing it ("Cathedral Pkwy (110 St)"), and drops a match more than about 1 km from the line.
   - **Opening view.** View 1 of a service-change map now opens on the affected part (closed or bypassed stretch, temporary route, shuttle buses), padded, with a "Whole line" / "Affected part" button. Whole-line suspensions still open on the whole line.
+- **Layout trial switch (Dec 1, owner: "a Now, 1, 2, 3, 4 button next to the late night service pill").** `subDesign` in subway.js (remembered per device as `subDesign`), switched by the buttons in the Subway heading (`subDesignHtml`). `applySubDesign()` runs after each subway render, before `holdHeights`:
+  - 1: "not running" notes as one short line each (`.nc`).
+  - 2: an Express section with no trains folded into one line (`.xfold`).
+  - 3: body `.subd-slim`, a smaller masthead and one-line elevator notices.
+  - 4: a platform in another station (`.plat-where`, Times Square's A C E) as a small card (`.ace-mini`), with hub.js `platCols4` moving the 7 into that column.
+  - Measured in the 2-board view with Buses hidden (Times Square, Dec 1, 3:48 AM): Now 794px over, 1: 466, 2: 399, 3: 215, 4: 10.
+  - Known rough spot: the "take the Q to Lexington Av/63 St, then the F" note is squashed.
+  - When the owner picks one, make it the side-by-side default and remove the switch.

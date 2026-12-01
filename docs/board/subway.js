@@ -1283,11 +1283,13 @@ function renderSubway() {
     // them in station order (CSS order).
     if (i < all.length - 1) return html;
     const card = (y) => y.sec.replace('<section class="stn" style="', `<section class="stn" style="order:${all.indexOf(y)};`);
-    if (HUB.platCols) {
-      const placed = new Set(HUB.platCols.flat());
-      const cols = HUB.platCols.map((ids) => `<div class="pcol">${ids.map((id) => all.find((y) => y.id === id)).filter(Boolean).map(card).join('')}</div>`);
+    // Design 4 (trial): the hub's other-station platform (A C E) small, the 7 moved beside it.
+    const pc = subDesign >= 4 && HUB.platCols4 ? HUB.platCols4 : HUB.platCols;
+    if (pc) {
+      const placed = new Set(pc.flat());
+      const cols = pc.map((ids) => `<div class="pcol">${ids.map((id) => all.find((y) => y.id === id)).filter(Boolean).map(card).join('')}</div>`);
       const rest = all.filter((y) => !placed.has(y.id)).map(card).join('');
-      return `<div class="plats fixed-cols" style="--pcols:${HUB.platCols.length}">${cols.join('')}${rest}</div>`;
+      return `<div class="plats fixed-cols" style="--pcols:${pc.length}">${cols.join('')}${rest}</div>`;
     }
     return `<div class="plats">${all.map(card).join('')}</div>`;
   }, ''));
@@ -1300,7 +1302,85 @@ function renderSubway() {
   const changing = !!$('subway').querySelector('.late-pill:not(.hol-pill):not(.wx-pill):not(.wknd-pill):not(.warn-pill)')
     || states.some((st) => st.phase === 'night' || st.phase === 'morning');
   $('subway').classList.toggle('no-sp', !changing);
+  applySubDesign();
   holdHeights($('subway'));
+}
+
+// ---------- Layout trials (owner, Dec 1: "a Now, 1, 2, 3, 4 button next to the
+// late night service pill so I can actually see if this solved the problem") ----------
+// Fitting every train on one screen in side by side. Each design adds to the one before:
+//   1: "not running" notes as one short line each
+//   2: an Express section with no trains folded into one line
+//   3: a slimmer station heading and one-line elevator notices
+//   4: the platform in another station (Times Square's A C E) as a small card,
+//      the 7 moved into its column (hub.js platCols4)
+// Remembered on this device. Express/Local headings are never changed.
+let subDesign = 0;
+try { subDesign = Math.max(0, Math.min(4, +localStorage.getItem('subDesign') || 0)); } catch {}
+function setSubDesignClasses() {
+  const b = document.body.classList;
+  b.toggle('subd-notes', subDesign >= 1); b.toggle('subd-fold', subDesign >= 2); b.toggle('subd-slim', subDesign >= 3); b.toggle('subd-ace', subDesign >= 4);
+}
+setSubDesignClasses();
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-subd]');
+  if (!b) return;
+  subDesign = +b.dataset.subd;
+  try { localStorage.setItem('subDesign', String(subDesign)); } catch {}
+  setSubDesignClasses();
+  // Start the place-keeping heights afresh (they'd hold the old, taller layout).
+  document.querySelectorAll('#subway, #subway *').forEach((x) => { x.style.minHeight = ''; });
+  const el = $('subway'); if (el) { el.innerHTML = ''; htmlShown.delete(el); }
+  renderSubway();
+});
+const subDesignHtml = () => `<span class="subd" role="group" aria-label="Layout trial">${['Now', '1', '2', '3', '4'].map((x, i) => `<button type="button" data-subd="${i}" aria-pressed="${subDesign === i}">${x}</button>`).join('')}</span>`;
+function subNoteShort(span) {
+  let h = span.innerHTML.replace(/<span class="how">([\s\S]*?)<\/span>/, ' · $1').replace(/<span class="src">[\s\S]*?<\/span>/g, '');
+  h = h.replace(/No express trains late nights\.\s*/, '');
+  h = h.replace(/(<span class="bullet[^>]*>[^<]*<\/span>)\s*trains run local( late nights)?,?\s*until ([^.<]+)\.?/g, '$1 local until <b>$3</b>');
+  h = h.replace(/No ((?:uptown |downtown )?<span class="bullet[^>]*>[^<]*<\/span>) trains( downtown| uptown)? until ([^.<]+)\.?/g, 'No $1 until <b>$3</b>');
+  h = h.replace(/(<span class="bullet[^>]*>[^<]*<\/span>) trains /g, '$1 ');
+  return h.replace(/Use the /g, 'use the ').replace(/Take the /g, 'take the ').replace(/\.\s*$/, '');
+}
+function applySubDesign() {
+  const root = $('subway');
+  if (!root || !subDesign) return;
+  // 1: one short line per "not running" note.
+  root.querySelectorAll('.svc').forEach((svc) => {
+    const rows = [...svc.querySelectorAll(':scope > .none-row')];
+    if (!rows.length) return;
+    const box = document.createElement('div');
+    box.className = 'nc';
+    box.innerHTML = rows.map((r) => `<div class="it">${subNoteShort(r.querySelector(':scope > span:not(.bullet)') || r)}</div>`).join('');
+    rows[0].before(box); rows.forEach((r) => r.remove());
+  });
+  // 2: an Express section with no trains: one line.
+  if (subDesign >= 2) root.querySelectorAll('.dir > .svc').forEach((svc) => {
+    const h = svc.querySelector('h4');
+    if (!h || !/express/i.test(h.textContent) || svc.querySelector('.sline')) return;
+    const nc = svc.querySelector('.nc');
+    const line = document.createElement('div');
+    line.className = 'xfold';
+    line.innerHTML = `No express late nights${nc ? ` · ${[...nc.children].map((x) => x.innerHTML).join(' · ')}` : ''}`;
+    svc.replaceWith(line);
+  });
+  // 4: the platform in another station (it has a "through the tunnel" line): a small card.
+  if (subDesign >= 4) root.querySelectorAll('section.stn').forEach((sec) => {
+    const where = sec.querySelector('.plat-where');
+    if (!where || sec.querySelector('.ace-mini')) return;
+    const link = where.querySelector('a');
+    const dirs = [...sec.querySelectorAll('.dir')].map((d) => {
+      const seen = new Set();
+      const ts = [...d.querySelectorAll('.sline')].map((r) => {
+        const b = r.querySelector('.bullet'), m = ((r.querySelector('.smins') || {}).textContent || '').replace(/min/g, '').split(',').slice(0, 2).map((x) => x.trim()).filter(Boolean).join(', ');
+        if (!b || seen.has(b.textContent)) return '';
+        seen.add(b.textContent);
+        return `<span class="t">${b.outerHTML}<span>${esc(m)}</span></span>`;
+      }).join('');
+      return `<div class="r"><span class="dn">${esc(d.querySelector('h3').textContent)}</span><span class="ts">${ts || '<span class="sb-dim">none due</span>'}</span></div>`;
+    }).join('');
+    sec.innerHTML = `${sec.querySelector('.stn-lines').outerHTML}<div class="ace-mini">${dirs}${link ? `<a class="al-map" href="${esc(link.getAttribute('href'))}">All their trains: ${esc(link.textContent.replace(/\s*→\s*$/, ''))} →</a>` : ''}</div>`;
+  });
 }
 
 // Tags beside the Subway heading. Late-night service shows once no more
@@ -1335,6 +1415,6 @@ function renderSubwayTags(states) {
   if (holiday) tags.push(`<span class="tag hol">${ICON.star}Holiday service</span>`);
   else if (weekend) tags.push(`<span class="tag wknd">${ICON.cal}Weekend service</span>`);
   if (weatherNotice()) tags.push(`<span class="tag wx">${ICON.snow}Severe weather service</span>`);
-  setHTML($('sub-h'), `Subway${tags.join('')}<span>${esc(HUB.subwayName || HUB.name)}</span>`);
+  setHTML($('sub-h'), `Subway${tags.join('')}${subDesignHtml()}<span>${esc(HUB.subwayName || HUB.name)}</span>`);
 }
 
