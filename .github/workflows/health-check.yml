@@ -1,0 +1,50 @@
+# Health check of every data source the boards use (owner, Dec 1). On a
+# problem it opens a "health-check" issue, which GitHub emails to the repo's
+# watchers; later runs update that issue quietly; when everything works again
+# it comments and closes it (another email).
+name: Health check
+
+on:
+  schedule:
+    - cron: '23 1,7,13,19 * * *'   # four times a day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+concurrency:
+  group: health-check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the sources
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/health-check.py report.md
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROBLEMS: ${{ steps.check.outputs.problems }}
+        run: |
+          gh label create health-check --color d93f0b --description "Opened by the health check" --force >/dev/null
+          num=$(gh issue list --label health-check --state open --json number -q '.[0].number')
+          if [ "${PROBLEMS:-0}" != "0" ]; then
+            if [ -z "$num" ]; then
+              gh issue create --title "Board health check: a data source is failing" --label health-check --body-file report.md
+            else
+              gh issue edit "$num" --body-file report.md
+            fi
+          elif [ -n "$num" ]; then
+            gh issue comment "$num" --body "All sources working again. Closing. $(head -1 report.md)"
+            gh issue close "$num"
+          fi

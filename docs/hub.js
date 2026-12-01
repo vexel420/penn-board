@@ -1,5 +1,5 @@
 // Hubs (owner, Nov 25: "port all of the same features to both"): every
-// station board runs the same engine (feeds.js + app.js + airport.js); this
+// station board runs the same engine (feeds.js + docs/board/ + airport.js); this
 // file is what differs between them. Every hub gets every shared feature
 // ("To the airport" included, owner Nov 30) unless its entry turns one off
 // (`airport: false`). The data builds (scripts/hubs.py) read

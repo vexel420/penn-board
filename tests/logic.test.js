@@ -60,4 +60,22 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    name: 'Usually late: shown from 5 days of history and 3+ minutes',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1000 });
+      const r = await p.evaluate(() => {
+        const d = nyDayAt(Date.now() / 1000 + 3600);
+        const type = d.day === 'saturday' ? 'sa' : d.day === 'sunday' ? 'su' : 'wk';
+        const hm = `${String(Math.floor(d.mins / 60)).padStart(2, '0')}${String(d.mins % 60).padStart(2, '0')}`;
+        const sched = Date.now() / 1000 + 3600;
+        delayHist = { [`lirr|1980|${type}|${hm}`]: { n: 6, med: 4 }, [`njt|3887|${type}|${hm}`]: { n: 3, med: 9 }, [`njt|3889|${type}|${hm}`]: { n: 9, med: 1 } };
+        return [usuallyLate({ carrier: 'lirr', train: '1980', sched }), usuallyLate({ carrier: 'njt', train: '3887', sched }), usuallyLate({ carrier: 'njt', train: '3889', sched })];
+      });
+      t.check(r[0] === 'usually 4 min late', `6 days, 4 min: "${r[0]}"`);
+      t.check(r[1] === '', 'only 3 days: nothing');
+      t.check(r[2] === '', 'usually 1 min: nothing');
+      await p.close2();
+    },
+  },
 ];

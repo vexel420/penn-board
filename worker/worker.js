@@ -16,6 +16,9 @@
 //                       secrets NJT_USERNAME and NJT_PASSWORD (never sent to
 //                       the page). Cached 30 s.
 //   GET /njt-day        NJ Transit's whole-day schedule from Penn (cached 1 h)
+//   GET /delay-history?hub=nyp|gct|pabt  how late each train or bus usually
+//                       leaves, from the last 4 weeks (recorded every 10 min
+//                       by the scheduled run below; cached 1 h)
 //
 // The MTA's subway notice file is about 1 MB; filtered here it is a few tens of KB, so
 // the board can refresh notices as often as trains. Every response is cached
@@ -295,6 +298,95 @@ async function githubActionsCaller(request) {
   } catch { return false; }
 }
 
+// ---------- How late trains really leave (owner, Dec 1: "usually N min late") ----------
+// Every 10 minutes (the Worker's cron trigger) the departures that just left,
+// or are about to, are noted with how late they were, in one KV record per New
+// York day ("hist:YYYY-MM-DD": { key: minutes late }), so the free plan's daily
+// KV writes are plenty (144 a day). A key is hub|carrier|train|day type|time:
+//   LIRR and Metro-North: TrainTime's own record of when the train left the hub
+//     (stops[].act_depart_time against sched_time): exact.
+//   NJ Transit and Amtrak at Penn: NJ Transit's board (SEC_LATE) just before
+//     the train's time; the latest reading wins.
+//   NJ Transit buses at Port Authority: the bus's expected time against its
+//     scheduled one, just before it leaves.
+// Records keep 35 days. /delay-history summarises the last 28.
+const HIST_DAYS = 28;
+const nyParts = (ms) => { const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms)).forEach((x) => { p[x.type] = x.value; }); return p; };
+const nyDate = (ms) => { const p = nyParts(ms); return `${p.year}-${p.month}-${p.day}`; };
+const dayType = (ms) => { const w = nyParts(ms).weekday; return w === 'Sat' ? 'sa' : w === 'Sun' ? 'su' : 'wk'; };
+const hhmm = (ms) => { const p = nyParts(ms); return `${p.hour}${p.minute}`; };
+const histKey = (hub, carrier, train, schedMs) => `${hub}|${carrier}|${String(train).replace(/^0+(?=\d)/, '')}|${dayType(schedMs)}|${hhmm(schedMs)}`;
+const NJT_MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+// "30-Nov-2026 12:01:00 PM" (New York time) -> epoch ms.
+function njtWhen(s) {
+  const m = /^(\d+)-(\w+)-(\d+) (\d+):(\d+):\d+ (AM|PM)$/.exec(String(s || '').trim());
+  if (!m) return null;
+  const guess = Date.UTC(+m[3], NJT_MONTHS[m[2]], +m[1], (+m[4] % 12) + (m[6] === 'PM' ? 12 : 0), +m[5]);
+  // New York is 4 or 5 hours behind UTC: pick the one that reads back right.
+  for (const off of [5, 4]) { const t = guess + off * 3600e3; if (hhmm(t) === `${String((+m[4] % 12) + (m[6] === 'PM' ? 12 : 0)).padStart(2, '0')}${m[5]}`) return t; }
+  return guess + 5 * 3600e3;
+}
+async function recordDelays(env) {
+  if (!env.NJT_KV) return;
+  const now = Date.now();
+  const seen = {}; // key -> minutes late
+  const tt = (rr) => fetch(`https://backend-unified.mylirr.org/locations?geometry=NONE&railroad=${rr}`, { headers: { 'accept-version': '3.0' } }).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+  const [lirr, mnr] = await Promise.all([tt('LIRR'), tt('MNR')]);
+  for (const [list, carrier, hubs] of [[lirr, 'lirr', { NYK: 'nyp', GCT: 'gct' }], [mnr, 'mnr', { '0NY': 'gct' }]]) {
+    for (const t of Array.isArray(list) ? list : []) {
+      const stops = (t.details && t.details.stops) || [];
+      const first = stops[0];
+      // Departures from the hub: trains that start there and have left.
+      if (!first || !hubs[first.code] || !first.act_depart_time || !first.sched_time) continue;
+      if (now / 1000 - first.act_depart_time > 3 * 3600) continue;
+      seen[histKey(hubs[first.code], carrier, t.train_num, first.sched_time * 1000)] = Math.round((first.act_depart_time - first.sched_time) / 60);
+    }
+  }
+  try {
+    const r = await njtCall(env, 'getTrainSchedule', { station: 'NY' });
+    for (const x of (r && r.ITEMS) || []) {
+      const sched = njtWhen(x.SCHED_DEP_DATE);
+      if (!sched || sched > now + 5 * 60e3 || /cancel/i.test(x.STATUS || '')) continue;
+      const amtrak = /^A\d/.test(x.TRAIN_ID || '');
+      seen[histKey('nyp', amtrak ? 'amtrak' : 'njt', String(x.TRAIN_ID).replace(/^A(?=\d)/, ''), sched)] = Math.max(0, Math.round((+x.SEC_LATE || 0) / 60));
+    }
+  } catch {}
+  try {
+    const r = await busCall(env, 'getBusDV', { stop: 'PABT', direction: '', route: '', IP: '' });
+    for (const x of (r && r.DVTrip) || []) {
+      const m = /^(\d+)\/(\d+)\/(\d+) (\d+):(\d+):\d+ (AM|PM)$/.exec(x.sched_dep_time || '');
+      if (!m || !x.vehicle_id || x.vehicle_id === 'EMPTY') continue;
+      const sched = njtWhen(`${m[2]}-${Object.keys(NJT_MONTHS)[+m[1] - 1]}-${m[3]} ${m[4]}:${m[5]}:00 ${m[6]}`);
+      const inMin = /in (\d+) min/i.exec(x.departurestatus || '');
+      if (!sched || !inMin || +inMin[1] > 5) continue;
+      seen[histKey('pabt', 'njtbus', x.public_route, sched)] = Math.max(0, Math.round((now + +inMin[1] * 60e3 - sched) / 60e3));
+    }
+  } catch {}
+  if (!Object.keys(seen).length) return;
+  // Filed under today's New York date (the key carries the train's own time and day type).
+  const key = `hist:${nyDate(now)}`;
+  const cur = (await env.NJT_KV.get(key, 'json')) || {};
+  await env.NJT_KV.put(key, JSON.stringify({ ...cur, ...seen }), { expirationTtl: 35 * 86400 });
+}
+async function delayHistory(env, hub) {
+  const out = {};
+  const days = [];
+  for (let i = 1; i <= HIST_DAYS; i++) days.push(nyDate(Date.now() - i * 86400e3));
+  days.unshift(nyDate(Date.now()));
+  const recs = await Promise.all(days.map((d) => env.NJT_KV.get(`hist:${d}`, 'json').catch(() => null)));
+  const all = {};
+  for (const rec of recs) for (const [k, v] of Object.entries(rec || {})) {
+    if (!k.startsWith(`${hub}|`)) continue;
+    const id = k.slice(hub.length + 1);
+    (all[id] = all[id] || []).push(v);
+  }
+  for (const [id, v] of Object.entries(all)) {
+    v.sort((a, b) => a - b);
+    out[id] = { n: v.length, med: v[Math.floor(v.length / 2)], p80: v[Math.min(v.length - 1, Math.floor(v.length * 0.8))], late5: v.filter((x) => x >= 5).length };
+  }
+  return { hub, days: HIST_DAYS, trains: out };
+}
+
 // Venues for Ticketmaster's Discovery API (looked up by name and city).
 const TM_VENUES = [['Madison Square Garden', 'New York'], ['UBS Arena', 'Elmont']];
 
@@ -444,6 +536,17 @@ export default {
         ctx.waitUntil(cache.put(key, res.clone()));
         return res;
       }
+      if (pathname === '/delay-history') {
+        const hub = new URL(request.url).searchParams.get('hub') || '';
+        if (!/^(nyp|gct|pabt)$/.test(hub)) return fail(400, 'hub must be nyp, gct or pabt');
+        if (!env.NJT_KV) return fail(503, 'no storage');
+        const cache = caches.default, key = new Request(`https://cache.local/delay-history/${hub}`);
+        const hit = await cache.match(key);
+        if (hit) return hit;
+        const res = json(JSON.stringify(await delayHistory(env, hub)), 3600);
+        ctx.waitUntil(cache.put(key, res.clone()));
+        return res;
+      }
       if (pathname === '/njt') {
         const cache = caches.default;
         const key = new Request(request.url, { method: 'GET' });
@@ -487,5 +590,9 @@ export default {
     } catch (e) {
       return fail(502, String(e.message || e));
     }
+  },
+  // Every 10 minutes (cron trigger "*/10 * * * *"): note how late departures left.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(recordDelays(env));
   },
 };

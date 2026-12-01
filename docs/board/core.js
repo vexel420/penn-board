@@ -1,0 +1,670 @@
+// Part of the board engine (was docs/app.js; split Dec 1, owner: "make changes safer").
+// Shared basics: helpers, the clock, departure rows, arrivals, crowding.
+// The parts load in order as classic scripts and share one global scope:
+// see docs/board/README.md before moving code between them.
+
+// The site's version (the ?v= on these scripts), for loading the data files
+// that go with it (subway-data.json, lirr-data.json) fresh after an update.
+const BOARD_V = ((document.currentScript && document.currentScript.src) || '').split('v=')[1] || '';
+const REFRESH_MS = 20000;
+const CARRIERS = { lirr: 'LIRR', njt: 'NJ Transit', amtrak: 'Amtrak', path: 'PATH', mnr: 'Metro-North', njtbus: 'NJ Transit', bus: 'Bus' };
+// This board's hub (docs/hub.js): Penn Station unless the page set another.
+const IS_PENN = HUB.id === 'nyp';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Write a part of the page only when its content changed (owner, Nov 30: the
+// page jumping on iPhone and iPad). Replacing identical content still makes
+// Safari re-lay out the page; skipping it keeps the page perfectly still.
+// (Skipped only if nothing else has replaced the part's content since.)
+const htmlShown = new WeakMap();
+function setHTML(el, html) {
+  if (!el) return false;
+  const was = htmlShown.get(el);
+  if (was && was.html === html && was.first === el.firstChild && was.n === el.childNodes.length) return false;
+  el.innerHTML = html;
+  htmlShown.set(el, { html, first: el.firstChild, n: el.childNodes.length });
+  return true;
+}
+
+let board = null;
+let lastGood = 0;
+let failed = false;
+let view = 'departures';
+let carrier = 'all';
+const seenTracks = new Map(); // row id -> track last shown, to animate a newly posted track
+const openRows = new Set();
+// Each board keeps its own filter, and only one of its own chips (owner, Nov 26:
+// a Port Authority bus filter, shared with Penn, made Penn's rail list show
+// Port Authority's "NJ Transit buses" and nothing else).
+try {
+  localStorage.removeItem('carrier');
+  carrier = localStorage.getItem(`carrier:${(window.HUB && HUB.id) || 'nyp'}`) || 'all';
+  if (carrier !== 'all' && !document.querySelector(`.chips button[data-carrier="${carrier}"]`)) carrier = 'all';
+} catch {}
+
+const nyTime = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+const nySecs = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', second: '2-digit' });
+function clock(epoch) {
+  const [hm, ap] = nyTime.format(new Date(epoch * 1000)).split(' ');
+  return { hm, ap };
+}
+function countdown(epoch) {
+  const m = Math.round((epoch - Date.now() / 1000) / 60);
+  if (m < 0) return 'gone';
+  if (m < 1) return 'now';
+  if (m < 60) return `in ${m} min`;
+  return `in ${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+// (The flip board engine is in flip.js, shared with the Grand Central board.)
+// Masthead and clock.
+// Switching stations (owner, Nov 26: "bottom bar for mobile and B for
+// desktop"). Phones get a bar at the bottom of the screen with every hub; on a
+// computer the bar is hidden by CSS and a ▾ next to the station name opens a
+// menu of the stations instead. Neither inside the side-by-side page's frames.
+const SWITCH_HUBS = Object.values(window.HUBS || {}).filter((h) => h.page && h.tab);
+const CAN_SWITCH = SWITCH_HUBS.length > 1 && window.self === window.top;
+const hubTile = (h) => `<i style="background:${h.tab.bg};color:${h.tab.ink}${h.tab.stripe ? `;box-shadow:inset 0 -4px 0 ${h.tab.stripe}` : ''}">${esc(h.tab.code)}</i>`;
+const HUB_DD = CAN_SWITCH ? '<button type="button" class="hub-dd" aria-haspopup="true" aria-expanded="false" aria-controls="hub-menu" title="Change station" aria-label="Change station">▾</button>' : '';
+if (CAN_SWITCH) {
+  const bar = document.createElement('nav');
+  bar.className = 'station-bar';
+  bar.setAttribute('aria-label', 'Stations');
+  bar.style.setProperty('--n', SWITCH_HUBS.length);
+  bar.innerHTML = SWITCH_HUBS.map((h) => `<a href="${h.page}"${h.id === HUB.id ? ' class="on" aria-current="page"' : ''}>${hubTile(h)}<span>${esc(h.tab.label)}</span></a>`).join('');
+  document.body.appendChild(bar);
+  document.body.classList.add('has-station-bar');
+  const menu = document.createElement('div');
+  menu.className = 'hub-menu';
+  menu.id = 'hub-menu';
+  menu.hidden = true;
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', 'Stations');
+  menu.innerHTML = `<div class="hub-menu-head">Stations</div>` + SWITCH_HUBS.map((h) => `<a role="menuitem" href="${h.page}"${h.id === HUB.id ? ' class="on" aria-current="page"' : ''}>${hubTile(h)}<span><b>${esc(h.name)}</b><small>${esc(h.tab.serves || '')}</small></span>${h.id === HUB.id ? '<em aria-hidden="true">✓</em>' : ''}</a>`).join('');
+  document.body.appendChild(menu);
+  const btn = () => document.querySelector('.hub-dd');
+  const close = (focus) => { if (menu.hidden) return; menu.hidden = true; btn()?.setAttribute('aria-expanded', 'false'); if (focus) btn()?.focus(); };
+  const open = () => {
+    const b = btn(); if (!b) return;
+    const r = b.getBoundingClientRect();
+    menu.hidden = false;
+    menu.style.top = `${Math.round(r.bottom + window.scrollY + 8)}px`;
+    menu.style.left = `${Math.round(Math.max(12, Math.min(r.left + window.scrollX - 12, document.documentElement.clientWidth - menu.offsetWidth - 12)))}px`;
+    b.setAttribute('aria-expanded', 'true');
+    (menu.querySelector('a.on') || menu.querySelector('a'))?.focus();
+  };
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('.hub-dd')) { e.preventDefault(); e.stopPropagation(); if (menu.hidden) open(); else close(); return; }
+    if (!e.target.closest('.hub-menu')) close();
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (menu.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const items = [...menu.querySelectorAll('a')];
+      const i = items.indexOf(document.activeElement);
+      items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+    }
+  });
+  window.addEventListener('resize', () => close());
+}
+function renderMastFlip() {
+  const h = document.querySelector('.mast h1');
+  if (flipMode) {
+    h.innerHTML = `<span class="mast-kicker">${HUB.kicker}</span><span class="mast-flip">${flipText('mast', HUB.name)}</span>${HUB_DD}<span class="h1-sub" id="h1-sub"></span>`;
+    runFlips(h);
+  } else {
+    h.innerHTML = `<span class="mast-kicker">${HUB.kicker}</span>${HUB.name}${HUB_DD}<span class="h1-sub" id="h1-sub"></span>`;
+    flipShown.delete('mast');
+  }
+  setHeading();
+}
+function setBoardStyle(flip) {
+  flipMode = flip;
+  try { localStorage.setItem('boardStyle', flip ? 'flip' : 'standard'); } catch {}
+  document.body.classList.toggle('flipboard', flip);
+  document.querySelectorAll('.style-seg button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.style === 'flip') === flip)));
+  for (const k of [...flipShown.keys()]) if (k !== 'mast') flipShown.delete(k); // rows flip in fresh
+  lastClock = '';
+  renderMastFlip(); tick(); render();
+}
+let lastClock = '';
+
+// Where the Newark Airport Express boards at Port Authority (its own file says W 41 St).
+const ewrSideText = (k) => { const x = typeof ewrExpress !== 'undefined' && ewrExpress && ewrExpress.stops && ewrExpress.stops[k]; return x && x.side ? ` · boards on the ${esc(x.side)} side` : ''; };
+function trackCell(r, extra = '') {
+  if (r.track) {
+    const fresh = seenTracks.has(r.id) && seenTracks.get(r.id) !== r.track;
+    return `<div class="track${fresh && !flipMode ? ' flip' : ''}${extra}" aria-label="Track ${esc(r.track)}"><b>${flipText(`${r.id}|k`, r.track, extra.includes('ring') ? 'final' : '')}</b></div>`;
+  }
+  if (r.trackLikely) return `<div class="track likely" aria-label="Track not posted, usually ${esc(r.trackLikely)}"><b>${flipText(`${r.id}|k`, r.trackLikely)}</b><small>usual</small></div>`;
+  return `<div class="track none" aria-label="Track not posted"><b>${flipMode ? flipText(`${r.id}|k`, '') : '–'}</b></div>`;
+}
+
+const STALE_AFTER_MS = 90 * 1000;
+const isStale = () => !lastGood || Date.now() - lastGood > STALE_AFTER_MS;
+const fromNjt = (r) => String(r.id).startsWith('njt-'); // NJ Transit text is shown as-is
+
+// A departed LIRR, NJ Transit or Amtrak train stays on the board marked
+// "Departed" for this long, then comes off. (Subway and PATH just drop off.)
+const DEPARTED_SHOWN_S = 3 * 60;
+const AMTRAK_DEPARTED_SHOWN_S = 5 * 60; // owner's choice: Amtrak gets longer
+const shownFor = (r) => (r.carrier === 'amtrak' ? AMTRAK_DEPARTED_SHOWN_S : DEPARTED_SHOWN_S);
+const REPORT_LAG_S = 4 * 60; // the most a feed's "departed" report lags in practice
+const AWAITING_MAX_S = 45 * 60; // an Amtrak train with no news this long past its time comes off
+// Amtrak trains leave the board only when Amtrak reports them gone. If its
+// estimate passes with no word, the train stays (it is running late) until
+// the estimate is this old, which means the data has stopped updating.
+const AMTRAK_SILENT_S = 30 * 60;
+const flaggedAt = new Map(); // train id -> when we first saw its feed call it departed
+const vanished = new Map();  // train id -> row for a train that left the feed as it was due out
+const CANCELLED_SHOWN_S = 5 * 60;
+const LISTED_PAST_S = 30 * 60; // a non-Amtrak train still listed this long past its time is dropped // a cancelled train stays until this long past its time
+const cancelledGone = { departures: new Map(), arrivals: new Map() }; // cancelled trains a feed dropped early
+function keepCancelled(prev, next, kind) {
+  const nowS = Date.now() / 1000;
+  const still = new Set(next[kind].map((r) => r.id));
+  const kept = cancelledGone[kind];
+  for (const id of still) kept.delete(id);
+  for (const r of prev ? prev[kind] : []) {
+    if (r.tone === 'stop' && !still.has(r.id) && r.time > nowS - CANCELLED_SHOWN_S) kept.set(r.id, r);
+  }
+  for (const [id, r] of kept) if (r.time <= nowS - CANCELLED_SHOWN_S) kept.delete(id);
+}
+
+// When a train left, or null if it hasn't. Only data says a train has left:
+// the feed's own report (Amtrak), or the train dropping out of its feed as
+// it's due (LIRR, NJ Transit; see noteVanished). The clock never does: a
+// late train whose delay hasn't reached the feed is still at the platform.
+function departedAt(r) {
+  if (r.tone === 'stop') return null; // a cancelled train never left
+  const nowS = Date.now() / 1000;
+  if (r.departedAt) return r.departedAt;
+  if (r.departed) {
+    if (!flaggedAt.has(r.id)) flaggedAt.set(r.id, nowS);
+    // Learned long after it was due out (the app was asleep, the feed was
+    // slow): it left about when it was due, not when the board found out, so
+    // "left N min ago" is right and old departures don't come back (Nov 24).
+    const due = r.leaves ?? r.time;
+    return flaggedAt.get(r.id) - due > 300 ? due : flaggedAt.get(r.id);
+  }
+  return null;
+}
+
+// A departed train stays on the board for DEPARTED_SHOWN_S from when the
+// board learned it had left, not from when it actually left: Amtrak's data
+// runs a few minutes behind, so counting from the real departure made late
+// reports vanish without ever showing "Departed". ("left N min ago" still
+// uses the real time.)
+const learnedAt = new Map(); // train id -> when the board first knew it had left
+function shownSince(r, at) {
+  if (!learnedAt.has(r.id)) learnedAt.set(r.id, Date.now() / 1000);
+  return Math.max(at, learnedAt.get(r.id));
+}
+
+// Feeds sometimes drop a train the moment it leaves. Remember any that
+// disappear close to their time, so they still show as departed.
+function noteVanished(prev, next) {
+  const nowS = Date.now() / 1000;
+  keepCancelled(prev, next, 'departures');
+  keepCancelled(prev, next, 'arrivals');
+  const still = new Set(next.departures.map((r) => r.id));
+  for (const id of still) vanished.delete(id);
+  for (const r of prev ? prev.departures : []) {
+    if (still.has(r.id) || vanished.has(r.id) || r.tone === 'stop') continue;
+    // Dropped because it now starts somewhere else (or is cancelled), per
+    // the railroad's notice: crossed off, never "Departed".
+    const change = tripChangeFor(r, 'departures', next);
+    if (change) { cancelledGone.departures.set(r.id, { ...r, tone: 'stop', status: change.status, changeNote: change.text }); continue; }
+    if ((r.leaves ?? r.time) > nowS + 180) continue; // far from due: a feed glitch, not a departure
+    if (r.departsByFeed) {
+      // Amtrak drops a train that starts at Penn from its data while it's
+      // delayed, and brings it back only once it has left. Until then, keep
+      // it listed and say there's no news, rather than calling it departed.
+      vanished.set(r.id, { ...r, awaiting: true, status: 'No update from Amtrak', tone: 'late' });
+      continue;
+    }
+    const at = departedAt(r) ?? nowS;
+    vanished.set(r.id, { ...r, departed: true, departedAt: Math.min(at, nowS) });
+  }
+  for (const [id, r] of vanished) {
+    if (r.awaiting ? nowS - (r.leaves ?? r.time) > AWAITING_MAX_S : nowS - shownSince(r, r.departedAt) > shownFor(r)) vanished.delete(id);
+  }
+  saveRecentDeparted(next);
+}
+// Trains that just left stay on the board through a reload (owner, Nov 24:
+// tapping "Penn Station" or reopening the page cleared them). Kept in this
+// browser only, for the rest of their usual time on the board.
+const RECENT_KEY = 'recentDeparted';
+function saveRecentDeparted(next) {
+  const nowS = Date.now() / 1000;
+  const keep = [];
+  for (const r of [...vanished.values(), ...(next ? next.departures : [])]) {
+    if (r.awaiting || r.tone === 'stop') continue;
+    const at = r === vanished.get(r.id) ? r.departedAt : departedAt(r);
+    if (at == null || nowS - shownSince(r, at) > shownFor(r)) continue;
+    keep.push({ ...r, departed: true, departedAt: at, learned: learnedAt.get(r.id) || nowS });
+  }
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify({ at: nowS, rows: keep })); } catch {}
+}
+(function restoreRecentDeparted() {
+  try {
+    const d = JSON.parse(localStorage.getItem(RECENT_KEY) || 'null');
+    if (!d || !Array.isArray(d.rows)) return;
+    const nowS = Date.now() / 1000;
+    for (const r of d.rows) {
+      learnedAt.set(r.id, r.learned || r.departedAt);
+      if (nowS - Math.max(r.departedAt, r.learned || 0) > shownFor(r)) continue;
+      const { learned, ...row } = r;
+      vanished.set(row.id, row);
+    }
+  } catch {}
+})();
+
+function visibleRows(rows, kind) {
+  const nowS = Date.now() / 1000;
+  // Arrivals go 5 min after arriving, except a through train, which stays
+  // until it has left Penn (its feed row disappears then).
+  if (kind === 'arrivals') {
+    return [...rows, ...cancelledGone.arrivals.values()].sort((a, b) => a.time - b.time)
+      .filter((r) => (r.continuesTo ? r.departsAt > nowS - 30 * 60 : r.time > nowS - 5 * 60 || r.awaiting));
+  }
+  // Ordered by real departure: when a train left, or when it's now expected
+  // to leave (delay included), so a delayed train moves down the board.
+  const when = (r) => departedAt(r) ?? r.leaves ?? r.time;
+  const all = [...rows, ...vanished.values(), ...cancelledGone.departures.values()].sort((a, b) => when(a) - when(b));
+  return all.filter((r) => {
+    if (r.tone === 'stop') return r.time > nowS - CANCELLED_SHOWN_S; // keep a cancellation up a while
+    const at = departedAt(r);
+    // ...but never more than REPORT_LAG_S beyond its window after it really
+    // left (otherwise opening the page would revive long-gone trains).
+    if (at !== null) return nowS - shownSince(r, at) < shownFor(r) && nowS - at < shownFor(r) + REPORT_LAG_S;
+    if (r.awaiting) return nowS - (r.leaves ?? r.time) < AWAITING_MAX_S;
+    if (r.departsByFeed) return r.time > nowS - AMTRAK_SILENT_S;
+    // A train still listed long after its time (a feed that stopped
+    // updating) leaves the board without being called departed.
+    return (r.leaves ?? r.time) > nowS - LISTED_PAST_S;
+  });
+}
+
+// A train that has left says "Departed", whatever its last status was. Stale
+// data never keeps the green boarding highlight.
+// The last call to board, worded "All aboard" on every railroad to match NJ
+// Transit, whose own status says that (owner's choice): a boarding train in its
+// last minute. NJ Transit rows keep NJ Transit's own wording (its terms ask
+// for as-is text); the row still turns red.
+// A delayed train's final call starts 2 minutes before its estimated
+// departure, so no one misses it; an on-time train's, 1 minute before.
+const isDelayed = (r) => (r.lateMin || 0) >= 2;
+function finalCall(r, kind) {
+  if (kind !== 'departures' || r.tone !== 'go' || isStale()) return false;
+  const left = (r.leaves ?? r.time) - Date.now() / 1000;
+  // Past its time but still listed and boarding (it hasn't left): final call
+  // until its feed shows it has gone. (Amtrak has its own rule.)
+  return (r.departsByFeed ? left > 0 : true) && left <= (isDelayed(r) || isLastTrain(r) ? 120 : 60);
+}
+// The last train of the night on its line (owner, Nov 24: its final call starts
+// 2 minutes out too). NJ Transit: the board's own last-train list. LIRR: no
+// later train from Penn on the same branch for 90 minutes, by the timetable.
+function isLastTrain(r) {
+  if (r.carrier === 'njt') return typeof njtLast !== 'undefined' && njtLast.has(String(r.train));
+  if (r.carrier !== 'lirr' || typeof lirrTT === 'undefined' || !lirrTT) return false;
+  if (lastLirrCache.has(r.id)) return lastLirrCache.get(r.id);
+  const leave = r.leaves ?? r.time;
+  const mine = lirrTripsNear().find((t) => String(t.train) === String(r.train));
+  let last = false;
+  if (mine) {
+    last = !lirrTripsNear().some((t) => t.route === mine.route && t !== mine && t.calls.some(([sid, at]) => sid === ttFrom(lirrTT) && at > leave + 60 && at < leave + 90 * 60) && t.calls[t.calls.length - 1][0] !== lirrTT.penn);
+  }
+  lastLirrCache.set(r.id, last);
+  return last;
+}
+const lastLirrCache = new Map();
+
+// A notice in effect now saying a railroad's service into and out of Penn
+// is suspended (signal trouble, an incident): its trains are held, whatever
+// the feed's own "on time" says.
+const PENN_SUSPENDED = /(?:(?:into|in) and out of|to and from|at|from|into|to)\s+(?:new york\s+)?penn(?:sylvania)?\b/i;
+function pennSuspension(carrier) {
+  return ((board && board.notices && board.notices.rail) || []).find((n) => n.carrier === carrier && happeningNow(n)
+    && /suspend|no (?:train )?service/i.test(`${n.type} ${n.text}`) && /suspend|no (?:train )?service/i.test(n.text) && PENN_SUSPENDED.test(n.text));
+}
+// The board's own words ("On time", "5 min late"), not a railroad's status text.
+const ownStatus = (r) => !fromNjt(r) || /^(on time|\d+ min late)$/i.test(String(r.status || '').trim());
+function shownStatus(r, kind) {
+  // Buses (the bus terminal) keep their own status: no train rules.
+  if (r.bus) return { status: r.status, tone: r.tone };
+  if (kind === 'departures' && departedAt(r) !== null) return { status: 'Departed', tone: 'departed' };
+  // An NJ Transit train past its expected time that hasn't reached New York.
+  if (kind === 'arrivals' && r.awaiting && r.tone !== 'stop' && r.time < Date.now() / 1000 - 120) return { status: 'Delayed', tone: 'late', waiting: true };
+  if (r.tone !== 'stop' && (ownStatus(r) || r.tone !== 'go') && pennSuspension(r.carrier) && !(kind === 'arrivals' && r.time <= Date.now() / 1000 && !r.continuesTo)) {
+    return { status: fromNjt(r) && !ownStatus(r) ? r.status : 'Held', tone: 'held', held: true };
+  }
+  // A delayed train whose track is posted is boarding (NJ Transit's own text stays).
+  if (kind === 'departures' && r.tone === 'late' && r.track && !fromNjt(r)) r = { ...r, status: 'Boarding', tone: 'go' };
+  if (finalCall(r, kind)) return { status: fromNjt(r) ? r.status : 'All aboard', tone: 'final' };
+  // An Amtrak train past its time that Amtrak hasn't reported boarding or gone.
+  if (kind === 'departures' && r.departsByFeed && r.tone !== 'go' && r.tone !== 'stop' && (r.leaves ?? r.time) <= Date.now() / 1000) return { status: 'No update from Amtrak', tone: 'late' };
+  // Past its time (by more than 2 min) and still listed, with no word from
+  // its feed: it hasn't left, so it isn't "on time". (A boarding train keeps
+  // "All aboard"; a railroad's own status text is left alone.)
+  if (kind === 'departures' && ownStatus(r) && (r.tone === 'ok' || r.tone === 'late') && (r.leaves ?? r.time) < Date.now() / 1000 - 120) return { status: 'Delayed', tone: 'late', waiting: true };
+  if (r.tone !== 'go') return { status: r.status, tone: r.tone };
+  if (kind === 'arrivals' && r.time <= Date.now() / 1000 && !r.continuesTo) return { status: r.status, tone: 'quiet' };
+  if (isStale()) return { status: r.status, tone: 'quiet' };
+  return { status: r.status, tone: r.tone };
+}
+
+function finalLeft(r) {
+  const s = (r.leaves ?? r.time) - Date.now() / 1000;
+  return s > 60 ? 'in 2 min' : s > 0 ? 'under 1 min' : 'due';
+}
+
+function agoText(epoch) {
+  const m = Math.floor((Date.now() / 1000 - epoch) / 60);
+  return m < 1 ? 'left just now' : `left ${m} min ago`;
+}
+
+// ---------- arriving trains: cross off the stations already passed ----------
+// Amtrak's feed marks each station a train has left. For LIRR the board asks
+// LIRR about one train at a time, only while its list of stops is open.
+const lirrProgress = new Map(); // train id -> { at, passed: Set of codes, loading }
+function loadLirrProgress(id) {
+  const p = lirrProgress.get(id);
+  if (p && (p.loading || Date.now() - p.at < 20000)) return;
+  lirrProgress.set(id, { ...(p || { passed: new Set(), at: 0 }), loading: true });
+  fetch(`https://backend-unified.mylirr.org/locations/${encodeURIComponent(id)}`, { headers: { 'accept-version': '3.0' }, cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((d) => {
+      const stops = (d.details && d.details.stops) || [];
+      lirrProgress.set(id, { at: Date.now(), loading: false, known: true,
+        passed: new Set(stops.filter((s) => s.stop_status === 'DEPARTED').map((s) => s.code)) });
+    })
+    .catch(() => lirrProgress.set(id, { ...(lirrProgress.get(id) || {}), at: Date.now(), loading: false }))
+    .then(() => renderRail());
+}
+// Keep open LIRR arrival lists current (called on every redraw).
+function refreshOpenProgress() {
+  if (view !== 'arrivals' || !board) return;
+  for (const r of board.arrivals) if (r.carrier === 'lirr' && r.viaCodes && openRows.has(r.id)) loadLirrProgress(r.id);
+}
+
+// Each stop on the way: 'passed', 'here' (at the station now) or ''. Null if unknown.
+function viaStates(r) {
+  if (view !== 'arrivals') return null;
+  if (r.viaState) return r.viaState;
+  if (r.carrier === 'lirr' && r.viaCodes) {
+    const p = lirrProgress.get(r.id);
+    return p && p.known ? r.viaCodes.map((c) => (p.passed.has(c) ? 'passed' : '')) : null;
+  }
+  return null;
+}
+
+// LIRR fares depend on whether the train is peak or off-peak.
+const fareTag = (r) => (r.fare === 'peak' ? ' <span class="fare peak">Peak</span>' : r.fare === 'offpeak' ? ' <span class="fare">Off-peak</span>' : '');
+
+function viaHtml(r) {
+  const states = viaStates(r);
+  const open = openRows.has(r.id);
+  const next = states ? r.via.find((_, i) => states[i] !== 'passed') : null;
+  const allPassed = states && !next;
+  let where = '';
+  if (states && states.some((s) => s)) where = allPassed ? ', next stop Penn Station' : `, next stop ${esc(next)}`;
+  const names = r.via.map((name, i) => {
+    const s = states && states[i];
+    if (s === 'passed') return `<s><span class="sr">passed: </span>${esc(name)}</s>`;
+    if (s === 'here') return `<b class="here">${esc(name)}<span class="sr">, at the station now</span></b>`;
+    return esc(name);
+  }).join(', ');
+  const prog = lirrProgress.get(r.id);
+  const failed = prog && !prog.loading && !prog.known && prog.at;
+  const checking = open && !states && view === 'arrivals' && r.carrier === 'lirr'
+    ? `<small class="checking">${failed ? 'LIRR didn’t say where this train is. Trying again shortly.' : 'Checking where the train is…'}</small>` : '';
+  // The list always ends with where the train finishes. An arriving train
+  // finishes at Penn, unless it carries on (an Amtrak through train).
+  // The last stop is a station: no "-SEC" (via Secaucus) or ✈ (via Newark
+  // Airport), which describe the way there, not the stop (owner, Nov 24).
+  let tail = '', last = String(r.place).replace(/\s*✈\s*/g, ' ').replace(/\s*-\s*SEC\b/gi, '').trim();
+  if (view === 'arrivals') {
+    last = r.continuesTo || 'Penn Station';
+    if (r.continuesTo) tail = ', Penn Station';
+  }
+  return `<details class="via" data-id="${esc(r.id)}"${open ? ' open' : ''}><summary>${r.where ? `${esc(r.where)}, ` : ''}${esc(r.line)}, train ${esc(r.train)}, <u>${r.via.length} stop${r.via.length === 1 ? '' : 's'}</u>${where}${fareTag(r)}</summary><p>${names}${tail}</p><p class="last-stop">Last stop: <b>${esc(last)}</b></p>${checking}</details>`;
+}
+
+// ---------- How full it is (owner, Nov 28-30) ----------
+// Only when a vehicle is getting full; nothing for empty or "seats available".
+// Each source says it differently; all end up as one of these levels:
+//   few: few seats left · stand: standing room only · full: full · crush: may not pick up more
+// The reading must be about the trip you'd board (owner, Nov 30: "full at weird
+// times"): a bus or train starting here reports its load on the trip it's still
+// finishing, often riders coming INTO the city, so for those only the last 10
+// minutes before it leaves count (it's at its gate or platform by then).
+// Testing (owner, Dec 1: "implement it on the regular board to test"): every
+// reading shows, seats included (green), so the data can be judged on the
+// board itself. Set CROWD_ALL to false to go back to warnings only.
+const CROWD_ALL = true;
+const CROWD_SAY = { empty: 'Plenty of seats', many: 'Many seats', seats: 'Seats available', few: 'Few seats left', stand: 'Standing room only', full: 'Full: standing room may be gone', crush: 'Full: may not pick up more riders' };
+const CROWD_RANK = { empty: -3, many: -2, seats: -1, few: 1, stand: 2, full: 3, crush: 4 };
+function crowdLevel(x) {
+  const l = String(x || '').toUpperCase().replace(/[\s-]/g, '_');
+  if (/CRUSH|NOT_ACCEPT/.test(l)) return 'crush';
+  if (/^FULL|_FULL$/.test(l)) return 'full';
+  if (/STAND/.test(l)) return 'stand';
+  if (/FEW_?SEATS|NEAR/.test(l)) return 'few';
+  if (!CROWD_ALL) return '';
+  if (/MANY_?SEATS/.test(l)) return 'many';
+  if (/HALF_EMPTY|SEATS_?AVAILABLE/.test(l)) return 'seats';
+  if (/^EMPTY$/.test(l)) return 'empty';
+  return '';
+}
+const CROWD_WINDOW_S = 10 * 60;
+const nearDeparture = (r) => { const t = r.leaves ?? r.time; return t - Date.now() / 1000 <= CROWD_WINDOW_S; };
+// LIRR and Metro-North: TrainTime's train list (the same source as the board),
+// with each car's load. Polled once a minute on boards with those railroads.
+const trainLoads = new Map(); // "lirr|1950" -> { occ, cars: [level...], hub: stop status }
+let trainLoadsAt = 0;
+function loadTrainLoads() {
+  const rrs = (HUB.rails || []).filter((c) => c === 'lirr' || c === 'mnr');
+  if (!rrs.length || Date.now() - trainLoadsAt < 55000) return;
+  trainLoadsAt = Date.now();
+  const hubCodes = new Set([HUB.lirrCode, HUB.mnrCode].filter(Boolean));
+  Promise.all(rrs.map((c) => fetch(`https://backend-unified.mylirr.org/locations?geometry=NONE&railroad=${c === 'lirr' ? 'LIRR' : 'MNR'}`, { headers: { 'accept-version': '3.0' }, cache: 'no-store' })
+    .then((x) => (x.ok ? x.json() : [])).catch(() => []).then((list) => {
+      for (const t of Array.isArray(list) ? list : []) {
+        const cars = ((t.consist && t.consist.cars) || []).filter((x) => x.revenue !== false && !x.locomotive);
+        const at = ((t.details && t.details.stops) || []).find((x) => hubCodes.has(x.code));
+        trainLoads.set(`${c}|${trainNo(t.train_num)}`, { occ: t.consist && t.consist.occupancy, cars: cars.map((x) => x.loading), pax: cars.map((x) => x.passengers), hubStatus: at && at.stop_status, at: Date.now() });
+      }
+    }))).then(() => { if (typeof renderRail === 'function') renderRail(); });
+}
+// Where the seats are on a train with car-by-car loads: "front", "rear" or ''.
+function seatsWhere(cars) {
+  const lv = cars.map((x) => CROWD_RANK[crowdLevel(x)] || 0);
+  if (lv.length < 4 || !lv.some((x) => x >= 2)) return '';
+  const h = Math.floor(lv.length / 2), sum = (a) => a.reduce((x, y) => x + y, 0);
+  const f = sum(lv.slice(0, h)), b = sum(lv.slice(-h));
+  return f + 2 <= b ? 'front' : b + 2 <= f ? 'rear' : '';
+}
+// NJ Transit trains: its CAPACITY list (empty in every check so far). Read
+// loosely: any percentage in it, the highest one.
+function njtTrainPct(cap) {
+  let best = null;
+  const walk = (o) => { if (!o || typeof o !== 'object') return; for (const [k, v] of Object.entries(o)) { if (/PERCENT/i.test(k) && Number.isFinite(+v) && v !== '') best = Math.max(best ?? 0, +v); else if (typeof v === 'object') walk(v); } };
+  walk(cap);
+  return best;
+}
+// One row's crowding: { level, note } or null.
+function rowCrowd(r) {
+  if (r.carrier === 'njtbus') {
+    // Tracked and leaving within 10 min: the bus at its gate.
+    if (!nearDeparture(r) || r.status === 'Scheduled') return null;
+    const level = crowdLevel(r.load);
+    return level ? { level, src: 'NJ Transit' } : null;
+  }
+  if (r.carrier === 'lirr' || r.carrier === 'mnr') {
+    const t = trainLoads.get(`${r.carrier}|${trainNo(r.train)}`);
+    if (!t || Date.now() - t.at > 3 * 60000) return null;
+    // Starting here: only at the platform, about to leave (the 10-minute rule).
+    if (!nearDeparture(r) || !r.track) return null;
+    const lv = [t.occ, ...t.cars].map(crowdLevel).filter(Boolean).sort((a, b) => CROWD_RANK[b] - CROWD_RANK[a]);
+    const overall = crowdLevel(t.occ) || (t.cars.filter((x) => crowdLevel(x)).length > t.cars.length / 2 ? lv[0] : '');
+    if (!overall) return null;
+    const w = seatsWhere(t.cars);
+    return { level: overall, note: w ? `More seats toward the ${w}` : '', src: 'TrainTime' };
+  }
+  if (r.carrier === 'njt' && r.capacity) {
+    if (!nearDeparture(r) || !r.track) return null;
+    const pct = njtTrainPct(r.capacity);
+    if (pct == null || pct < 75) return null;
+    return { level: pct >= 100 ? 'full' : pct >= 90 ? 'stand' : 'few', note: `about ${Math.round(pct)}% full`, src: 'NJ Transit' };
+  }
+  return null;
+}
+function crowdPill(c, src) {
+  return `<span class="late-pill ${CROWD_RANK[c.level] > 0 ? 'warn-pill' : 'seat-pill'} crowd-pill" title="How full it is, from ${esc(src || c.src)}">${CROWD_SAY[c.level]}${c.note ? ` · ${esc(c.note)}` : ''}</span>`;
+}
+function crowdHtml(r) {
+  const c = rowCrowd(r);
+  return c ? `<div class="pills">${crowdPill(c)}</div>` : '';
+}
+// MTA buses (Bus Time): how full the next bus is as it comes to this stop
+// (it's mid-route, so this is the load you'd get on with). SIRI's level,
+// or the passenger count when Bus Time has one.
+function mtaBusCrowd(b) {
+  if (!b) return null;
+  const f = b.cap && b.cap.EstimatedPassengerLoadFactor;
+  const level = crowdLevel(f) || crowdLevel(b.occ) || (/standing/i.test(b.occ || '') ? 'stand' : '');
+  if (!level) return null;
+  const n = b.cap && b.cap.EstimatedPassengerCount, cap = b.cap && b.cap.EstimatedPassengerCapacity;
+  return { level, note: n != null && cap ? `${n} of ${cap} riders` : '', src: 'MTA Bus Time' };
+}
+
+// How late a train or bus usually leaves (owner, Dec 1): the relay notes every
+// departure's real lateness every 10 minutes (/delay-history, last 4 weeks, by
+// train number, weekday/Saturday/Sunday and scheduled time). Shown once there
+// are 5 or more days of it and it's usually 3 minutes or more late.
+let delayHist = null, delayHistAt = 0;
+function loadDelayHistory() {
+  if (!window.PENN_RELAY || !/^(nyp|gct|pabt)$/.test(HUB.id) || Date.now() - delayHistAt < 3600e3) return;
+  delayHistAt = Date.now();
+  fetch(`${window.PENN_RELAY}/delay-history?hub=${HUB.id}`).then((x) => (x.ok ? x.json() : null)).then((d) => { if (d && d.trains) { delayHist = d.trains; if (typeof renderRail === 'function') renderRail(); } }).catch(() => {});
+}
+setTimeout(loadDelayHistory, 4000);
+setInterval(loadDelayHistory, 600e3);
+const HIST_MIN_DAYS = 5, HIST_MIN_LATE = 3;
+function usuallyLate(r) {
+  if (!delayHist || !r.sched || !r.train && !r.plate) return '';
+  const d = nyDayAt(r.sched);
+  const type = d.day === 'saturday' ? 'sa' : d.day === 'sunday' ? 'su' : 'wk';
+  const hm = `${String(Math.floor(d.mins / 60)).padStart(2, '0')}${String(d.mins % 60).padStart(2, '0')}`;
+  const id = r.carrier === 'njtbus' ? `njtbus|${r.plate}` : `${r.carrier}|${String(r.train).replace(/^0+(?=\d)/, '')}`;
+  const h = delayHist[`${id}|${type}|${hm}`];
+  if (!h || h.n < HIST_MIN_DAYS || h.med < HIST_MIN_LATE) return '';
+  return `usually ${h.med} min late`;
+}
+function rowHtml(r) {
+  const shown = shownStatus(r, view);
+  r = { ...r, status: shown.status, tone: shown.tone };
+  const heldBy = shown.held ? pennSuspension(r.carrier) : null;
+  const t = clock(r.time);
+  const gone = r.tone === 'departed';
+  // A late train counts down to when it is now expected to leave.
+  const left = gone ? agoText(departedAt(r) ?? r.time) : countdown(r.tone === 'stop' ? r.time : (r.leaves ?? r.time));
+  // Past its time but not reported gone (late Amtrak, a delayed or held
+  // train): still expected, so not dimmed, and the time says "due".
+  const due = !gone && left === 'gone' && (r.departsByFeed || shown.waiting || shown.held);
+  // Under the status: how late (when the status itself doesn't say) and the
+  // scheduled time, so a delayed train that is boarding still reads as delayed.
+  const notes = [];
+  if (heldBy) notes.push(`service suspended at ${HUB.short}`);
+  if (r.changeStatus && r.changeStatus !== r.status) notes.push(esc(r.changeStatus));
+  if (isDelayed(r) && !/late/i.test(r.status) && !gone && !heldBy) notes.push(`${r.lateMin} min late`);
+  if (r.sched && Math.abs(r.sched - r.time) >= 120) notes.push(`scheduled ${clock(r.sched).hm}`);
+  if (view === 'arrivals' && r.continuesTo) notes.push(`continues to ${esc(r.continuesTo)}, leaves ${clock(r.departsAt).hm}`);
+  const usual = view === 'departures' && !gone && r.tone !== 'stop' ? usuallyLate(r) : '';
+  if (usual) notes.push(usual);
+  const sched = notes.length ? `<small>${notes.join(', ')}</small>` : '';
+  const via = r.meta ? `<div class="meta">${esc(r.meta)}${r.gateUsual ? ' · usual gate' : ''}${r.boardAt && typeof ewrWhereBtn === 'function' ? `${ewrSideText(r.boardAt)}${ewrWhereBtn(r.boardAt)}` : ''}</div>` : r.via && r.via.length ? viaHtml(r) : `<div class="meta">${r.where ? `${esc(r.where)}, ` : ''}${esc(r.line)}, train ${esc(r.train)}${fareTag(r)}</div>`;
+  // Departures never fade by the clock: only a train its railroad reports
+  // gone ("Departed") is dimmed. (Arrivals past their time still fade.)
+  // A cancelled train keeps full colour until its last 30 s on the board.
+  const nowS2 = Date.now() / 1000;
+  const fading = r.tone === 'stop' ? nowS2 > r.time + CANCELLED_SHOWN_S - 30
+    : view === 'arrivals' && left === 'gone' && !gone && !due && !heldBy;
+  return `<li class="row ${r.tone}${fading ? ' gone' : ''}" data-k="rail|${esc(String(r.id))}">
+    <div class="time"><b>${flipText(`${r.id}|t`, t.hm)}<small>${t.ap}</small></b><span>${due ? 'due' : r.tone === 'final' ? finalLeft(r) : left === 'gone' ? '' : left}</span></div>
+    <div class="carrier"><span class="plate ${r.plateClass || r.carrier}">${esc(r.plate || CARRIERS[r.carrier])}</span></div>
+    <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${njtLastHtml(r)}${railHolidayHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
+    <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}</div>
+    ${trackCell(r, r.tone === 'final' ? ' ring' : '')}
+  </li>`;
+}
+
+// Flip board: replace only the rows whose content changed (each row's
+// markup, with its tiles' target text, is compared), and keep the rest as
+// they are, so the page isn't rebuilt every few seconds.
+function patchRows(rows) {
+  const ul = $('rows');
+  const old = new Map([...ul.children].filter((li) => li.dataset.rid).map((li) => [li.dataset.rid, li]));
+  const want = rows.map((r) => {
+    const sig = rowHtml(r);
+    const li = old.get(r.id);
+    if (li && li.dataset.sig === sig) { old.delete(r.id); return li; }
+    const t = document.createElement('template');
+    t.innerHTML = sig.trim();
+    const n = t.content.firstElementChild;
+    n.dataset.rid = r.id; n.dataset.sig = sig;
+    // An open list of stops stays open.
+    if (li) { const d = li.querySelector('details[open]'); const nd = n.querySelector('details'); if (d && nd) nd.open = true; old.delete(r.id); li.remove(); }
+    return n;
+  });
+  for (const li of old.values()) li.remove();
+  [...ul.children].forEach((c) => { if (!c.dataset.rid) c.remove(); });
+  want.forEach((n, i) => { if (ul.children[i] !== n) ul.insertBefore(n, ul.children[i] || null); });
+}
+
+function emptyMessage() {
+  const s = board.sources;
+  if (carrier === 'njt') {
+    if (view === 'arrivals') return 'NJ Transit publishes departures only, so its arriving trains can’t be listed here.';
+    if (s.njt.needsServer || s.njt.needsLogin) return 'NJ Transit data not yet available.';
+    if (s.njt.error) return `NJ Transit data didn’t load${plainError(s.njt.error)}. Trying again shortly.`;
+  }
+  if (carrier !== 'all' && s[carrier] && s[carrier].error) return `${CARRIERS[carrier]} data didn’t load${plainError(s[carrier].error)}. Trying again shortly.`;
+  return `No ${carrier === 'all' ? '' : CARRIERS[carrier] + ' '}${view} in the next few hours.`;
+}
+
+// The final call starts on the second (owner, Nov 24: it waited for the next
+// redraw, up to 10 s late): after each draw, a redraw is set for the next
+// moment a train enters its final call (1 or 2 min before it leaves).
+let finalTimer = null;
+function scheduleFinalCall(rows) {
+  clearTimeout(finalTimer);
+  if (view !== 'departures') return;
+  const nowS = Date.now() / 1000;
+  let next = Infinity;
+  for (const r of rows) {
+    if (r.tone === 'stop' || r.tone === 'departed') continue;
+    const at = (r.leaves ?? r.time) - (isDelayed(r) || isLastTrain(r) ? 120 : 60);
+    if (at > nowS && at < next) next = at;
+  }
+  if (next - nowS < 10 * 60) finalTimer = setTimeout(renderRail, (next - nowS) * 1000 + 100);
+}
+function renderRail() {
+  if (!board || view === 'subway' || view === 'alerts' || view === 'buses') return;
+  // The chips filter by railroad, or (Grand Central) by Metro-North line.
+  const rows = visibleRows(board[view], view).filter((r) => carrier === 'all' || r.carrier === carrier || r.group === carrier);
+  scheduleFinalCall(rows);
+  $('col-place').textContent = view === 'arrivals' ? 'From' : 'To';
+  if (flipMode && rows.length) patchRows(rows);
+  else setHTML($('rows'), rows.length ? rows.map(rowHtml).join('') : `<li class="empty">${esc(emptyMessage())}</li>`);
+  for (const r of rows) seenTracks.set(r.id, r.track);
+  runFlips($('rows'));
+  refreshOpenProgress();
+}
+// Mark which button of a group is pressed (in core: notices.js uses it at load).
+function setPressed(group, attr, value) {
+  document.querySelectorAll(`${group} button`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[attr] === value)));
+}

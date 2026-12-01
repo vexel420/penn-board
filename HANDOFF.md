@@ -2,6 +2,12 @@
 
 Written 16 Nov 2026 (evening, New York time). Read this first, then `README.md`.
 
+> **Dec 1, 2026: `docs/app.js` no longer exists.** It was split, unchanged, into
+> `docs/board/*.js` (core, subway, maps, rail-help, notices, refresh, scroll,
+> buses, airport-hubs, bus-finder, boot). Older notes below that say "app.js"
+> mean those files: `docs/board/README.md` says which part holds what, and the
+> two rules for editing them.
+
 ## Next week: features to build when the owner's usage resets (list started Nov 26)
 
 The owner is spending the rest of this week's usage on **bugs only**. New features
@@ -42,8 +48,9 @@ wait for next week. Add to this list instead of building them now.
 - [x] **Rotate every map to Manhattan's grid**: done Nov 30 (same section).
 
 **Improvement ideas, Dec 1 (owner chose 1-3, 6, 7 to build now; these wait)**
-- [ ] **Install it like an app (home-screen icon, works with weak signal).** A web app
-  manifest and icons, plus a service worker that keeps the page and the last data so
+- [ ] **Install it like an app (home-screen icon, works with weak signal).** Partly there:
+  `docs/sw.js` already keeps the site's files for no connection. Still to do: a web app
+  manifest and icons, plus keeping the last data in the service worker so
   it opens instantly and still shows the timetable underground. Opens full screen
   without Safari's bars. Small to medium.
 - [ ] **"Watch my train."** Tap a train to pin it to the top; while the page is open,
@@ -154,10 +161,12 @@ wait for next week. Add to this list instead of building them now.
 
 ## Deploying changes (cache busting)
 
-GitHub Pages lets browsers keep files for 10 minutes. `docs/index.html` loads
-`style.css`, `config.js`, `feeds.js` and `app.js` with `?v=<stamp>`; bump the
-stamp whenever any of them changes, e.g.
-`V=$(date -u +%Y%m%d%H%M); sed -i -E "s#(style\.css|config\.js|feeds\.js|app\.js)\?v=[0-9]+#\1?v=$V#g" docs/index.html`.
+GitHub Pages lets browsers keep files for 10 minutes. The four board pages
+(`index.html`, `gct.html`, `pabt.html`, `tsq.html`) load every script and the
+stylesheet with `?v=<stamp>`; bump the stamp on all of them whenever anything
+changes (this covers `board/*.js` too):
+`V=$(date -u +%Y%m%d%H%M); sed -i -E "s#((board/)?[a-z-]+\.(js|css))\?v=[0-9]+#\1?v=$V#g" docs/index.html docs/gct.html docs/pabt.html docs/tsq.html`.
+Run `npm test` (or `QUICK=1 node tests/run.js`) before pushing; GitHub runs it too.
 Worker changes deploy separately (Workers API with the saved token, or the
 dashboard); the board's alerts now come through `/alerts/subway` and
 `/alerts/lirr` on the Worker, refreshed every 20 s.
@@ -1231,3 +1240,26 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
 - Where jsDelivr is blocked (this cloud sandbox), set `LEAFLET_ROTATE_FILE` to a local leaflet-rotate.js.
 - Scripted scrolls in tests must send a touch first (`h.touch(p)`), or the board's jump guard undoes them.
 - The first run found a bug: "S" (the 42 St Shuttle) is "GS" in the MTA's data, so `lineName('S')` drew a grey bullet in the airport legs. `lineInfo` now maps S to GS.
+
+## Split of app.js; health check; delay history (Dec 1)
+
+- **Split (#3):** `docs/app.js` (5,600 lines) is now `docs/board/*.js`, cut at its section headers in the same order. Only three changes were needed:
+  - The scroll-gate wrapping of timed redraws and the start-up sequence moved to `board/boot.js`, the last part. Several redraw functions are declared after where the wrapping used to sit, which only worked while everything was one file.
+  - `setPressed` moved to `core.js`: `notices.js` calls it at load.
+  - `.then(renderHubBuses)` and `setInterval(renderHubBuses, …)` are now `() => renderHubBuses()`, so they get the gated version.
+  - The data-file version comes from `BOARD_V` (core.js, `document.currentScript`) instead of looking up `script[src^="app.js"]`.
+  - Checked by `tests/load-order.js` (an acorn-based check that nothing running at load uses a later part; CI runs it) and the full test suite: 82 passed, the same as before the split. Rules for editing are in `docs/board/README.md`.
+- **Health check (#2):** `scripts/health-check.py`, run by `.github/workflows/health-check.yml` four times a day.
+  - Live sources checked: relay /njt, /path, /njt-bus-pabt, /mta-bus-stop, /alerts/*, /events; TrainTime arrivals at NYK and 0NY; Amtraker; the MTA subway feed.
+  - Timetable files must reach 7+ days ahead (LIRR, Metro-North, NJ Transit, Stewart) or 5+ (Port Authority buses); the hand-built Newark Airport Express file 30+.
+  - The weekly rebuild must have succeeded in the last 9 days.
+  - On a problem it opens a `health-check` issue (GitHub emails watchers), updates its body quietly on later runs, and comments and closes it when all is well.
+  - Not checkable from GitHub: the Cloudflare API token on the cloud environment.
+- **Delay history (#6):**
+  - **Recording:** the relay has a cron trigger (`*/10 * * * *`, set through the Workers API `/schedules`) running `recordDelays`. It notes how late departures left: LIRR and Metro-North from TrainTime `/locations` (`act_depart_time` minus `sched_time` at the first stop, exact), NJ Transit and Amtrak at Penn from NJ Transit's board (`SEC_LATE`) once within 5 min of the time, and NJ Transit buses at Port Authority (tracked, leaving within 5 min).
+  - **Storage:** one KV record per New York day, `hist:YYYY-MM-DD` = { "hub|carrier|train|wk/sa/su|HHMM": minutes late }, kept 35 days. That's 144 writes a day, within the free plan's 1,000.
+  - **Endpoint:** `/delay-history?hub=nyp|gct|pabt` gives n, median, 80th percentile and the count of 5+ min late per train over the last 28 days (cached 1 h).
+  - **On the board:** `usuallyLate(r)` in core.js adds "usually N min late" under a departure from 5 days of history when the median is 3+ min.
+  - **Timing:** expect the first notes about a week after Dec 1.
+  - **Not included:** Amtrak trains not on NJ Transit's board (Amtraker's full list is too big for the free plan's per-run CPU).
+

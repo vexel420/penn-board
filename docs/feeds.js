@@ -1,4 +1,4 @@
-// Feed readers shared by the server (server.js) and the page (docs/app.js).
+// Feed readers shared by the server (server.js) and the page (docs/board/).
 // LIRR, Amtrak and the subway allow browsers to read them directly, so the
 // page can run with no server; NJ Transit and PATH need server.js.
 (function (root, factory) {

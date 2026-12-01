@@ -1,0 +1,44 @@
+# The board engine, in parts
+
+`docs/app.js` was split into these files on Dec 1, 2026, without changing what
+they do. Every board page (index, gct, pabt, tsq) loads them in this order,
+after `config.js`, `hub.js`, `feeds.js` and `flip.js` and before `airport.js`:
+
+| File | What's in it |
+|---|---|
+| `core.js` | helpers (`esc`, `$`, `clock`), departure rows, arrivals, crowding, `setPressed`, `BOARD_V` |
+| `subway.js` | subway lines and stations, service patterns (late nights, weekends, holidays, weather), suspensions, buses to skipped stops, subway rows |
+| `maps.js` | the maps: reroutes, service changes, entrances, LIRR changes, PATH (all turned to Manhattan's grid) |
+| `rail-help.js` | other ways when trains are disrupted or late, NJ Transit's last trains, the LIRR / NJ Transit / PATH timetables |
+| `notices.js` | service notices, elevators, events, city events, MTA bus alerts, the bus terminal |
+| `refresh.js` | trains that won't run, loading the data (`refresh`), tabs and filters, the clock tick |
+| `scroll.js` | holding still while the reader scrolls (`gate`, `gated`, `quietRun`), `?debug=scroll`, keeping the place on reload |
+| `buses.js` | buses near the hub, the bus map, crowding polls, `?debug=crowd` |
+| `airport-hubs.js` | each hub's part of the airport helper (the shared part is `docs/airport.js`) |
+| `bus-finder.js` | the Buses tab (NJ Transit bus finder) |
+| `boot.js` | start-up, last: wraps the timed redraws in the scroll gate, then the page setup and the first refresh |
+
+## Rules (they share one global scope)
+
+These are classic scripts, not modules: a top-level `function`, `const` or
+`let` in one file is visible in all the others. Two things follow:
+
+1. **Code that runs at load must only use what earlier files define.** A
+   function declared in a later file doesn't exist yet while an earlier file is
+   still running. Code inside functions, event handlers and timers is fine: by
+   the time it runs, every file has loaded. `node tests/load-order.js` checks
+   this (CI runs it on every push).
+2. **Call redraw functions by name; don't pass them by value at load.** `boot.js`
+   replaces `renderRail`, `renderSubway`, `renderHubBuses` and the other timed
+   redraws with versions that wait while the reader scrolls. Something like
+   `setInterval(renderHubBuses, 10000)` or `.then(renderHubBuses)` written at
+   load keeps the unwrapped one and brings back the iPhone jumping; write
+   `() => renderHubBuses()` instead. The smoke tests check every redraw is wrapped.
+
+A name can only be declared once across all the files (and `airport.js`,
+`feeds.js`, `flip.js`, `hub.js`, `config.js`).
+
+## Deploying
+
+Bump the `?v=` on every script tag in the four pages so phones load the new
+files (the command in `HANDOFF.md` covers `board/*.js`).
