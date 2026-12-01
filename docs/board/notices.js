@@ -527,18 +527,36 @@ const tsqFit = { key: '', z: 1 };
 // steps the size down if the lines no longer fit. Not in the side-by-side page
 // (its frames are sized by split.html) and not on phones.
 const FIT_MIN = 0.6;
+// Scaled as a picture (transform), not with CSS zoom: Safari on the iPad zoomed the
+// boxes and icons but not the text, so names wrapped, times ran into the next card
+// and the icons looked too small (owner's iPad, Dec 1). The part is laid out at
+// 1/z of the width, then scaled down to fit; the space it no longer takes below is
+// given back with a negative bottom margin.
+function fitScale(box, z) {
+  if (box.style.zoom) box.style.zoom = '';
+  if (z == null || z >= 0.999) {
+    delete box.dataset.scale;
+    box.style.transform = box.style.transformOrigin = box.style.width = box.style.marginBottom = '';
+    return;
+  }
+  box.dataset.scale = z.toFixed(2);
+  box.style.transformOrigin = '0 0';
+  box.style.transform = `scale(${z.toFixed(2)})`;
+  box.style.width = `${(100 / z).toFixed(3)}%`;
+  box.style.marginBottom = `${Math.round(-box.offsetHeight * (1 - z))}px`;
+}
+const fitScaleOf = (box) => parseFloat(box.dataset.scale) || 1;
 function fitPlatsFull() {
   const b = document.body, box = document.querySelector('.main-sub'), pl = document.querySelector('#subway .plats');
   const on = HUB.layout === 'subway' && WIDE.matches && window.self === window.top && b.dataset.view !== 'buses' && b.dataset.view !== 'alerts';
   b.classList.toggle('sub-fit', on);
   if (!box) return;
-  if (!on || !pl) { if (box.style.zoom) box.style.zoom = ''; delete box.dataset.fit; return; }
+  if (!on || !pl) { fitScale(box, null); delete box.dataset.fit; return; }
   if (!pl.classList.contains('fit')) {
     // One card per direction (the line bullets and name repeated on each).
     const items = [];
     pl.querySelectorAll('section.stn').forEach((sec) => {
-      // (In the order they show on the card: CSS puts some directions first.)
-      const dirs = [...sec.querySelectorAll(':scope > .dir')].sort((a, c) => a.getBoundingClientRect().top - c.getBoundingClientRect().top);
+      const dirs = [...sec.querySelectorAll(':scope > .dir')];
       if (dirs.length < 2) { sec.dataset.fk = dirs[0] ? dirs[0].dataset.k : sec.getAttribute('aria-label'); items.push(sec); return; }
       const head = sec.querySelector(':scope > .stn-lines');
       dirs.forEach((d, i) => {
@@ -566,8 +584,9 @@ function fitPlatsFull() {
     // A refresh: the same columns; smaller only if they no longer fit.
     const n = Math.max(...Object.values(saved)) + 1;
     place(Array.from({ length: n }, (_, i) => items.filter((x) => saved[x.dataset.fk] === i)));
-    let z = parseFloat(box.style.zoom) || 1;
-    while (!fits() && z > FIT_MIN + 0.01) { z -= 0.05; box.style.zoom = z.toFixed(2); }
+    let z = fitScaleOf(box);
+    fitScale(box, z);
+    while (!fits() && z > FIT_MIN + 0.01) { z -= 0.05; fitScale(box, z); }
     return;
   }
   // A new layout: the largest size (then the fewest columns) where everything fits.
@@ -590,7 +609,7 @@ function fitPlatsFull() {
   };
   let pick = null;
   for (let z = 1; z >= FIT_MIN - 0.001 && !pick; z -= 0.05) {
-    box.style.zoom = z.toFixed(2);
+    fitScale(box, z);
     for (let n = 3; n <= Math.min(6, items.length); n++) {
       if (pl.clientWidth / n < 16.5 * rem) break; // columns no narrower than a phone screen's text
       split(n);
@@ -599,11 +618,12 @@ function fitPlatsFull() {
   }
   if (!pick) {
     // Nothing fits even at the smallest size: the smallest size, the columns that come closest.
-    box.style.zoom = FIT_MIN.toFixed(2);
+    fitScale(box, FIT_MIN);
     let bestN = 3, bestB = Infinity;
     for (let n = 3; n <= Math.min(6, items.length); n++) { if (pl.clientWidth / n < 16.5 * rem) break; split(n); const v = bottom(); if (v < bestB) { bestB = v; bestN = n; } }
     split(bestN);
   }
+  fitScale(box, fitScaleOf(box));
   const cols = {};
   [...pl.children].forEach((c, i) => c.querySelectorAll(':scope > section.stn').forEach((x) => { cols[x.dataset.fk] = i; }));
   box.dataset.fit = key; box.dataset.fitCols = JSON.stringify(cols);
