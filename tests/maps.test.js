@@ -71,6 +71,45 @@ module.exports = [
       t.check(r.at && r.at[0] === '135 St', `problem spot read from the notice (${r.at})`);
       t.check(r.lines === 'ABCD', 'all four lines drawn');
       t.check(label, '"135 St · Problem here" label on the map');
+      // The station list under the map: tap one to zoom in, with its entrances.
+      const chips = await p.evaluate(() => [...document.querySelectorAll('#chg-below .zchip')].map((x) => x.textContent));
+      t.check(chips.some((x) => /135 St/.test(x) && /Problem here/.test(x)), `station list under the map (${chips.length}: ${chips.slice(0, 4).join(' | ')})`);
+      await p.evaluate(() => [...document.querySelectorAll('#chg-below .zchip')].find((x) => /Problem here/.test(x.textContent)).click());
+      await p.waitForTimeout(2200);
+      const z = await p.evaluate(() => ({ zoom: changeMap.getZoom(), ents: document.querySelectorAll('#chg-map .ent').length }));
+      t.check(z.zoom >= 17, `tapping it zooms in (${z.zoom})`);
+      t.check(z.ents > 0, `entrances shown (${z.ents})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Every subway station has entrances (complex stations take the complex\'s)',
+    async run(h, t) {
+      const fs = require('fs'), path = require('path');
+      const d = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'subway-data.json'), 'utf8'));
+      const e = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'subway-entrances.json'), 'utf8'));
+      const missing = Object.keys(d.stops).filter((id) => !(e[id] || []).length);
+      t.check(!missing.length, `all ${Object.keys(d.stops).length} stations have entrances${missing.length ? `; none at ${missing.join(' ')}` : ''}`);
+      t.check((e['725'] || []).length > 0, 'Times Sq (7) has entrances');
+    },
+  },
+  {
+    name: 'A service change map lists its stations under the map',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData, null, { timeout: 30000 });
+      await p.evaluate(() => {
+        board.notices = board.notices || {};
+        board.notices.subway = [{ id: 'ztest', carrier: 'subway', type: 'Part Suspended', lines: ['1'], text: 'No [1] trains between 96 St and 137 St-City College',
+          affected: { 1: ['120', '119', '118', '117', '116', '115'] } }];
+        openChange('ztest', 1);
+      });
+      await p.waitForTimeout(800);
+      const chips = await p.evaluate(() => [...document.querySelectorAll('#chg-below .zchip')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+      t.check(chips.some((x) => /You are here/.test(x)), 'You are here listed');
+      t.check(chips.filter((x) => /No trains/.test(x)).length >= 5, `closed stations listed (${chips.length} chips)`);
+      t.check(chips.some((x) => /Trains run here/.test(x)), 'the open stations either side listed');
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
     },

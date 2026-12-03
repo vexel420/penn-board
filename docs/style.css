@@ -1119,3 +1119,11 @@ body.sub-fit #elevators .ene-note > div { min-width: 0; }
 #subway .plats.fit { display: flex !important; flex-direction: row !important; gap: .75rem; align-items: flex-start; columns: auto; }
 #subway .plats.fit > .pcol { display: flex !important; flex-direction: column; gap: .75rem; flex: 1 1 0; min-width: 0; }
 #subway .plats.fit section.stn { margin: 0; order: 0 !important; }
+/* Stations under a map, tap to zoom in (Dec 3). */
+.zlist { list-style: none; margin: 0 0 .4rem; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.zchip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: .05rem; padding: .4rem .65rem; border: 1px solid var(--line); border-radius: 8px; background: var(--enamel-2); color: var(--ivory); font: inherit; font-size: .9rem; font-weight: 650; text-align: left; cursor: pointer; }
+.zchip small { font-size: .72rem; font-weight: 500; color: var(--dim); }
+.zchip.off small { color: #f0a08c; }
+.zchip.here { border-color: var(--gold); }
+.zchip.here small { color: var(--gold); }
+.zchip:hover, .zchip:focus-visible { border-color: var(--gold); }

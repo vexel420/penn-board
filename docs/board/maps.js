@@ -46,6 +46,15 @@ let rerouteMap = null;
 const STATION_ZOOM = 17.5;
 const zoomAttr = (id) => (subwayData && subwayData.stops[id] ? ` data-zoomll="${subwayData.stops[id][1]},${subwayData.stops[id][2]}" data-stn="${esc(id)}"` : '');
 const zoomAt = ([la, lo]) => ` data-zoomll="${la},${lo}"`;
+// The stations of a map listed under it, tap one to zoom in (owner, Dec 3: "many
+// maps do not have the list of stations under the map to zoom in"). items:
+// { name, attr (zoomAttr/zoomAt), tag (small note), cls }; one per name.
+function zoomListHtml(items, title = 'Tap a station to zoom in') {
+  const seen = new Set();
+  const list = items.filter((x) => x && x.attr && !seen.has(x.name) && seen.add(x.name));
+  if (!list.length) return '';
+  return `<h3 class="cm-h">${title}</h3><ul class="zlist">${list.map((x) => `<li><button type="button" class="zchip${x.cls ? ` ${x.cls}` : ''}"${x.attr}><span>${esc(x.name)}</span>${x.tag ? `<small>${esc(x.tag)}</small>` : ''}</button></li>`).join('')}</ul>`;
+}
 document.addEventListener('click', (e) => {
   const z = e.target.closest('[data-zoomll]');
   const dlg = z && z.closest('dialog');
@@ -443,6 +452,28 @@ $('change').addEventListener('close', () => {
   if (history.state && history.state.changeMap) history.back();
 });
 
+// Under the service-change map: You are here, the closed (or skipped) stations
+// in line order, and the open stations either side, where trains end or start again.
+function changeZoomList(model) {
+  const { route } = model;
+  const lineIds = subwayData.routes[route].normal.filter((id) => subwayData.stops[id]);
+  const closed = [...model.closed].filter((id) => subwayData.stops[id]);
+  const at = (id) => { const i = lineIds.indexOf(id); return i < 0 ? 1e6 : i; };
+  const items = [];
+  for (const id of HUB.stations.map((x) => x.id).filter((x) => lineIds.includes(x))) items.push({ name: stationName(id), attr: zoomAttr(id), tag: 'You are here', cls: 'here' });
+  if (model.whole) {
+    for (const id of [lineIds[0], lineIds[lineIds.length - 1]]) if (id) items.push({ name: stationName(id), attr: zoomAttr(id), tag: 'End of the line' });
+    return zoomListHtml(items);
+  }
+  const closedSet = new Set(closed);
+  const edges = new Set();
+  for (const id of closed) { const i = lineIds.indexOf(id); for (const j of [i - 1, i + 1]) if (i >= 0 && lineIds[j] && !closedSet.has(lineIds[j])) edges.add(lineIds[j]); }
+  const all = [...new Set([...closed, ...edges])].sort((a, b) => at(a) - at(b));
+  for (const id of all) items.push(closedSet.has(id)
+    ? { name: stationName(id), attr: zoomAttr(id), tag: model.skip ? 'Skipped' : 'No trains', cls: 'off' }
+    : { name: stationName(id), attr: zoomAttr(id), tag: model.skip ? '' : 'Trains run here' });
+  return zoomListHtml(items);
+}
 async function openChange(id, view = 1) {
   const pm = pathModels().find((m) => m.n.id === id);
   if (pm) return openPathIssue(pm);
@@ -466,7 +497,7 @@ async function openChange(id, view = 1) {
         ${model.via && model.via.length ? `<li>${bulletHtml(route, 'tiny')} on its temporary route, via the ${[...new Set(model.via.map((v) => v.line))].map((l) => bulletHtml(l, 'tiny')).join(' and ')}</li>` : ''}
       </ul>
       ${hasAlt ? '<button type="button" class="cm-go" data-view="2">How to get around this <span aria-hidden="true">→</span></button>' : liveDirectionsHtml()}`;
-    $('chg-below').innerHTML = model.skip ? skipBusHtml(model) : '';
+    $('chg-below').innerHTML = (model.skip ? skipBusHtml(model) : '') + changeZoomList(model);
   } else {
     $('chg-h').innerHTML = `Getting around it`;
     $('chg-top').innerHTML = `<button type="button" class="cm-back" data-view="1">← Whole ${label} line</button>
@@ -803,7 +834,16 @@ async function openDelay(model) {
       <li class="ent-li">Zoom in for entrances: <span class="ent">${ENT_STAIR}</span> stairs <span class="ent el">${ENT_ELEV}</span> elevator <span class="ent ex">${ENT_STAIR}</span> exit only</li>
     </ul>`;
   const text = String(n.desc || '').trim();
-  $('chg-below').innerHTML = `${text ? `<h3 class="cm-h">From the MTA</h3><div class="cm-mta">${mtaTextHtml(text)}</div>` : ''}${liveDirectionsHtml()}`;
+  // Stations to zoom in on: the problem spot, the stations either side of it on
+  // the notice's lines, and You are here.
+  const zitems = [];
+  for (const x of at) {
+    zitems.push({ name: stationName(x), attr: zoomAttr(x), tag: 'Problem here', cls: 'off' });
+    for (const l of lines) { const ids = subwayData.routes[l].normal.filter((y) => subwayData.stops[y]); const i = ids.indexOf(x); for (const j of [i - 1, i + 1]) if (i >= 0 && ids[j]) zitems.push({ name: stationName(ids[j]), attr: zoomAttr(ids[j]) }); }
+  }
+  for (const x of live) for (const s of x.lastStops) zitems.push({ name: stationName(s), attr: zoomAttr(s), tag: `${lineInfo(x.l).label} trains end here` });
+  for (const x of HUB.stations.map((y) => y.id).filter((y) => lines.some((l) => subwayData.routes[l].normal.includes(y)))) zitems.unshift({ name: stationName(x), attr: zoomAttr(x), tag: 'You are here', cls: 'here' });
+  $('chg-below').innerHTML = `${zoomListHtml(zitems)}${text ? `<h3 class="cm-h">From the MTA</h3><div class="cm-mta">${mtaTextHtml(text)}</div>` : ''}${liveDirectionsHtml()}`;
   const dialog = $('change');
   if (!dialog.open) { dialog.showModal(); history.pushState({ changeMap: true }, ''); }
   dialog.querySelector('.cm-body').scrollTop = 0;
@@ -973,7 +1013,7 @@ async function openLirrChange(model, view) {
         ${kind === 'skip' ? '<li><span class="sw off"></span>Station skipped</li>' : sw}
       </ul>
       ${text ? '<button type="button" class="cm-go" data-view="2">How to get around this <span aria-hidden="true">→</span></button>' : liveDirectionsHtml()}`;
-    $('chg-below').innerHTML = '';
+    $('chg-below').innerHTML = zoomListHtml([...affected].filter((id) => lirrData.stops[id]).map((id) => ({ name: lirrData.stops[id][0], attr: zoomAt(LLL(id)), tag: kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses' : 'No trains', cls: 'off' })));
   } else {
     $('chg-h').innerHTML = 'Getting around it';
     $('chg-top').innerHTML = `<button type="button" class="cm-back" data-view="1">← Whole branch</button><p class="cm-sum">${esc(n.text)}</p>`;

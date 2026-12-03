@@ -660,8 +660,10 @@ $('path-notices').addEventListener('click', (e) => {
 
 $('change').addEventListener('click', (e) => {
   if (e.target === e.currentTarget) return closeChange();
-  const v = e.target.closest('[data-view]');
-  if (v && changeOpen) openChange(changeOpen.id, +v.dataset.view);
+  // (Only the map's own view buttons: the page's <body data-view> matched too, so
+  // on phones a tap on a station name reopened the map and undid the zoom; Dec 3.)
+  const v = e.target.closest('#change [data-view]');
+  if (v && changeOpen && /^\d+$/.test(v.dataset.view)) openChange(changeOpen.id, +v.dataset.view);
 });
 $('chg-close').addEventListener('click', closeChange);
 $('alerts').addEventListener('click', (e) => {
