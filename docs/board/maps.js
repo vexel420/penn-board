@@ -827,20 +827,37 @@ async function openDelay(model) {
 function drawDelay(map, model) {
   const { lines, at, live } = model;
   const casing = (pts, w) => L.polyline(pts, { color: '#fff', weight: w + 4, interactive: false }).addTo(map);
-  // Lines sharing a trunk (A C, B D) sit side by side, like on the subway map;
-  // offsets are in screen pixels, so they're redrawn on zoom.
+  // One line per colour (A C share a colour and a trunk, as do B D), the colours
+  // side by side where they run together, with one white edge under all of
+  // them (owner, Dec 3: "this looks very rough": each line had its own edge
+  // and offset, so they came out blotchy and jagged).
   const tracks = L.layerGroup().addTo(map);
-  const segsOf = lines.map((l, i) => ({ l, i, segs: lineSegments(l, new Set()).segs }));
+  const groups = [];
+  for (const l of lines) {
+    const color = lineInfo(l).color;
+    let g = groups.find((x) => x.color === color);
+    if (!g) groups.push(g = { color, lines: [], paths: [] });
+    g.lines.push(l);
+    // (Each piece runs north to south, so "to the side" is the same side for
+    // every piece and every line; mixed directions put them on top of each other.)
+    for (const sg of lineSegments(l, new Set()).segs) { const pts = sg.pts; g.paths.push(pts[0][0] < pts[pts.length - 1][0] ? [...pts].reverse() : pts); }
+  }
+  const W = 5, GAP = 5;
   const drawTracks = () => {
     tracks.clearLayers();
-    const off = (i) => (i - (lines.length - 1) / 2) * 5;
-    for (const { segs } of segsOf) for (const sg of segs) L.polyline(sg.pts, { color: '#fff', weight: 6 + lines.length * 3, interactive: false }).addTo(tracks);
-    for (const { l, i, segs } of segsOf) for (const sg of segs) L.polyline(lines.length > 1 ? offsetLine(map, sg.pts, off(i)) : sg.pts, { color: lineInfo(l).color, weight: 5, interactive: false }).addTo(tracks);
-    for (const x of live) for (const p of x.paths) { L.polyline(p, { color: '#fff', weight: 11, interactive: false }).addTo(tracks); L.polyline(p, { color: lineInfo(x.l).color, weight: 6, dashArray: '10 6', interactive: false }).addTo(tracks); }
+    const off = (i) => (i - (groups.length - 1) / 2) * GAP;
+    const edge = W + (groups.length - 1) * GAP + 5;
+    for (const g of groups) for (const pts of g.paths) L.polyline(pts, { color: '#fff', weight: edge, opacity: 1, lineJoin: 'round', interactive: false }).addTo(tracks);
+    groups.forEach((g, i) => { for (const pts of g.paths) L.polyline(groups.length > 1 ? offsetLine(map, pts, off(i)) : pts, { color: g.color, weight: W, lineJoin: 'round', smoothFactor: 1.5, interactive: false }).addTo(tracks); });
+    for (const x of live) for (const p of x.paths) { L.polyline(p, { color: '#fff', weight: 10, interactive: false }).addTo(tracks); L.polyline(p, { color: lineInfo(x.l).color, weight: 5, dashArray: '9 6', interactive: false }).addTo(tracks); }
   };
   // Stations on the lines: dots, and names zoomed in.
   const ids = [...new Set(lines.flatMap((l) => subwayData.routes[l].normal))].filter((x) => subwayData.stops[x]);
-  const dots = ids.map((x) => L.circleMarker(LL(x), { radius: 3, weight: 2, color: '#1b1b1b', fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(map));
+  // Dots and the problem ring in their own pane, above the lines (redrawn on
+  // every zoom); inside the rotating pane when the map is turned to the grid,
+  // or they'd sit off the line.
+  if (!map.getPane('delayRing')) map.createPane('delayRing', map.getPane('rotatePane') || map.getPane('mapPane')).style.zIndex = 450;
+  const dots = ids.map((x) => L.circleMarker(LL(x), { pane: 'delayRing', radius: 3, weight: 2, color: '#1b1b1b', fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(map));
   const names = L.layerGroup(), seen = [];
   for (const x of ids) {
     const [la, lo] = LL(x);
@@ -851,8 +868,6 @@ function drawDelay(map, model) {
   }
   // The problem spot: a red ring and its label.
   const ring = L.layerGroup().addTo(map);
-  // (Its own pane, above the lines: they're redrawn on every zoom.)
-  if (!map.getPane('delayRing')) map.createPane('delayRing').style.zIndex = 450;
   for (const x of at) L.circleMarker(LL(x), { pane: 'delayRing', radius: 11, weight: 4, color: '#d4512b', fillColor: '#d9d9d9', fillOpacity: 0.85, interactive: false }).addTo(ring);
   const labels = [];
   const name = (x) => stationName(x).replace(/-/g, '–');
@@ -875,7 +890,7 @@ function drawDelay(map, model) {
   const sync = () => {
     drawTracks(); drawEntrances();
     const z = map.getZoom();
-    for (const d of dots) d.setRadius(z < 11.5 ? 2 : z < 13 ? 3 : 4.5);
+    for (const d of dots) { d.setRadius(z < 11.5 ? 1.5 : z < 13 ? 2.2 : z < 14 ? 3 : 4.5); d.setStyle({ weight: z < 13 ? 1.2 : 2 }); }
     if (z >= 14) { labelLayer.clearLayers(); names.addTo(map); } else { names.remove(); placeLabels(map, labelLayer, labels); }
   };
   // Opens on the problem spot and You are here (or the live detours); "Whole
