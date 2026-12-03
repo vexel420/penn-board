@@ -320,6 +320,44 @@ function changeModel(n) {
 }
 const changeModels = () => ((board && board.notices && board.notices.subway) || []).map(changeModel).filter(Boolean);
 
+// ---------- Delay map (owner, Dec 3: "there is no map for the service advisory for
+// ABCD") ----------
+// A delay notice names no closed stations, but often says where the trouble
+// is ("We removed debris from the tracks … near 135 St") and live trains may
+// be running off their usual stops ("Some [A][D] trains will make local
+// stops"). The map: the notice's lines in their colours, the problem spot,
+// live trains off their usual stops, and You are here. Null when there's
+// neither a place nor a live detour to show.
+const DELAY_MAP_TYPES = /delay/i;
+function delayPlaces(n, lines) {
+  const txt = `${n.text || ''}\n${n.desc || ''}`.replace(/\[[^\]]*\]/g, ' ');
+  const names = [];
+  for (const m of txt.matchAll(/\bbetween\s+([A-Z0-9][^.,;\n]*?)\s+and\s+([A-Z0-9][^.,;\n]*?)(?=[.,;\n]|$)/g)) names.push(m[1], m[2]);
+  for (const m of txt.matchAll(/\b(?:near|at|approaching|outside|by)\s+(?:the\s+)?([A-Z0-9][^.,;\n]*?)(?=\s+(?:station|stop|in|on|and|due|because|while|after)\b|[.,;\n]|$)/g)) names.push(m[1]);
+  const ids = [];
+  for (const raw of names) {
+    const name = raw.replace(/\s+station$/i, '').trim();
+    if (!name || /\d:\d\d|\b(am|pm)\b/i.test(name) || name.length > 40) continue;
+    // On one of the notice's lines first (135 St on the B C, not the 2 3's).
+    let id = null;
+    for (const l of lines) { const pool = subwayData.routes[l].normal.filter((x) => subwayData.stops[x]); id = pool.find((x) => normName(subwayData.stops[x][0]) === normName(name)); if (id) break; }
+    if (!id) for (const l of lines) { id = findStationOn(name, l); if (id) break; }
+    if (id && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+function delayModel(n) {
+  if (!n || n.carrier !== 'subway' || !subwayData || !DELAY_MAP_TYPES.test(n.type) || CHANGE_TYPES.test(n.type)) return null;
+  const lines = [...new Set([...bulletsIn(n.text || ''), ...(n.lines || [])])].filter((r) => subwayData.routes[r] && (n.lines || []).includes(r));
+  if (!lines.length) return null;
+  const at = delayPlaces(n, lines);
+  const live = typeof liveDetours === 'function' && board && board.subway ? lines.map((l) => ({ l, ...liveDetours(l) })).filter((x) => x.paths.length) : [];
+  if (!at.length && !live.length) return null;
+  return { n, delay: true, route: lines[0], lines, at, live };
+}
+const delayModels = () => ((board && board.notices && board.notices.subway) || []).map(delayModel).filter(Boolean);
+const delayMapBtn = (ns) => { const m = ns.map(delayModel).find(Boolean); return m ? `<button type="button" class="al-map" data-change="${esc(m.n.id)}">See map</button>` : ''; };
+
 // Geometry: where a station falls along a track path (the nearest point on
 // any segment; straight stretches have few points), and the part of a path
 // between two stations.
@@ -411,7 +449,7 @@ async function openChange(id, view = 1) {
   const lm = lirrModels().find((m) => m.n.id === id);
   if (lm) { changeOpen = { id, view }; return openLirrChange(lm, view); }
   const model = changeModels().find((m) => m.n.id === id);
-  if (!model) return;
+  if (!model) { const dm = delayModels().find((m) => m.n.id === id); if (dm) { changeOpen = { id, view: 1 }; return openDelay(dm); } return; }
   changeOpen = { id, view };
   const { n, route, alt } = model;
   const label = lineName(route);
@@ -751,6 +789,109 @@ function drawChange(map, model, view) {
   };
 }
 const lineLabel = (info) => esc(info.label);
+
+async function openDelay(model) {
+  const { n, lines, at, live } = model;
+  const id = n.id;
+  const bl = (ls) => ls.map((l) => bulletHtml(l, 'tiny')).join('');
+  $('chg-kind').textContent = friendlyType(n.type);
+  $('chg-h').innerHTML = noticeText(n.text);
+  $('chg-top').innerHTML = `<ul class="cm-key">
+      <li>${bl(lines)} the lines in this notice</li>
+      ${at.length ? '<li><span class="sw-skip"></span>Where the problem is</li>' : ''}
+      ${live.length ? `<li>${bl(live.map((x) => x.l))} trains off their usual stops right now (live)</li>` : ''}
+      <li class="ent-li">Zoom in for entrances: <span class="ent">${ENT_STAIR}</span> stairs <span class="ent el">${ENT_ELEV}</span> elevator <span class="ent ex">${ENT_STAIR}</span> exit only</li>
+    </ul>`;
+  const text = String(n.desc || '').trim();
+  $('chg-below').innerHTML = `${text ? `<h3 class="cm-h">From the MTA</h3><div class="cm-mta">${mtaTextHtml(text)}</div>` : ''}${liveDirectionsHtml()}`;
+  const dialog = $('change');
+  if (!dialog.open) { dialog.showModal(); history.pushState({ changeMap: true }, ''); }
+  dialog.querySelector('.cm-body').scrollTop = 0;
+  const box = $('chg-map');
+  box.hidden = false;
+  try {
+    const [Lf] = await Promise.all([loadLeaflet(), loadSubwayShapes()]);
+    if (!changeOpen || changeOpen.id !== id) return;
+    if (changeMap) changeMap.remove();
+    changeMap = Lf.map(box, nycMap({ zoomSnap: 0.25, scrollWheelZoom: false }));
+    Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18, className: 'cm-tiles',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Lines: MTA',
+    }).addTo(changeMap);
+    drawDelay(changeMap, model);
+  } catch (e) {
+    console.warn('Delay map:', e);
+    box.hidden = true;
+  }
+}
+function drawDelay(map, model) {
+  const { lines, at, live } = model;
+  const casing = (pts, w) => L.polyline(pts, { color: '#fff', weight: w + 4, interactive: false }).addTo(map);
+  // Lines sharing a trunk (A C, B D) sit side by side, like on the subway map;
+  // offsets are in screen pixels, so they're redrawn on zoom.
+  const tracks = L.layerGroup().addTo(map);
+  const segsOf = lines.map((l, i) => ({ l, i, segs: lineSegments(l, new Set()).segs }));
+  const drawTracks = () => {
+    tracks.clearLayers();
+    const off = (i) => (i - (lines.length - 1) / 2) * 5;
+    for (const { segs } of segsOf) for (const sg of segs) L.polyline(sg.pts, { color: '#fff', weight: 6 + lines.length * 3, interactive: false }).addTo(tracks);
+    for (const { l, i, segs } of segsOf) for (const sg of segs) L.polyline(lines.length > 1 ? offsetLine(map, sg.pts, off(i)) : sg.pts, { color: lineInfo(l).color, weight: 5, interactive: false }).addTo(tracks);
+    for (const x of live) for (const p of x.paths) { L.polyline(p, { color: '#fff', weight: 11, interactive: false }).addTo(tracks); L.polyline(p, { color: lineInfo(x.l).color, weight: 6, dashArray: '10 6', interactive: false }).addTo(tracks); }
+  };
+  // Stations on the lines: dots, and names zoomed in.
+  const ids = [...new Set(lines.flatMap((l) => subwayData.routes[l].normal))].filter((x) => subwayData.stops[x]);
+  const dots = ids.map((x) => L.circleMarker(LL(x), { radius: 3, weight: 2, color: '#1b1b1b', fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(map));
+  const names = L.layerGroup(), seen = [];
+  for (const x of ids) {
+    const [la, lo] = LL(x);
+    if (seen.some(([nm, a, o]) => nm === stationName(x) && Math.hypot(a - la, o - lo) < 0.004)) continue;
+    seen.push([stationName(x), la, lo]);
+    const ls = [...stationLines(x)].filter((l) => lines.includes(l));
+    L.marker(LL(x), { interactive: true, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="cm-name tap"${zoomAttr(x)}><span class="nm">${esc(stationName(x))}</span>${ls.map((l) => bulletHtml(l, 'tiny')).join('')}</div>` }) }).addTo(names);
+  }
+  // The problem spot: a red ring and its label.
+  const ring = L.layerGroup().addTo(map);
+  // (Its own pane, above the lines: they're redrawn on every zoom.)
+  if (!map.getPane('delayRing')) map.createPane('delayRing').style.zIndex = 450;
+  for (const x of at) L.circleMarker(LL(x), { pane: 'delayRing', radius: 11, weight: 4, color: '#d4512b', fillColor: '#d9d9d9', fillOpacity: 0.85, interactive: false }).addTo(ring);
+  const labels = [];
+  const name = (x) => stationName(x).replace(/-/g, '–');
+  for (const x of at) labels.push({ at: LL(x), stn: x, must: true, cls: 'off', html: `⚠ ${esc(name(x))}<small style="color:#ffd9d3">Problem here</small>`, w: textWidth(name(x)) + 14, h: 36 });
+  const here = HUB.stations.map((x) => x.id).filter((x) => ids.includes(x));
+  if (here.length) labels.push({ at: LL(here[0]), stn: here[0], must: true, cls: 'here', html: `★ ${esc(name(here[0]))}<small>You are here</small>`, w: textWidth(name(here[0])) + 10, h: 36 });
+  for (const x of live) for (const s of x.lastStops) labels.push({ at: LL(s), stn: s, html: `${esc(name(s))}`, w: textWidth(name(s)) });
+  const labelLayer = L.layerGroup().addTo(map);
+  const entLayer = L.layerGroup().addTo(map);
+  const entIds = new Set([...at, ...here]);
+  map._entIds = entIds;
+  const drawEntrances = () => {
+    entLayer.clearLayers();
+    const z = map.getZoom();
+    if (z < ENT_MIN_ZOOM || !subwayEntrances) return;
+    const bnd = map.getBounds().pad(0.2);
+    for (const x of entIds) for (const e of subwayEntrances[x] || []) if (bnd.contains([e[0], e[1]])) entMarker(e, z).addTo(entLayer);
+  };
+  loadSubwayEntrances().then(drawEntrances);
+  const sync = () => {
+    drawTracks(); drawEntrances();
+    const z = map.getZoom();
+    for (const d of dots) d.setRadius(z < 11.5 ? 2 : z < 13 ? 3 : 4.5);
+    if (z >= 14) { labelLayer.clearLayers(); names.addTo(map); } else { names.remove(); placeLabels(map, labelLayer, labels); }
+  };
+  // Opens on the problem spot and You are here (or the live detours); "Whole
+  // lines" shows everything.
+  const whole = L.latLngBounds(ids.map(LL));
+  const focusPts = [...at.map(LL), ...live.flatMap((x) => x.paths.flat()), ...(at.length ? here.map(LL) : [])];
+  const fit = focusPts.length ? L.latLngBounds(focusPts).pad(0.3) : whole;
+  const ctl = L.control({ position: 'topright' });
+  ctl.onAdd = () => { const d = L.DomUtil.create('div'); d.innerHTML = '<button type="button" class="bus-all">Whole lines</button>'; L.DomEvent.disableClickPropagation(d); d.firstChild.onclick = () => { const b = d.firstChild, all = b.textContent === 'Whole lines'; map.flyToBounds(all ? whole : fit, { duration: 0.6, padding: [24, 24] }); b.textContent = all ? 'Problem area' : 'Whole lines'; }; return d; };
+  ctl.addTo(map);
+  map.fitBounds(fit, { padding: [24, 24] });
+  map.on('zoomend moveend', sync);
+  sync();
+  setTimeout(() => { if (map !== changeMap || !map._loaded) return; map.invalidateSize(); map.fitBounds(fit, { padding: [24, 24] }); sync(); }, 60);
+  $('chg-below').onclick = null;
+}
 
 // ---------- LIRR service-change map ----------
 // The same two views as the subway map, for LIRR notices that change where

@@ -43,7 +43,7 @@ function noticeStrip(list, where) {
   const urgent = list.some((n) => n.urgent);
   const label = where === 'subway' ? 'Subway service notices' : where === 'path' ? 'PATH alerts' : `Service notices for trains at ${HUB.short}`;
   // Notices that close or reroute part of a line open a map.
-  const mapBtn = (n) => (typeof changeModel === 'function' && (changeModel(n) || lirrModel(n) || pathModel(n)) ? ` <button type="button" class="al-map" data-change="${esc(n.id)}">See map</button>` : '');
+  const mapBtn = (n) => (typeof changeModel === 'function' && (changeModel(n) || lirrModel(n) || pathModel(n) || delayModel(n)) ? ` <button type="button" class="al-map" data-change="${esc(n.id)}">See map</button>` : '');
   const items = list.map((n) => `<div class="al-item${n.urgent ? ' urgent' : ''}" data-nid="${esc(n.id)}"><span class="who">${noticeWho(n)}</span><p style="margin:0"><span class="kind">${esc(friendlyType(n.type))}</span>${noticeFull(n)}${mapBtn(n)}${optionsBtn(n)}</p></div>`).join('');
   return `<details class="al-strip${urgent ? ' urgent' : ''}" data-where="${where}" data-sig="${esc(sig)}"${opened ? ' open' : ''}><summary><span class="n">${list.length}</span><span>${label}</span><span class="more"><span class="hide">Hide</span><span class="show">Show</span></span></summary>${items}</details>`;
 }
@@ -392,7 +392,7 @@ setInterval(() => { loadEvents(); renderEvents(); }, 60000);
 function renderAlertsTab() {
   const rail = board.notices.rail || [], subway = board.notices.subway || [];
   const card = (n) => {
-    const map = typeof changeModel === 'function' && (changeModel(n) || lirrModel(n) || pathModel(n)) ? `<button type="button" class="al-map" data-change="${esc(n.id)}">See map</button>` : '';
+    const map = typeof changeModel === 'function' && (changeModel(n) || lirrModel(n) || pathModel(n) || delayModel(n)) ? `<button type="button" class="al-map" data-change="${esc(n.id)}">See map</button>` : '';
     const opts = optionsBtn(n);
     return `<div class="al-card${n.urgent ? ' urgent' : ''}" data-nid="${esc(n.id)}"><span class="who">${noticeWho(n)}</span><p><span class="kind">${esc(friendlyType(n.type))}</span>${noticeFull(n)}${map || opts ? `<br>${map}${opts}` : ''}</p></div>`;
   };

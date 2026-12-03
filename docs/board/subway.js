@@ -614,7 +614,7 @@ function subwayDelayPill(route, dir, stnId, train) {
   const ds = subwayDelays(route, dir);
   // (An open dropdown stays while its notice does, even when the row turns to an on-time train.)
   const key = `${stnId}|${route}|${dir}|delays`;
-  if (ds.length) return subwayOnTime(stnId, route, dir, train) && !openDrops.has(key) ? '' : dropPill(key, 'Delays', 'warn', ds);
+  if (ds.length) return subwayOnTime(stnId, route, dir, train) && !openDrops.has(key) ? '' : dropPill(key, 'Delays', 'warn', ds, typeof delayMapBtn === 'function' ? delayMapBtn(ds) : '');
   if (!allLatePills) return '';
   const late = subwayLateBy(stnId, route, dir, train);
   return late != null && late >= LATE_PILL_MIN * 60 ? warnPill(`${Math.round(late / 60)} min late`) : '';

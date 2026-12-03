@@ -51,4 +51,28 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    name: 'A delay notice that names a place gets a map with the problem spot',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        board.notices = board.notices || {};
+        board.notices.subway = [{ id: 'dtest', carrier: 'subway', type: 'Severe Delays', lines: ['A', 'B', 'C', 'D'],
+          text: '[A][B][C][D] trains are running with severe delays in both directions.',
+          desc: 'What Happened?\nWe removed debris from the tracks that caused multiple trains\u2019 brakes to activate near 135 St.' }];
+        const m = delayModel(board.notices.subway[0]);
+        openChange('dtest');
+        return { at: m ? m.at.map((x) => stationName(x)) : null, lines: m ? m.lines.join('') : '' };
+      });
+      await p.waitForFunction(() => typeof changeMap !== 'undefined' && changeMap && changeMap._loaded, null, { timeout: 30000 });
+      await p.waitForTimeout(1200);
+      const label = await p.evaluate(() => [...document.querySelectorAll('#chg-map .cm-label')].some((x) => /Problem here/.test(x.textContent) && /135 St/.test(x.textContent)));
+      t.check(r.at && r.at[0] === '135 St', `problem spot read from the notice (${r.at})`);
+      t.check(r.lines === 'ABCD', 'all four lines drawn');
+      t.check(label, '"135 St · Problem here" label on the map');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
 ];
