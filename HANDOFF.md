@@ -47,6 +47,31 @@ wait for next week. Add to this list instead of building them now.
 
 - [x] **Rotate every map to Manhattan's grid**: done Nov 30 (same section).
 
+**Planned hub additions (owner, Dec 3: "which of these are worth building boards for … update the document to include them as planned additions")**
+Ranked by value for the effort. A new hub is mostly a docs/hub.js entry (stations, dirs, subwayFeeds, tab, page) plus a page file; the subway rules, notices, maps, airport helper, crowding and side-by-side already work for any hub. What each one needs beyond that:
+- [ ] **1. Jamaica (LIRR + E J Z + AirTrain JFK + buses). Build first.** Nearly every LIRR branch stops here, it's the JFK connection, and the LIRR data is already wired (LIRR stop `102`). New work:
+  - It's a through station, not a terminal. The board needs "To Manhattan" (Penn / Grand Central / Atlantic Terminal) and "East" (each branch) instead of one departures list.
+  - Tracks: check that TrainTime posts Jamaica tracks the way it does at Penn.
+  - Subway at Sutphin Blvd–Archer Av–JFK (`G06`: E, J Z). The E also stops at Jamaica Center (`G05`), the J Z in a separate part of the station.
+  - AirTrain JFK: no public live feed that we know of, so show its frequency and walk time and fold it into the airport helper. JFK becomes "AirTrain from here", not "go to Jamaica".
+  - Buses: the Jamaica bus terminals from MTA Bus Time.
+  - Medium to large.
+- [ ] **2. Atlantic Terminal / Atlantic Av–Barclays Ctr (LIRR + 2 3 4 5 B D N Q R + buses + Barclays events).**
+  - Atlantic Terminal is an LIRR terminal (`241`, Atlantic Branch), so the departure board works like Penn.
+  - Subway: `235` (2 3 4 5), `D24` (B Q), `R31` (D N R), feeds gtfs, gtfs-bdfm, gtfs-nqrw. Station cards like Times Square.
+  - Events: Barclays Center works like the Madison Square Garden events (Ticketmaster key still pending).
+  - Medium.
+- [ ] **3. World Trade Center / Oculus / Fulton Center (PATH + 1 2 3 4 5 A C E J Z R W + ferries).**
+  - PATH from World Trade Center: both NJ lines; the relay's /path data already has WTC.
+  - Subway: several station cards, as at Times Square: `E01` E, `138` 1, `R25` R W, `228` 2 3, `A36`/`A38` A C, `418` 4 5, `M22` J Z.
+  - The airport helper already knows "4 5 to Fulton, walk to WTC PATH to Newark".
+  - Ferries at Brookfield Place (NY Waterway, NYC Ferry): check for live feeds before promising them; NYC Ferry is believed to publish GTFS-realtime.
+  - Medium to large: lots of station cards, and the subway part will need the full-screen fit.
+- [ ] **Maybe: 14 St–Union Square.** Subway only (`635` 4 5 6, `L03` L, `R20` N Q R W). Cheap, the same layout as Times Square, plus the PATH at 14 St / 6 Av nearby. Worth it only if the owner uses it; little beyond what the subway apps show.
+- [ ] **Instead of a board: Herald Square on the Penn board.** 34 St–Herald Sq (`D17` B D F M, `R17` N Q R W) is one block from Penn and shares the PATH 33 St. Add its platforms to Penn's subway panel instead of a separate board. Small.
+- Not worth a board: **Broadway Junction, Queensboro Plaza.** Subway-to-subway transfer points with nothing else to show (no railroad, airport or big bus terminal). People change trains there rather than plan from there, and the lines are already on the other boards.
+- Not in that list but worth a look later: Flushing–Main St (7 + LIRR Port Washington branch + Queens' busiest buses) and St. George (Staten Island Ferry + Staten Island Railway + buses), if the owner travels there.
+
 **Improvement ideas, Dec 1 (owner chose 1-3, 6, 7 to build now; these wait)**
 - [ ] **Install it like an app (home-screen icon, works with weak signal).** Partly there:
   `docs/sw.js` already keeps the site's files for no connection. Still to do: a web app
