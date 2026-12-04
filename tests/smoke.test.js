@@ -6,6 +6,9 @@ const BOARDS = [
   { page: 'tsq.html', name: 'Times Square', main: '#subway' },
   { page: 'hsq.html', name: 'Herald Square', main: '#subway' },
   { page: 'col.html', name: 'Columbus Circle', main: '#subway' },
+  { page: 'usq.html', name: 'Union Square', main: '#subway' },
+  { page: 'jh.html', name: 'Jackson Heights', main: '#subway' },
+  { page: 'atl.html', name: 'Atlantic Terminal', main: '#rows' },
 ];
 // Timed redraws must go through the scroll gate (app.js "Hold still"): if a
 // file split or a rename leaves one unwrapped, the page jumps on iPhones again.
@@ -29,7 +32,7 @@ module.exports = [
   {
     name: 'Penn and the subway boards load on a computer',
     async run(h, t) {
-      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html']) {
+      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html']) {
         const p = await h.open(page, { desktop: true, settle: 5000 });
         t.check(!p.errors.length, `${page}: no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
         await p.close2();
@@ -57,7 +60,7 @@ module.exports = [
       const p = await h.open('index.html', { settle: 500, desktop: true });
       await p.goto(p.url().replace('index.html', 'split.html?from=tsq'));
       await p.waitForTimeout(8000);
-      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col)\.html/.test(f.url()));
+      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl)\.html/.test(f.url()));
       t.check(frames.length >= 2, `${frames.length} boards in frames`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
       await p.close2();

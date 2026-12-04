@@ -64,7 +64,14 @@ PERIODS = {'day': (6 * 60, 21 * 60), 'night': (0, 5 * 60)}
 # LaGuardia), World Trade Center (PATH to Newark). A pair a line doesn't
 # serve simply finds no ride.
 AIR_TARGETS = ['G06', 'H03', 'G14', '710', 'E01']
-RIDES = [(r, stn, t) for stn, lines in PENN.items() for r in lines for t in AIR_TARGETS]
+# And the Midtown terminals, for the hubs away from them (owner, Dec 4: Union
+# Sq, Jackson Hts, Atlantic Terminal): 34 St-Penn Station (1 2 3, A C E) and
+# 34 St-Herald Sq for Penn; Grand Central (S, 7, 4 5 6); 42 St-Port Authority
+# and Times Sq (1 2 3, N Q R W, 7) for the bus terminal; and the stations by
+# World Trade Center's PATH (WTC Cortlandt, Cortlandt St, Park Place, Fulton
+# St, Chambers St).
+HUB_TARGETS = ['128', 'A28', 'R17', 'D17', '901', '723', '631', 'A27', '127', 'R16', '725', '138', 'R25', '228', '418', 'A36']
+RIDES = [(r, stn, t) for stn, lines in PENN.items() for r in lines for t in AIR_TARGETS + HUB_TARGETS if t != stn]
 CHANGE_PENALTY = 2
 MAX_LEGS = 3
 KEEP = 4

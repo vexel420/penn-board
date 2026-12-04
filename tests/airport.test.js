@@ -1,5 +1,5 @@
 // "To the airport" on every board (owner, Nov 30: built in for every hub).
-const BOARDS = ['index.html', 'gct.html', 'pabt.html', 'tsq.html', 'hsq.html', 'col.html'];
+const BOARDS = ['index.html', 'gct.html', 'pabt.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html'];
 
 module.exports = [
   ...BOARDS.map((page) => ({
@@ -22,6 +22,37 @@ module.exports = [
       await p.close2();
     },
   })),
+  {
+    // (Owner, Dec 4: the boards away from Midtown. No ride back through
+    // Manhattan: the Q70 from outside at Jackson Hts, the LIRR from Atlantic
+    // Terminal itself.)
+    name: 'Away from Midtown: the Q70 at Jackson Hts, the LIRR from Atlantic Terminal',
+    async run(h, t) {
+      const cards = async (p, code) => {
+        await p.evaluate((c) => document.querySelector(`[data-airport="${c}"]`).click(), code);
+        await p.waitForTimeout(code === 'JFK' ? 5000 : 3000);
+        return p.evaluate(() => [...document.querySelectorAll('#chg-below .opt-card')].map((c) => c.innerText.replace(/\s+/g, ' ')));
+      };
+      const jh = await h.open('jh.html', { settle: 5000 });
+      await jh.evaluate(() => openAirport());
+      const lga = await cards(jh, 'LGA');
+      t.check(lga.some((c) => /Q70/.test(c) && /Free \(the Q70/.test(c) && !/Jackson Hts-Roosevelt Av\b.*Q70/.test(c)), `LaGuardia: the Q70 from right here, free (${(lga[0] || '').slice(0, 90)})`);
+      t.check(!lga.some((c) => /LIRR/.test(c)), 'no LIRR back through Penn to Woodside');
+      const jfk = await cards(jh, 'JFK');
+      t.check(jfk.some((c) => /E to Sutphin Blvd/.test(c)), 'JFK: the E to Sutphin Blvd');
+      t.check(!jfk.some((c) => /LIRR/.test(c)), 'JFK: no LIRR from Penn');
+      await jh.close2();
+      const atl = await h.open('atl.html', { settle: 5000 });
+      await atl.evaluate(() => openAirport());
+      const a = await cards(atl, 'JFK');
+      const lirr = a.filter((c) => /LIRR/.test(c));
+      t.check(lirr.every((c) => /from Atlantic Terminal/.test(c) && !/Penn Station/.test(c)), `JFK: the LIRR from Atlantic Terminal, no subway to Penn (${lirr.length} card(s))`);
+      const l2 = await cards(atl, 'LGA');
+      t.check(!l2.some((c) => /Woodside/.test(c)), 'LaGuardia: not by the LIRR to Woodside');
+      t.check(!jh.errors.length && !atl.errors.length, 'no errors');
+      await atl.close2();
+    },
+  },
   {
     name: 'Newark Airport Express: where to board',
     async run(h, t) {

@@ -232,6 +232,87 @@
           to: { BxM2: 'Riverdale (263 St) via Henry Hudson Pkwy' } },
       ],
     },
+    // 14 St–Union Square (owner, Dec 4: "Let's build 7, 9 and 6"; "Metronome"
+    // design: the square's giant public clock). A subway station: three
+    // platforms, one card each.
+    usq: {
+      tab: { code: 'USQ', serves: 'Subway 4 5 6 L N Q R W', label: 'Union Sq', bg: '#1b1d20', ink: '#ff8c1a', stripe: '#00933c' },
+      platCols: [['635'], ['R20'], ['L03']],
+      id: 'usq', page: 'usq.html', name: '14 St–Union Sq', short: 'Union Sq', kicker: 'New York · Union Square', title: '14 St–Union Sq', subwayTab: 'subway',
+      ll: [40.7356, -73.9906],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=14+St-Union+Sq+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Union+Square+New+York&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: '635', lines: ['4', '5', '6'], platform: 'Lexington Av line' },
+        { id: 'R20', lines: ['N', 'Q', 'R', 'W'], platform: 'Broadway line' },
+        { id: 'L03', lines: ['L'], platform: 'Canarsie line' }],
+      subwayName: '14 St–Union Sq', subwayWalk: 4,
+      dirs: { 635: { N: 'Uptown and the Bronx', S: 'Downtown and Brooklyn' }, R20: { N: 'Uptown and Queens', S: 'Downtown and Brooklyn' }, L03: { N: '8 Av', S: 'Williamsburg and Canarsie' } },
+      subwayFeeds: ['gtfs', 'gtfs-nqrw', 'gtfs-l'], subwayAlerts: 'subway-lines?lines=4,5,6,L,N,Q,R,W&stops=635,R20,L03',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['14 St-Union Sq'],
+      eventVenues: /^$/,
+      busStops: [
+        { stop: '403893', ll: [40.735465, -73.992137], lines: ['M14A-SBS', 'M14D-SBS'], label: '14 St crosstown, westbound', where: 'E 14 St at Union Sq W' },
+        { stop: '404271', ll: [40.735177, -73.991881], lines: ['M14A-SBS', 'M14D-SBS'], label: '14 St crosstown, eastbound', where: 'E 14 St at University Pl' },
+        { stop: '404120', ll: [40.73555, -73.989612], lines: ['M1', 'M2', 'M3'], label: 'Uptown on Park Av S', where: 'Union Sq E at E 15 St' },
+      ],
+    },
+    // Jackson Heights (owner, Dec 4; "Diversity Plaza" design). A subway
+    // station: the E F M R underground at Jackson Hts–Roosevelt Av and the 7
+    // on the elevated 74 St–Broadway, one complex. The Q70 LaGuardia Link
+    // leaves from here, so its buses come first.
+    jh: {
+      tab: { code: 'JH', serves: 'Subway 7 E F M R, Q70 to LaGuardia', label: 'Jackson Hts', bg: '#f6b026', ink: '#2b1600', stripe: '#b933ad' },
+      platCols: [['G14'], ['710']],
+      id: 'jh', page: 'jh.html', name: 'Jackson Hts–Roosevelt Av', short: 'Jackson Hts', kicker: 'Queens · Roosevelt Av at 74 St', title: 'Jackson Heights', subwayTab: 'subway',
+      ll: [40.7468, -73.8912],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Jackson+Hts-Roosevelt+Av+Queens&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Jackson+Heights+Roosevelt+Av+Queens&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: 'G14', lines: ['E', 'F', 'M', 'R'], platform: 'Queens Blvd line' },
+        { id: '710', lines: ['7'], platform: 'Flushing line, 74 St–Broadway (elevated)' }],
+      subwayName: 'Jackson Hts–Roosevelt Av / 74 St–Broadway', subwayWalk: 4,
+      dirs: { G14: { N: 'Forest Hills and Jamaica', S: 'Manhattan' }, 710: { N: 'Flushing', S: 'Manhattan' } },
+      subwayFeeds: ['gtfs', 'gtfs-ace', 'gtfs-bdfm', 'gtfs-nqrw'], subwayAlerts: 'subway-lines?lines=7,E,F,M,R&stops=G14,710',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['Jackson Hts-Roosevelt Av', '74 St-Broadway'],
+      eventVenues: /Citi Field/i, // (the 7 to Mets-Willets Point)
+      busStops: [
+        { stop: '551576', ll: [40.746543, -73.890686], lines: ['Q70-SBS'], label: 'LaGuardia Link to Terminals B and C (free)', where: '74 St at Roosevelt Av' },
+        { stop: '551114', ll: [40.746637, -73.890854], lines: ['Q33'], label: 'To LaGuardia Terminal A', where: '74 St at Roosevelt Av' },
+        { stop: '552999', ll: [40.746588, -73.890747], lines: ['Q49'], label: 'To East Elmhurst', where: '74 St at Roosevelt Av' },
+        { stop: '551580', ll: [40.74664, -73.891184], lines: ['Q47'], label: 'To East Elmhurst', where: 'Broadway at Roosevelt Av' },
+        { stop: '553012', ll: [40.746004, -73.890028], lines: ['Q53-SBS'], label: 'To the Rockaways', where: 'Broadway at 75 St' },
+        { stop: '503319', ll: [40.746985, -73.891152], lines: ['Q32'], label: 'To Manhattan (Penn Station)', where: 'Roosevelt Av at 74 St' },
+      ],
+    },
+    // Atlantic Terminal (owner, Dec 4; "Weathering Steel" design, for the
+    // Barclays Center). A railroad hub like Grand Central: LIRR departures
+    // and arrivals (TrainTime, ATL), the subway at Atlantic Av–Barclays Ctr
+    // beside them, and buses.
+    atl: {
+      tab: { code: 'ATL', serves: 'LIRR, subway 2 3 4 5 B D N Q R', label: 'Atlantic Terminal', bg: '#8f4422', ink: '#fbe9d3', stripe: '#2b140a' },
+      id: 'atl', page: 'atl.html', name: 'Atlantic Terminal', short: 'Atlantic Terminal', kicker: 'Brooklyn · Barclays Center', title: 'Atlantic Terminal', subwayTab: 'subway',
+      ll: [40.6842, -73.9772],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Atlantic+Terminal+Brooklyn&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Atlantic+Terminal+Brooklyn&dirflg=r' },
+      stations: [{ id: '235', lines: ['2', '3', '4', '5'] }, { id: 'D24', lines: ['B', 'Q'] }, { id: 'R31', lines: ['D', 'N', 'R'] }],
+      subwayName: 'Atlantic Av–Barclays Ctr', subwayWalk: 4,
+      dirs: { 235: { N: 'Manhattan', S: 'Flatbush, Crown Hts and New Lots' }, D24: { N: 'Manhattan', S: 'Brighton Beach and Coney Island' }, R31: { N: 'Manhattan', S: 'Bay Ridge and Coney Island' } },
+      subwayFeeds: ['gtfs', 'gtfs-bdfm', 'gtfs-nqrw'], subwayAlerts: 'subway-lines?lines=2,3,4,5,B,D,N,Q,R&stops=235,D24,R31',
+      // The LIRR: every train runs to Jamaica (change there for the rest of Long Island).
+      rails: ['lirr'], lirrStop: '241', lirrCode: 'ATL', lirrWhere: '',
+      path: false, buses: true,
+      elevatorStations: ['Atlantic Av-Barclays Ctr'],
+      eventVenues: /UBS Arena/i, // (change at Jamaica for Elmont-UBS Arena; no Barclays Center schedule yet)
+      busStops: [
+        { stop: '303295', ll: [40.684187, -73.977626], lines: ['B41', 'B67'], label: 'South on Flatbush Av', where: 'Flatbush Av at Atlantic Av' },
+        { stop: '303254', ll: [40.684771, -73.977818], lines: ['B41', 'B45', 'B67'], label: 'To Downtown Brooklyn', where: 'Flatbush Av at Atlantic Av' },
+        { stop: '305412', ll: [40.684422, -73.978557], lines: ['B63'], label: 'To Park Slope and Bay Ridge', where: 'Atlantic Av at 4 Av' },
+        { stop: '308570', ll: [40.683316, -73.979312], lines: ['B37', 'B103'], label: 'South on 4 Av: Bay Ridge, and Canarsie (limited)', where: '4 Av at Dean St' },
+        { stop: '303526', ll: [40.683769, -73.976996], lines: ['B45'], label: 'To Crown Heights', where: 'Atlantic Av at Flatbush Av' },
+      ],
+    },
   };
   const id = (typeof window !== 'undefined' && window.HUB_ID) || 'nyp';
   const root = typeof window !== 'undefined' ? window : globalThis;

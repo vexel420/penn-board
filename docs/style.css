@@ -81,6 +81,7 @@ h1 {
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button[aria-pressed="true"] { background: var(--ivory); color: var(--enamel); }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chips[hidden] { display: none; } /* (one railroad, Atlantic Terminal: no filter) */
 .chips button { background: none; border: 1px solid var(--line); border-radius: 99px; padding: .4rem .9rem; color: var(--dim); font-weight: 500; }
 .chips button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 .only-narrow { display: none; }
@@ -893,10 +894,46 @@ body.hub-col { --enamel: #0c1120; --enamel-2: #121a2c; --enamel-3: #192238; --li
 .hub-col .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #9fb0cc; letter-spacing: .22em; }
 .hub-col .mast .clock { color: #f3f1ea; }
 .hub-col .clock .secs, .hub-col .clock .ap { color: #9fb0cc; }
+/* 14 St–Union Sq, "Metronome" (owner, Dec 4): the square's giant public clock.
+   Graphite, an amber LED-matrix field fading in from the right, an amber
+   digital clock, tick marks over the 4 5 6 green, the L grey and the N Q R W
+   yellow. */
+body.hub-usq { --enamel: #111315; --enamel-2: #181b1e; --enamel-3: #202428; --line: #30353b; --gold: #ff8c1a; --dim: #a9b0b8; }
+.hub-usq .mast { background: linear-gradient(180deg, #26292e, #16181b); border-bottom: 0; overflow: hidden; }
+.hub-usq .mast .motif { background: radial-gradient(circle, rgba(255, 140, 26, .22) 1.3px, transparent 1.8px) 0 0 / 10px 10px; -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 95%); mask-image: linear-gradient(90deg, transparent 30%, #000 95%); }
+.hub-usq .mast::after { bottom: 0; height: 11px; background: repeating-linear-gradient(90deg, rgba(255, 140, 26, .85) 0 2px, transparent 2px 16px) top / 100% 6px no-repeat, linear-gradient(90deg, #00933c 0 33.3%, #a7a9ac 33.3% 66.6%, #fccc0a 66.6%) bottom / 100% 4px no-repeat; }
+.hub-usq .mast h1 { font-family: "Space Grotesk", "Archivo", sans-serif; font-weight: 700; color: #f4f1ea; letter-spacing: -.02em; }
+.hub-usq .mast-kicker { font-family: "Space Mono", monospace; font-weight: 400; color: #ff8c1a; letter-spacing: .14em; }
+.hub-usq .mast .clock { font-family: "Space Mono", monospace; font-stretch: 100%; font-weight: 700; color: #ff8c1a; text-shadow: 0 0 18px rgba(255, 140, 26, .55); }
+.hub-usq .clock .secs, .hub-usq .clock .ap { color: #b8661a; }
+/* Jackson Heights, "Diversity Plaza" (owner, Dec 4): marigold, a dotted
+   textile field, and a woven band in the colors of the lines that meet here
+   (E, F and M, the 7, the R). Brown type: Queens, not Midtown. */
+body.hub-jh { --enamel: #16110a; --enamel-2: #1f180f; --enamel-3: #2a2115; --line: #3d311f; --gold: #ffb81c; --dim: #cbbca3; }
+.hub-jh .mast { background: linear-gradient(135deg, #ffc84a, #f39c12); border-bottom: 0; overflow: hidden; }
+.hub-jh .mast .motif { background: radial-gradient(circle at 50% 50%, rgba(120, 50, 0, .14) 0 3px, transparent 3.5px) 0 0 / 22px 22px, radial-gradient(circle at 50% 50%, rgba(120, 50, 0, .1) 0 1.5px, transparent 2px) 11px 11px / 22px 22px; -webkit-mask-image: linear-gradient(90deg, transparent 35%, #000 90%); mask-image: linear-gradient(90deg, transparent 35%, #000 90%); }
+.hub-jh .mast::after { bottom: 0; height: 14px; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .28) 0 3px, transparent 3px 8px), repeating-linear-gradient(90deg, #0039a6 0 22px, #ff6319 22px 44px, #fccc0a 44px 66px, #b933ad 66px 88px, #2a1600 88px 92px); }
+.hub-jh .mast h1 { font-family: "Archivo", sans-serif; font-weight: 900; color: #2b1600; text-shadow: none; }
+.hub-jh .mast-kicker { color: #6b3a00; font-weight: 800; }
+.hub-jh .mast .clock { color: #2b1600; text-shadow: none; }
+.hub-jh .clock .secs, .hub-jh .clock .ap { color: #7a4a10; }
+/* Atlantic Terminal, "Weathering Steel" (owner, Dec 4): the Barclays Center's
+   rusted-steel lattice. A corten gradient, sweeping bands, heavy wide cream type. */
+body.hub-atl { --enamel: #16100d; --enamel-2: #201713; --enamel-3: #2a1f19; --line: #3d2c22; --gold: #f09a55; --dim: #c8b3a3; }
+.hub-atl .mast { background: radial-gradient(120% 160% at 80% 0%, #bb6634 0%, #8f4422 42%, #5a2914 100%); border-bottom: 0; overflow: hidden; }
+.hub-atl .mast::after { bottom: 0; height: 6px; background: #2b140a; }
+.hub-atl .mast h1 { font-family: "Archivo", sans-serif; font-weight: 900; font-stretch: 125%; color: #fbe9d3; letter-spacing: -.01em; }
+.hub-atl .mast-kicker { color: #f6c9a5; font-weight: 700; font-stretch: 100%; }
+.hub-atl .mast .clock { color: #fbe9d3; }
+.hub-atl .clock .secs, .hub-atl .clock .ap { color: #f6c9a5; }
 /* Flip board style: the tiles in each board's colors, in the board's sans (as at Grand Central). */
 .hub-hsq .mast-flip .f, .hub-hsq.flipboard .clock .f { --tile: #1e1b15; --tile-top: #28241c; --seam: #000; color: #f5f0e6; }
 .hub-col .mast-flip .f, .hub-col.flipboard .clock .f { --tile: #14213d; --tile-top: #1a2a4c; --seam: #08101f; color: #f3f1ea; }
 .hub-hsq .mast-flip, .hub-col .mast-flip { font-family: "Archivo", sans-serif; }
+.hub-usq .mast-flip .f, .hub-usq.flipboard .clock .f { --tile: #202428; --tile-top: #2a2e33; --seam: #000; color: #ff8c1a; }
+.hub-jh .mast-flip .f, .hub-jh.flipboard .clock .f { --tile: #2a1a08; --tile-top: #3a250e; --seam: #120a02; color: #ffc84a; }
+.hub-atl .mast-flip .f, .hub-atl.flipboard .clock .f { --tile: #5a2914; --tile-top: #6e3419; --seam: #2b140a; color: #fbe9d3; }
+.hub-usq .mast-flip, .hub-jh .mast-flip, .hub-atl .mast-flip { font-family: "Archivo", sans-serif; }
 /* Bus companies at the terminal. */
 .carriers { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
 .carriers li { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--enamel-2); display: grid; gap: .2rem; }

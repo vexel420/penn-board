@@ -411,7 +411,7 @@ module.exports = [
       const early = await read(230, 120); // 3:50 AM: still the usual note
       t.check(/No M trains uptown until 5:50 AM/.test(early) && !/starts at/.test(early), `3:50 AM: "No M trains until 5:50 AM" (${early})`);
       const started = await read(330, 20); // 5:30 AM: the first M is on its way
-      t.check(/Daytime service has started on the M\. The first M is due here at \d+:\d\d [AP]M, in 20 min\./.test(started), `5:30 AM: started, and when the first M gets here (${started})`);
+      t.check(/Daytime service has started on the uptown M\. The first M is due here at \d+:\d\d [AP]M, in 20 min\./.test(started), `5:30 AM: started, and when the first M gets here (${started})`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
     },

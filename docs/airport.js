@@ -166,7 +166,11 @@ function airportBusOptions(code, nowS) {
     legs.push([busAt, `${airPl(esc(p.route), 'p-mtabus')} from ${esc(titleCase(p.boardName))} to ${esc(where)}${next ? ` · <span class="sb-live">live</span>${late >= 2 ? ` <span class="bus-late">${late} min late</span>` : ''}` : `, about every ${p.gap} min`}`]);
     let at = busAt + ride * 60;
     if (p.airtrain) { legs.push([at, `${airPl('AirTrain', 'p-air')} to your terminal (free from here)`]); at += p.airtrain * 60; }
-    out.push({ at, fare: FARES.subway, fareText: `${money(FARES.subway)} one way (subway, free transfer to the bus)`, legs, live, term: both ? null : alight.startsWith('Terminal') ? alight : null,
+    // (No subway first: the bus from right here, Jackson Hts' Q70. The Q70 is free.)
+    const free = /^Q70/i.test(p.route), bare = !p.subway.length;
+    const fare = free && bare ? 0 : FARES.subway;
+    const fareText = bare ? (free ? 'Free (the Q70 LaGuardia Link)' : `${money(FARES.subway)} one way (the bus)`) : `${money(FARES.subway)} one way (subway, free transfer to the bus)`;
+    out.push({ at, fare, fareText, legs, live: live || (bare && !!next), term: both ? null : alight.startsWith('Terminal') ? alight : null,
       only: code === 'JFK' && alight === 'Terminal 8' ? 'Terminal 8 only' : '' });
   }
   // The quickest two (a third if it's a different kind of trip).

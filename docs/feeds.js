@@ -296,7 +296,7 @@ function trainTimeRows(json, railroad, here) {
       line: mnr ? `${mline[0]} Line` : a.branch ? `${LIRR_BRANCHES[a.branch] || a.branch} Branch` : 'LIRR', // (LIRR sometimes sends no branch)
       // Metro-North's plate is its line, in the line's color; the chips filter by line (New Haven with its branches).
       plate: mnr ? mline[0] : undefined, plateClass: mnr ? mline[1] : undefined, group: mnr ? MNR_GROUP[a.branch] || a.branch : railroad,
-      where: !IS_PENN && railroad === 'lirr' ? 'Grand Central Madison' : '',
+      where: !IS_PENN && railroad === 'lirr' ? (HUBX.lirrWhere ?? 'Grand Central Madison') : '', // (Atlantic Terminal: '')
       train: a.train_num,
       track: a.track || '',
       trackLikely: a.track ? '' : (railroad === 'lirr' && IS_PENN ? a.sched_track || '' : ''),

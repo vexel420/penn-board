@@ -167,7 +167,9 @@ def main(subway_zip, bus_zips):
             for st, d in near[a]:
                 if st not in best and st not in PENN:
                     continue
-                sub_t, legs = best.get(st, (0, []))
+                # (At one of the hub's own stations, no subway: not a ride
+                # out and back, Jackson Hts' Q70, owner Dec 4.)
+                sub_t, legs = (0, []) if st in PENN else best[st]
                 walk = d / WALK_M_PER_MIN
                 total = sub_t + walk + CHANGE_MIN + gap / 2 + ride + (AIRTRAIN_LEFFERTS_MIN if 'AirTrain' in place else 0)
                 out[(airport, route, place)].append({

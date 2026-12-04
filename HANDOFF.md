@@ -67,7 +67,7 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
   - The airport helper already knows "4 5 to Fulton, walk to WTC PATH to Newark".
   - Ferries at Brookfield Place (NY Waterway, NYC Ferry): check for live feeds first; NYC Ferry is believed to publish GTFS-realtime.
   - Medium to large: the subway part needs the full-screen fit.
-- [ ] **Atlantic Terminal / Atlantic Av–Barclays Ctr (LIRR + 2 3 4 5 B D N Q R + buses + Barclays events).**
+- [x] (built Dec 4: `atl.html`, see "Dec 4: Union Sq, Jackson Hts and Atlantic Terminal" below; Barclays events still to do) **Atlantic Terminal / Atlantic Av–Barclays Ctr (LIRR + 2 3 4 5 B D N Q R + buses + Barclays events).**
   - An LIRR terminal (`241`, Atlantic Branch), so departures work like Penn.
   - Subway: `235` 2 3 4 5, `D24` B Q, `R31` D N R.
   - Barclays Center events like the Madison Square Garden ones (Ticketmaster key still pending).
@@ -81,11 +81,11 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
   - Medium (the relay and "no subway" work is shared with Hoboken and Newark Penn).
 
 *Tier 2: worth it, after tier 1*
-- [ ] **14 St–Union Sq (4 5 6 L N Q R W). #4 busiest.** Subway-only, like Times Square: `635` 4 5 6, `L03` L, `R20` N Q R W; PATH 14 St (6 Av) nearby. Small.
+- [x] (built Dec 4: `usq.html`) **14 St–Union Sq (4 5 6 L N Q R W). #4 busiest.** Subway-only, like Times Square: `635` 4 5 6, `L03` L, `R20` N Q R W; PATH 14 St (6 Av) nearby. Small.
 - [ ] **Hoboken Terminal (NJ Transit rail terminal + PATH + Hudson-Bergen Light Rail + ferries + buses).** NJ Transit rail `HB` via the relay change above; PATH from Hoboken (relay /path has HOB). Light rail: check NJ Transit for live light-rail data (timetable otherwise). NY Waterway ferry: check for live data. Medium (after Secaucus).
 - [ ] **Newark Penn Station (NJ Transit rail + Amtrak + PATH + Newark Light Rail + buses).** NJ Transit `NP` via the relay change; Amtrak from the Amtraker feed the Penn board already uses (station NWK); PATH from Newark. Airport: Newark Airport is one NJ Transit or Amtrak stop away (the airport helper's EWR rail leg). Local buses are a must (owner, Dec 4): NJ Transit buses live through the relay's NJ Transit bus API, with Newark Penn's stop codes. Medium (after Secaucus).
 - [ ] **Flushing–Main St (7 + LIRR Port Washington branch + Queens' busiest buses). #9 busiest.** Subway `701`; LIRR `56` (Flushing Main Street) is already in the LIRR data; buses are the main thing here. Small to medium.
-- [ ] **74 St–Broadway / Jackson Hts–Roosevelt Av (7 E F M R + the Q70 LaGuardia Link). #10 busiest.** Subway-only board (`710` 7, `G14` E F M R) plus the Q70 to LaGuardia (MTA Bus Time), which makes it the subway's LaGuardia connection for the airport helper. Small.
+- [x] (built Dec 4: `jh.html`) **74 St–Broadway / Jackson Hts–Roosevelt Av (7 E F M R + the Q70 LaGuardia Link). #10 busiest.** Subway-only board (`710` 7, `G14` E F M R) plus the Q70 to LaGuardia (MTA Bus Time), which makes it the subway's LaGuardia connection for the airport helper. Small.
 
 *Maybe*
 - [x] (built Dec 4: `col.html`, see "Dec 4" below) **59 St–Columbus Circle (1 A C B D). #8 busiest.** (`125` 1, `A24` A B C D) Subway-only, cheap, but no railroad, airport or big bus terminal to add. Only if the owner uses it.
@@ -1484,3 +1484,20 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
   - Bus Time writes "BXM2"; matching is case-insensitive. No fare is stated (the MTA's express fare is on its site).
   - More stops later: the same `express`, `dir` and `to` fields on any hub's `busStops`.
 - **Idea for later (Atlantic Terminal):** Barclays Center events (the board's eventVenues has none yet).
+
+### Dec 4: Union Sq, Jackson Hts and Atlantic Terminal
+
+Owner: "Let's build 7, 9 and 6 now"; "make sure all features remain consistent across the boards". All three run on the shared engine from their docs/hub.js entries, and appear in the station bar, side by side and the tests by themselves.
+
+- **14 St–Union Sq** (`usq.html`, "Metronome": the square's giant public clock). Graphite masthead, an amber LED-dot field, the clock in amber Space Mono, tick marks over the 4 5 6 green, L grey and N Q R W yellow. Subway-first like Times Sq: `635` 4 5 6, `R20` N Q R W, `L03` L (L directions "8 Av" and "Williamsburg and Canarsie"). Buses from MTA Bus Time: the M14A and M14D SBS both ways on 14 St, and the M1, M2 and M3 uptown on Park Av S.
+- **Jackson Heights** (`jh.html`, "Diversity Plaza"). Marigold masthead, a dotted textile field, a woven band in the E/F/M blue-orange, the R yellow and the 7 purple; brown type. `G14` E F M R and `710` 7 (elevated, "Flushing line, 74 St–Broadway"). Buses: the Q70 LaGuardia Link first, then Q33, Q49, Q47, Q53 SBS, Q32. Citi Field events (`eventVenues`).
+- **Atlantic Terminal** (`atl.html`, "Weathering Steel": the Barclays Center's rusted-steel lattice). A rail board like Grand Central: LIRR departures and arrivals from TrainTime (`lirrCode: 'ATL'`, stop `241`; every train goes to Jamaica: "change there for the rest of Long Island"), with subway `235` 2 3 4 5, `D24` B Q, `R31` D N R, and buses on Flatbush, Atlantic and 4 Av. No line chips (one railroad: `.chips[hidden]` now hides them). UBS Arena events (change at Jamaica); Barclays Center events still to come.
+- **Airport helper away from Midtown** (airport-hubs.js). The old helper assumed a Midtown hub: Penn was "8 min" on any 1 2 3 or A C E, everything else a walk.
+  - Every ride is timed from the subway guide (`subwayGuide.rides`, `HUB_TARGETS` in build-subway-guide.py: 34 St-Penn, Herald Sq, Grand Central, 42 St-Port Authority, Times Sq, and the stations by the WTC PATH). `hubRide()` takes the slowest of the hub's lines that go there (any of them will do).
+  - To Penn: the 1 2 3 or A C E straight there, or N Q R W / B D F M to Herald Sq and the walk. To Grand Central: the S, the 7, or now the 4 5 6. To Port Authority: a walk up to 15 min, else the A C E to 42 St or a train to Times Sq and the walk (Columbus Circle now says the A or C, not a 23-minute walk).
+  - Newark by PATH: from the nearest 6 Av PATH station within 20 min (Union Sq: 14 St), else the subway to Penn and the walk to 33 St (Columbus Circle no longer walks 36 minutes). PATH to Newark from World Trade Center by whichever line gets there first: the E, the 1 (WTC Cortlandt), R W (Cortlandt St), 2 3 (Park Place), 4 5 (Fulton St), A C (Chambers St).
+  - The LIRR: from Atlantic Terminal itself (no subway leg; never to Woodside, which is the wrong way); from Penn only when Penn is 15 minutes or less away (not from Jackson Hts: back through Manhattan to Long Island).
+  - Jackson Hts: the Q70 from right outside, with no subway ride (build-airport-buses.py: at the hub's own station, no "ride out and back"), "Free (the Q70 LaGuardia Link)".
+- **Dawn banners name the direction when the two differ.** At Union Sq the downtown W started at 6:21 and the uptown at 7:21; the banners now say "Daytime service has started on the downtown W" and "Daytime service on the uptown W starts at 7:21 AM".
+- Data: subway-data, subway-guide, bus-hours, airport-buses-{usq,jh,atl}.json and penn-elevators.json rebuilt with the new stations (the weekly workflow reads hub.js).
+- Tests: the three pages in smoke (phone, computer, side by side) and airport (every board); airport.test.js "Away from Midtown" checks the Q70 at Jackson Hts and the LIRR from Atlantic Terminal.

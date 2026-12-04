@@ -325,7 +325,7 @@ function directionAlts(stn, line, dir, skip = () => false) {
   return scores.filter((x) => x.reach >= ALT_REACH).sort((a, b) => b.reach - a.reach).map((x) => x.l);
 }
 // The lines a notice itself names, at this station (the MTA's own advice).
-const noticeAlts = (n, stn, line) => [...new Set([...String(`${n.desc || ''}`).matchAll(/\[([A-Z0-9]{1,2})\]/g)].map((m) => m[1]))].filter((l) => l !== line && stn.lines.includes(l));
+const noticeAlts = (n, stn, line) => [...new Set([...String(`${n.desc || ''}`).matchAll(/\[([A-Z0-9]{1,2})\]/g)].map((m) => m[1].replace(/^([67F])X$/, '$1')))].filter((l) => l !== line && stn.lines.includes(l));
 
 // The fastest way to where a missing line goes (subway-guide.json, built
 // from the MTA timetable by scripts/build-subway-guide.py): a direct line,
@@ -1269,11 +1269,16 @@ function renderSubway() {
       // The first morning train here, as listed live (else none).
       const firstLive = (from, to) => here.filter((x) => x.route === line && x.dir === dir).flatMap((x) => x.trains).map((t) => t.time)
         .filter((t) => t >= nowS - 30 && t >= from && t <= to).sort((a, b) => a - b)[0];
+      // Say which way when the other way is at another stage: at dawn one
+      // direction can start an hour before the other (Union Sq's W, Dec 4: "has
+      // started on the W" beside "Daytime service on the W starts at 7:21 AM").
+      const og = g && nightGapState(stn.id, line, dir === 'N' ? 'S' : 'N');
+      const dawnWay = line !== 'GS' && g && (!bothWaysOff(stn.id, line) || !og || og.phase !== g.phase) ? `${dir === 'N' ? 'uptown' : 'downtown'} ` : '';
       // Daytime service has started (the first train has set off), and when it
       // gets here (owner, Dec 4: "has started on the B" with the B 32 min away).
       if (g && g.phase === 'morning' && g.svc === svc) {
         const due = minsToEpoch(g.until), t = firstLive(due - 15 * 60, due + 45 * 60);
-        return `<p class="svc-line">${ICON.sun}<span><b>Daytime service has started on the ${lineName(line)}.</b>${t ? ` The first ${lineName(line)} is due here at ${clockText(t)}, ${inText(t, nowS)}.` : ''}</span></p>`;
+        return `<p class="svc-line">${ICON.sun}<span><b>Daytime service has started on the ${dawnWay}${lineName(line)}.</b>${t ? ` The first ${lineName(line)} is due here at ${clockText(t)}, ${inText(t, nowS)}.` : ''}</span></p>`;
       }
       // "The last C train leaves at 10:34 PM, in 25 min." / "The last downtown 3 train..."
       // The last train running late: keep counting down until it has left.
@@ -1305,7 +1310,7 @@ function renderSubway() {
       if (nyNow().mins < 720 && gapEnd - nowS <= 3600) {
         const t = firstLive(gapEnd - 15 * 60, gapEnd + 45 * 60) ?? gapEnd;
         const until = how ? ` Until then, ${how.replace(/^(Use|Take)\b/, (w) => w.toLowerCase()).replace(/ until the first shuttle\./, '.')}` : '';
-        return `<p class="svc-line dawn">${ICON.sun}<span><b>Daytime service on the ${oneWay ? `${way} ` : ''}${label} starts at ${clockText(t)}, ${inText(t, nowS)}.</b>${until}</span></p>`;
+        return `<p class="svc-line dawn">${ICON.sun}<span><b>Daytime service on the ${dawnWay}${label} starts at ${clockText(t)}, ${inText(t, nowS)}.</b>${until}</span></p>`;
       }
       const say = oneWay
         ? `No ${label} trains ${way} until ${fmtClock(g.until)}.${howHtml(how)}`
