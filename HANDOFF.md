@@ -90,6 +90,21 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
 *Maybe*
 - [ ] **59 St–Columbus Circle (1 A C B D). #8 busiest.** (`125` 1, `A24` A B C D) Subway-only, cheap, but no railroad, airport or big bus terminal to add. Only if the owner uses it.
 
+*PATH on subway boards (owner, Dec 4: "if PATH is close by for a quick transfer … include it like Penn")*
+- Any hub with a PATH station a short walk away gets a PATH section like Penn's (live times from the relay's /path, with its station code): Herald Sq (33 St, same corridor), World Trade Center (WTC), Union Sq (14 St at 6 Av, about 7 min west), Hoboken (HOB), Newark Penn (NWK); and 23 St (23S), 14 St / 6 Av (14S), W 4 St (9 St, 09S) below if they're built. No free transfer between PATH and the subway: say so.
+
+*Maybe (owner, Dec 4: weekend- and weekday-heavy stations, all kept as maybes). MTA 2025 averages, weekday / weekend day*
+- [ ] **Canal St (J N Q R W Z 6).** 34,550 / 60,661 (+76% on weekends). Shopping and Chinatown.
+- [ ] **W 4 St–Washington Sq (A B C D E F M).** 34,370 / 58,450 (+70%). PATH 9 St is a block away.
+- [ ] **Bedford Av (L).** 26,695 / 55,977 (more than double on weekends). One line, so a small board.
+- [ ] **14 St / 8 Av (A C E L).** 35,558 / 54,835 (+54%).
+- [ ] **14 St / 6 Av (F M 1 2 3 L) + PATH 14 St.** 33,587 / 52,168 (+55%). Directly connected to PATH 14 St.
+- [ ] **23 St (F M) + PATH 23 St.** 20,992 / 18,366. (Owner said "20th St station"; taken as 23 St, the nearest station with PATH. Check.)
+- [ ] **47–50 Sts–Rockefeller Ctr (B D F M).** 44,889 / 37,968: a weekday (office) station, #11.
+- [ ] **Lexington Av–53 St / 51 St (E F 6).** 44,755 / 35,748: weekday, #12.
+- [ ] **Lexington Av / 59 St (N Q R 4 5 6).** 38,657 / 40,720: #14 on weekdays.
+- [ ] **86 St (4 5 6).** 34,903 / 42,910: #16 on weekdays.
+
 *Not worth a board*
 - **Broadway Junction, Queensboro Plaza.** Subway-to-subway transfer points with nothing else to show; people change trains there rather than plan trips from there, and their lines are on other boards.
 - Later, if wanted: St. George (Staten Island Ferry + Staten Island Railway + buses).
