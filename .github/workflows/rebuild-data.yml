@@ -49,6 +49,9 @@ jobs:
       - name: Buses between nearby subway stations (for skipped stops)
         run: python3 scripts/build-subway-bus-links.py "$RUNNER_TEMP/gtfs_subway.zip" "$RUNNER_TEMP"/gtfs_bx.zip "$RUNNER_TEMP"/gtfs_m.zip "$RUNNER_TEMP"/gtfs_q.zip "$RUNNER_TEMP"/gtfs_b.zip "$RUNNER_TEMP"/gtfs_si.zip "$RUNNER_TEMP"/gtfs_busco.zip
 
+      - name: When the buses on the boards run (late nights, like the subway)
+        run: python3 scripts/build-bus-hours.py "$RUNNER_TEMP"/gtfs_m.zip "$RUNNER_TEMP"/gtfs_bx.zip "$RUNNER_TEMP"/gtfs_q.zip "$RUNNER_TEMP"/gtfs_b.zip "$RUNNER_TEMP"/gtfs_busco.zip
+
       - name: Buses to JFK and LaGuardia (airport helper, every hub in docs/hub.js)
         run: |
           python3 scripts/build-airport-buses.py "$RUNNER_TEMP/gtfs_subway.zip" "$RUNNER_TEMP"/gtfs_q.zip "$RUNNER_TEMP"/gtfs_b.zip "$RUNNER_TEMP"/gtfs_busco.zip "$RUNNER_TEMP"/gtfs_m.zip

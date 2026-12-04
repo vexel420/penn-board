@@ -329,7 +329,27 @@ function changeModel(n) {
   const whole = /suspended/i.test(n.type) && !/part/i.test(n.type);
   if (whole) for (const id of subwayData.routes[route].normal) if (subwayData.stops[id]) closed.add(id);
   if (!closed.size) return null;
-  return { n, route, closed, whole, skip, alt: readAlternatives(n.desc, route, n.affected[route] || []), via: readVia(`${n.text}\n${n.desc || ''}`, route) };
+  return { n, route, closed, whole, skip, stretchEnds: skip || whole ? new Set() : stretchEnds(n, route, closed), alt: readAlternatives(n.desc, route, n.affected[route] || []), via: readVia(`${n.text}\n${n.desc || ''}`, route) };
+}
+// The stations named as the ends of a closed stretch ("No [D] between 161 St-
+// Yankee Stadium and 59 St-Columbus Circle"): trains still stop there, so the
+// MTA leaves them off its list, but none run on the track from them to the
+// first closed station (owner, Dec 4: the D's map showed it running from 59 St
+// to 125 St, its express run with no stops between). Only stations next to a
+// closed one on the line, named after "between". (Some notices list the end
+// stations among the closed ones, "no [A] between Inwood-207 St and 59 St":
+// then nothing is added.)
+function stretchEnds(n, route, closed) {
+  const m = /\bbetween\b(.*)$/i.exec(String(n.text || ''));
+  if (!m) return new Set();
+  const text = ` ${normName(m[1].replace(/\[[^\]]*\]/g, ' '))} `;
+  const ids = subwayData.routes[route].normal.filter((id) => subwayData.stops[id]);
+  const out = new Set();
+  ids.forEach((id, i) => {
+    if (closed.has(id) || !(closed.has(ids[i - 1]) || closed.has(ids[i + 1]))) return;
+    if (text.includes(` ${normName(stationName(id))} `)) out.add(id);
+  });
+  return out;
 }
 let wkExtras = []; // set by notices.js weekendItems
 // (With weekend mode's notices for later this weekend, notices.js wkExtras:
@@ -392,7 +412,9 @@ function between(path, sa, sb, a, b) {
   return [a, ...path.slice(Math.floor(sa) + 1, Math.floor(sb) + 1), b];
 }
 // A line's track cut into station-to-station pieces, each closed or open.
-function lineSegments(route, closed) {
+// `stretchEnds`: open stations at the ends of a closed stretch; the piece from
+// one of them to a closed station is closed too.
+function lineSegments(route, closed, stretchEnds = new Set()) {
   const ids = [...new Set([...subwayData.routes[route].normal, ...closed])].filter((id) => subwayData.stops[id]);
   const segs = [], ends = new Set();
   for (const path of subwayShapes[route] || []) {
@@ -400,7 +422,7 @@ function lineSegments(route, closed) {
     if (on.length) { ends.add(on[0].id); ends.add(on[on.length - 1].id); }
     for (let i = 0; i < on.length - 1; i++) {
       const a = on[i], b = on[i + 1];
-      segs.push({ a: a.id, b: b.id, path, sa: a.s, sb: b.s, pts: between(path, a.s, b.s, LL(a.id), LL(b.id)), closed: closed.has(a.id) && closed.has(b.id) });
+      segs.push({ a: a.id, b: b.id, path, sa: a.s, sb: b.s, pts: between(path, a.s, b.s, LL(a.id), LL(b.id)), closed: closed.has(a.id) ? closed.has(b.id) || stretchEnds.has(b.id) : closed.has(b.id) && stretchEnds.has(a.id) });
     }
   }
   return { segs, ends };
@@ -452,11 +474,20 @@ const textWidth = (s, bullets = 0) => Math.round(String(s).length * 7.4 + bullet
 let changeMap = null, changeOpen = null;
 function closeChange() { if ($('change').open) $('change').close(); }
 // On phones the map fills the screen: the phone's Back button or gesture
-// closes it (rather than leaving the board), as people expect.
+// closes it (rather than leaving the board), as people expect. Not inside the
+// side-by-side page: there Back belongs to that page, and going back from
+// inside a board's frame on Close could take the iPad somewhere else (owner,
+// Dec 4: Close on the airport sheet at 59 St went to a blank white screen).
+// Only an entry this page itself added is ever undone: one left from before
+// a reload (iPhone Safari reloads tabs it set aside) isn't.
+const SHEET_IN_FRAME = window.self !== window.top;
+const SHEET_ENTRY = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+function sheetEntry() { if (!SHEET_IN_FRAME) history.pushState({ changeMap: SHEET_ENTRY }, ''); }
+try { if (history.state && history.state.changeMap) history.replaceState(null, ''); } catch {}
 window.addEventListener('popstate', () => { if ($('change').open) $('change').close(); });
 $('change').addEventListener('close', () => {
   changeOpen = null;
-  if (history.state && history.state.changeMap) history.back();
+  if (!SHEET_IN_FRAME && history.state && history.state.changeMap === SHEET_ENTRY) history.back();
 });
 
 // Under the service-change map: You are here, the closed (or skipped) stations
@@ -475,7 +506,8 @@ function changeZoomList(model) {
   const closedSet = new Set(closed);
   const edges = new Set();
   for (const id of closed) { const i = lineIds.indexOf(id); for (const j of [i - 1, i + 1]) if (i >= 0 && lineIds[j] && !closedSet.has(lineIds[j])) edges.add(lineIds[j]); }
-  const all = [...new Set([...closed, ...edges])].sort((a, b) => at(a) - at(b));
+  const here = new Set(items.map((x) => x.name));
+  const all = [...new Set([...closed, ...[...edges].filter((id) => !here.has(stationName(id)))])].sort((a, b) => at(a) - at(b));
   for (const id of all) items.push(closedSet.has(id)
     ? { name: stationName(id), attr: zoomAttr(id), tag: model.skip ? 'Skipped' : 'No trains', cls: 'off' }
     : { name: stationName(id), attr: zoomAttr(id), tag: model.skip ? '' : 'Trains run here' });
@@ -520,7 +552,7 @@ async function openChange(id, view = 1) {
       ${liveDirectionsHtml()}`;
   }
   const dialog = $('change');
-  if (!dialog.open) { dialog.showModal(); history.pushState({ changeMap: true }, ''); }
+  if (!dialog.open) { dialog.showModal(); sheetEntry(); }
   dialog.querySelector('.cm-body').scrollTop = 0;
 
   const box = $('chg-map');
@@ -600,7 +632,7 @@ function drawChange(map, model, view) {
   const normal = new Set(subwayData.routes[route].normal);
   const via = model.via || [];
   const closed = via.length ? new Set([...model.closed].filter((id) => normal.has(id) || !via.some((v) => stationLines(id).has(v.line)))) : model.closed;
-  const { segs, ends } = lineSegments(route, closed);
+  const { segs, ends } = lineSegments(route, closed, model.stretchEnds);
   const bypass = [];
   for (const v of via) for (const s of segs) {
     const fa = along(s.path, LL(v.from)), fb = along(s.path, LL(v.to));
@@ -753,7 +785,7 @@ function drawChange(map, model, view) {
   if (view === 1) {
     // Where the line ends and starts again around the closed part, and its far ends.
     const open = (id) => segs.some((s) => !s.closed && (s.a === id || s.b === id));
-    const edges = closedList.filter((id) => open(id));
+    const edges = [...closedList.filter((id) => open(id)), ...[...(model.stretchEnds || [])].filter((id) => !HUB.stations.some((x) => x.id === id))];
     for (const id of live.lastStops) labels.push({ at: LL(id), stn: id, must: true, html: `${esc(name(id))}<small>${lineLabel(info)} trains end here</small>`, w: textWidth(`${lineLabel(info)} trains end here`), h: 36 });
     for (const id of edges) if (!live.lastStops.has(id)) labels.push({ at: LL(id), stn: id, html: esc(name(id)), w: textWidth(name(id)) });
     for (const id of ends) if (!closed.has(id)) labels.push({ at: LL(id), stn: id, html: esc(name(id)), w: textWidth(name(id)) });
@@ -852,7 +884,7 @@ async function openDelay(model) {
   for (const x of HUB.stations.map((y) => y.id).filter((y) => lines.some((l) => subwayData.routes[l].normal.includes(y)))) zitems.unshift({ name: stationName(x), attr: zoomAttr(x), tag: 'You are here', cls: 'here' });
   $('chg-below').innerHTML = `${zoomListHtml(zitems)}${text ? `<h3 class="cm-h">From the MTA</h3><div class="cm-mta">${mtaTextHtml(text)}</div>` : ''}${liveDirectionsHtml()}`;
   const dialog = $('change');
-  if (!dialog.open) { dialog.showModal(); history.pushState({ changeMap: true }, ''); }
+  if (!dialog.open) { dialog.showModal(); sheetEntry(); }
   dialog.querySelector('.cm-body').scrollTop = 0;
   const box = $('chg-map');
   box.hidden = false;
@@ -1034,7 +1066,7 @@ async function openLirrChange(model, view) {
       <h3 class="cm-h">From the MTA</h3><div class="cm-mta">${mtaTextHtml(text)}</div>${liveDirectionsHtml()}`;
   }
   const dialog = $('change');
-  if (!dialog.open) { dialog.showModal(); history.pushState({ changeMap: true }, ''); }
+  if (!dialog.open) { dialog.showModal(); sheetEntry(); }
   dialog.querySelector('.cm-body').scrollTop = 0;
   const box = $('chg-map');
   box.hidden = false;
@@ -1136,7 +1168,7 @@ const pathChip = (ln) => `<span class="lchip" style="background:${ln.color};colo
 // A shared map frame for these sheets.
 function openSheet() {
   const d = $('change');
-  if (!d.open) { d.showModal(); history.pushState({ changeMap: true }, ''); }
+  if (!d.open) { d.showModal(); sheetEntry(); }
   d.querySelector('.cm-body').scrollTop = 0;
 }
 async function freshMap() {

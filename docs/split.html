@@ -14,7 +14,9 @@
      watch for bugs. Each board runs in its own frame, exactly as on its own
      page. "Desktop size" shows each at a computer width, scaled to fit, with larger text;
      "Phone size" shows each as a phone would. Nov 26 (owner): any board on
-     either side, and "4 boards" shows every station at once at phone size. -->
+     either side, and "4 boards" shows every station at once at phone size.
+     Dec 4 (owner): "I need to be able to customize the 4 boards layout": a
+     picker for each of the four, kept like the two. -->
 <style>
 :root { --bg: #0b0f0d; --bar: #121815; --line: #2c4034; --ivory: #f2ead8; --gold: #e6b751; --teal: #8fd3c7; }
 * { box-sizing: border-box; }
@@ -32,6 +34,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 .bar select { max-width: 15rem; flex: none; font: inherit; font-weight: 700; font-size: .9rem; color: var(--ivory); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .3rem .5rem; cursor: pointer; }
 .bar select:focus-visible, .bar button:focus-visible, .bar a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 body.four .two-only { display: none; }
+body:not(.four) .four-only { display: none; }
+.bar .four-only select { max-width: 11rem; }
 @media (max-width: 1350px) { .bar h1 { display: none; } .bar select { max-width: 12rem; } .bar label { display: none; } .bar .grp + .grp { margin-left: .2rem; padding-left: .5rem; } }
 .pane .lab i { display: inline-block; width: .7em; height: .7em; border-radius: 2px; margin-right: .4em; vertical-align: -.05em; }
 .pane { position: relative; overflow: hidden; border-radius: 8px; border: 1px solid var(--line); background: #000; }
@@ -54,7 +58,13 @@ body.too-small .small { display: block; }
   <h1>Side by side</h1>
   <div class="grp" role="group" aria-label="How many boards">
     <button type="button" data-count="2" title="Two boards, any stations">2 boards</button>
-    <button type="button" data-count="4" title="Every station at once, at phone size">4 boards</button>
+    <button type="button" data-count="4" title="Four boards you choose, at phone size">4 boards</button>
+  </div>
+  <div class="grp four-only" role="group" aria-label="Which four boards">
+    <select id="four0" aria-label="Board 1"></select>
+    <select id="four1" aria-label="Board 2"></select>
+    <select id="four2" aria-label="Board 3"></select>
+    <select id="four3" aria-label="Board 4"></select>
   </div>
   <div class="grp two-only">
     <label for="pick0">Left</label><select id="pick0" aria-label="Left board"></select>
@@ -111,13 +121,29 @@ picks.forEach((sel, i) => {
     build();
   });
 });
-const shown = () => (count === 4 ? HUB_LIST.slice(0, 4).map((h) => h.id) : pair);
+// The four in "4 boards" (owner, Dec 4: chosen, not just the first four
+// stations). Picking a board already shown swaps the two, as above.
+let four = store.get('splitFour', '').split(',').filter((id) => byId[id]);
+if (four.length !== 4 || new Set(four).size !== 4) four = HUB_LIST.slice(0, 4).map((h) => h.id);
+const fourPicks = [0, 1, 2, 3].map((i) => document.getElementById(`four${i}`));
+fourPicks.forEach((sel, i) => {
+  sel.innerHTML = HUB_LIST.map((h) => `<option value="${h.id}">${h.short || h.name}</option>`).join('');
+  sel.addEventListener('change', () => {
+    const j = four.indexOf(sel.value);
+    if (j >= 0 && j !== i) four[j] = four[i];
+    four[i] = sel.value;
+    store.set('splitFour', four.join(','));
+    build();
+  });
+});
+const shown = () => (count === 4 ? four : pair);
 const sizeNow = () => (count === 4 ? 'phone' : size);
 // One frame per board; a board already open keeps its frame (no reload) when
 // the layout changes.
 function build() {
   const ids = shown();
   picks.forEach((sel, i) => { sel.value = pair[i]; });
+  fourPicks.forEach((sel, i) => { sel.value = four[i]; });
   const have = new Map([...panes.children].map((p) => [p.dataset.hub, p]));
   const keep = [];
   for (const id of ids) {
@@ -142,7 +168,7 @@ function build() {
   panes.style.setProperty('--n', ids.length);
   document.body.classList.toggle('four', count === 4);
   document.querySelectorAll('[data-count]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.count === count)));
-  document.title = ids.length === 4 ? 'All stations side by side' : `${byId[ids[0]].name} and ${byId[ids[1]].name}, side by side`;
+  document.title = ids.length === 4 ? `${ids.map((id) => byId[id].short || byId[id].name).join(', ')}, side by side` : `${byId[ids[0]].name} and ${byId[ids[1]].name}, side by side`;
   fit();
 }
 const frames = () => [...panes.querySelectorAll('iframe')];

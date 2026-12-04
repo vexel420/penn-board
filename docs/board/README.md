@@ -13,7 +13,7 @@ after `config.js`, `hub.js`, `feeds.js` and `flip.js` and before `airport.js`:
 | `notices.js` | service notices, elevators, events, city events, MTA bus alerts, the bus terminal |
 | `refresh.js` | trains that won't run, loading the data (`refresh`), tabs and filters, the clock tick |
 | `scroll.js` | holding still while the reader scrolls (`gate`, `gated`, `quietRun`), `?debug=scroll`, keeping the place on reload |
-| `buses.js` | buses near the hub, the bus map, crowding polls, `?debug=crowd` |
+| `buses.js` | buses near the hub (live first; the timetable's hours from bus-hours.json when nothing is live), the bus map, crowding polls, `?debug=crowd` |
 | `airport-hubs.js` | each hub's part of the airport helper (the shared part is `docs/airport.js`) |
 | `bus-finder.js` | the Buses tab (NJ Transit bus finder) |
 | `boot.js` | start-up, last: wraps the timed redraws in the scroll gate, then the page setup and the first refresh |

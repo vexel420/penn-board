@@ -270,4 +270,113 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    name: 'A sheet holds the board still, and Close leaves no history behind',
+    async run(h, t) {
+      // (Owner, Dec 4, 59 St: the board scrolled behind the airport sheet, and
+      // Close went to a blank white screen in side by side.)
+      const p = await h.open('col.html', { settle: 1500 });
+      await h.touch(p);
+      await p.evaluate(() => window.scrollTo(0, 300));
+      await p.waitForTimeout(300);
+      const y0 = await p.evaluate(() => Math.round(scrollY));
+      const len0 = await p.evaluate(() => history.length);
+      await p.evaluate(() => document.getElementById('to-airport').click());
+      await p.waitForTimeout(800);
+      const box = await (await p.$('#change')).boundingBox();
+      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      for (let i = 0; i < 10; i++) { await p.mouse.wheel(0, 500); await p.waitForTimeout(30); }
+      await p.waitForTimeout(400);
+      const open = await p.evaluate(() => ({ y: Math.round(scrollY), entry: !!(history.state && history.state.changeMap), len: history.length }));
+      t.check(open.y === y0, `the board stays put behind the sheet (${y0} -> ${open.y})`);
+      t.check(open.entry && open.len === len0 + 1, 'on its own page the sheet adds one Back step (the phone\'s Back closes it)');
+      await p.evaluate(() => document.getElementById('chg-close').click());
+      await p.waitForTimeout(600);
+      const closed = await p.evaluate(() => ({ y: Math.round(scrollY), state: history.state, open: document.getElementById('change').open }));
+      t.check(!closed.open && closed.y === y0, `closed, and the board where it was (${closed.y})`);
+      t.check(!closed.state, 'its Back step is gone');
+      // A Back step left from before a reload is never undone by a Close.
+      await p.evaluate(() => history.replaceState({ changeMap: 'from-an-earlier-page' }, ''));
+      await p.reload();
+      await p.waitForFunction(() => typeof board !== 'undefined' && board, null, { timeout: 60000 });
+      const afterReload = await p.evaluate(() => history.state);
+      t.check(!afterReload, 'an old Back step is cleared on load');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Side by side: a sheet inside a board adds no Back step',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 500, desktop: true });
+      await p.goto(p.url().replace('index.html', 'split.html?from=col'));
+      await p.waitForTimeout(6000);
+      const f = p.frames().find((x) => /\/col\.html/.test(x.url()));
+      t.check(!!f, 'Columbus Circle is in a frame');
+      if (f) {
+        const len0 = await p.evaluate(() => history.length);
+        await f.evaluate(() => document.getElementById('to-airport').click());
+        await p.waitForTimeout(800);
+        const r = await f.evaluate(() => ({ open: document.getElementById('change').open, state: history.state }));
+        const len1 = await p.evaluate(() => history.length);
+        t.check(r.open && !r.state && len1 === len0, `the sheet opens with no Back step (${len0} -> ${len1})`);
+        await f.evaluate(() => document.getElementById('chg-close').click());
+        await p.waitForTimeout(800);
+        t.check(/split\.html/.test(p.url()) && /col\.html/.test(f.url()), 'Close keeps both pages where they were');
+      }
+      await p.close2();
+    },
+  },
+  {
+    name: 'Buses: coming first, not running last, with the timetable\'s next bus',
+    async run(h, t) {
+      // (Owner, Dec 4: "If there are no busses due soon please move them to the
+      // bottom" and late-night buses treated like the subway.)
+      const p = await h.open('col.html', { settle: 1500 });
+      await p.evaluate(() => {
+        // 3:50 AM on a weekday; the M10 starts at 5:38 AM, the M7 runs hourly
+        // at night (next at 4:44), the M104 all night.
+        nyNow = (off = 0) => ({ day: 'weekday', mins: 230 + off * 1440, date: `2026-12-${String(9 + off).padStart(2, '0')}` });
+        const day = (f, l, g = []) => ({ weekday: { f, l, g }, saturday: { f, l, g }, sunday: { f, l, g } });
+        busHours = { stops: {
+          '404871|M10': day(338, 1456),
+          '401016|M7': day(5, 1450, [[224, 284]]),
+          '401016|M104': day(0, 1500),
+        } };
+        const soon = new Date(Date.now() + 6 * 60000).toISOString();
+        hubBuses.clear();
+        hubBuses.set('401016', [{ line: 'M104', at: soon }]);
+        for (const s of ['404871', '403781', '403562']) hubBuses.set(s, []);
+        renderHubBuses(); // (redraws wait for the page to be still: read it after)
+      });
+      await p.waitForTimeout(800);
+      const r = await p.evaluate(() => [...document.querySelectorAll('#hub-buses .sline')].map((x) => `${x.querySelector('.bus-pl').textContent}: ${x.querySelector('.smins').textContent}`));
+      t.check(/^M104: /.test(r[0]) && /min/.test(r[0]), `a bus with live times first (${r[0]})`);
+      t.check(/^M10: No buses until 5:38 AM/.test(r[r.length - 1]), `the M10, not running until 5:38 AM, last (${r[r.length - 1]})`);
+      t.check(r.some((x) => /^M7: next 4:44 AM/.test(x)), `the hourly M7 shows its next bus from the timetable (${r.find((x) => /^M7/.test(x))})`);
+      const firstQuiet = r.findIndex((x) => !/min/.test(x));
+      t.check(firstQuiet > 0 && r.slice(firstQuiet).every((x) => !/\d+ min/.test(x)), `nothing due below everything coming (${r.join(' | ')})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Change map: the stretch to a named end station is closed too',
+    async run(h, t) {
+      // (Owner, Dec 4: "No [D] between 161 St and 59 St" drew the D running
+      // 59 St to 125 St, its express run with no stops between.)
+      const p = await h.open('col.html', { settle: 1500 });
+      const r = await p.evaluate(() => {
+        const mk = (text, ids) => changeModel({ id: 't', carrier: 'subway', type: 'Planned - Part Suspended', text, affected: { [text.match(/\[(\w)\]/)[1]]: ids } });
+        const d = mk('No [D] between 161 St-Yankee Stadium, Bronx and 59 St-Columbus Circle, Manhattan', ['D12', 'D13', 'A15']);
+        const a = mk('In Manhattan, no [A] between Inwood-207 St and 59 St-Columbus Circle', ['A02', 'A03', 'A24']);
+        const order = subwayData.routes.D.normal;
+        return { d: [...d.stretchEnds].sort(), a: [...a.stretchEnds], next: order[order.indexOf('A15') + 1] };
+      });
+      t.check(r.d.join() === 'A24,D11', `the D's ends: 161 St and 59 St (${r.d.join(', ')})`);
+      t.check(!r.a.length, 'an end already among the closed stations adds nothing');
+      t.check(r.next === 'A24', `the D's stations in line order: 125 St, then 59 St (${r.next})`);
+      await p.close2();
+    },
+  },
 ];

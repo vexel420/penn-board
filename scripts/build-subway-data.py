@@ -293,6 +293,50 @@ def line_of(route_id):
     return route_id[:-1] if len(route_id) == 2 and route_id.endswith('X') and route_id != 'SI' else route_id
 
 
+def line_orders(calls, trip_line):
+    """Each line's stations in running order: its busiest stopping pattern
+    (southbound; northbound trips turned round), then each other pattern's
+    stations slotted in beside their neighbours (branches, express stops,
+    short turns)."""
+    counts = defaultdict(lambda: defaultdict(int))  # line -> pattern -> trips
+    for tid, cs in calls.items():
+        line = trip_line.get(tid)
+        if not line or not cs:
+            continue
+        seq = [c[1] for c in sorted(cs)]
+        if cs[0][2] == 'N':
+            seq.reverse()
+        counts[line][tuple(seq)] += 1
+    out = {}
+    for line, pats in counts.items():
+        ranked = sorted(pats.items(), key=lambda kv: (-kv[1], -len(kv[0])))
+        order = list(ranked[0][0])
+        total = sum(pats.values())
+        rare = []
+        for pat, n in ranked[1:]:
+            known = [i for i, s in enumerate(pat) if s in order]
+            # (A handful of trips on a one-off detour: their stations go at
+            # the end, not between two stations the line always serves.)
+            if n < total * 0.02:
+                rare += [s for s in pat if s not in order and s not in rare]
+                continue
+            if not known:
+                rare += [s for s in pat if s not in order and s not in rare]
+                continue
+            # Stations before the first known one go just before it; any
+            # other new station goes just after the one before it.
+            first = known[0]
+            at = order.index(pat[first])
+            for s in reversed(pat[:first]):
+                if s not in order:
+                    order.insert(at, s)
+            for i in range(first + 1, len(pat)):
+                if pat[i] not in order:
+                    order.insert(order.index(pat[i - 1]) + 1, pat[i])
+        out[line] = order + [s for s in rare if s not in order]
+    return out
+
+
 def main(zip_path):
     z = zipfile.ZipFile(zip_path)
     info = next(rows(z, 'feed_info.txt'))
@@ -371,8 +415,14 @@ def main(zip_path):
             express = sum(t[2] for t in ts) * 2 > len(ts)
             gap.update(svc='express' if express else 'local')
             gaps.setdefault(station, {}).setdefault(line, {}).setdefault(d, {})[day] = gap
+    # Each line's stations in the order its trains run, so "the station before"
+    # and "the station after" mean what they say (owner, Dec 4: sorted by stop
+    # id, the D's 125 St and 59 St came first, and its map lost the stretch
+    # between them).
+    order = line_orders(calls, trip_line)
     for line, r in routes.items():
-        r['normal'] = sorted(normal[line])
+        seq = [s for s in order.get(line, []) if s in normal[line]]
+        r['normal'] = seq + sorted(normal[line] - set(seq))
 
     shape_line = {}
     for t in trips.values():

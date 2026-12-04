@@ -1,7 +1,8 @@
 """The hubs the boards cover, read from docs/hub.js (the one place they're
 listed), so every data build covers every hub without its own list.
 
-    hubs() -> {'nyp': {'stations': {'128': ['1', '2', '3'], 'A28': [...]}, 'walk': 8}, 'gct': {...}}
+    hubs() -> {'nyp': {'stations': {'128': ['1', '2', '3'], 'A28': [...]}, 'walk': 8,
+               'busStops': {'401819': ['M34-SBS', 'M34A-SBS'], ...}}, 'gct': {...}}
 """
 import re
 from pathlib import Path
@@ -22,8 +23,11 @@ def hubs():
         stations = {m.group(1): re.findall(r"'([^']+)'", m.group(2)) for m in re.finditer(r"\{ id: '(\w+)', lines: \[([^\]]*)\]", seg.group(1))} if seg else {}
         walk = re.search(r"subwayWalk: (\d+)", block)
         elev = re.search(r"elevatorStations: \[([^\]]*)\]", block)
+        # The MTA bus stops on the board: stop code -> its routes.
+        bus = {m.group(1): re.findall(r"'([^']+)'", m.group(2)) for m in re.finditer(r"\{ stop: '(\d+)',[^{}]*?lines: \[([^\]]*)\]", block)}
         out[hid] = {'stations': stations, 'walk': int(walk.group(1)) if walk else 5,
-                    'elevatorStations': re.findall(r"'([^']+)'", elev.group(1)) if elev else []}
+                    'elevatorStations': re.findall(r"'([^']+)'", elev.group(1)) if elev else [],
+                    'busStops': bus}
     return out
 
 

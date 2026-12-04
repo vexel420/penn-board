@@ -63,4 +63,39 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    name: 'Side by side: the four boards are chosen and kept',
+    async run(h, t) {
+      // (Owner, Dec 4: "I need to be able to customize the 4 boards layout.")
+      const p = await h.open('index.html', { settle: 500, desktop: true });
+      await p.goto(p.url().replace('index.html', 'split.html'));
+      await p.click('[data-count="4"]');
+      await p.waitForTimeout(500);
+      const shownIds = () => p.evaluate(() => [...document.querySelectorAll('#panes .pane')].map((x) => x.dataset.hub));
+      const before = await shownIds();
+      t.check(before.length === 4, `4 boards shown (${before.join(', ')})`);
+      const pickersShown = await p.evaluate(() => [0, 1, 2, 3].every((i) => document.getElementById(`four${i}`).offsetParent !== null));
+      t.check(pickersShown, 'a picker for each of the four');
+      // A board not shown yet into the third place; then the first board's
+      // into the fourth place, which swaps the two.
+      const spare = await p.evaluate((ids) => Object.values(HUBS).filter((x) => x.page && !ids.includes(x.id))[0].id, before);
+      await p.selectOption('#four2', spare);
+      await p.waitForTimeout(300);
+      const mid = await shownIds();
+      t.check(mid[2] === spare && mid.filter((x) => x === spare).length === 1, `third board is now ${spare} (${mid.join(', ')})`);
+      await p.selectOption('#four3', mid[0]);
+      await p.waitForTimeout(300);
+      const swapped = await shownIds();
+      t.check(swapped[3] === mid[0] && swapped[0] === mid[3] && new Set(swapped).size === 4, `picking a board already shown swaps them (${swapped.join(', ')})`);
+      await p.reload();
+      await p.waitForTimeout(800);
+      const kept = await shownIds();
+      t.check(kept.join() === swapped.join(), `kept after a reload (${kept.join(', ')})`);
+      await p.click('[data-count="2"]');
+      await p.waitForTimeout(300);
+      t.check((await shownIds()).length === 2, 'back to two boards');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
+      await p.close2();
+    },
+  },
 ];

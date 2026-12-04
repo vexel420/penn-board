@@ -1237,3 +1237,12 @@ details[open] > summary .wk-go { opacity: .6; }
 .dir-adv summary { cursor: pointer; color: var(--gold); font-weight: 650; font-size: .85rem; }
 .dir-adv details ul { color: var(--dim); font-size: .85rem; }
 .dir-adv .adv-maps { margin-top: .5rem; display: flex; flex-wrap: wrap; gap: .4rem; }
+/* An open sheet (To the airport, a service-change map, a temporary route)
+   holds the board still behind it: scrolling over the sheet or around it
+   never moves the board (owner, Dec 4, 59 St: the board scrolled behind the
+   airport sheet). The scroll bar's space is kept, so nothing shifts. */
+html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
+#change, #reroute, #change .cm-body { overscroll-behavior: contain; }
+/* Buses: the timetable's next bus when none is live, and routes not running. */
+#hub-buses .smins .sb-dim small { display: block; font-size: .72rem; }
+#hub-buses .smins .bus-off { white-space: normal; display: inline-block; max-width: 8.5rem; text-align: right; line-height: 1.25; }
