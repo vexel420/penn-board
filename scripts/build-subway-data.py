@@ -119,8 +119,16 @@ def service_rules(calls, trips, trip_line, day_of):
     local_next = {}
     for key, paths in seen.items():
         found = set()
+        common = {p: n for p, n in paths.items() if n >= 3}
         for p1, n1 in paths.items():
-            for x in p1[:3]:
+            # A train already past the locals' stops counts as express from here,
+            # whatever it does further on (Jackson Hts uptown, Dec 4: the F skips
+            # Elmhurst Av to Forest Hills, then stops at 75 Av, which the E skips;
+            # the board called the F local). Its first stop that other trains reach
+            # only after calling somewhere it doesn't: the point it ran express.
+            ran_express = next((k for k, x in enumerate(p1[:3]) if any(
+                x in p2 and any(y not in p1 for y in p2[:p2.index(x)]) for p2 in common)), 3)
+            for x in p1[:ran_express]:
                 after_x = set(p1[p1.index(x) + 1:])
                 # Trips (at least 3) that reach a stop beyond x within their next
                 # three stops without calling at x.

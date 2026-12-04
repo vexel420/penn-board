@@ -20,6 +20,7 @@
 <style>
 :root { --bg: #0b0f0d; --bar: #121815; --line: #2c4034; --ivory: #f2ead8; --gold: #e6b751; --teal: #8fd3c7; }
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--ivory); font-family: "Archivo", Arial, sans-serif; }
 .bar { position: fixed; top: 0; left: 0; right: 0; z-index: 5; height: calc(52px + env(safe-area-inset-top)); display: flex; align-items: center; gap: .5rem; padding: env(safe-area-inset-top) 12px 0; white-space: nowrap; overflow-x: auto; background: var(--bar); border-bottom: 1px solid var(--line); }
 .bar h1 { font-size: 1rem; margin: 0 .4rem 0 0; white-space: nowrap; font-weight: 800; letter-spacing: .02em; }

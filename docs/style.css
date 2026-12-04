@@ -1,3 +1,7 @@
+/* No automatic text enlarging on iPhone and iPad (owner, Dec 4: in "2 boards" on an
+   iPad the boards are drawn 1150 wide and shrunk, Safari enlarged their text but not
+   their columns, and the minutes ran over the station names). */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* Palette borrowed from the Pennsylvania Railroad, the station's builder:
    Brunswick green enamel, Tuscan red, gold-leaf lettering, ivory. */
 :root {
@@ -233,7 +237,7 @@ a.late-pill:hover, a.late-pill:focus-visible { background: #263259; color: #fff;
 .dir h3 { margin: 1rem 0 .3rem; font-size: .85rem; font-weight: 500; color: var(--dim); border-bottom: 1px solid var(--line); padding-bottom: .3rem; }
 /* (The minutes column has a fixed width, so a change like "12 min, 32" to "now, 16, 31"
    doesn't change how the name beside it wraps and move the board. Owner, Nov 26.) */
-.sline { display: grid; grid-template-columns: 2rem minmax(0, 1fr) 6.8rem; gap: .7rem; align-items: center; padding: .4rem 0; }
+.sline { display: grid; grid-template-columns: 2rem minmax(0, 1fr) minmax(6.8rem, max-content); gap: .7rem; align-items: center; padding: .4rem 0; }
 .bullet { width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 1.1rem; color: #fff; background: #6b7a70; box-shadow: 0 0 0 1px rgba(242, 234, 216, .2); }
 .bullet.inl { display: inline-grid; width: 1.3em; height: 1.3em; font-size: .78em; vertical-align: -.22em; box-shadow: none; margin: 0 .05em; }
 .bullet.inl.wide { width: auto; padding: 0 .35em; }
@@ -1191,6 +1195,10 @@ a.tag .ext { font-size: .8em; margin-left: .25em; opacity: .8; }
 a.tag:hover, a.tag:focus-visible { filter: brightness(1.2); }
 /* Pills on one line: thinner and wider, not two lines tall ("Stops skipped"; owner, Dec 1). */
 .late-pill { white-space: nowrap; }
+/* ...unless the name column is narrower than the pill (side by side, Dec 4: "Stops
+   skipped" ran under the minutes): then it wraps rather than overlap them. */
+.sdest .late-pill { max-width: 100%; white-space: normal; }
+.sdest { overflow-wrap: break-word; }
 /* Short notes: line icons (owner, Dec 1). */
 #subway .nc .bullet { transform: none; width: 1.35rem; height: 1.35rem; font-size: .82rem; line-height: 1.35rem; vertical-align: -.3em; margin: 0 .1rem; }
 #subway .nc .it { line-height: 1.7; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .7rem; align-items: center; }

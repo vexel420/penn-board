@@ -51,7 +51,17 @@ function rowBullet(g, t, key) {
   if (key) bulletShown.set(key, d);
   return bulletHtml(g.route, `${d ? 'diamond' : ''}${before !== undefined && before !== d ? ' bflip' : ''}`);
 }
-const diamondNote = (g, t) => (isDiamond(g, t) ? `<small class="dnote">${DIAMOND_NOTE[g.route] || 'express part of the way'}</small>` : '');
+// A train on the MTA's express track that makes local stops a stop or two on,
+// or on the local track then running express (feeds.js patternOf): said under
+// its name the same way.
+const patternNote = (t) => {
+  const p = t && t.pattern;
+  if (!p) return '';
+  const name = stationName(p.after || p.at);
+  if (!name) return '';
+  return `<small class="dnote">${p.at ? `stops at ${esc(name)}` : `${p.kind} after ${esc(name)}`}</small>`;
+};
+const diamondNote = (g, t) => (isDiamond(g, t) ? `<small class="dnote">${DIAMOND_NOTE[g.route] || 'express part of the way'}</small>` : patternNote(t));
 function bulletHtml(route, extraClass = '') {
   const l = lineInfo(route);
   return `<span class="bullet ${extraClass}${l.label.length > 2 ? ' wide' : ''}" style="background:${esc(l.color)};color:${esc(l.text)}" aria-label="${esc(l.label)} train">${esc(l.label)}</span>`;
@@ -1266,6 +1276,10 @@ function renderSubway() {
         morningReached.add(g.key);
         g = nightGapState(stn.id, line, dir);
       }
+      // Its notes go where its trains are listed: by the MTA's track, which can
+      // differ from the timetable's guess (the B and D uptown at Herald Sq, Dec 4).
+      const listedIn = new Set(here.filter((x) => x.route === line && x.dir === dir).map((x) => x.svc));
+      if (g && listedIn.size === 1) g = { ...g, svc: [...listedIn][0] };
       // The first morning train here, as listed live (else none).
       const firstLive = (from, to) => here.filter((x) => x.route === line && x.dir === dir).flatMap((x) => x.trains).map((t) => t.time)
         .filter((t) => t >= nowS - 30 && t >= from && t <= to).sort((a, b) => a - b)[0];

@@ -45,6 +45,69 @@ module.exports = [
     },
   },
   {
+    name: 'Express or local: decided where the trains first part, not further on',
+    async run(h, t) {
+      // Dec 4 (owner, Jackson Hts at 6:45 AM: "Is the F supposed to be local?"):
+      // the F and E run express to Forest Hills, then stop at 75 Av, which the
+      // weekday E skips; the board had called them local.
+      const p = await h.open('jh.html', { settle: 1500 });
+      const r = await p.evaluate(() => {
+        const F = window.PennFeeds, s = F.serviceAt;
+        return {
+          f: s('G14', 'N', 'F', ['G14', 'G08', 'F07', 'F06']),
+          m: s('G14', 'N', 'M', ['G14', 'G13', 'G12', 'G11']),
+          d: s('A24', 'N', 'D', ['A24', 'A15', 'D13', 'D12']),
+          b: s('A24', 'N', 'B', ['A24', 'A22', 'A21', 'A20']),
+          n: s('R20', 'N', 'N', ['R20', 'R17', 'R16', 'R15']),
+          q: s('R17', 'S', 'Q', ['R17', 'R20', 'Q01', 'R30']),
+          r: s('R17', 'S', 'R', ['R17', 'R18', 'R19', 'R20']),
+          usual: ['G14|F|N', 'A24|D|N', 'R20|N|N', 'R17|Q|S'].map((k) => F.subwayRules().usual[k]),
+        };
+      });
+      t.check(r.f === 'express' && r.m === 'local', `Jackson Hts uptown: the F express, the M local (${r.f}, ${r.m})`);
+      t.check(r.d === 'express' && r.b === 'local', `59 St uptown: the D express, the B local (${r.d}, ${r.b})`);
+      t.check(r.n === 'express', `Union Sq uptown: the N express to 34 St (${r.n})`);
+      t.check(r.q === 'express' && r.r === 'local', `Herald Sq downtown: the Q express, the R local (${r.q}, ${r.r})`);
+      t.check(r.usual.every((x) => x === 'express'), `usual sections: ${r.usual}`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Express or local: the MTA\'s own track first, with a note where the stops change soon after',
+    async run(h, t) {
+      // Owner, Dec 4: "If the MTA classifies trains as local or express we should default to their guidance."
+      const p = await h.open('hsq.html', { settle: 1500 });
+      const r = await p.evaluate(() => {
+        const F = window.PennFeeds;
+        // A one-train GTFS-realtime feed: stop R17N on track A4 (the NYCT extension, field 1001).
+        const enc = (n, bytes) => [n * 8 + 2, bytes.length, ...bytes];
+        const s = (x) => [...new TextEncoder().encode(x)];
+        // (field 1001, wire type 2: its key is a two-byte varint)
+        const key = (n) => { const k = n * 8 + 2; return k < 128 ? [k] : [(k & 127) | 128, k >> 7]; };
+        const stu2 = [...enc(4, s('R17N')), ...key(1001), 4, ...enc(1, s('A4'))];
+        const tu = [...enc(1, [...enc(5, s('N'))]), ...enc(2, stu2)];
+        const feed = new Uint8Array([...enc(2, [...enc(3, tu)])]);
+        const parsed = F.parseTripUpdates(feed);
+        return {
+          track: parsed[0] && parsed[0].stops[0].track,
+          kinds: [['G14', 'D4'], ['G14', 'D2'], ['128', '2'], ['128', '4'], ['235', '3'], ['621', '2'], ['710', 'M']].map(([st, tr]) => F.trackKind(st, tr)),
+          // The N at Herald Sq uptown: express track, then 49 St.
+          nUp: F.patternOf('express', 'local', ['R17', 'R16', 'R15', 'R14'], 'N', []),
+          // The N at Times Sq downtown: local track, then express after Herald Sq.
+          nDown: F.patternOf('local', 'express', ['R16', 'R17', 'R20', 'Q01'], 'S', [['R17', 'R18', 'R19']]),
+          // The B and D at Herald Sq uptown part from the F and M: no note.
+          bd: F.patternOf('express', 'local', ['D17', 'D16', 'D15', 'D14'], 'N', []),
+        };
+      });
+      t.check(r.track === 'A4', `the track is read from the MTA's feed (${r.track})`);
+      t.check(JSON.stringify(r.kinds) === JSON.stringify(['express', 'local', 'express', 'local', 'express', null, null]), `lettered 3-4 and numbered 2-3 express; 125 St and odd tracks left to the stops (${r.kinds})`);
+      t.check(r.nUp && r.nUp.kind === 'local' && r.nUp.after === 'R16', `N uptown at Herald Sq: local after Times Sq (${JSON.stringify(r.nUp)})`);
+      t.check(r.nDown && r.nDown.kind === 'express' && r.nDown.after === 'R17', `N downtown at Times Sq: express after Herald Sq (${JSON.stringify(r.nDown)})`);
+      t.check(r.bd === null, 'no note where the lines simply part');
+      await p.close2();
+    },
+  },
+  {
     name: 'Crowding levels and the 10-minute rule',
     async run(h, t) {
       const p = await h.open('pabt.html', { settle: 1000 });

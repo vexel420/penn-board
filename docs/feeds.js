@@ -95,7 +95,12 @@ function parseTripUpdates(buf) {
     const stops = all(f, 2).map((s) => {
       const sf = readFields(s);
       const ev = first(sf, 3) || first(sf, 2);
-      return { id: str(first(sf, 4)), time: ev ? first(readFields(ev), 2) : undefined };
+      // The MTA's own track for the train at this stop (NYCT extension 1001:
+      // the track it's actually on where signals report it, else the planned one).
+      const ext = first(sf, 1001);
+      const ef = ext ? readFields(ext) : [];
+      const track = str(first(ef, 2)) || str(first(ef, 1));
+      return { id: str(first(sf, 4)), time: ev ? first(readFields(ev), 2) : undefined, ...(track ? { track } : {}) };
     });
     trips.push({ route: str(first(trip, 5)), trip: str(first(trip, 1)), stops });
   }
@@ -158,6 +163,45 @@ function diamondTrain(route, stops, t) {
   return false;
 }
 
+// Express or local is first the MTA's own call: the track it sends the train
+// along (owner, Dec 4: "If the MTA classifies trains as local or express we
+// should default to their guidance"). Lettered lines number their local tracks
+// 1 and 2 and express 3 and 4 (A1, D4); numbered lines 1 and 4 local, 2 and 3
+// express. Checked against the stops every train makes (Dec 4, the whole
+// system: 19,908 pairs agree, one station doesn't: 125 St on Lexington Av,
+// not a hub; scripts/check-subway-tracks.py checks any hub). Only where both
+// kinds of track are in use that way right now: two-track lines (the 7, the L,
+// the B and Q at Atlantic Av) and a direction down to one track fall back to
+// the stops.
+const TRACKS_UNLIKE_THE_REST = new Set(['621']);
+function trackKind(station, track) {
+  const m = /^([A-Z]?)([1-4])$/.exec(track || '');
+  if (!m || TRACKS_UNLIKE_THE_REST.has(station)) return null;
+  const n = +m[2];
+  return (m[1] ? n <= 2 : n === 1 || n === 4) ? 'local' : 'express';
+}
+// A train on one kind of track that runs the other way a stop or two on: a
+// note under it (the N at Herald Sq uptown is on the express track, then
+// stops at 49 St; downtown from Times Sq it's on the local track, then skips
+// 28 St). { kind, after }: the stop it changes after; { kind: 'local', at }: its
+// very next stop is one the express trains skip (a rerouted Q at Atlantic Av: DeKalb Av).
+function patternOf(svc, byStops, stops, dir, localPaths) {
+  const path = stops.slice(1);
+  if (svc === 'express' && byStops === 'local') {
+    const ln = subwayRules.localNext[`${stops[0]}|${dir}`] || [];
+    // (Only a real local stop: "local" can also mean the stops couldn't tell,
+    // where the lines part, as the B and D do from the F and M at Herald Sq.)
+    const j = path.slice(0, 3).findIndex((x) => ln.includes(x));
+    return j < 0 ? null : j > 0 ? { kind: 'local', after: path[j - 1] } : { kind: 'local', at: path[0] };
+  }
+  if (svc === 'local' && byStops === 'express') {
+    // Where it leaves the locals: the stops it shares with them first.
+    const shared = Math.max(0, ...localPaths.map((lp) => { let i = 0; while (i < path.length && path[i] === lp[i]) i++; return i; }));
+    return shared ? { kind: 'express', after: path[shared - 1] } : null;
+  }
+  return null;
+}
+
 // Each train keeps the stations it will call at from Penn onwards (station
 // ids). The page names them, colours each line and spots reroutes using
 // docs/subway-data.json.
@@ -168,6 +212,7 @@ const subway = source('subway', 20, async () => {
     parseTripUpdates(new Uint8Array(await (await get(u)).arrayBuffer()))));
   const t = now();
   const groups = new Map();
+  const rows = [], kinds = new Map(); // station|dir -> the kinds of track in use there now
   for (const trip of feeds.flat()) {
     const at = trip.stops.findIndex((s) => PENN_STOPS.has(s.id.slice(0, -1)));
     // Not found, or Penn is where it ends (the 3 downtown late at night):
@@ -181,7 +226,15 @@ const subway = source('subway', 20, async () => {
     const dir = stop.id.slice(-1);
     const route = trip.route.replace(/X$/, '');
     const stops = trip.stops.slice(at).map((s) => s.id.slice(0, -1));
-    const svc = serviceAt(stops[0], dir, route, stops);
+    const kind = trackKind(stops[0], stop.track);
+    const where = `${stops[0]}|${dir}`;
+    if (kind) kinds.set(where, (kinds.get(where) || new Set()).add(kind));
+    rows.push({ trip, stop, dir, route, stops, kind, where, byStops: serviceAt(stops[0], dir, route, stops) });
+  }
+  for (const { trip, stop, dir, route, stops, kind, where, byStops } of rows) {
+    const svc = kind && kinds.get(where).size === 2 ? kind : byStops;
+    const pattern = svc !== byStops && patternOf(svc, byStops, stops, dir,
+      rows.filter((r) => r.where === where && r.byStops === 'local').map((r) => r.stops.slice(1)));
     // One row per destination: during a service change trains of the same
     // line can end at different places (A to Far Rockaway, A to Chambers St),
     // and each needs its own row rather than one row that flips between them.
@@ -191,7 +244,7 @@ const subway = source('subway', 20, async () => {
     // `code`: the trip's scheduled start ("033750" of "033750_1..N03R"), which
     // says which timetable trip this is (the late-night pill uses it).
     const code = (/^(\d{6})_/.exec(trip.trip || '') || [])[1] || '';
-    groups.get(key).trains.push({ time: stop.time, stops, code, ...(diamondTrain(route, stops, stop.time) ? { diamond: true } : {}) });
+    groups.get(key).trains.push({ time: stop.time, stops, code, ...(stop.track ? { track: stop.track } : {}), ...(pattern ? { pattern } : {}), ...(diamondTrain(route, stops, stop.time) ? { diamond: true } : {}) });
   }
   return [...groups.values()].map((g) => {
     g.trains.sort((a, b) => a.time - b.time);
@@ -898,5 +951,5 @@ async function upcomingNotices(feed) {
 
 return { board, njtActiveNow, upcomingNotices, weekendNotices, parsePathAlerts, relayPathAlerts, parseNjt, njtNotices, reachableFromPenn, source, get, now, nyToEpoch, parsePath, relayPath,
   // Shared with the Grand Central page (docs/gct.js).
-  parseTripUpdates, parseAlerts, alertUrl, subwayRules: () => subwayRules, diamondTrain, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
+  parseTripUpdates, parseAlerts, alertUrl, subwayRules: () => subwayRules, serviceAt, trackKind, patternOf, diamondTrain, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
 });
