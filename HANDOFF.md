@@ -76,12 +76,14 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
   - Uses the NJ Transit API the Penn board already uses, but the relay calls `getTrainSchedule` with `station: 'NY'` hardcoded (worker.js). It needs a station parameter (Secaucus `SE`; also `HB`, `NP` below) and per-station caching.
   - The board engine assumes a subway panel. A New Jersey hub needs a "no subway" layout: rail main board, side panel with buses (and PATH or light rail where there is one).
   - MetLife events: from the events source, with the Meadowlands Rail Line.
+  - Local buses are a must (owner, Dec 4): NJ Transit buses live through the relay, the same NJ Transit bus API (getBusDV) Port Authority already uses, with Secaucus's stop codes instead of PABT.
+  - Show the level (upper or lower) on every train (mocked Dec 3: Hoboken-bound Main/Bergen, Port Jervis and Pascack Valley lines are lower; the rest upper).
   - Medium (the relay and "no subway" work is shared with Hoboken and Newark Penn).
 
 *Tier 2: worth it, after tier 1*
 - [ ] **14 St–Union Sq (4 5 6 L N Q R W). #4 busiest.** Subway-only, like Times Square: `635` 4 5 6, `L03` L, `R20` N Q R W; PATH 14 St (6 Av) nearby. Small.
 - [ ] **Hoboken Terminal (NJ Transit rail terminal + PATH + Hudson-Bergen Light Rail + ferries + buses).** NJ Transit rail `HB` via the relay change above; PATH from Hoboken (relay /path has HOB). Light rail: check NJ Transit for live light-rail data (timetable otherwise). NY Waterway ferry: check for live data. Medium (after Secaucus).
-- [ ] **Newark Penn Station (NJ Transit rail + Amtrak + PATH + Newark Light Rail + buses).** NJ Transit `NP` via the relay change; Amtrak from the Amtraker feed the Penn board already uses (station NWK); PATH from Newark. Airport: Newark Airport is one NJ Transit or Amtrak stop away (the airport helper's EWR rail leg). Medium (after Secaucus).
+- [ ] **Newark Penn Station (NJ Transit rail + Amtrak + PATH + Newark Light Rail + buses).** NJ Transit `NP` via the relay change; Amtrak from the Amtraker feed the Penn board already uses (station NWK); PATH from Newark. Airport: Newark Airport is one NJ Transit or Amtrak stop away (the airport helper's EWR rail leg). Local buses are a must (owner, Dec 4): NJ Transit buses live through the relay's NJ Transit bus API, with Newark Penn's stop codes. Medium (after Secaucus).
 - [ ] **Flushing–Main St (7 + LIRR Port Washington branch + Queens' busiest buses). #9 busiest.** Subway `701`; LIRR `56` (Flushing Main Street) is already in the LIRR data; buses are the main thing here. Small to medium.
 - [ ] **74 St–Broadway / Jackson Hts–Roosevelt Av (7 E F M R + the Q70 LaGuardia Link). #10 busiest.** Subway-only board (`710` 7, `G14` E F M R) plus the Q70 to LaGuardia (MTA Bus Time), which makes it the subway's LaGuardia connection for the airport helper. Small.
 
@@ -91,6 +93,33 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
 *Not worth a board*
 - **Broadway Junction, Queensboro Plaza.** Subway-to-subway transfer points with nothing else to show; people change trains there rather than plan trips from there, and their lines are on other boards.
 - Later, if wanted: St. George (Staten Island Ferry + Staten Island Railway + buses).
+
+**Hub designs (mockups Dec 3; each hub gets its own look so people know where they are).** Each: its own dark palette, title typeface and masthead motif; the layout engine stays shared. Mockup code (browser-only patches) was in the session scratchpad, not the repo.
+- Jamaica "Runway": night indigo, runway approach lights, amber type, dashed centreline. Strip: next train to Penn / Grand Central / Atlantic with tracks. AirTrain card.
+- Herald Sq "The Herald": newspaper masthead (paper, Playfair Display, dateline kicker between rules, double rule over 6 Av orange / Broadway yellow).
+- World Trade Center "Oculus": white with fanning ribs, thin wide capitals, steel blue. Open: 7 platforms shrink too small on computers; proposed tabs "Fulton Center" / "WTC & Cortlandt".
+- Atlantic Terminal "Weathering Steel": corten gradient, lattice bands, heavy expanded cream type.
+- Secaucus "Meadowlands": dawn sky, reeds, deep teal; Level column; "Which level?" card.
+- Union Sq "Metronome": graphite, amber LED-dot field, amber mono clock, tick rule over 4 5 6 / L / N Q R W colours.
+- Hoboken "Copper Clock Tower": verdigris, clock tower, Zilla Slab, copper rules.
+- Newark Penn "Deco": black and brass sunburst, zigzag border, Josefin Sans. Owner unsure (Dec 4): needs another direction.
+- Flushing "End of the Line": 7 purple, elevated truss; buses lead (wide two-column panel; Buses first tab on phones); live LIRR card.
+- Jackson Heights "Diversity Plaza": marigold, woven band in E F M R 7 colours; Q70 first in buses.
+- Columbus Circle "The Globe": navy and silver wire globe, DM Serif Display.
+- Bus order from the MTA's 2025 bus ridership tables: Flushing Q25, Q65 (MTA Bus #1, #2), Q27, Q44, Q17, Q66; Jamaica Q25, Q44, Q65, Q60; Jackson Hts Q49, Q47, Q33 (Q70 free, no count); Atlantic B41, B63, B103.
+- AirTrain JFK and Newark: no live or timetable data on the board yet; the airport helper uses fixed estimates (AIR_MIN: JFK wait 4 + ride 8 min, Newark wait 3 + ride 10). Look for a Port Authority feed or status page before showing anything live.
+
+**Daily-use features (owner, Dec 4: "I like all 10 ideas", for every board)**
+- [ ] **My usual trip.** Pin a line and direction per board (e.g. uptown Q at Herald Sq); it stays at the top. Remembered on the device.
+- [ ] **Leave-by countdown.** "Leave in 4 min" from the walk time to each platform.
+- [ ] **"Next to where people go" strip.** Per hub: Jamaica to Penn / Grand Central / Atlantic; Secaucus to New York / Hoboken; Atlantic to Jamaica.
+- [ ] **Level or concourse column** where it matters (Secaucus upper/lower; Penn already has where to board).
+- [ ] **Weekend mode.** Herald Sq, Union Sq, Flushing and 74 St are busier on weekends (MTA 2025 tables): on Sat/Sun put weekend service changes at the top.
+- [ ] **Last train countdown for the subway.** Rail already flags the last LIRR and NJ Transit train (final call at 2 min) and the subway has late-night gap notes; new: after 11 PM, "last Q in 18 min" per line and direction.
+- [ ] **Airport helper per hub.** AirTrain JFK from Jamaica, Q70 from Jackson Hts, NJ Transit to Newark Airport from Newark Penn and Secaucus.
+- [ ] **Event crowd warnings.** Barclays Center, MetLife Stadium, Citi Field (Ticketmaster key pending).
+- [ ] **Step-free mode.** Flag platforms behind an elevator outage and give the alternative.
+- [ ] **Live LIRR card on subway-first boards** where an LIRR station is next door (Flushing; mocked Dec 3).
 
 **Improvement ideas, Dec 1 (owner chose 1-3, 6, 7 to build now; these wait)**
 - [ ] **Install it like an app (home-screen icon, works with weak signal).** Partly there:
