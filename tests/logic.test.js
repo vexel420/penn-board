@@ -45,6 +45,21 @@ module.exports = [
     },
   },
   {
+    name: 'Game warnings from the sports schedules: Barclays Center at Atlantic Terminal, not at Penn',
+    async run(h, t) {
+      // Owner, Dec 4: use the sports data (MLB, ESPN) until the Ticketmaster key.
+      const ev = { id: 'espn-1', kind: 'basketball', venue: 'Barclays Center', title: 'Brooklyn Nets vs. Boston Celtics', start: new Date(Date.now() + 3600e3).toISOString() };
+      const p = await h.open('atl.html', { settle: 1500 });
+      const r = await p.evaluate((e) => { stationEvents = [e].filter((x) => HUB.eventVenues.test(x.venue)); return eventsHtml(); }, ev);
+      t.check(/Brooklyn Nets vs\. Boston Celtics<\/b> at Barclays Center/.test(r) && /Atlantic Av–Barclays Ctr/.test(r), `Atlantic Terminal warns of the game: ${r.replace(/<[^>]+>/g, '').slice(0, 160)}`);
+      await p.close2();
+      const q = await h.open('index.html', { settle: 1500 });
+      const r2 = await q.evaluate((e) => HUB.eventVenues.test(e.venue), ev);
+      t.check(!r2, 'Penn leaves Barclays Center out');
+      await q.close2();
+    },
+  },
+  {
     name: 'Express or local: decided where the trains first part, not further on',
     async run(h, t) {
       // Dec 4 (owner, Jackson Hts at 6:45 AM: "Is the F supposed to be local?"):

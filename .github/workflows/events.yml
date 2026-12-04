@@ -1,6 +1,7 @@
-# Daily refresh of big events near the stations (owner, Nov 2026): the NHL's
+# Daily refresh of big events near the stations (owner, Nov 2026; sports schedules Dec 4): the NHL's
 # schedule for Rangers games at Madison Square Garden and Islanders games at
-# UBS Arena, plus anything listed in docs/events-extra.json. Commits
+# UBS Arena, the MLB's for the Mets and Yankees, ESPN's for the Knicks, St. John's,
+# Nets, Liberty, Giants and Jets, plus anything listed in docs/events-extra.json. Commits
 # docs/events.json only if it changed. Run it by hand after editing the extra list.
 name: Refresh events
 

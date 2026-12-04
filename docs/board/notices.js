@@ -324,12 +324,12 @@ setInterval(loadElevators, 60000);
 // ---------- event warnings (owner, Nov 25) ----------
 // Big events that crowd the stations: games and shows at Madison Square
 // Garden (right above Penn) and UBS Arena (LIRR to Elmont-UBS Arena).
-// docs/events.json (scripts/build-events.py, daily: the NHL's schedule and any
-// owner-listed events) plus Ticketmaster through the relay once its key is set.
+// docs/events.json (scripts/build-events.py, daily: the NHL's and MLB's schedules,
+// ESPN's for basketball and football, and any owner-listed events) plus Ticketmaster through the relay once its key is set.
 // Shown from 2 hours before the start until an hour after the usual end.
 let stationEvents = [];
 let eventsAt = 0;
-const EVENT_MIN = { hockey: 160, basketball: 150, sports: 180, show: 180 };
+const EVENT_MIN = { hockey: 160, basketball: 150, baseball: 190, football: 200, sports: 180, show: 180 };
 function loadEvents() {
   if (Date.now() - eventsAt < 30 * 60000) return;
   eventsAt = Date.now();
@@ -356,6 +356,12 @@ function eventsNow(nowS) {
 }
 function eventText(e, nowS) {
   const at = (t) => hm(t).replace(':00 ', ' ');
+  // Barclays Center, right above Atlantic Terminal: crowds in the station itself.
+  if (/Barclays/i.test(e.venue)) {
+    if (nowS < e.startS) return `<b>${esc(e.title)}</b> at Barclays Center, ${at(e.startS)}. Expect crowds at Atlantic Av–Barclays Ctr before it starts and when it ends, around ${at(e.endS)}.`;
+    if (nowS < e.endS) return `<b>${esc(e.title)}</b> at Barclays Center ends around ${at(e.endS)}. Expect crowds in the station from then.`;
+    return `<b>${esc(e.title)}</b> just ended at Barclays Center. Expect crowds in the station for the next hour.`;
+  }
   // Venues reached from another hub (Grand Central): Yankee Stadium by Metro-North, Citi Field by the 7.
   if (!IS_PENN && !/UBS/i.test(e.venue)) {
     const how = /Yankee/i.test(e.venue) ? 'Hudson and Harlem Line trains to Yankees-E 153 St' : 'the 7 to Mets-Willets Point';

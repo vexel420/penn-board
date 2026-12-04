@@ -304,7 +304,7 @@
       rails: ['lirr'], lirrStop: '241', lirrCode: 'ATL', lirrWhere: '',
       path: false, buses: true,
       elevatorStations: ['Atlantic Av-Barclays Ctr'],
-      eventVenues: /UBS Arena/i, // (change at Jamaica for Elmont-UBS Arena; no Barclays Center schedule yet)
+      eventVenues: /UBS Arena|Barclays Center/i, // (change at Jamaica for Elmont-UBS Arena; Barclays Center is right here)
       busStops: [
         { stop: '303295', ll: [40.684187, -73.977626], lines: ['B41', 'B67'], label: 'South on Flatbush Av', where: 'Flatbush Av at Atlantic Av' },
         { stop: '303254', ll: [40.684771, -73.977818], lines: ['B41', 'B45', 'B67'], label: 'To Downtown Brooklyn', where: 'Flatbush Av at Atlantic Av' },
