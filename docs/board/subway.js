@@ -71,6 +71,7 @@ function bulletHtml(route, extraClass = '') {
 const ICON = {
   moon: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="currentColor"/></svg>',
   sun: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>',
+  warn: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20zm0 6v6m0 2.2v1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   cal: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="7" y="13" width="4" height="4" rx=".5" fill="currentColor"/></svg>',
   star: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" fill="currentColor"/></svg>',
   snow: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></g></svg>',
@@ -357,13 +358,20 @@ const routesText = (rs) => (rs.every((r) => /^(GS|FS|H|S)$/.test(r)) ? 'shuttle'
 // Grand Central, then the 4 or 5."), with walking through Penn Station to
 // the other subway station as a second choice; then a line going the same way.
 function suggestionHtml(stn, line, dir, here, nowS, n) {
-  const named = n ? noticeAlts(n, stn, line) : [];
+  // Only lines with trains going this way now (owner, Dec 4: at 59 St overnight
+  // the A's notice named the D and the D's named the A, both suspended uptown:
+  // "No A, use the D" and "No D, use the A").
+  const running = (l) => here.some((x) => x.route === l && x.dir === dir && x.trains.some((t) => t.time >= nowS - 30));
+  const named = n ? noticeAlts(n, stn, line).filter(running) : [];
   if (named.length) return `Use the ${linesText(named)}.`;
   const p = guidePlan(stn, line, dir, here, nowS);
   // (From a station with no other line, the walk can go on with a change:
   // "walk through Grand Central to the 4, 5 or 6 to 59 St, then the N or W to Queensboro Plaza".)
   const walkThen = (w) => (w.then ? ` to ${esc(shortStop(w.to))}, then ${w.then.map((l) => `the ${routesText(l.routes)} to ${esc(shortStop(l.to))}`).join(', then ')}` : '');
   const walk = p && p.walk ? `<span class="src">Or walk through ${esc(HUB.name)} to the ${routesText(p.walk.routes)}${walkThen(p.walk)}.</span>` : '';
+  // The fastest plan starts the other way (down to 42 St and back up) while
+  // the walk is to a line going this way: the walk first (owner, Dec 4).
+  if (p && p.walk && p.legs.length && p.legs[0].dir !== dir && !p.walk.then) return `Walk through ${esc(HUB.name)} to the ${routesText(p.walk.routes)}.`;
   if (p && p.legs.length === 1) return `Use the ${routesText(p.legs[0].routes)}${p.legs[0].dir !== dir ? (p.legs[0].dir === 'N' ? ' uptown' : ' downtown') : ''}.${walk}`;
   if (p && p.legs.length > 1) {
     const ls = p.legs;
@@ -377,6 +385,67 @@ function suggestionHtml(stn, line, dir, here, nowS, n) {
 }
 const howHtml = (h) => (h ? `<span class="how">${h}</span>` : '');
 
+// Nothing leaving a platform one way because of a suspension (owner, Dec 4: at
+// 59 St-Columbus Circle overnight the A and D end there and no B or C run, so
+// nothing goes uptown; "we need service advisories explaining how to get uptown
+// and alternative options"). At the top of that direction: the MTA's
+// headlines, the hub's other platforms going the same way (live), and the
+// MTA's own shuttle buses and travel alternatives.
+// The MTA's text, line by line: its shuttle bus lines, and its "Travel alternatives:" list.
+function mtaAlternatives(desc) {
+  const lines = String(desc || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  const buses = lines.filter((x) => /^(\[shuttle bus icon\]\s*)?(free )?shuttle bus(es)? (run|runs|provide|operate)/i.test(x) && !/:$/.test(x));
+  const alts = [];
+  let on = false;
+  for (const x of lines) {
+    if (/^travel alternatives:?$/i.test(x)) { on = true; continue; }
+    if (on && (/:$/.test(x) || /^(note|what's happening|travel tip)\b/i.test(x))) on = false;
+    if (on) alts.push(x);
+  }
+  return { buses, alts };
+}
+function dirAdvisory(stn, here, dir, nowS) {
+  if (here.some((g) => g.dir === dir && g.trains.some((t) => t.time >= nowS - 30))) return '';
+  const sus = stn.lines.map((l) => ({ l, s: suspensionFor(stn.id, l, nowS) }))
+    .filter((x) => x.s && x.s.start <= nowS + 60 && dirMatch(x.s.n, dir));
+  if (!sus.length) return '';
+  // Lines that end here under a notice (the D: "No D between 161 St and 59 St").
+  for (const l of stn.lines) {
+    if (sus.some((x) => x.l === l)) continue;
+    const n = ((board.notices && board.notices.subway) || []).find((x) => !x.preview && happeningNow(x) && (x.lines || []).includes(l) && /reroute|suspend/i.test(x.type) && dirMatch(x, dir));
+    const p = n && (n.periods || []).find(([a, b]) => a <= nowS + 60 && b > nowS);
+    if (p) sus.push({ l, s: { n, start: p[0], end: p[1] } });
+  }
+  const heading = String((DIRS[stn.id] || {})[dir] || '');
+  const way = /^uptown/i.test(heading) ? 'uptown ' : /^downtown/i.test(heading) ? 'downtown ' : '';
+  const back = Math.min(...sus.map((x) => resumesAt(stn.id, x.l, dir, x.s.end)));
+  const until = isFinite(back) ? ` until ${clockText(back)}` : '';
+  const notices = [...new Map(sus.map((x) => [x.s.n.id, x.s.n])).values()];
+  const items = [];
+  // The hub's other platforms with trains going the same way now.
+  for (const o of HUB.stations) {
+    if (o.id === stn.id) continue;
+    const gs = board.subway.filter((g) => (g.trains[0] && g.trains[0].stops ? g.trains[0].stops[0] : '') === o.id && g.dir === dir)
+      .map((g) => ({ g, t: g.trains.find((t) => t.time >= nowS - 30) })).filter((x) => x.t).sort((a, b) => a.t.time - b.t.time);
+    if (!gs.length) continue;
+    const ls = [...new Set(gs.map((x) => x.g.route))];
+    const m = Math.max(0, Math.round((gs[0].t.time - nowS) / 60));
+    const where = o.heading ? esc(o.heading) : `the ${esc(o.platform || 'other')} platform in this station`;
+    items.push(`<li class="adv-go">Take the ${linesText(ls)} ${way}from ${where}: next ${m < 1 ? '<b>now</b>' : `in <b>${m}</b> min`}.</li>`);
+  }
+  const seen = new Set();
+  const uniq = (x) => { const k = x.toLowerCase().replace(/\W+/g, ' '); if (seen.has(k)) return false; seen.add(k); return true; };
+  const mta = notices.map((n) => mtaAlternatives(n.desc));
+  for (const b of mta.flatMap((x) => x.buses).filter(uniq).slice(0, 2)) items.push(`<li>${noticeText(b)}</li>`);
+  const alts = mta.flatMap((x) => x.alts).filter(uniq);
+  const maps = notices.filter((n) => typeof changeModel === 'function' && changeModel(n)).map((n) => `<button type="button" class="al-map" data-change="${esc(n.id)}">See map${notices.length > 1 ? `: ${n.lines.map((l) => lineName(l)).join(' ')}` : ''}</button>`).join(' ');
+  return `<div class="dir-adv" role="note"><p class="adv-h">${ICON.warn}<span><b>No ${way}trains from this platform${until}.</b></span></p>`
+    + `<ul class="adv-mta">${notices.map((n) => `<li>${noticeText(n.text)}.</li>`).join('')}</ul>`
+    + (items.length ? `<p class="adv-sub">How to go ${way || 'this way '}instead:</p><ul>${items.join('')}</ul>` : '')
+    + (alts.length ? `<details class="adv-more" data-k="adv|${stn.id}|${dir}"><summary>MTA travel alternatives</summary><ul>${alts.map((a) => `<li>${noticeText(a)}</li>`).join('')}</ul></details>` : '')
+    + (maps ? `<p class="adv-maps">${maps}</p>` : '') + '</div>';
+}
+
 // A line rerouted or suspended so it doesn't stop at this station at all
 // (the C via the D and F): shown like the overnight C, with the notice's end.
 function lineAwayNote(stn, here, line, dir, svc, nowS) {
@@ -389,7 +458,13 @@ function lineAwayNote(stn, here, line, dir, svc, nowS) {
   if (lineSection(here, stn.id, line, dir) !== svc) return '';
   const u = untilText(n);
   const map = typeof changeModel === 'function' && changeModel(n) ? ` <button type="button" class="al-map" data-change="${esc(n.id)}">See map</button>` : '';
-  return `<div class="none-row">${bulletHtml(line)}<span>No ${lineName(line)} trains at ${esc(stationName(stn.id))}${u ? ` ${esc(u)}` : ''}.${howHtml(suggestionHtml(stn, line, dir, here, nowS, n))}${map}</span></div>`;
+  // Still stopping here the other way (the D ends at 59 St overnight: downtown
+  // trains leave from here; owner, Dec 4): "No uptown D trains".
+  const heading = String((DIRS[stn.id] || {})[dir] || '');
+  const way = /^uptown/i.test(heading) ? 'uptown ' : /^downtown/i.test(heading) ? 'downtown ' : '';
+  const otherWay = here.some((x) => x.route === line && x.dir !== dir && x.trains.some((t) => t.time >= nowS - 30));
+  const what = otherWay ? `No ${way}${lineName(line)} trains` : `No ${lineName(line)} trains at ${esc(stationName(stn.id))}`;
+  return `<div class="none-row">${bulletHtml(line)}<span>${what}${u ? ` ${esc(u)}` : ''}.${howHtml(suggestionHtml(stn, line, dir, here, nowS, n))}${map}</span></div>`;
 }
 
 // When a line comes back after a notice ending at `end` (epoch s): `end`
@@ -1285,7 +1360,8 @@ function renderSubway() {
     }).join('');
       return lines || notes ? `<div class="svc"><h4>${SVC[svc]}</h4>${notes}${lines}</div>` : '';
     }).join('');
-    return parts ? `<div class="dir" data-k="${stn.id}|${dir}"><h3>${DIRS[stn.id][dir]}</h3>${parts}</div>` : '';
+    const adv = dirAdvisory(stn, here, dir, nowS);
+    return parts || adv ? `<div class="dir" data-k="${stn.id}|${dir}"><h3>${DIRS[stn.id][dir]}</h3>${adv}${parts}</div>` : '';
   }).join('');
   // Each platform named by its line where the hub says (Times Square: they're far apart).
   const label = stn.lines.map((l) => bulletHtml(l, 'small')).join('') + (stn.platform ? `<span class="plat-name">${esc(stn.platform)}</span>` : '')
@@ -1366,6 +1442,19 @@ function subNoteShort(span) {
   h = h.replace(/(<span class="bullet[^>]*>[^<]*<\/span>) trains /g, '$1 ').replace(/\.\s*$/, '');
   return advice ? `${h} · ${advice.replace(/^Use the /, 'use the ').replace(/^Take the /, 'take the ')}` : h;
 }
+// The MTA's way (owner, Dec 4: "I don't like that the letters are mixed in"):
+// the line's bullet on the left, under the trains' bullets, as on phones; the
+// note itself says "No trains until …", with small bullets only for other lines.
+const NOTE_BULLET = '<span class="bullet[^>]*>([^<]*)</span>';
+function subNoteItem(r) {
+  const icon = r.querySelector(':scope > .bullet');
+  let h = subNoteShort(r.querySelector(':scope > span:not(.bullet)') || r);
+  const mine = (m, letter) => icon && letter.trim() === icon.textContent.trim();
+  h = h.replace(new RegExp(`^No ((?:uptown |downtown )?)${NOTE_BULLET}\\s*`), (m, dir, l) => (mine(m, l) ? `No ${dir}trains ` : m))
+    .replace(new RegExp(`^${NOTE_BULLET}\\s*local until`), (m, l) => (mine(m, l) ? 'Local until' : m))
+    .replace(new RegExp(`^${NOTE_BULLET}\\s*`), (m, l) => (mine(m, l) ? '' : m));
+  return `<div class="it">${icon ? icon.outerHTML : '<span></span>'}<span class="t">${h}</span></div>`;
+}
 function applySubDesign() {
   const root = $('subway');
   if (!root || !subDesign) return;
@@ -1374,7 +1463,7 @@ function applySubDesign() {
     if (!rows.length) return;
     const box = document.createElement('div');
     box.className = 'nc';
-    box.innerHTML = rows.map((r) => `<div class="it">${subNoteShort(r.querySelector(':scope > span:not(.bullet)') || r)}</div>`).join('');
+    box.innerHTML = rows.map(subNoteItem).join('');
     rows[0].before(box); rows.forEach((r) => r.remove());
   });
 }

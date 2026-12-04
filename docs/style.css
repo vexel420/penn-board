@@ -1153,13 +1153,17 @@ a.tag:hover, a.tag:focus-visible { filter: brightness(1.2); }
 .late-pill { white-space: nowrap; }
 /* Short notes: line icons (owner, Dec 1). */
 #subway .nc .bullet { transform: none; width: 1.35rem; height: 1.35rem; font-size: .82rem; line-height: 1.35rem; vertical-align: -.3em; margin: 0 .1rem; }
-#subway .nc .it { line-height: 1.7; }
+#subway .nc .it { line-height: 1.7; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .7rem; align-items: center; }
+/* The line's own bullet in the left column, faded like a phone's "not running" row (owner, Dec 4: MTA style, no letters mixed into the sentence). */
+#subway .nc .it > .bullet:first-child { justify-self: center; opacity: .35; }
+html.split-big #subway .nc .it { gap: .5rem; }
 /* Short notes: the note's own line icon larger still (owner, Dec 1: "only alter the notice icons"). */
-#subway .nc .it > .bullet:first-of-type { width: 1.75rem; height: 1.75rem; font-size: 1rem; line-height: 1.75rem; vertical-align: middle; margin-right: .2rem; }
+#subway .nc .it > .bullet:first-of-type { width: 1.75rem; height: 1.75rem; font-size: 1rem; line-height: 1.75rem; vertical-align: middle; margin: 0; }
 /* Design 1 (owner, Dec 1): note icons the same size as the Now layout on every
-   card except the N Q R W, which keeps the larger short-note icons. */
-body.subd-v1 #subway section.stn:not([aria-label^="N, Q, R, W"]) .nc .bullet { width: 1.3em; height: 1.3em; font-size: .78em; line-height: 1.3em; vertical-align: -.22em; margin: 0 .05em; }
-body.subd-v1 #subway section.stn:not([aria-label^="N, Q, R, W"]) .nc .it > .bullet:first-of-type { width: 2rem; height: 2rem; font-size: 1.1rem; line-height: 2rem; vertical-align: middle; margin-right: .3rem; }
+   card. At Times Square the N Q R W keeps the larger short-note icons; that was
+   for Times Square only (owner, Dec 4: Herald Sq's N Q R W should match its B D F M). */
+body.subd-v1:not(.hub-tsq) #subway section.stn .nc .bullet, body.subd-v1.hub-tsq #subway section.stn:not([aria-label^="N, Q, R, W"]) .nc .bullet { width: 1.3em; height: 1.3em; font-size: .78em; line-height: 1.3em; vertical-align: -.22em; margin: 0 .05em; }
+body.subd-v1:not(.hub-tsq) #subway section.stn .nc .it > .bullet:first-of-type, body.subd-v1.hub-tsq #subway section.stn:not([aria-label^="N, Q, R, W"]) .nc .it > .bullet:first-of-type { width: 2rem; height: 2rem; font-size: 1.1rem; line-height: 2rem; vertical-align: middle; margin: 0; }
 /* Full screen on a computer at a subway hub (Times Square; owner, Dec 1): every
    line on the screen. One card per direction, flowed down columns (notices.js
    fitPlatsFull), a shorter masthead and one-line elevator notices. */
@@ -1215,3 +1219,21 @@ details[open] > summary .wk-go { opacity: .6; }
 .wk-rest[open] { display: flex; flex-direction: column; }
 .wk-rest[open] > .wk-list:first-of-type, .wk-rest[open] > h4:first-of-type { border-top: 1px solid rgba(205, 178, 234, .14); }
 
+/* A platform with nothing leaving one way because of a suspension (owner, Dec 4:
+   59 St-Columbus Circle uptown overnight): what the MTA says and how to go instead. */
+.dir-adv { margin: .4rem 0 .7rem; padding: .65rem .8rem .7rem; border: 1px solid rgba(232, 163, 61, .55); border-radius: 8px; background: rgba(232, 163, 61, .09); font-size: .9rem; line-height: 1.45; color: var(--ivory); }
+.dir-adv p { margin: 0; }
+.dir-adv .adv-h { display: flex; gap: .45rem; align-items: flex-start; font-size: .98rem; }
+.dir-adv .adv-h .ic { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .12rem; color: #f0b04a; }
+.dir-adv ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+.dir-adv li { margin: .2rem 0; }
+.dir-adv .adv-mta { color: var(--dim); font-size: .85rem; }
+.dir-adv .adv-sub { margin-top: .55rem; font-weight: 700; }
+.dir-adv .adv-go b { color: var(--ivory); }
+.dir-adv .bullet.tiny { display: inline-grid; width: 1.15rem; height: 1.15rem; font-size: .7rem; vertical-align: -.15em; box-shadow: none; }
+.dir-adv .bullet.inl { opacity: 1; }
+.dir-adv .notice-ic { width: 1.05em; height: 1.05em; vertical-align: -.18em; }
+.dir-adv details { margin-top: .45rem; }
+.dir-adv summary { cursor: pointer; color: var(--gold); font-weight: 650; font-size: .85rem; }
+.dir-adv details ul { color: var(--dim); font-size: .85rem; }
+.dir-adv .adv-maps { margin-top: .5rem; display: flex; flex-wrap: wrap; gap: .4rem; }

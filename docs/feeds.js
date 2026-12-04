@@ -134,9 +134,26 @@ function serviceAt(station, dir, route, stops) {
 // the line: one going straight between two stops the line's locals call
 // between (subway-rules.json "diamond"). The live feed's own "6X"/"7X" labels
 // aren't trusted (owner, Nov 25: it was labeling local 7s as "7X").
-function diamondTrain(route, stops) {
+// Only within the hours the timetable runs them (subway-rules.json
+// "diamondHours", by day type; owner, Dec 4: at 3 AM planned work had the F skip
+// 15 St and Fort Hamilton Pkwy, the same gap the express F jumps, and the board
+// called it "express in Brooklyn").
+const NY_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+const DAY_TYPE = { Sat: 'saturday', Sun: 'sunday' };
+function diamondHour(route, t) {
+  const hrs = subwayRules.diamondHours && subwayRules.diamondHours[route];
+  if (!hrs) return true; // (an older rules file: the stops alone decide)
+  const p = NY_DAY.formatToParts(new Date(t * 1000)).reduce((a, x) => (a[x.type] = x.value, a), {});
+  const m = +p.hour * 60 + +p.minute;
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const yday = days[(days.indexOf(p.weekday) + 6) % 7];
+  // Today's service, or last night's (its times run past 24:00).
+  return [[p.weekday, m], [yday, m + 1440]].some(([d, mm]) => (hrs[DAY_TYPE[d] || 'weekday'] || []).some(([a, z]) => mm >= a - 20 && mm <= z + 20));
+}
+function diamondTrain(route, stops, t) {
   const pairs = subwayRules.diamond[route];
   if (!pairs) return false;
+  if (t && !diamondHour(route, t)) return false;
   for (let i = 0; i + 1 < stops.length; i++) if (pairs.includes(`${stops[i]}|${stops[i + 1]}`)) return true;
   return false;
 }
@@ -174,7 +191,7 @@ const subway = source('subway', 20, async () => {
     // `code`: the trip's scheduled start ("033750" of "033750_1..N03R"), which
     // says which timetable trip this is (the late-night pill uses it).
     const code = (/^(\d{6})_/.exec(trip.trip || '') || [])[1] || '';
-    groups.get(key).trains.push({ time: stop.time, stops, code, ...(diamondTrain(route, stops) ? { diamond: true } : {}) });
+    groups.get(key).trains.push({ time: stop.time, stops, code, ...(diamondTrain(route, stops, stop.time) ? { diamond: true } : {}) });
   }
   return [...groups.values()].map((g) => {
     g.trains.sort((a, b) => a.time - b.time);
@@ -881,5 +898,5 @@ async function upcomingNotices(feed) {
 
 return { board, njtActiveNow, upcomingNotices, weekendNotices, parsePathAlerts, relayPathAlerts, parseNjt, njtNotices, reachableFromPenn, source, get, now, nyToEpoch, parsePath, relayPath,
   // Shared with the Grand Central page (docs/gct.js).
-  parseTripUpdates, parseAlerts, alertUrl, subwayRules: () => subwayRules, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
+  parseTripUpdates, parseAlerts, alertUrl, subwayRules: () => subwayRules, diamondTrain, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
 });

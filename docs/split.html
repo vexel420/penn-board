@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- (Dec 4, owner: the bar at the top looked blurry on an iPad. Safari softens
+     page content at its top edge unless the page names its colour there and the
+     bar is pinned; the boards already do both.) -->
+<meta name="theme-color" content="#121815">
 <title>Stations side by side</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -15,13 +19,13 @@
 :root { --bg: #0b0f0d; --bar: #121815; --line: #2c4034; --ivory: #f2ead8; --gold: #e6b751; --teal: #8fd3c7; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--ivory); font-family: "Archivo", Arial, sans-serif; }
-.bar { height: 52px; display: flex; align-items: center; gap: .5rem; padding: 0 12px; white-space: nowrap; overflow-x: auto; background: var(--bar); border-bottom: 1px solid var(--line); }
+.bar { position: fixed; top: 0; left: 0; right: 0; z-index: 5; height: calc(52px + env(safe-area-inset-top)); display: flex; align-items: center; gap: .5rem; padding: env(safe-area-inset-top) 12px 0; white-space: nowrap; overflow-x: auto; background: var(--bar); border-bottom: 1px solid var(--line); }
 .bar h1 { font-size: 1rem; margin: 0 .4rem 0 0; white-space: nowrap; font-weight: 800; letter-spacing: .02em; }
 .bar button, .bar a { font: inherit; font-weight: 700; font-size: .9rem; color: var(--ivory); background: none; border: 1px solid var(--line); border-radius: 99px; padding: .3rem .75rem; cursor: pointer; text-decoration: none; white-space: nowrap; flex: none; }
 .bar button[aria-pressed="true"] { background: var(--ivory); color: #121815; border-color: var(--ivory); }
 .bar .sp { flex: 1; }
 .bar .note { font-size: .85rem; color: #c4ccc2; }
-.panes { position: absolute; top: 52px; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(var(--n, 2), 1fr); gap: 10px; padding: 10px; }
+.panes { position: absolute; top: calc(52px + env(safe-area-inset-top)); left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(var(--n, 2), 1fr); gap: 10px; padding: 10px; }
 .bar .grp { display: flex; gap: .3rem; align-items: center; }
 .bar .grp + .grp { margin-left: .5rem; padding-left: .8rem; border-left: 1px solid var(--line); }
 .bar label { font-size: .85rem; color: #c4ccc2; font-weight: 700; }

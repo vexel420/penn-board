@@ -159,7 +159,29 @@ def service_rules(calls, trips, trip_line, day_of):
                         direct += 1
             if between > direct:
                 diamond[line].add(f'{a}|{b}')
-    return {'localNext': local_next, 'diamond': {k: sorted(v) for k, v in diamond.items() if v}}
+    # When the timetable runs them: a live train only counts as a diamond within
+    # these hours, by day type (owner, Dec 4: at 3 AM the board called the F
+    # "express in Brooklyn" while planned work had it skip 15 St and Fort
+    # Hamilton Pkwy, the same gap the express F jumps). Minutes after midnight
+    # of the service day (past 1440 after midnight), merged when within 30 min.
+    spans = defaultdict(lambda: defaultdict(list))
+    for tid, cs in calls.items():
+        r = route_of[tid]
+        day = day_of.get(trips[tid]['service_id'])
+        if len(r) == 2 and r.endswith('X') and day and trip_line[tid] in diamond:
+            spans[trip_line[tid]][day].append((minutes(cs[0][3]), minutes(cs[-1][3])))
+    hours = {}
+    for line, days in spans.items():
+        hours[line] = {}
+        for day, ss in days.items():
+            merged = []
+            for a, z in sorted(ss):
+                if merged and a <= merged[-1][1] + 30:
+                    merged[-1][1] = max(merged[-1][1], z)
+                else:
+                    merged.append([a, z])
+            hours[line][day] = merged
+    return {'localNext': local_next, 'diamond': {k: sorted(v) for k, v in diamond.items() if v}, 'diamondHours': hours}
 
 
 def simplify(p, eps):

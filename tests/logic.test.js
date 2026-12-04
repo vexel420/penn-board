@@ -1,6 +1,50 @@
 // The board's rules, run inside a real page (the functions are page globals).
 module.exports = [
   {
+    name: 'Suspension advisory: MTA alternatives, no circular advice',
+    async run(h, t) {
+      const p = await h.open('col.html', { settle: 2500 });
+      const r = await p.evaluate(() => {
+        const desc = "[A] runs local between Queens and 59 St-Columbus Circle, the last stop.\n\n[shuttle bus icon] Free shuttle buses run between 168 St and 110 St, connecting with the [1] at Cathedral Pkwy (110 St).\n\nTravel alternatives:\nFor stations between 207 St and 145 St, use nearby [1] stops, the M4 and/or free shuttle buses.\n\nFor [A] stations along Central Park West, use nearby [1][2][3] stations.\n\nKey transfer stations:\n168 St [1], M4 and [shuttle bus icon]\nNote: No [D] service between 161 St-Yankee Stadium and 59 St-Columbus Circle during this time.";
+        const m = mtaAlternatives(desc);
+        const stn = HUB.stations.find((s) => s.id === 'A24');
+        // Nothing running uptown here; the notice names the D (also out uptown).
+        const how = suggestionHtml(stn, 'A', 'N', [], Date.now() / 1000, { desc });
+        return { buses: m.buses, alts: m.alts, how };
+      });
+      t.check(r.buses.length === 1 && /^\[shuttle bus icon\] Free shuttle buses run between 168 St and 110 St/.test(r.buses[0]), 'the shuttle bus line, and only it');
+      t.check(r.alts.length === 2 && /Central Park West/.test(r.alts[1]) && !r.alts.some((x) => /Key transfer|168 St \[1\]/.test(x)), 'travel alternatives end at "Key transfer stations"');
+      t.check(!/Use the <span class="bullet[^>]*>D/.test(r.how), 'no "use the D" when the D is not running that way');
+      await p.close2();
+    },
+  },
+  {
+    name: 'Express F (diamond) only in its timetable hours',
+    async run(h, t) {
+      const p = await h.open('hsq.html', { settle: 1500 });
+      const r = await p.evaluate(() => {
+        const F = window.PennFeeds;
+        const at = (iso) => Date.parse(iso) / 1000;
+        // Planned work: Coney Island-bound F from Smith-9 Sts to 7 Av, then straight to Church Av.
+        const skip = ['A41', 'F20', 'F21', 'F22', 'F24', 'F27', 'F29'];
+        // The express F: Jay St to 7 Av to Church Av.
+        const fx = ['A41', 'F24', 'F27', 'F29'];
+        return {
+          night: F.diamondTrain('F', skip, at('2026-12-04T03:20:00-05:00')),
+          nightFx: F.diamondTrain('F', fx, at('2026-12-04T03:20:00-05:00')),
+          rush: F.diamondTrain('F', fx, at('2026-12-03T08:00:00-05:00')),
+          saturday: F.diamondTrain('F', fx, at('2026-12-05T08:00:00-05:00')),
+          hours: !!(F.subwayRules().diamondHours || {}).F,
+        };
+      });
+      t.check(r.hours, 'the rules file has the express hours');
+      t.check(r.night === false && r.nightFx === false, 'at 3 AM no F is called express (planned work skips the same stops)');
+      t.check(r.rush === true, 'a weekday 8 AM F from 7 Av straight to Church Av is express');
+      t.check(r.saturday === false, 'no express F on Saturdays');
+      await p.close2();
+    },
+  },
+  {
     name: 'Crowding levels and the 10-minute rule',
     async run(h, t) {
       const p = await h.open('pabt.html', { settle: 1000 });
