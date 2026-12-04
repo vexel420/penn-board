@@ -174,13 +174,13 @@ const directionsTo = ([lat, lon], name) => ({
   apple: `https://maps.apple.com/?daddr=${lat},${lon}&q=${encodeURIComponent(name)}&dirflg=r`,
 });
 
-let subwayShapes = null, subwayShapesLoading = null;
+let subwayShapes = null, subwayShapesUse = null, subwayShapesLoading = null;
 function loadSubwayShapes() {
   if (subwayShapes) return Promise.resolve(subwayShapes);
   if (!subwayShapesLoading) {
     subwayShapesLoading = fetch(`subway-shapes.json?v=${encodeURIComponent((subwayData && subwayData.version) || '')}`)
       .then((r) => { if (!r.ok) throw new Error('track shapes did not load'); return r.json(); })
-      .then((d) => (subwayShapes = d.lines))
+      .then((d) => { subwayShapesUse = d.use || null; return (subwayShapes = d.lines); })
       .catch((e) => { subwayShapesLoading = null; throw e; });
   }
   return subwayShapesLoading;
@@ -414,10 +414,37 @@ function between(path, sa, sb, a, b) {
 // A line's track cut into station-to-station pieces, each closed or open.
 // `stretchEnds`: open stations at the ends of a closed stretch; the piece from
 // one of them to a closed station is closed too.
-function lineSegments(route, closed, stretchEnds = new Set()) {
+// The paths of a line's track to draw: the routes its trains run around now
+// (subway-shapes.json "use": how many trips take each path, by the hour they
+// start), and a path through any station in `must` (a closure, the problem
+// spot) that those don't pass. Owner, Dec 4 ("I also don't think this map is
+// correct"): at 5:40 AM the N's map drew its late-night route through the
+// Montague tunnel and its few rush-hour trips to 96 St with its usual route.
+function linePaths(route, must = new Set()) {
+  const paths = (subwayShapes && subwayShapes[route]) || [];
+  const use = subwayShapesUse && subwayShapesUse[route];
+  if (!use || use.length !== paths.length || paths.length < 2) return paths;
+  const total = use.reduce((a, u) => a + u.n, 0) || 1;
+  const h = Math.floor(nyNow().mins / 60);
+  // Trips starting this hour and the hours either side; a path with under 3%
+  // of the line's trips (a handful of rush-hour or short trips) never counts.
+  const w = use.map((u) => (u.n / total >= 0.03 ? u.h[(h + 23) % 24] + u.h[h] + u.h[(h + 1) % 24] : 0));
+  const top = Math.max(...w);
+  let keep = paths.filter((p, i) => (top > 0 ? w[i] >= 0.25 * top : use[i].n / total >= 0.1));
+  if (!keep.length) keep = paths.slice();
+  for (const id of must) {
+    if (!subwayData.stops[id]) continue;
+    const on = (p) => along(p, LL(id)).d < 0.0015;
+    if (keep.some(on)) continue;
+    const best = paths.map((p, i) => [p, use[i].n]).filter(([p]) => on(p)).sort((a, b) => b[1] - a[1])[0];
+    if (best) keep.push(best[0]);
+  }
+  return keep;
+}
+function lineSegments(route, closed, stretchEnds = new Set(), must = closed) {
   const ids = [...new Set([...subwayData.routes[route].normal, ...closed])].filter((id) => subwayData.stops[id]);
   const segs = [], ends = new Set();
-  for (const path of subwayShapes[route] || []) {
+  for (const path of linePaths(route, must)) {
     const on = ids.map((id) => ({ id, ...along(path, LL(id)) })).filter((x) => x.d < 0.0015).sort((a, b) => a.s - b.s);
     if (on.length) { ends.add(on[0].id); ends.add(on[on.length - 1].id); }
     for (let i = 0; i < on.length - 1; i++) {
@@ -652,7 +679,7 @@ function drawChange(map, model, view) {
     if (subwayData.routes[route].normal.some((id) => HUB.stations.some((x) => x.id === id)) && area.pad(0.4).contains(PENN_LL)) area.extend(PENN_LL);
     // The suggested lines, only within that area, thinner and lighter.
     for (const l of alt.detours) {
-      for (const path of subwayShapes[l] || []) {
+      for (const path of linePaths(l)) {
         let cur = [];
         const flush = () => { if (cur.length > 1) { casing(cur, 3); L.polyline(cur, { color: lineInfo(l).color, weight: 4, opacity: 0.8, interactive: false }).addTo(map); } cur = []; };
         // Keep every stretch that touches the area, ends included: track data
@@ -741,7 +768,9 @@ function drawChange(map, model, view) {
   // lone skipped stop stands out even though the line through it stays colored.
   const skipped = (id) => model.skip && closed.has(id);
   const dot = (id, off, small) => dots.push([small, L.circleMarker(LL(id), { radius: 3, weight: small ? 1.5 : skipped(id) ? 3 : 2, color: skipped(id) ? '#d4512b' : off ? '#8f8f8f' : '#1b1b1b', fillColor: skipped(id) ? '#d9d9d9' : '#fff', fillOpacity: 1, interactive: false }).addTo(map), skipped(id)]);
-  const lineIds = subwayData.routes[route].normal.filter((id) => subwayData.stops[id]);
+  // (The stations on the track drawn: not the N's late-night stops by day.)
+  const onTrack = new Set(segs.flatMap((sg) => [sg.a, sg.b]));
+  const lineIds = subwayData.routes[route].normal.filter((id) => subwayData.stops[id] && (!onTrack.size || onTrack.has(id)));
   for (const id of new Set([...lineIds, ...closed])) dot(id, closed.has(id));
   const names = L.layerGroup();
   const shownIds = new Set([...lineIds, ...closed, ...borrowed]);
@@ -912,6 +941,7 @@ function drawDelay(map, model) {
   // and offset, so they came out blotchy and jagged).
   const tracks = L.layerGroup().addTo(map);
   const groups = [];
+  const onTrack = new Set(at); // stations on the drawn track (and the problem spot)
   for (const l of lines) {
     const color = lineInfo(l).color;
     let g = groups.find((x) => x.color === color);
@@ -919,7 +949,11 @@ function drawDelay(map, model) {
     g.lines.push(l);
     // (Each piece runs north to south, so "to the side" is the same side for
     // every piece and every line; mixed directions put them on top of each other.)
-    for (const sg of lineSegments(l, new Set()).segs) { const pts = sg.pts; g.paths.push(pts[0][0] < pts[pts.length - 1][0] ? [...pts].reverse() : pts); }
+    for (const sg of lineSegments(l, new Set(), new Set(), new Set(at)).segs) {
+      const pts = sg.pts;
+      g.paths.push(pts[0][0] < pts[pts.length - 1][0] ? [...pts].reverse() : pts);
+      onTrack.add(sg.a).add(sg.b);
+    }
   }
   const W = 5, GAP = 5;
   const drawTracks = () => {
@@ -931,7 +965,8 @@ function drawDelay(map, model) {
     for (const x of live) for (const p of x.paths) { L.polyline(p, { color: '#fff', weight: 10, interactive: false }).addTo(tracks); L.polyline(p, { color: lineInfo(x.l).color, weight: 5, dashArray: '9 6', interactive: false }).addTo(tracks); }
   };
   // Stations on the lines: dots, and names zoomed in.
-  const ids = [...new Set(lines.flatMap((l) => subwayData.routes[l].normal))].filter((x) => subwayData.stops[x]);
+  // (Only the stations on the track drawn: not the N's late-night stops by day.)
+  const ids = [...new Set(lines.flatMap((l) => subwayData.routes[l].normal))].filter((x) => subwayData.stops[x] && onTrack.has(x));
   // Dots and the problem ring in their own pane, above the lines (redrawn on
   // every zoom); inside the rotating pane when the map is turned to the grid,
   // or they'd sit off the line.

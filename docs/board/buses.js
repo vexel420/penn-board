@@ -28,18 +28,26 @@ function busNextScheduled(stop, ln) {
   if (!h) return null;
   const now = nyNow();
   let at = Infinity;
-  // Yesterday's buses after midnight, today's, and tomorrow's first.
-  for (const off of [-1, 0, 1]) {
+  // Yesterday's buses after midnight, today's, then the next day with any
+  // (express buses that run weekdays only: Monday's first, on a Saturday).
+  for (let off = -1; off <= 7; off++) {
     const s = h[subSched(nyNow(off))];
     if (!s) continue;
     const x = now.mins - off * 1440; // now, in that day's timetable minutes
     if (x > s.l) continue;
-    if (x < s.f) { at = Math.min(at, s.f + off * 1440); continue; }
+    if (x < s.f) { at = Math.min(at, s.f + off * 1440); if (off >= 1) break; continue; }
     const g = s.g.find(([a, b]) => x >= a && x < b);
     if (!g) return { soon: true };
     at = Math.min(at, g[1] + off * 1440);
   }
   return isFinite(at) ? { at } : null;
+}
+// "5:38 AM"; "tomorrow 2:10 PM" or "Mon 2:10 PM" when it's half a day or more away.
+const NY_WD = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' });
+function busUntilText(at, nowMins) {
+  if (at - nowMins < 12 * 60) return fmtClock(at);
+  if (at < 2 * 1440) return `tomorrow ${fmtClock(at)}`;
+  return `${NY_WD.format(new Date(Date.now() + (at - nowMins) * 60000))} ${fmtClock(at)}`;
 }
 // Rows stay in hub.js order, stop by stop (owner, Nov 25: buses stay put
 // rather than reorder by which comes next), except that routes with nothing
@@ -49,7 +57,8 @@ function busNextScheduled(stop, ln) {
 // page for that route (schedule and route map) in a new tab; "Map of the stops"
 // shows where each stop is.
 const busRouteUrl = (ln) => `https://www.mta.info/schedules/bus/${encodeURIComponent(String(ln).toLowerCase())}`;
-const busBadge = (ln) => `<a class="bus-pl" href="${busRouteUrl(ln)}" target="_blank" rel="noopener" title="${esc(ln)} route map and schedule (MTA, opens in a new tab)">${esc(ln.replace('-SBS', ''))}${/SBS/.test(ln) ? '<small>SBS</small>' : ''}</a>`;
+const EXPRESS_BUS = /^(SIM|BXM|QM|BM|X)\d/i;
+const busBadge = (ln) => `<a class="bus-pl${EXPRESS_BUS.test(ln) ? ' exp' : ''}" href="${busRouteUrl(ln)}" target="_blank" rel="noopener" title="${esc(ln)} route map and schedule (MTA, opens in a new tab)">${esc(ln.replace('-SBS', ''))}${/SBS/.test(ln) ? '<small>SBS</small>' : ''}</a>`;
 function renderHubBuses() {
   const el = $('hub-buses');
   if (!el) return;
@@ -57,8 +66,11 @@ function renderHubBuses() {
   const t = Date.now();
   const mins = (times) => times.map((x, i) => { const m = Math.max(0, Math.round((x - t / 1000) / 60)); return i === 0 ? (m < 1 ? '<b class="now">now</b>' : `<b>${m}</b> min`) : String(m); }).join(', ');
   const nowMins = nyNow().mins;
+  // (Bus Time writes "BXM2" or "BxM2"; an express stop counts only buses
+  // going the way that picks up there.)
+  const mine = (b, ln) => (x) => String(x.line).toUpperCase() === ln.toUpperCase() && (!b.dir || x.dir == null || String(x.dir) === b.dir);
   const rows = HUB_BUS_STOPS.flatMap((b) => b.lines.map((ln) => {
-    const times = (hubBuses.get(b.stop) || []).filter((x) => String(x.line).toUpperCase() === ln && x.at && Date.parse(x.at) >= t - 30000 && Date.parse(x.at) <= t + 90 * 60000)
+    const times = (hubBuses.get(b.stop) || []).filter((x) => mine(b, ln)(x) && x.at && Date.parse(x.at) >= t - 30000 && Date.parse(x.at) <= t + 90 * 60000)
       .map((x) => Date.parse(x.at) / 1000).sort((a, c) => a - c).slice(0, 3);
     // Nothing live: the timetable's next bus. An hour or more away, the route
     // isn't running ("No buses until 5:38 AM", as the subway says late nights).
@@ -66,7 +78,7 @@ function renderHubBuses() {
     const wait = sched && sched.at != null ? sched.at - nowMins : null;
     const rank = times.length ? 0 : wait != null && wait >= 60 ? 2 : 1;
     const when = times.length ? mins(times)
-      : wait != null && wait >= 60 ? `<span class="sb-dim bus-off">No buses until ${fmtClock(sched.at)}</span>`
+      : wait != null && wait >= 60 ? `<span class="sb-dim bus-off">No buses until ${busUntilText(sched.at, nowMins)}</span>`
       : wait != null ? `<span class="sb-dim">next ${fmtClock(sched.at)}<small>timetable</small></span>`
       : `<span class="sb-dim">${hubBuses.has(b.stop) ? 'none due soon' : 'no live times'}</span>`;
     // The MTA's alerts for this route in effect now: a pill that opens to them, like the subway's (owner, Nov 26).
@@ -74,10 +86,12 @@ function renderHubBuses() {
     const ns = busAlerts.filter((a) => a.start <= nowS && a.mine.includes(ln)).map((a) => ({ id: `bus-${a.id}`, text: a.head, desc: a.desc, periods: [[a.start, a.end]] }));
     const chg = ns.length ? pills(dropPill(`bus|${b.stop}|${ln}`, 'Service change', 'warn', ns)) : '';
     // How full the next bus is, when Bus Time says it's filling up (owner, Nov 30).
-    const nextBus = (hubBuses.get(b.stop) || []).filter((x) => String(x.line).toUpperCase() === ln && x.at && Date.parse(x.at) >= t - 30000).sort((x, y) => Date.parse(x.at) - Date.parse(y.at))[0];
+    const nextBus = (hubBuses.get(b.stop) || []).filter((x) => mine(b, ln)(x) && x.at && Date.parse(x.at) >= t - 30000).sort((x, y) => Date.parse(x.at) - Date.parse(y.at))[0];
     const cr = nextBus && Date.parse(nextBus.at) - t <= 20 * 60000 ? mtaBusCrowd(nextBus) : null;
     const crowd = cr ? `<div class="pills">${crowdPill(cr)}</div>` : '';
-    return { rank, html: `<div class="sline${rank ? ' bus-quiet' : ''}">${busBadge(ln)}<span class="sdest"><span class="dname">${esc(b.label)}</span> <small>${esc(b.where)}</small>${chg}${crowd}</span><span class="smins">${when}</span></div>` };
+    // Express buses: where the route goes (the Staten Island routes share a stop).
+    const name = (b.to && b.to[ln]) || b.label;
+    return { rank, express: !!b.express, wait: times.length ? 0 : wait ?? 1e9, html: `<div class="sline${rank ? ' bus-quiet' : ''}">${busBadge(ln)}<span class="sdest"><span class="dname">${esc(name)}</span> <small>${esc(b.where)}</small>${chg}${crowd}</span><span class="smins">${when}</span></div>` };
   }));
   // The Newark Airport Express from a pickup within a walk (owner, Nov 30):
   // Coach USA's scheduled times, and where to board. Only the nearest pickup:
@@ -97,9 +111,14 @@ function renderHubBuses() {
   }
   // Coming now at the top, nothing due next, not running at the bottom (a stable sort: hub.js order within each).
   rows.sort((a, c) => a.rank - c.rank);
+  // Express buses under their own heading, after the local ones (owner, Dec 4:
+  // "basically the same as NJT busses": commuter buses, a fare of their own).
+  // (The express routes that aren't running: the one that starts soonest first.)
+  const exp = rows.filter((r) => r.express).sort((a, c) => a.rank - c.rank || (a.rank === 2 ? a.wait - c.wait : 0)), local = rows.filter((r) => !r.express);
+  const expHtml = exp.length ? `<h3 class="bus-sub-h">Express buses</h3><section class="stn exp-buses">${exp.map((r) => r.html).join('')}</section>` : '';
   // The MTA's alerts for these routes, folded under one line; the rows they touch say "Service change".
   const al = busAlerts.length ? `<details class="bus-al-all" data-k="bal-all"><summary>${busAlerts.length} MTA alert${busAlerts.length > 1 ? 's' : ''} for these buses</summary>${busAlertsHtml()}</details>` : '';
-  setKeepOpen(el, `${al}<section class="stn">${rows.map((r) => r.html).join('')}</section><button type="button" class="al-map bus-map-btn" data-busmap>Map of the stops</button>`);
+  setKeepOpen(el, `${al}<section class="stn">${local.map((r) => r.html).join('')}</section>${expHtml}<button type="button" class="al-map bus-map-btn" data-busmap>Map of the stops</button>`);
 }
 // The stops on a map, each labeled with its routes and direction.
 async function openBusMap() {

@@ -217,6 +217,19 @@
         { stop: '404871', ll: [40.768686, -73.98134], lines: ['M10', 'M20'], label: 'Uptown on Central Park W', where: 'Central Park W at Columbus Circle' },
         { stop: '403781', ll: [40.767567, -73.980989], lines: ['M7', 'M20', 'M104'], label: 'Downtown on 7 Av and Broadway', where: 'Central Park S at Columbus Circle' },
         { stop: '403562', ll: [40.766592, -73.982719], lines: ['M31', 'M57'], label: '57 St crosstown, eastbound', where: 'W 57 St at 8 Av' },
+        // Express buses (owner, Dec 4: "any Staten Island express bus services
+        // ... potentially any express busses since they are basically the same
+        // as NJT busses"; "for now just do 59th street"). The stops near the
+        // circle where express buses pick up, from the MTA's timetables: the
+        // Staten Island routes on Central Park South at 6 Av, the BxM2 at 7 Av.
+        // `to`: where each route goes, from its timetable's destination sign;
+        // `dir`: the direction that picks up here (Bus Time's DirectionRef, the
+        // timetable's direction_id): the SIM30 also stops here inbound, to let
+        // people off on its way to Midtown.
+        { stop: '404923', ll: [40.766314, -73.977491], express: true, dir: '1', lines: ['SIM1C', 'SIM3C', 'SIM4C', 'SIM33C', 'SIM3', 'SIM10', 'SIM30'], label: 'Express to Staten Island', where: 'Central Park S at 6 Av',
+          to: { SIM1C: 'Eltingville via Hylan Blvd', SIM3C: 'Port Richmond via Watchogue Rd', SIM4C: 'Huguenot via Richmond Av', SIM33C: 'Mariners Harbor via Gannon Av', SIM3: 'Port Richmond via Watchogue Rd', SIM10: 'Eltingville via Hylan Blvd', SIM30: 'Rosebank and Sunnyside via Forest Av' } },
+        { stop: '401014', ll: [40.767046, -73.979239], express: true, dir: '0', lines: ['BxM2'], label: 'Express to Riverdale, the Bronx', where: 'Central Park S at 7 Av',
+          to: { BxM2: 'Riverdale (263 St) via Henry Hudson Pkwy' } },
       ],
     },
   };

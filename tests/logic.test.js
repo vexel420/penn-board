@@ -254,13 +254,16 @@ module.exports = [
     name: 'Elevators and escalators out: one box, the same outage once',
     async run(h, t) {
       const p = await h.open('tsq.html', { settle: 1500 });
-      const r = await p.evaluate(() => {
+      await p.evaluate(() => {
         eneOut = [
           { equipment: 'T1', equipmenttype: 'EL', serving: 'Landing to mezzanine', trainno: '1/2/3' },
           { equipment: 'T2', equipmenttype: 'ES', serving: '7 platform to upper mezzanine', trainno: '1/2/3' },
           { equipment: 'T3', equipmenttype: 'ES', serving: '7 platform to upper mezzanine', trainno: '1/2/3' },
         ];
-        renderElevators();
+        renderElevators(); // (redraws wait for the page to be still: read it after)
+      });
+      await p.waitForTimeout(800);
+      const r = await p.evaluate(() => {
         const el = document.getElementById('elevators');
         return { boxes: el.querySelectorAll('.ene-box').length, line: el.querySelector('.ene-line')?.textContent || '', rows: el.querySelectorAll('.ene-row').length };
       });
@@ -350,7 +353,8 @@ module.exports = [
         renderHubBuses(); // (redraws wait for the page to be still: read it after)
       });
       await p.waitForTimeout(800);
-      const r = await p.evaluate(() => [...document.querySelectorAll('#hub-buses .sline')].map((x) => `${x.querySelector('.bus-pl').textContent}: ${x.querySelector('.smins').textContent}`));
+      // (The local buses: express routes have their own section after them.)
+      const r = await p.evaluate(() => [...document.querySelectorAll('#hub-buses section.stn:not(.exp-buses) .sline')].map((x) => `${x.querySelector('.bus-pl').textContent}: ${x.querySelector('.smins').textContent}`));
       t.check(/^M104: /.test(r[0]) && /min/.test(r[0]), `a bus with live times first (${r[0]})`);
       t.check(/^M10: No buses until 5:38 AM/.test(r[r.length - 1]), `the M10, not running until 5:38 AM, last (${r[r.length - 1]})`);
       t.check(r.some((x) => /^M7: next 4:44 AM/.test(x)), `the hourly M7 shows its next bus from the timetable (${r.find((x) => /^M7/.test(x))})`);
@@ -376,6 +380,124 @@ module.exports = [
       t.check(r.d.join() === 'A24,D11', `the D's ends: 161 St and 59 St (${r.d.join(', ')})`);
       t.check(!r.a.length, 'an end already among the closed stations adds nothing');
       t.check(r.next === 'A24', `the D's stations in line order: 125 St, then 59 St (${r.next})`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Daytime service: a heads-up the hour before the first train, then when it gets here',
+    async run(h, t) {
+      // (Owner, Dec 4: at 4:54 AM "There is no daytime banner about the M train
+      // starting"; at 5:38 "Daytime service has started on the B" with the B 32 min away.)
+      const p = await h.open('hsq.html', { settle: 2500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && typeof board !== 'undefined' && board, null, { timeout: 30000 });
+      const read = async (mins, firstIn) => {
+        await p.evaluate(([mins, firstIn]) => {
+          nyNow = (off = 0) => ({ day: 'weekday', mins: mins + off * 1440, date: `2026-12-${String(9 + off).padStart(2, '0')}` });
+          const T = { after: 1385, until: 350, firstStart: 320, svc: 'local' };
+          subwayData.nightGaps.D17 = { ...(subwayData.nightGaps.D17 || {}), M: { N: { weekday: T, saturday: T, sunday: T } } };
+          const now = Date.now() / 1000;
+          board.subway = [
+            { route: 'M', dir: 'N', svc: 'local', dest: 'G08', trains: [{ time: now + firstIn * 60, stops: ['D17', 'D16', 'D15'] }] },
+            { route: 'F', dir: 'N', svc: 'local', dest: 'F01', trains: [{ time: now + 240, stops: ['D17', 'D16', 'D15', 'B06'] }] },
+          ];
+          renderSubway();
+        }, [mins, firstIn]);
+        await p.waitForTimeout(800);
+        return p.evaluate(() => [...document.querySelectorAll('#subway .svc-line, #subway .none-row')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).filter((x) => /\bM\b/.test(x)).join(' | '));
+      };
+      const before = await read(294, 56); // 4:54 AM, the first M at 5:50
+      // (Clock times come from the real clock; the minutes from the mock.)
+      t.check(/Daytime service on the uptown M starts at \d+:\d\d [AP]M, in 56 min\. Until then, use the F\./.test(before), `4:54 AM: a heads-up for the M (${before})`);
+      const early = await read(230, 120); // 3:50 AM: still the usual note
+      t.check(/No M trains uptown until 5:50 AM/.test(early) && !/starts at/.test(early), `3:50 AM: "No M trains until 5:50 AM" (${early})`);
+      const started = await read(330, 20); // 5:30 AM: the first M is on its way
+      t.check(/Daytime service has started on the M\. The first M is due here at \d+:\d\d [AP]M, in 20 min\./.test(started), `5:30 AM: started, and when the first M gets here (${started})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Suspensions: the end of a closed stretch is closed only toward it',
+    async run(h, t) {
+      // (Owner, Dec 4, 59 St at 4:58 AM: "The last downtown A train leaves at
+      // 4:59 AM. Then no downtown A trains until 5:00 AM": the A ends at 59 St
+      // and downtown trains leave from there.)
+      const p = await h.open('col.html', { settle: 2500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && typeof board !== 'undefined' && board, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const now = Date.now() / 1000;
+        const n = { id: 't-a', type: 'Planned - Part Suspended', text: 'In Manhattan, no [A] between Inwood-207 St and 59 St-Columbus Circle', lines: ['A'], affected: { A: ['A02', 'A03', 'A05', 'A24'] }, periods: [[now - 5 * 3600, now + 2 * 3600]] };
+        const keep = board.notices;
+        board.notices = { ...keep, subway: [n] };
+        const stn = HUB.stations.find((s) => s.id === 'A24');
+        const down = [{ route: 'A', dir: 'S', svc: 'local', dest: 'H11', trains: [{ time: now + 60, stops: ['A24', 'A25'] }, { time: now + 1500, stops: ['A24', 'A25'] }] }];
+        const out = {
+          into: stretchDirAt('A24', 'A', n),
+          down: suspensionNote(stn, down, 'A', 'S', 'local', now),
+          up: suspensionNote(stn, [], 'A', 'N', lineSection([], 'A24', 'A', 'N'), now),
+        };
+        n.periods = [[now - 5 * 3600, now + 4 * 60]]; // ends in 4 min: the rows say it
+        out.upEnding = suspensionNote(stn, [], 'A', 'N', lineSection([], 'A24', 'A', 'N'), now);
+        board.notices = keep;
+        return out;
+      });
+      t.check(r.into === 'N', `the stretch is uptown of 59 St (${r.into})`);
+      t.check(r.down === null, 'downtown: no "last train" and no "no trains" (trains leave from here)');
+      t.check(/No uptown A trains until/.test(String(r.up).replace(/<[^>]+>/g, '')), `uptown: "No uptown A trains until …" (${String(r.up).replace(/<[^>]+>/g, '').slice(0, 80)})`);
+      t.check(r.upEnding === null, 'in the last minutes of the suspension, no note');
+      await p.close2();
+    },
+  },
+  {
+    name: 'Express buses at Columbus Circle: their own heading, where each goes, the right direction only',
+    async run(h, t) {
+      // (Owner, Dec 4: "Staten Island express bus services ... for now just do 59th street".)
+      const p = await h.open('col.html', { settle: 1500 });
+      await p.evaluate(() => {
+        nyNow = (off = 0) => ({ day: off >= 2 ? 'weekday' : off === 1 ? 'sunday' : 'saturday', mins: 600 + off * 1440, date: `2026-12-${String(5 + off).padStart(2, '0')}` });
+        const wk = (f, l) => ({ weekday: { f, l, g: [] }, saturday: null, sunday: null });
+        busHours = { stops: { '404923|SIM30': wk(950, 1140), '404923|SIM3': wk(895, 1095) } };
+        const at = (m) => new Date(Date.now() + m * 60000).toISOString();
+        hubBuses.clear();
+        hubBuses.set('404923', [{ line: 'SIM1C', dir: '1', at: at(8) }, { line: 'SIM30', dir: '0', at: at(3) }]);
+        hubBuses.set('401014', [{ line: 'BXM2', dir: '0', at: at(12) }, { line: 'M5', dir: '0', at: at(2) }]);
+        for (const s of ['401016', '404871', '403781', '403562']) hubBuses.set(s, []);
+        renderHubBuses();
+      });
+      await p.waitForTimeout(800);
+      const r = await p.evaluate(() => {
+        const el = document.getElementById('hub-buses');
+        const h3 = el.querySelector('.bus-sub-h');
+        const exp = [...el.querySelectorAll('.exp-buses .sline')].map((x) => `${x.querySelector('.bus-pl').textContent} ${x.querySelector('.dname').textContent}: ${x.querySelector('.smins').textContent}`);
+        const local = [...el.querySelectorAll('section.stn:not(.exp-buses) .sline')].map((x) => x.querySelector('.bus-pl').textContent);
+        return { h3: h3 && h3.textContent, exp, local, green: !!el.querySelector('.exp-buses a.bus-pl.exp') };
+      });
+      t.check(r.h3 === 'Express buses', `an "Express buses" heading (${r.h3})`);
+      t.check(!r.local.some((x) => /^(SIM|BxM)/i.test(x)), 'no express routes among the local buses');
+      t.check(/^SIM1C Eltingville via Hylan Blvd: 8 min/.test(r.exp[0]), `the SIM1C first, with where it goes (${r.exp[0]})`);
+      t.check(r.exp.some((x) => /^BxM2 Riverdale.*: 12 min/.test(x)), `Bus Time's "BXM2" is the BxM2 (${r.exp.find((x) => /BxM2/.test(x))})`);
+      const sim30 = r.exp.find((x) => /^SIM30/.test(x)) || '';
+      t.check(!/3 min/.test(sim30) && /No buses until \w{3} 3:50 PM/.test(sim30), `the SIM30 heading into Midtown isn't counted; on a Saturday, Monday's first (${sim30})`);
+      t.check(r.green, 'express route badges in express green');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Subway maps draw the routes running at the hour (the N: Montague tunnel at night only, never 2 Av)',
+    async run(h, t) {
+      // (Owner, Dec 4, the N's delay map at 5:40 AM: "I also don't think this map is correct".)
+      const p = await h.open('tsq.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData, null, { timeout: 30000 });
+      const r = await p.evaluate(async () => {
+        await loadSubwayShapes();
+        const on = (id) => linePaths('N').some((path) => along(path, LL(id)).d < 0.0015);
+        const at = (mins) => { nyNow = (off = 0) => ({ day: 'weekday', mins: mins + off * 1440, date: '2026-12-09' }); return { court: on('R28'), bridge: on('Q01'), east96: on('Q05') }; };
+        return { noon: at(13 * 60), night: at(2 * 60), must: (nyNow = () => ({ day: 'weekday', mins: 780, date: '2026-12-09' }), linePaths('N', new Set(['R28'])).some((path) => along(path, LL('R28')).d < 0.0015)) };
+      });
+      t.check(r.noon.bridge && !r.noon.court && !r.noon.east96, `1 PM: over the Manhattan Bridge only (${JSON.stringify(r.noon)})`);
+      t.check(r.night.court && !r.night.east96, `2 AM: through the Montague tunnel (${JSON.stringify(r.night)})`);
+      t.check(r.must, 'a closure on the late-night route draws it by day too');
       await p.close2();
     },
   },

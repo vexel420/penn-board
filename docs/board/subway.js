@@ -483,10 +483,35 @@ function resumesAt(stnId, line, dir, end) {
   const first = N.firstStart ?? N.until;
   return end - at.mins * 60 + 1440 * 60 + first * 60;
 }
+// A station named as an end of a suspended stretch ("no [A] between Inwood-207
+// St and 59 St-Columbus Circle": the A ends at 59 St) is closed only toward the
+// stretch: downtown A trains still leave from there. The direction ('N' or
+// 'S') toward the stretch, or null when the station isn't such an end. (The
+// line's stations are in running order, uptown end first.)
+function stretchDirAt(stnId, line, n) {
+  const m = /\bbetween\b(.*)$/i.exec(String(n.text || ''));
+  const ids = ((subwayData.routes[line] || {}).normal || []).filter((id) => subwayData.stops[id]);
+  const at = ids.indexOf(stnId);
+  if (!m || at < 0 || typeof normName !== 'function') return null;
+  const text = ` ${normName(m[1].replace(/\[[^\]]*\]/g, ' '))} `;
+  if (!text.includes(` ${normName(stationName(stnId))} `)) return null;
+  const others = (((n.affected || {})[line]) || []).map((id) => ids.indexOf(id)).filter((i) => i >= 0 && i !== at).sort((a, b) => a - b);
+  if (!others.length) return null;
+  return others[Math.floor(others.length / 2)] < at ? 'N' : 'S';
+}
 // null: no suspension to show here (the usual messages apply).
 function suspensionNote(stn, here, line, dir, svc, nowS) {
   const s = suspensionFor(stn.id, line, nowS);
   if (!s) return null;
+  // Owner, Dec 4 (59 St at 4:58 AM: "The last downtown A train leaves at 4:59
+  // AM. Then no downtown A trains until 5:00 AM"): the end of the stretch is
+  // closed only one way; trains listed here well into the suspension mean it
+  // doesn't stop them here this way; and in its last minutes the rows say it.
+  const into = stretchDirAt(stn.id, line, s.n);
+  if (into && into !== dir) return null;
+  const listed = here.filter((x) => x.route === line && x.dir === dir).flatMap((x) => x.trains).map((t) => t.time);
+  if (listed.some((t) => t >= nowS - 30 && t >= s.start + 45 * 60 && t < s.end - 5 * 60)) return null;
+  if (nowS >= s.start && s.end - nowS <= 10 * 60) return null;
   // A direction already off for the night by the timetable keeps its message.
   const g = nightGapState(stn.id, line, dir);
   if (g && g.phase === 'night') return null;
@@ -510,6 +535,7 @@ function suspensionNote(stn, here, line, dir, svc, nowS) {
   const times = here.filter((x) => x.route === line && x.dir === dir).flatMap((x) => x.trains).map((t) => t.time).filter((t) => t >= nowS - 30);
   const reaches = times.some((t) => t >= s.start - 10 * 60);
   const last = reaches ? times.filter((t) => t < s.end).sort((a, b) => b - a)[0] : null;
+  if (last && back - last < 10 * 60) return null; // (no real gap after it)
   if (last) return `<p class="svc-line night">${ICON.moon}<span><b>The last ${way}${label} train leaves at ${clockText(last)}, ${inText(last, nowS)}.</b> Then no ${way}${label} trains ${until}${use}</span></p>`;
   if (nowS < s.start) return `<p class="svc-line night">${ICON.moon}<span><b>No ${way}${label} trains from ${clockText(s.start)} ${until}</b>${use}</span></p>`;
   return `<div class="none-row">${bulletHtml(line)}<span>No ${way}${label} trains ${until}.${howHtml(how)}</span></div>`;
@@ -575,13 +601,14 @@ const inText = (t, nowS) => { const m = Math.max(0, Math.round((t - nowS) / 60))
 // counting down on its own line.
 // Several lines starting daytime service in one section: one banner ("on the 2 and 3").
 function mergeDayBanners(html) {
-  const re = /<p class="svc-line">(<svg[^]*?<\/svg>)<span><b>Daytime service has started on the (.*?)\.<\/b><\/span><\/p>/g;
+  const re = /<p class="svc-line">(<svg[^]*?<\/svg>)<span><b>Daytime service has started on the (.*?)\.<\/b>(.*?)<\/span><\/p>/g;
   const items = [...html.matchAll(re)];
   if (items.length < 2) return html;
   const names = [...new Set(items.map((m) => m[2]))];
   const list = names.length > 2 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names.join(' and ');
+  const tails = items.map((m) => m[3]).join('');
   let done = false;
-  return html.replace(re, () => (done ? '' : ((done = true), `<p class="svc-line">${items[0][1]}<span><b>Daytime service has started on the ${list}.</b></span></p>`)));
+  return html.replace(re, () => (done ? '' : ((done = true), `<p class="svc-line">${items[0][1]}<span><b>Daytime service has started on the ${list}.</b>${tails}</span></p>`)));
 }
 function mergeNightBanners(html) {
   const re = new RegExp(`<p class="svc-line night">${ICON.moon.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}<span>(.*?)</span></p>`, 'g');
@@ -1239,7 +1266,15 @@ function renderSubway() {
         morningReached.add(g.key);
         g = nightGapState(stn.id, line, dir);
       }
-      if (g && g.phase === 'morning' && g.svc === svc) return `<p class="svc-line">${ICON.sun}<span><b>Daytime service has started on the ${lineName(line)}.</b></span></p>`;
+      // The first morning train here, as listed live (else none).
+      const firstLive = (from, to) => here.filter((x) => x.route === line && x.dir === dir).flatMap((x) => x.trains).map((t) => t.time)
+        .filter((t) => t >= nowS - 30 && t >= from && t <= to).sort((a, b) => a - b)[0];
+      // Daytime service has started (the first train has set off), and when it
+      // gets here (owner, Dec 4: "has started on the B" with the B 32 min away).
+      if (g && g.phase === 'morning' && g.svc === svc) {
+        const due = minsToEpoch(g.until), t = firstLive(due - 15 * 60, due + 45 * 60);
+        return `<p class="svc-line">${ICON.sun}<span><b>Daytime service has started on the ${lineName(line)}.</b>${t ? ` The first ${lineName(line)} is due here at ${clockText(t)}, ${inText(t, nowS)}.` : ''}</span></p>`;
+      }
       // "The last C train leaves at 10:34 PM, in 25 min." / "The last downtown 3 train..."
       // The last train running late: keep counting down until it has left.
       const lateLast = g && g.phase === 'night' && g.svc === svc
@@ -1264,6 +1299,14 @@ function renderSubway() {
       // either way gets no direction; when only one direction stops (the 3
       // ends at Penn), say which.
       const oneWay = !bothWaysOff(stn.id, line) && line !== 'GS'; // (the shuttle has no uptown or downtown)
+      // The hour before the first morning train: a heads-up that daytime
+      // service is about to start, counting down to it (owner, Dec 4: "There is
+      // no daytime banner about the M train starting"; "Same with the R").
+      if (nyNow().mins < 720 && gapEnd - nowS <= 3600) {
+        const t = firstLive(gapEnd - 15 * 60, gapEnd + 45 * 60) ?? gapEnd;
+        const until = how ? ` Until then, ${how.replace(/^(Use|Take)\b/, (w) => w.toLowerCase()).replace(/ until the first shuttle\./, '.')}` : '';
+        return `<p class="svc-line dawn">${ICON.sun}<span><b>Daytime service on the ${oneWay ? `${way} ` : ''}${label} starts at ${clockText(t)}, ${inText(t, nowS)}.</b>${until}</span></p>`;
+      }
       const say = oneWay
         ? `No ${label} trains ${way} until ${fmtClock(g.until)}.${howHtml(how)}`
         : `No ${label} trains until ${fmtClock(g.until)}.${howHtml(how)}`;
@@ -1280,13 +1323,21 @@ function renderSubway() {
           const t = liveLast(here, line, dir, 'express', minsToEpoch(st.lastExpress + base), nowS);
           return `<p class="svc-line night">${ICON.moon}<span><b>Late-night service has started on the ${label}.</b> The last express train leaves at ${clockText(t)}, ${inText(t, nowS)}.</span></p>`;
         }
-        if (st.phase === 'morning') return `<p class="svc-line">${ICON.sun}<span><b>Daytime service has started on the ${label}.</b></span></p>`;
+        if (st.phase === 'morning') {
+          const due = minsToEpoch(st.until);
+          const t = here.filter((g) => g.route === line && g.dir === dir && g.svc === 'express').flatMap((g) => g.trains).map((x) => x.time)
+            .filter((x) => x >= nowS - 30 && x >= due - 15 * 60 && x <= due + 45 * 60).sort((a, b) => a - b)[0];
+          return `<p class="svc-line">${ICON.sun}<span><b>Daytime service has started on the ${label}.</b>${t ? ` The first ${label} express is due here at ${clockText(t)}, ${inText(t, nowS)}.` : ''}</span></p>`;
+        }
         const expressDue = here.some((g) => g.route === line && g.dir === dir && g.svc === 'express' && g.trains.some((t) => t.time >= nowS - 30));
         // The last express running late: still counting down.
         if (st.phase === 'night' && expressDue) {
           const base = nyNow().mins < 720 ? -1440 : 0;
           const t = liveLastOnly(here, line, dir, 'express', minsToEpoch((st.lastExpress ?? 0) + base), nowS);
           if (t) return `<p class="svc-line night">${ICON.moon}<span><b>The last ${label} express train leaves at ${clockText(t)}, ${inText(t, nowS)}.</b></span></p>`;
+        }
+        if (st.phase === 'night' && !expressDue && nyNow().mins < 720 && st.until - nyNow().mins <= 60 && st.until > nyNow().mins) {
+          return `<p class="svc-line dawn">${ICON.sun}<span><b>Express ${label} service starts at ${fmtClock(st.until)}, in ${st.until - nyNow().mins} min.</b> Until then, ${label} trains run local.</span></p>`;
         }
         if (st.phase === 'night' && !expressDue) {
           const say = otherExpress(line) ? `${label} trains run local late nights, until ${fmtClock(st.until)}.` : `No express trains late nights. ${label} trains run local until ${fmtClock(st.until)}.`;

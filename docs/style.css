@@ -1246,3 +1246,7 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 /* Buses: the timetable's next bus when none is live, and routes not running. */
 #hub-buses .smins .sb-dim small { display: block; font-size: .72rem; }
 #hub-buses .smins .bus-off { white-space: normal; display: inline-block; max-width: 8.5rem; text-align: right; line-height: 1.25; }
+/* Express buses (owner, Dec 4): the MTA's express green, under their own heading. */
+.bus-pl.exp { background: #00933c; }
+#hub-buses .exp-buses .bus-pl { font-size: .8rem; padding-inline: .2rem; } /* (six characters: "SIM33C") */
+#hub-buses .bus-sub-h { margin: 1.1rem 0 .4rem; font-size: .78rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }

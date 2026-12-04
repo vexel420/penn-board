@@ -201,9 +201,15 @@ def simplify(p, eps):
     return [p[0], p[-1]]
 
 
-def line_shapes(z, shape_line):
+def line_shapes(z, shape_line, shape_hours=None):
     """Each line's track paths, simplified, leaving out paths that only repeat
-    another one of the same line (short trips over part of the route)."""
+    another one of the same line (short trips over part of the route).
+    With shape_hours (shape id -> Counter of its trips' start hours): also,
+    per kept path, how many trips use it and in which hours they start
+    ({'n': trips, 'h': [24 counts]}), so a map can draw the routes running
+    now: the N's late-night route via the Montague tunnel only at night, the
+    rush-hour N to 96 St hardly ever (owner, Dec 4: "I also don't think this
+    map is correct")."""
     pts = defaultdict(list)
     for r in rows(z, 'shapes.txt'):
         if r['shape_id'] in shape_line:
@@ -211,19 +217,33 @@ def line_shapes(z, shape_line):
     by_line = defaultdict(list)
     for sid, p in pts.items():
         p = [(a, b) for _, a, b in sorted(p)]
-        by_line[shape_line[sid]].append([[round(a, 5), round(b, 5)] for a, b in simplify(p, SIMPLIFY)])
-    out = {}
+        by_line[shape_line[sid]].append((sid, [[round(a, 5), round(b, 5)] for a, b in simplify(p, SIMPLIFY)]))
+    out, meta = {}, {}
+    cells_of = lambda path: {(round(a, 3), round(b, 3)) for a, b in path}
     for line, paths in by_line.items():
-        paths.sort(key=len, reverse=True)
+        paths.sort(key=lambda x: len(x[1]), reverse=True)
         keep, seen = [], set()
-        for path in paths:
-            cells = {(round(a, 3), round(b, 3)) for a, b in path}
+        for sid, path in paths:
+            cells = cells_of(path)
             if keep and len(cells - seen) <= 2:
                 continue
-            keep.append(path)
+            keep.append((path, cells))
             seen |= cells
-        out[line] = keep
-    return out
+        out[line] = [p for p, _ in keep]
+        if shape_hours is not None:
+            # Each trip's path: the kept one sharing the most of its track.
+            m = [{'n': 0, 'h': [0] * 24} for _ in keep]
+            for sid, path in paths:
+                hrs = shape_hours.get(sid)
+                if not hrs:
+                    continue
+                cells = cells_of(path)
+                i = max(range(len(keep)), key=lambda k: len(cells & keep[k][1]))
+                for h, c in hrs.items():
+                    m[i]['n'] += c
+                    m[i]['h'][h % 24] += c
+            meta[line] = m
+    return (out, meta) if shape_hours is not None else out
 
 
 def night_window(trips_at_penn):
@@ -427,8 +447,12 @@ def main(zip_path):
     shape_line = {}
     for t in trips.values():
         shape_line.setdefault(t['shape_id'], line_of(t['route_id']))
-    shapes = line_shapes(z, shape_line)
-    SHAPES_OUT.write_text(json.dumps({'version': info.get('feed_version', ''), 'lines': shapes}, separators=(',', ':')))
+    shape_hours = defaultdict(Counter)
+    for tid, cs in calls.items():
+        if cs:
+            shape_hours[trips[tid]['shape_id']][int(cs[0][3].split(':')[0])] += 1
+    shapes, use = line_shapes(z, shape_line, shape_hours)
+    SHAPES_OUT.write_text(json.dumps({'version': info.get('feed_version', ''), 'lines': shapes, 'use': use}, separators=(',', ':')))
     print(f'Wrote {SHAPES_OUT}: {sum(len(v) for v in shapes.values())} track paths, {SHAPES_OUT.stat().st_size // 1024} KB')
 
     # Each line's main last stops from Penn, by direction: those at least 10%
