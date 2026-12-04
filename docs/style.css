@@ -930,6 +930,68 @@ body.hub-atl { --enamel: #16100d; --enamel-2: #201713; --enamel-3: #2a1f19; --li
 .hub-atl .mast-kicker { color: #f6c9a5; font-weight: 700; font-stretch: 100%; }
 .hub-atl .mast .clock { color: #fbe9d3; }
 .hub-atl .clock .secs, .hub-atl .clock .ap { color: #f6c9a5; }
+/* Canal St, "Lantern" (owner, Dec 4): Chinatown. Lantern red with a gold
+   lattice fading in from the right, gold serif type, a gold tassel edge. */
+body.hub-can { --enamel: #170d0d; --enamel-2: #211313; --enamel-3: #2c1919; --line: #422424; --gold: #ffd76a; --dim: #d2b9b0; }
+.hub-can .mast { background: radial-gradient(120% 170% at 85% 40%, #d4202f 0%, #b3121f 45%, #6e0a12 100%); border-bottom: 0; overflow: hidden; }
+.hub-can .mast .motif { background: repeating-linear-gradient(45deg, rgba(255, 215, 106, .16) 0 2px, transparent 2px 18px), repeating-linear-gradient(-45deg, rgba(255, 215, 106, .16) 0 2px, transparent 2px 18px); -webkit-mask-image: linear-gradient(90deg, transparent 40%, #000 95%); mask-image: linear-gradient(90deg, transparent 40%, #000 95%); }
+.hub-can .mast::after { bottom: 0; height: 8px; background: linear-gradient(#ffd76a 0 2px, transparent 2px) top / 100% 4px no-repeat, linear-gradient(90deg, #00933c 0 25%, #996633 25% 50%, #fccc0a 50% 100%) bottom / 100% 4px no-repeat; }
+.hub-can .mast h1 { font-family: "Noto Serif", Georgia, serif; font-weight: 900; color: #ffd76a; letter-spacing: .01em; }
+.hub-can .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #ffe9b0; letter-spacing: .2em; }
+.hub-can .mast .clock { color: #ffd76a; }
+.hub-can .clock .secs, .hub-can .clock .ap { color: #f2b8a0; }
+/* W 4 St–Washington Sq, "The Arch" (owner, Dec 4): the marble arch. Warm
+   marble, a coffered band, carved serif capitals, the A C E blue and B D F M
+   orange as the keystone stripe. */
+body.hub-w4 { --enamel: #10131a; --enamel-2: #171b24; --enamel-3: #1f2430; --line: #2f3646; --gold: #f2c879; --dim: #b4bbc8; }
+.hub-w4 .mast { background: linear-gradient(180deg, #f4efe5, #e3dccd); border-bottom: 0; overflow: hidden; }
+.hub-w4 .mast .motif { background: repeating-linear-gradient(90deg, transparent 0 36px, rgba(29, 42, 68, .08) 36px 38px, transparent 38px 44px, rgba(29, 42, 68, .08) 44px 46px); -webkit-mask-image: linear-gradient(90deg, transparent 45%, #000 95%); mask-image: linear-gradient(90deg, transparent 45%, #000 95%); }
+.hub-w4 .mast::after { bottom: 0; height: 10px; background: linear-gradient(#1d2a44 0 2px, transparent 2px) top / 100% 6px no-repeat, linear-gradient(90deg, #0039a6 0 50%, #ff6319 50% 100%) bottom / 100% 4px no-repeat; }
+.hub-w4 .mast h1, .hub-w4 .mast-flip { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 700; color: #1d2a44; letter-spacing: .02em; text-shadow: none; }
+.hub-w4 .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #5b6478; letter-spacing: .24em; }
+.hub-w4 .mast .clock { color: #1d2a44; text-shadow: none; }
+.hub-w4 .clock .secs, .hub-w4 .clock .ap { color: #7d8496; }
+/* 14 St–8 Av, "High Line" (owner, Dec 4): the old freight viaduct turned
+   park. Painted-steel green, rail ties fading in, planting green type in mono. */
+body.hub-av8 { --enamel: #0f1311; --enamel-2: #161b18; --enamel-3: #1e2521; --line: #2e3832; --gold: #b5dc8a; --dim: #b0bfb4; }
+.hub-av8 .mast { background: linear-gradient(180deg, #34403a, #222a26); border-bottom: 0; overflow: hidden; }
+.hub-av8 .mast .motif { background: repeating-linear-gradient(90deg, rgba(207, 230, 184, .12) 0 6px, transparent 6px 26px) 0 70% / 100% 40% no-repeat, linear-gradient(rgba(207, 230, 184, .16), rgba(207, 230, 184, .16)) 0 62% / 100% 2px no-repeat, linear-gradient(rgba(207, 230, 184, .16), rgba(207, 230, 184, .16)) 0 92% / 100% 2px no-repeat; -webkit-mask-image: linear-gradient(90deg, transparent 35%, #000 95%); mask-image: linear-gradient(90deg, transparent 35%, #000 95%); }
+.hub-av8 .mast::after { bottom: 0; height: 6px; background: linear-gradient(90deg, #0039a6 0 70%, #a7a9ac 70% 100%); }
+.hub-av8 .mast h1 { font-family: "Archivo", sans-serif; font-weight: 800; font-stretch: 112%; color: #e9f3df; letter-spacing: -.01em; }
+.hub-av8 .mast-kicker { font-family: "Space Mono", monospace; font-weight: 400; color: #b5dc8a; letter-spacing: .12em; }
+.hub-av8 .mast .clock { font-family: "Space Mono", monospace; font-stretch: 100%; font-weight: 700; color: #cfe6b8; }
+.hub-av8 .clock .secs, .hub-av8 .clock .ap { color: #8fae78; }
+/* 14 St–6 Av, "Ladies' Mile" (owner, Dec 4): the cast-iron department
+   stores on 6 Av. Patina teal, cast-iron arches, cream display serif. */
+body.hub-av6 { --enamel: #0b1416; --enamel-2: #111d20; --enamel-3: #18272b; --line: #27393e; --gold: #ffc98a; --dim: #b1c3c6; }
+.hub-av6 .mast { background: radial-gradient(120% 160% at 85% 30%, #17707f 0%, #0f4c57 50%, #082f36 100%); border-bottom: 0; overflow: hidden; }
+.hub-av6 .mast .motif { background: radial-gradient(circle at 50% 100%, transparent 0 17px, rgba(255, 227, 184, .14) 17px 19px, transparent 19px) 0 100% / 40px 30px repeat-x; -webkit-mask-image: linear-gradient(90deg, transparent 40%, #000 95%); mask-image: linear-gradient(90deg, transparent 40%, #000 95%); }
+.hub-av6 .mast::after { bottom: 0; height: 6px; background: linear-gradient(90deg, #ff6319 0 40%, #ee352e 40% 70%, #a7a9ac 70% 100%); }
+.hub-av6 .mast h1, .hub-av6 .mast-flip { font-family: "Playfair Display", Georgia, serif; font-weight: 900; color: #ffe3b8; letter-spacing: -.005em; }
+.hub-av6 .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #9fd0d6; letter-spacing: .2em; }
+.hub-av6 .mast .clock { color: #ffe3b8; }
+.hub-av6 .clock .secs, .hub-av6 .clock .ap { color: #9fd0d6; }
+/* 23 St, "Flatiron" (owner, Dec 4): the Flatiron Building a block east.
+   Limestone, the building's wedge and window rows, dark brown serif, the
+   F M orange underline. */
+body.hub-st23 { --enamel: #14100c; --enamel-2: #1d1712; --enamel-3: #271f18; --line: #3a2f25; --gold: #f2a65a; --dim: #c2b5a5; }
+.hub-st23 .mast { background: linear-gradient(180deg, #efe3cd, #dccbad); border-bottom: 0; overflow: hidden; }
+.hub-st23 .mast .motif { background: linear-gradient(100deg, transparent 72%, rgba(59, 36, 20, .1) 72% 73%, transparent 73%), repeating-linear-gradient(180deg, transparent 0 12px, rgba(59, 36, 20, .07) 12px 14px); -webkit-mask-image: linear-gradient(90deg, transparent 45%, #000 95%); mask-image: linear-gradient(90deg, transparent 45%, #000 95%); }
+.hub-st23 .mast::after { bottom: 0; height: 9px; background: linear-gradient(#3b2414 0 2px, transparent 2px) top / 100% 5px no-repeat, linear-gradient(90deg, #ff6319 0 100%) bottom / 100% 4px no-repeat; }
+.hub-st23 .mast h1, .hub-st23 .mast-flip { font-family: "Playfair Display", Georgia, serif; font-weight: 900; color: #3b2414; text-shadow: none; }
+.hub-st23 .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #7a5e44; letter-spacing: .22em; }
+.hub-st23 .mast .clock { color: #3b2414; text-shadow: none; }
+.hub-st23 .clock .secs, .hub-st23 .clock .ap { color: #9a8166; }
+/* Flushing–Main St, "Main Street" (owner, Dec 4): the 7's purple, shop-sign
+   neon fading in, heavy white type, an LIRR-and-7 edge. */
+body.hub-fl { --enamel: #140d14; --enamel-2: #1d131d; --enamel-3: #271a27; --line: #3b2a3b; --gold: #f7a8ec; --dim: #c9b6c7; }
+.hub-fl .mast { background: radial-gradient(120% 170% at 85% 20%, #d24cc6 0%, #b933ad 42%, #6a1b63 100%); border-bottom: 0; overflow: hidden; }
+.hub-fl .mast .motif { background: repeating-linear-gradient(0deg, rgba(255, 243, 251, .1) 0 3px, transparent 3px 20px), repeating-linear-gradient(90deg, rgba(255, 243, 251, .08) 0 30px, transparent 30px 34px); -webkit-mask-image: linear-gradient(90deg, transparent 45%, #000 95%); mask-image: linear-gradient(90deg, transparent 45%, #000 95%); }
+.hub-fl .mast::after { bottom: 0; height: 6px; background: linear-gradient(90deg, #3a0a35 0 60%, #0039a6 60% 100%); }
+.hub-fl .mast h1 { font-family: "Archivo", sans-serif; font-weight: 900; font-stretch: 118%; color: #fff3fb; letter-spacing: -.01em; }
+.hub-fl .mast-kicker { color: #ffd2f5; font-weight: 700; font-stretch: 100%; }
+.hub-fl .mast .clock { color: #fff3fb; }
+.hub-fl .clock .secs, .hub-fl .clock .ap { color: #ffd2f5; }
 /* Flip board style: the tiles in each board's colors, in the board's sans (as at Grand Central). */
 .hub-hsq .mast-flip .f, .hub-hsq.flipboard .clock .f { --tile: #1e1b15; --tile-top: #28241c; --seam: #000; color: #f5f0e6; }
 .hub-col .mast-flip .f, .hub-col.flipboard .clock .f { --tile: #14213d; --tile-top: #1a2a4c; --seam: #08101f; color: #f3f1ea; }
@@ -938,6 +1000,13 @@ body.hub-atl { --enamel: #16100d; --enamel-2: #201713; --enamel-3: #2a1f19; --li
 .hub-jh .mast-flip .f, .hub-jh.flipboard .clock .f { --tile: #2a1a08; --tile-top: #3a250e; --seam: #120a02; color: #ffc84a; }
 .hub-atl .mast-flip .f, .hub-atl.flipboard .clock .f { --tile: #5a2914; --tile-top: #6e3419; --seam: #2b140a; color: #fbe9d3; }
 .hub-usq .mast-flip, .hub-jh .mast-flip, .hub-atl .mast-flip { font-family: "Archivo", sans-serif; }
+.hub-can .mast-flip .f, .hub-can.flipboard .clock .f { --tile: #6e0a12; --tile-top: #850e18; --seam: #3a0509; color: #ffd76a; }
+.hub-w4 .mast-flip .f, .hub-w4.flipboard .clock .f { --tile: #1d2a44; --tile-top: #263554; --seam: #0b1120; color: #f4efe5; }
+.hub-av8 .mast-flip .f, .hub-av8.flipboard .clock .f { --tile: #222a26; --tile-top: #2c3631; --seam: #0f1311; color: #cfe6b8; }
+.hub-av6 .mast-flip .f, .hub-av6.flipboard .clock .f { --tile: #082f36; --tile-top: #0d3d46; --seam: #031a1e; color: #ffe3b8; }
+.hub-st23 .mast-flip .f, .hub-st23.flipboard .clock .f { --tile: #3b2414; --tile-top: #4a2e1a; --seam: #1c1009; color: #efe3cd; }
+.hub-fl .mast-flip .f, .hub-fl.flipboard .clock .f { --tile: #6a1b63; --tile-top: #7d2275; --seam: #3a0a35; color: #fff3fb; }
+.hub-can .mast-flip, .hub-w4 .mast-flip, .hub-av8 .mast-flip, .hub-av6 .mast-flip, .hub-st23 .mast-flip, .hub-fl .mast-flip { font-family: "Archivo", sans-serif; }
 /* Bus companies at the terminal. */
 .carriers { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
 .carriers li { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--enamel-2); display: grid; gap: .2rem; }

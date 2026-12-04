@@ -24,7 +24,7 @@ def main():
         eq = json.load(r)
     out = {}
     for x in eq:
-        if x.get('station') in STATIONS and x.get('isactive', 'Y') == 'Y':
+        if (x.get('station') in STATIONS or f"{x.get('station')}|{x.get('trainno')}" in STATIONS) and x.get('isactive', 'Y') == 'Y':
             out[x['equipmentno']] = {'type': x.get('equipmenttype'), 'lines': x.get('linesservedbyelevator') or x.get('trainno'),
                                      'short': (x.get('shortdescription') or '').strip(), 'serving': (x.get('serving') or '').strip(),
                                      'ada': x.get('ADA') == 'Y', 'alt': ' '.join((x.get('alternativeroute') or '').split())}

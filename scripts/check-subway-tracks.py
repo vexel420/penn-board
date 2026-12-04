@@ -14,6 +14,8 @@ pattern goes in TRACKS_UNLIKE_THE_REST in docs/feeds.js.
     python3 scripts/check-subway-tracks.py
 
 Dec 4, 7 AM: 19,908 pairs agree; one station doesn't (125 St on Lexington Av, 621).
+Dec 4, noon: Flushing–Main St (701), the 7's last stop, added too: a local
+left from the middle track (trains start from any track at a terminal).
 """
 import collections, re, sys, urllib.request
 from pathlib import Path

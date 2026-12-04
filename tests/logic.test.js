@@ -599,4 +599,20 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    name: 'Elevators at a station the MTA names twice: 14 St–8 Av gets its own, not 14 St–6 Av\'s',
+    async run(h, t) {
+      const p = await h.open('av8.html', { settle: 1500 });
+      const r = await p.evaluate(() => ({
+        own: eneHere({ station: '14 St', trainno: 'A/C/E/L' }),
+        l: eneHere({ station: '8 Av', trainno: 'A/C/E/L' }),
+        other: eneHere({ station: '14 St', trainno: 'F/M/L/1/2/3' }),
+        names: ENE_NAMES,
+      }));
+      t.check(r.own && r.l, 'the A C E and L elevators count');
+      t.check(!r.other, 'the 14 St–6 Av complex\'s "14 St" elevators don\'t');
+      t.check(JSON.stringify(r.names) === '["14 St","8 Av"]', `named as the MTA does (${JSON.stringify(r.names)})`);
+      await p.close2();
+    },
+  },
 ];

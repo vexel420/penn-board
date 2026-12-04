@@ -227,14 +227,18 @@ function renderWeekend() {
 // (scripts/build-penn-elevators.py, weekly) adds the MTA's own advice for each.
 // Shown in the subway panel and on the Alerts tab.
 const ENE_FEED = 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene.json';
+// A name, or "name|lines" where the MTA gives more than one station the name
+// ("14 St" is both 14 St–8 Av and 14 St–6 Av): the equipment's lines tell them apart.
 const ENE_STATIONS = new Set(HUB.elevatorStations);
+const eneHere = (x) => ENE_STATIONS.has(x.station) || ENE_STATIONS.has(`${x.station}|${x.trainno}`);
+const ENE_NAMES = [...new Set(HUB.elevatorStations.map((s) => s.split('|')[0]))];
 let eneOut = [], eneInfo = {}, eneAt = 0;
 function loadElevators() {
   if (Date.now() - eneAt < 3 * 60000) return;
   eneAt = Date.now();
   if (!Object.keys(eneInfo).length) fetch('penn-elevators.json').then((r) => (r.ok ? r.json() : {})).then((d) => { eneInfo = d || {}; renderElevators(); }).catch(() => {});
   fetch(ENE_FEED, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
-    .then((d) => { eneOut = (Array.isArray(d) ? d : []).filter((x) => ENE_STATIONS.has(x.station) && x.isupcomingoutage !== 'Y'); renderElevators(); })
+    .then((d) => { eneOut = (Array.isArray(d) ? d : []).filter((x) => eneHere(x) && x.isupcomingoutage !== 'Y'); renderElevators(); })
     .catch(() => {});
 }
 // "11/25/2026 02:00:00 PM" (New York time) -> "about 2 PM today" / "about 2 PM Fri, Nov 27".
@@ -599,7 +603,7 @@ function renderAlertsTab() {
     + group('Subway', subway, `No subway notices for the lines at ${HUB.short} right now.`)
     + (HUB.path ? group('PATH', board.notices.path || [], 'No PATH alerts right now.') : '')
     + (HUB_BUS_LINES.length ? `<h2 class="al-h">Buses</h2>${busAlerts.length ? busAlertsHtml('bus-al al-bus') : `<p class="al-none">No MTA alerts for the buses at ${esc(HUB.short)} right now.</p>`}` : '')
-    + `<h2 class="al-h">Elevators and escalators</h2>${lifts || `<p class="al-none">All elevators and escalators at ${esc(HUB.elevatorStations.join(' and '))} are working, per the MTA.</p>`}`);
+    + `<h2 class="al-h">Elevators and escalators</h2>${lifts || (ENE_NAMES.length ? `<p class="al-none">All elevators and escalators at ${esc(ENE_NAMES.join(' and '))} are working, per the MTA.</p>` : `<p class="al-none">The MTA lists no elevators or escalators at the ${esc(HUB.short)} subway station.</p>`)}`);
   const n = rail.length + subway.length + (board.notices.path || []).length + eventsNow(Date.now() / 1000).length + cityEventsNow(Date.now() / 1000).length + busAlerts.length + eneOut.length;
   $('alerts-count').textContent = n ? String(n) : '';
 }
@@ -803,9 +807,11 @@ function fitPlatsFull() {
     place(groups.filter((x) => x.length));
   };
   let pick = null;
+  // (At least three columns, or one per card where there are fewer: 23 St has
+  // one platform, two cards.)
   for (let z = 1; z >= FIT_MIN - 0.001 && !pick; z -= 0.05) {
     fitScale(box, z);
-    for (let n = 3; n <= Math.min(6, items.length); n++) {
+    for (let n = Math.min(3, items.length); n <= Math.min(6, items.length); n++) {
       if (pl.clientWidth / n < 16.5 * rem) break; // columns no narrower than a phone screen's text
       split(n);
       if (fits()) { pick = { z, n }; break; }
@@ -814,8 +820,8 @@ function fitPlatsFull() {
   if (!pick) {
     // Nothing fits even at the smallest size: the smallest size, the columns that come closest.
     fitScale(box, FIT_MIN);
-    let bestN = 3, bestB = Infinity;
-    for (let n = 3; n <= Math.min(6, items.length); n++) { if (pl.clientWidth / n < 16.5 * rem) break; split(n); const v = bottom(); if (v < bestB) { bestB = v; bestN = n; } }
+    let bestN = Math.min(3, items.length), bestB = Infinity;
+    for (let n = bestN; n <= Math.min(6, items.length); n++) { if (pl.clientWidth / n < 16.5 * rem) break; split(n); const v = bottom(); if (v < bestB) { bestB = v; bestN = n; } }
     split(bestN);
   }
   fitScale(box, fitScaleOf(box));

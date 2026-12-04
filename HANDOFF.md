@@ -12,7 +12,8 @@ Written 16 Nov 2026 (evening, New York time). Read this first, then `README.md`.
 "Monday I want to implement a lot of heavy building ... focus more on subway builds this weekend since they are mostly plumbed in then next week go for heavy rail hubs." Each batch ships with time to watch for bugs before the next.
 - **Dec 4 until 10:50 AM:** bug fixes only (Express/Local by track and its notes; side-by-side overlap on the iPad, not testable in Safari here; A C B D at Columbus Circle; Barclays game warnings).
 - **Weekend, subway-only boards** (existing pieces: subway, alerts, elevators, buses, weekend mode, airport helper; a hub.js entry, data rebuilds, a theme). Run scripts/check-subway-tracks.py for each.
-  - Saturday (weekend-heavy, test under real crowds): Canal St, W 4 St, Bedford Av, 14 St/8 Av.
+  - **Built Dec 4 midday (owner moved them up):** Canal St, W 4 St, 14 St/8 Av, 14 St/6 Av + PATH, 23 St + PATH, Flushing–Main St. Bedford Av skipped (only the L). See "Dec 4 (midday)" below.
+  - (Was) Saturday (weekend-heavy, test under real crowds): Canal St, W 4 St, Bedford Av, 14 St/8 Av.
   - Sunday (PATH already wired): 14 St/6 Av + PATH 14 St, 23 St + PATH, Flushing–Main St (LIRR stop already in the LIRR data).
   - Later (weekday office stations, test on a weekday): 47–50 Sts, Lex/53 St, Lex/59 St, 86 St.
 - **WTC:** weekend or next week; mostly subway + PATH, ferries are the new part. Needs the owner's pick of one tab or two (mockups). Possible: Sunday without ferries, ferries next week.
@@ -264,10 +265,22 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
   the 2 from about 23:03 to 05:47. Plan: precompute these per line and day
   into `subway-data.json` to drive the countdowns.
 
+## Dec 4 (midday): six more boards — Canal St, W 4 St, 14 St–8 Av, 14 St–6 Av, 23 St, Flushing
+Owner, Dec 4: "Let's build 1,2,4,5,6, 7 now and skip over Bedford av unless there are meaningful connections." Bedford Av (the L alone) was skipped.
+- **Pages and ids:** `can.html` (Canal St, "Lantern"), `w4.html` (W 4 St–Washington Sq, "The Arch"), `av8.html` (14 St–8 Av, "High Line"), `av6.html` (14 St–6 Av + PATH 14 St, "Ladies' Mile"), `st23.html` (23 St + PATH 23 St, "Flatiron"), `fl.html` (Flushing–Main St, "Main Street"). Themes in style.css after Atlantic Terminal's, flip tiles with the others.
+- **Stations:** Canal 639 (6), M20 (J Z), Q01 (N Q, Manhattan Bridge), R23 (R W); W 4 St A32, D20; 14/8 Av A31, L01; 14/6 Av D19, 132 (1 2 3 at 7 Av), L02; 23 St D18 only (the R W's 23 St at Broadway is a different station).
+- **"20th St" was read as 23 St** (the F M with PATH 23 St). Confirm with the owner.
+- **Flushing is in the rail group** (it has the LIRR: TrainTime `FLS`, GTFS stop 56). Trains run through Flushing both ways, so `lirrThrough: true` lists every train as a departure (feeds.js `trainTimeRows`) and the page has no Arrivals tab. Buses: the Q90 to LaGuardia first, then Q44-SBS/Q20 both ways, Q25, Q66/Q19, Q50.
+- **Tracks (check-subway-tracks.py, Dec 4 noon):** every new hub station follows the MTA's track pattern. Flushing (701) added to `TRACKS_UNLIKE_THE_REST`: at the 7's terminal a local left from the middle track, so there it goes by stops.
+- **Elevators:** the MTA calls two stations "14 St" (and has "6 Av"/"8 Av"). `elevatorStations` entries can be `'name|lines'` (`'14 St|A/C/E/L'`), matched on the feed's `trainno` (notices.js `eneHere`, build-penn-elevators.py). The F M at 23 St has no elevators in the MTA's list: the Alerts tab says so instead of "all working at ''".
+- **Subway fit on computers (notices.js fitPlatsFull):** it tried 3–6 columns only, so a station with two cards (23 St) never fit and dropped to the smallest size. Now at least three columns, or one per card when there are fewer.
+- **Data:** subway-data, subway-guide, subway-rules, subway-times, bus-hours, penn-elevators rebuilt (existing hubs unchanged: additions only); `airport-buses-{can,w4,av8,av6,st23,fl}.json` new. The weekly workflow covers them (it loops over hub.js).
+- **Not inferred:** no walk times or entrance directions were added. The page notes are the LIRR station's location (Main St at 41 Av) and links to the Union Sq and Herald Sq boards.
+
 ## Deploying changes (cache busting)
 
-GitHub Pages lets browsers keep files for 10 minutes. The six board pages
-(`index.html`, `gct.html`, `pabt.html`, `tsq.html`, `hsq.html`, `col.html`) load every script and the
+GitHub Pages lets browsers keep files for 10 minutes. The board pages
+(the fifteen listed below) load every script and the
 stylesheet with `?v=<stamp>`; bump the stamp on all of them whenever anything
 changes (this covers `board/*.js` too):
 `V=$(date -u +%Y%m%d%H%M); sed -i -E "s#((board/)?[a-z-]+\.(js|css))\?v=[0-9]+#\1?v=$V#g" docs/index.html docs/gct.html docs/pabt.html docs/tsq.html docs/hsq.html docs/col.html`.

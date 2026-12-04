@@ -314,6 +314,157 @@
         { stop: '303526', ll: [40.683769, -73.976996], lines: ['B45'], label: 'To Crown Heights', where: 'Atlantic Av at Flatbush Av' },
       ],
     },
+    // Canal St (owner, Dec 4: the weekend subway batch; "Lantern" design, for
+    // Chinatown). A subway station: four platforms in one complex, the 6 on
+    // Lafayette St, the N Q over the Manhattan Bridge, the R W on Broadway and
+    // the J Z on Centre St.
+    can: {
+      tab: { code: 'CNL', serves: 'Subway 6 J Z N Q R W', label: 'Canal St', bg: '#b3121f', ink: '#ffd76a', stripe: '#ffd76a' },
+      platCols: [['639', 'M20'], ['Q01', 'R23']],
+      id: 'can', page: 'can.html', name: 'Canal St', short: 'Canal St', kicker: 'Manhattan · Chinatown', title: 'Canal St', subwayTab: 'subway',
+      ll: [40.7188, -74.0002],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Canal+St+Station+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Canal+St+Station+New+York&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: '639', lines: ['6'], platform: 'Lexington Av line' },
+        { id: 'M20', lines: ['J', 'Z'], platform: 'Nassau St line' },
+        { id: 'Q01', lines: ['N', 'Q'], platform: 'Broadway line, Manhattan Bridge' },
+        { id: 'R23', lines: ['R', 'W'], platform: 'Broadway line, local' }],
+      subwayName: 'Canal St', subwayWalk: 4,
+      dirs: { 639: { N: 'Uptown and the Bronx', S: 'Brooklyn Bridge–City Hall' }, M20: { N: 'Brooklyn and Jamaica', S: 'Fulton St and Broad St' }, Q01: { N: 'Uptown and Queens', S: 'Brooklyn' }, R23: { N: 'Uptown and Queens', S: 'Lower Manhattan and Brooklyn' } },
+      subwayFeeds: ['gtfs', 'gtfs-jz', 'gtfs-nqrw'], subwayAlerts: 'subway-lines?lines=6,J,Z,N,Q,R,W&stops=639,M20,Q01,R23',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['Canal St'],
+      eventVenues: /^$/,
+      busStops: [
+        { stop: '405266', ll: [40.718758, -74.002543], lines: ['M55'], label: 'Downtown on Broadway, to South Ferry', where: 'Broadway at Walker St' },
+      ],
+    },
+    // W 4 St–Washington Sq (owner, Dec 4; "The Arch" design, for Washington
+    // Square). A subway station: the A C E above the B D F M.
+    w4: {
+      tab: { code: 'W4', serves: 'Subway A C E B D F M', label: 'W 4 St', bg: '#ece6da', ink: '#1d2a44', stripe: '#0039a6' },
+      platCols: [['A32'], ['D20']],
+      id: 'w4', page: 'w4.html', name: 'W 4 St–Washington Sq', short: 'W 4 St', kicker: 'Manhattan · Greenwich Village', title: 'W 4 St–Washington Sq', subwayTab: 'subway',
+      ll: [40.7323, -74.0005],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=W+4+St-Washington+Sq+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=W+4+St+Washington+Sq+New+York&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: 'A32', lines: ['A', 'C', 'E'], platform: '8 Av line, upper level' },
+        { id: 'D20', lines: ['B', 'D', 'F', 'M'], platform: '6 Av line, lower level' }],
+      subwayName: 'W 4 St–Washington Sq', subwayWalk: 3,
+      dirs: { A32: { N: 'Uptown, the Bronx and Queens', S: 'Downtown and Brooklyn' }, D20: { N: 'Uptown, the Bronx and Queens', S: 'Downtown and Brooklyn' } },
+      subwayFeeds: ['gtfs-ace', 'gtfs-bdfm'], subwayAlerts: 'subway-lines?lines=A,C,E,B,D,F,M&stops=A32,D20',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['W 4 St-Wash Sq'],
+      eventVenues: /^$/,
+      busStops: [
+        { stop: '400723', ll: [40.733006, -73.999838], lines: ['M55'], label: 'Uptown on 6 Av', where: '6 Av at Waverly Pl' },
+        { stop: '401536', ll: [40.733369, -73.999159], lines: ['M8'], label: '8 St crosstown, eastbound', where: 'W 8 St at 6 Av' },
+      ],
+    },
+    // 14 St–8 Av (owner, Dec 4; "High Line" design, for the Meatpacking
+    // District). A subway station: the A C E and the L's Manhattan end.
+    av8: {
+      tab: { code: '8AV', serves: 'Subway A C E L', label: '14 St–8 Av', bg: '#2c3530', ink: '#cfe6b8', stripe: '#0039a6' },
+      platCols: [['A31'], ['L01']],
+      id: 'av8', page: 'av8.html', name: '14 St–8 Av', short: '14 St–8 Av', kicker: 'Manhattan · Meatpacking District', title: '14 St–8 Av', subwayTab: 'subway',
+      ll: [40.7400, -74.0022],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=14+St+and+8+Av+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=14+St+and+8+Av+New+York&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: 'A31', lines: ['A', 'C', 'E'], platform: '8 Av line' },
+        { id: 'L01', lines: ['L'], platform: 'Canarsie line, 8 Av (the end of the line)' }],
+      subwayName: '14 St / 8 Av', subwayWalk: 3,
+      dirs: { A31: { N: 'Uptown, the Bronx and Queens', S: 'Downtown and Brooklyn' }, L01: { N: '8 Av', S: 'Williamsburg and Canarsie' } },
+      subwayFeeds: ['gtfs-ace', 'gtfs-l'], subwayAlerts: 'subway-lines?lines=A,C,E,L&stops=A31,L01',
+      rails: [], path: false, buses: true,
+      // (The MTA calls more than one station "14 St": the lines tell them apart.)
+      elevatorStations: ['14 St|A/C/E/L', '8 Av|A/C/E/L'],
+      eventVenues: /^$/,
+      busStops: [
+        { stop: '403897', ll: [40.740027, -74.002966], lines: ['M14A-SBS', 'M14D-SBS', 'M12'], label: '14 St crosstown, westbound', where: 'W 14 St at 8 Av' },
+        { stop: '401575', ll: [40.739621, -74.002394], lines: ['M14A-SBS', 'M14D-SBS'], label: '14 St crosstown, eastbound', where: 'W 14 St at 8 Av' },
+        { stop: '401223', ll: [40.739885, -74.002263], lines: ['M20'], label: 'Uptown on 8 Av', where: '8 Av at W 14 St' },
+      ],
+    },
+    // 14 St–6 Av (owner, Dec 4; "Ladies' Mile" design). A subway station
+    // joined to PATH: the F M, the L and the 1 2 3 at 7 Av, one complex, and
+    // PATH's 14 St station on 6 Av.
+    av6: {
+      tab: { code: '6AV', serves: 'Subway 1 2 3 F M L, PATH 14 St', label: '14 St–6 Av', bg: '#0f4c57', ink: '#ffe3b8', stripe: '#ff6319' },
+      platCols: [['D19'], ['132'], ['L02']],
+      id: 'av6', page: 'av6.html', name: '14 St–6 Av', short: '14 St–6 Av', kicker: 'Manhattan · 14 St at 6 Av', title: '14 St–6 Av', subwayTab: 'subway and PATH',
+      ll: [40.7380, -73.9970],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=14+St+and+6+Av+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=14+St+and+6+Av+New+York&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: 'D19', lines: ['F', 'M'], platform: '6 Av line' },
+        { id: '132', lines: ['1', '2', '3'], platform: 'Broadway–7 Av line, at 7 Av' },
+        { id: 'L02', lines: ['L'], platform: 'Canarsie line' }],
+      subwayName: '14 St / 6 Av', subwayWalk: 4,
+      dirs: { D19: { N: 'Uptown and Queens', S: 'Downtown and Brooklyn' }, 132: { N: 'Uptown and the Bronx', S: 'Downtown and Brooklyn' }, L02: { N: '8 Av', S: 'Williamsburg and Canarsie' } },
+      subwayFeeds: ['gtfs', 'gtfs-bdfm', 'gtfs-l'], subwayAlerts: 'subway-lines?lines=1,2,3,F,M,L&stops=D19,132,L02',
+      rails: [], path: true, pathStation: '14S', pathName: '14 St station, 6 Av at 14 St', buses: true,
+      elevatorStations: ['14 St|F/M/L/1/2/3', '6 Av|F/M/L/1/2/3'],
+      eventVenues: /^$/,
+      busStops: [
+        { stop: '403895', ll: [40.737664, -73.997362], lines: ['M14A-SBS', 'M14D-SBS'], label: '14 St crosstown, westbound', where: 'W 14 St at 6 Av' },
+        { stop: '401577', ll: [40.737093, -73.996431], lines: ['M14A-SBS', 'M14D-SBS'], label: '14 St crosstown, eastbound', where: 'W 14 St at 6 Av' },
+        { stop: '405579', ll: [40.738553, -73.995894], lines: ['M7', 'M55'], label: 'Uptown on 6 Av', where: '6 Av at W 16 St' },
+      ],
+    },
+    // 23 St (owner, Dec 4; "Flatiron" design). A subway station joined to
+    // PATH: the F M and PATH's 23 St station, both under 6 Av.
+    st23: {
+      tab: { code: '23S', serves: 'Subway F M, PATH 23 St', label: '23 St', bg: '#e6d6bb', ink: '#3b2414', stripe: '#ff6319' },
+      platCols: [['D18']],
+      id: 'st23', page: 'st23.html', name: '23 St', short: '23 St', kicker: 'Manhattan · 6 Av at 23 St', title: '23 St', subwayTab: 'subway and PATH',
+      ll: [40.7429, -73.9928],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=23+St+and+6+Av+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=23+St+and+6+Av+New+York&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: 'D18', lines: ['F', 'M'], platform: '6 Av line' }],
+      subwayName: '23 St', subwayWalk: 3,
+      dirs: { D18: { N: 'Uptown and Queens', S: 'Downtown and Brooklyn' } },
+      subwayFeeds: ['gtfs-bdfm'], subwayAlerts: 'subway-lines?lines=F,M&stops=D18',
+      rails: [], path: true, pathStation: '23S', pathName: '23 St station, 6 Av at 23 St', buses: true,
+      // (The F M station here has no elevators; the MTA's "23 St" elevators are on the 6.)
+      elevatorStations: [],
+      eventVenues: /^$/,
+      busStops: [
+        { stop: '402152', ll: [40.743101, -73.993064], lines: ['M23-SBS'], label: '23 St crosstown, westbound', where: 'W 23 St at 6 Av' },
+        { stop: '402128', ll: [40.74236, -73.991763], lines: ['M23-SBS'], label: '23 St crosstown, eastbound', where: 'W 23 St at 6 Av' },
+        { stop: '400929', ll: [40.743027, -73.992644], lines: ['M7', 'M55'], label: 'Uptown on 6 Av', where: '6 Av at W 23 St' },
+      ],
+    },
+    // Flushing–Main St (owner, Dec 4; "Main Street" design). A railroad hub
+    // like Atlantic Terminal: the 7's last stop, the LIRR's Flushing Main
+    // Street station (Port Washington Branch, TrainTime FLS) a block south,
+    // and the buses at Main St and Roosevelt Av. The Q90 to LaGuardia first.
+    fl: {
+      tab: { code: 'FLU', serves: 'Subway 7, LIRR, Q90 to LaGuardia', label: 'Flushing', bg: '#b933ad', ink: '#fff3fb', stripe: '#3a0a35' },
+      id: 'fl', page: 'fl.html', name: 'Flushing–Main St', short: 'Flushing', kicker: 'Queens · Main St at Roosevelt Av', title: 'Flushing–Main St', subwayTab: 'subway',
+      ll: [40.7596, -73.8300],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Flushing-Main+St+Queens&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Flushing+Main+St+Queens&dirflg=r' },
+      stations: [{ id: '701', lines: ['7'] }],
+      subwayName: 'Flushing–Main St', subwayWalk: 4,
+      dirs: { 701: { N: 'Flushing', S: 'Manhattan' } },
+      subwayFeeds: ['gtfs'], subwayAlerts: 'subway-lines?lines=7&stops=701',
+      // The LIRR: Port Washington Branch trains, west to Penn Station or Grand Central, east to Port Washington.
+      rails: ['lirr'], lirrStop: '56', lirrCode: 'FLS', lirrWhere: '', lirrThrough: true, // (trains both ways: Departures only, no Arrivals tab)
+      path: false, buses: true,
+      elevatorStations: ['Flushing-Main St'],
+      eventVenues: /Citi Field/i, // (the 7 or the LIRR one stop to Mets-Willets Point)
+      busStops: [
+        { stop: '553293', ll: [40.759052, -73.831809], lines: ['Q90'], label: 'To LaGuardia Airport', where: 'Roosevelt Av at Prince St' },
+        { stop: '505225', ll: [40.760423, -73.830658], lines: ['Q44-SBS', 'Q20'], label: 'South on Main St, to Jamaica', where: 'Main St at 39 Av' },
+        { stop: '501090', ll: [40.760782, -73.83062], lines: ['Q44-SBS', 'Q20'], label: 'North: College Point and the Bronx', where: 'Main St at 38 Av' },
+        { stop: '551050', ll: [40.759003, -73.830017], lines: ['Q25'], label: 'To Jamaica (LIRR)', where: 'Main St at 40 Rd' },
+        { stop: '982247', ll: [40.759307, -73.830749], lines: ['Q66', 'Q19'], label: 'West: Astoria and Long Island City', where: 'Roosevelt Av at Main St' },
+        { stop: '501367', ll: [40.759909, -73.830233], lines: ['Q50'], label: 'To Co-op City, the Bronx', where: 'Main St at Roosevelt Av' },
+      ],
+    },
   };
   const id = (typeof window !== 'undefined' && window.HUB_ID) || 'nyp';
   const root = typeof window !== 'undefined' ? window : globalThis;

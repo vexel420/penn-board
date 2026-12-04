@@ -174,7 +174,10 @@ function diamondTrain(route, stops, t) {
 // kinds of track are in use that way right now: two-track lines (the 7, the L,
 // the B and Q at Atlantic Av) and a direction down to one track fall back to
 // the stops.
-const TRACKS_UNLIKE_THE_REST = new Set(['621']);
+// Flushing–Main St (701) is the 7's last stop: trains start from any of its
+// tracks, so a local can leave from the middle (express) one (Dec 4, a 7 on
+// track 2 beside 7 expresses).
+const TRACKS_UNLIKE_THE_REST = new Set(['621', '701']);
 function trackKind(station, track) {
   const m = /^([A-Z]?)([1-4])$/.exec(track || '');
   if (!m || TRACKS_UNLIKE_THE_REST.has(station)) return null;
@@ -319,7 +322,9 @@ function trainTimeRows(json, railroad, here) {
   const mnr = railroad === 'mnr';
   const name = (c) => (mnr ? (mnrNames && mnrNames[c]) || c : stationName(c));
   for (const a of arrivals) {
-    const leaving = a.direction === 'E';
+    // A station trains run through (Flushing, hub.js lirrThrough): every
+    // train leaves here, either way, listing the stops still ahead.
+    const leaving = a.direction === 'E' || (!mnr && !!HUBX.lirrThrough);
     // Metro-North lists points that aren't passenger stops (0HB): left out once the names are in.
     const stops = (a.stops || []).filter((c) => c !== here && (!mnr || !mnrNames || !Object.keys(mnrNames).length || c in mnrNames));
     // otp: seconds, negative = late. A Metro-North arrival can also run early.
