@@ -277,13 +277,21 @@ Owner, Dec 4: "Let's build 1,2,4,5,6, 7 now and skip over Bedford av unless ther
 - **Data:** subway-data, subway-guide, subway-rules, subway-times, bus-hours, penn-elevators rebuilt (existing hubs unchanged: additions only); `airport-buses-{can,w4,av8,av6,st23,fl}.json` new. The weekly workflow covers them (it loops over hub.js).
 - **Not inferred:** no walk times or entrance directions were added. The page notes are the LIRR station's location (Main St at 41 Av) and links to the Union Sq and Herald Sq boards.
 
+## Dec 4 (afternoon): World Trade Center–Fulton St, one unified tab
+Owner, Dec 4: "I want to try one unified tab first" (of the two WTC mockups). `wtc.html`, "Oculus" theme, `kind: 'rail'` (PATH terminal).
+- Seven platforms in three fixed columns: E01 (E), 138 (1, WTC Cortlandt), R25 (R W, Cortlandt St) | A38 (A C), 229 (2 3) | 418 (4 5), M22 (J Z). PATH `WTC`. Buses M55 both ways, M103.
+- Elevators by name and lines (the MTA's "Cortlandt St" is both WTC Cortlandt and the R W/E side; "Fulton St" is also the G).
+- Tracks: all follow the pattern; the A and C share the express tracks through Fulton St (one kind per direction, so it goes by stops).
+- **Fix:** the PATH timetable fallback is 33 St's alone; 14 St, 23 St and WTC (rail-help.js `PATH_SCHED_HERE`) now say the times aren't available instead of showing 33 St's.
+- **Not yet:** ferries at Brookfield Place (see "Wiring in ferries" plan: data check, timetable build, panel, hub.js `ferries`). The two-tab version stays possible (scratchpad mockup) if one tab is too long on phones.
+
 ## Deploying changes (cache busting)
 
 GitHub Pages lets browsers keep files for 10 minutes. The board pages
-(the fifteen listed below) load every script and the
+(the sixteen listed below) load every script and the
 stylesheet with `?v=<stamp>`; bump the stamp on all of them whenever anything
 changes (this covers `board/*.js` too):
-`V=$(date -u +%Y%m%d%H%M); sed -i -E "s#((board/)?[a-z-]+\.(js|css))\?v=[0-9]+#\1?v=$V#g" docs/index.html docs/gct.html docs/pabt.html docs/tsq.html docs/hsq.html docs/col.html`.
+`V=$(date -u +%Y%m%d%H%M); sed -i -E "s#((board/)?[a-z-]+\.(js|css))\?v=[0-9]+#\1?v=$V#g" docs/index.html docs/gct.html docs/pabt.html docs/tsq.html docs/hsq.html docs/col.html docs/usq.html docs/jh.html docs/atl.html docs/can.html docs/w4.html docs/av8.html docs/av6.html docs/st23.html docs/fl.html docs/wtc.html`.
 A new board page goes on this list, in the tests' board lists (tests/smoke.test.js, tests/airport.test.js, the split frame regex) and in docs/board/README.md.
 Run `npm test` (or `QUICK=1 node tests/run.js`) before pushing; GitHub runs it too.
 Worker changes deploy separately (Workers API with the saved token, or the

@@ -465,6 +465,41 @@
         { stop: '501367', ll: [40.759909, -73.830233], lines: ['Q50'], label: 'To Co-op City, the Bronx', where: 'Main St at Roosevelt Av' },
       ],
     },
+    // World Trade Center–Fulton St (owner, Dec 4: "I want to try one unified
+    // tab first"; "Oculus" design). One board for the whole complex: the E at
+    // World Trade Center, the 1 at WTC Cortlandt, the R W at Cortlandt St, the
+    // A C, 2 3, 4 5 and J Z at Fulton Center, and PATH in the Oculus. In the
+    // rail group, with the PATH terminal. Ferries (Brookfield Place) later.
+    wtc: {
+      tab: { code: 'WTC', serves: 'PATH, subway 1 2 3 4 5 A C E J Z R W', label: 'World Trade Ctr', bg: '#f4f6f9', ink: '#0f1b2d', stripe: '#8aa0b8' },
+      kind: 'rail',
+      platCols: [['E01', '138', 'R25'], ['A38', '229'], ['418', 'M22']],
+      id: 'wtc', page: 'wtc.html', name: 'World Trade Center', short: 'WTC–Fulton', kicker: 'Lower Manhattan · Fulton St · PATH', title: 'World Trade Center', subwayTab: 'subway and PATH',
+      ll: [40.7115, -74.0102],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=World+Trade+Center+Transportation+Hub+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=World+Trade+Center+New+York&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: 'E01', lines: ['E'], platform: 'World Trade Center' },
+        { id: '138', lines: ['1'], platform: 'WTC Cortlandt' },
+        { id: 'R25', lines: ['R', 'W'], platform: 'Cortlandt St' },
+        { id: 'A38', lines: ['A', 'C'], platform: 'Fulton St' },
+        { id: '229', lines: ['2', '3'], platform: 'Fulton St' },
+        { id: '418', lines: ['4', '5'], platform: 'Fulton St' },
+        { id: 'M22', lines: ['J', 'Z'], platform: 'Fulton St' }],
+      subwayName: 'World Trade Center–Fulton St', subwayWalk: 6,
+      dirs: { E01: { N: 'Midtown and Queens', S: 'World Trade Center' }, 138: { N: 'Uptown and the Bronx', S: 'South Ferry' }, R25: { N: 'Midtown and Queens', S: 'Brooklyn' }, A38: { N: 'Uptown', S: 'Brooklyn and Queens' }, 229: { N: 'Uptown and the Bronx', S: 'Brooklyn' }, 418: { N: 'Uptown and the Bronx', S: 'Brooklyn' }, M22: { N: 'Brooklyn and Queens', S: 'Broad St' } },
+      subwayFeeds: ['gtfs', 'gtfs-ace', 'gtfs-nqrw', 'gtfs-jz'], subwayAlerts: 'subway-lines?lines=1,2,3,4,5,A,C,E,J,Z,R,W&stops=E01,138,R25,A38,229,418,M22',
+      rails: [], path: true, pathStation: 'WTC', pathName: 'World Trade Center, under the Oculus', buses: true,
+      // (The MTA's names: "Cortlandt St" is both WTC Cortlandt's 1 and the
+      // R W/E side; "Fulton St" is also the G in Brooklyn: the lines tell them apart.)
+      elevatorStations: ['World Trade Center', 'Cortlandt St|1', 'Cortlandt St|A/C/E/R/W/2/3', 'Fulton St|A/C/J/2/3/4/5/Z', 'Fulton St|A/C/E/J/R/W/2/3/4/5/Z'],
+      eventVenues: /^$/,
+      busStops: [
+        { stop: '404108', ll: [40.712127, -74.010049], lines: ['M55'], label: 'Uptown on 6 Av', where: 'Church St at Vesey St' },
+        { stop: '404225', ll: [40.711896, -74.008313], lines: ['M55'], label: 'To South Ferry', where: 'Broadway at Barclay St' },
+        { stop: '403639', ll: [40.711591, -74.007131], lines: ['M103'], label: 'Uptown on Lexington and 3 Av', where: 'Park Row at Beekman St' },
+      ],
+    },
   };
   const id = (typeof window !== 'undefined' && window.HUB_ID) || 'nyp';
   const root = typeof window !== 'undefined' ? window : globalThis;

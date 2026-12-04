@@ -756,7 +756,11 @@ function nextScheduledPath() {
   return { byDest, today };
 }
 
+// The timetable is 33 St's only (Penn, Herald Sq): any other PATH station
+// (14 St, 23 St, WTC) says the times aren't available instead of showing 33 St's.
+const PATH_SCHED_HERE = (HUB.pathStation || '33S') === '33S';
 function renderPathSchedule() {
+  if (!PATH_SCHED_HERE) { setHTML($('path'), '<p class="empty">PATH times aren’t available right now. Check the screens in the station.</p>'); return; }
   if (pathSchedule === undefined) { loadPathSchedule(); setHTML($('path'), '<p class="empty">Loading PATH times…</p>'); return; }
   if (!pathSchedule) {
     setHTML($('path'), '<p class="empty">PATH times aren’t available right now. Trains from 33 St run to Hoboken and Journal Square.</p>');
