@@ -501,4 +501,24 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    name: 'Alert text: "[7X]" is the diamond 7, as in the MTA\'s own alerts',
+    async run(h, t) {
+      // (Owner, Dec 4: "In Queens, all Manhattan-bound [7] 7X local/express
+      // trains": the 7X came out as bare text after the round 7.)
+      const p = await h.open('gct.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const box = document.createElement('div');
+        box.innerHTML = noticeText('In Queens, all Manhattan-bound [7] [7X] local/express trains stop at 74 St-Broadway');
+        const b = [...box.querySelectorAll('.bullet')];
+        return { n: b.length, diamond: b.map((x) => x.classList.contains('diamond')), labels: b.map((x) => x.getAttribute('aria-label')), text: box.textContent, lines: bulletsIn('[7] [7X]') };
+      });
+      t.check(r.n === 2 && !r.diamond[0] && r.diamond[1], `the round 7, then the diamond 7 (${JSON.stringify(r.diamond)})`);
+      t.check(!/7X/.test(r.text), `no bare "7X" (${r.text})`);
+      t.check(r.labels[1] === '7 express train', `read aloud as "7 express train" (${r.labels[1]})`);
+      t.check(JSON.stringify(r.lines) === '["7"]', `the notice's lines are the 7 (${JSON.stringify(r.lines)})`);
+      await p.close2();
+    },
+  },
 ];

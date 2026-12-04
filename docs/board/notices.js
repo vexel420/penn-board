@@ -28,6 +28,10 @@ const noticeIcon = ([label, path]) => `<svg class="ic notice-ic" viewBox="0 0 24
 const noticeText = (t) => esc(t)
   .replace(/\[([a-z ]+?) icon\]/gi, (m, name) => (NOTICE_ICONS[name.toLowerCase()] ? noticeIcon(NOTICE_ICONS[name.toLowerCase()]) : ''))
   .replace(/\[SIR\]/g, () => (subwayData && subwayData.routes.SI ? bulletHtml('SI', 'tiny') : 'SIR'))
+  // The express runs of the 6, 7 and F ("[7X]"): the MTA's diamond bullet, as
+  // in its own alerts ("[7] [7X] local/express trains": the round 7 and the
+  // diamond 7), not a bare "7X" (owner, Dec 4).
+  .replace(/\[([67F])X\]/g, (m, l) => (subwayData && subwayData.routes[l] ? bulletHtml(l, 'tiny diamond').replace(/aria-label="[^"]*"/, `aria-label="${l} express train"`) : `<b>${l} express</b>`))
   // A line in brackets ("[1]") is its badge; until line colours have loaded,
   // just the line's name, never the brackets.
   .replace(/\[([A-Z0-9]{1,2})\]/g, (m, l) => (subwayData && subwayData.routes[l] ? bulletHtml(l, 'tiny') : `<b>${l}</b>`))

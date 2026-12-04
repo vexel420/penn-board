@@ -199,7 +199,7 @@ function stationLines(id) {
   return stationLinesCache.get(id) || new Set();
 }
 const LL = (id) => [subwayData.stops[id][1], subwayData.stops[id][2]];
-const bulletsIn = (t) => [...String(t).matchAll(/\[([A-Z0-9]{1,2})\]/g)].map((m) => m[1]).filter((l) => subwayData.routes[l]);
+const bulletsIn = (t) => [...new Set([...String(t).matchAll(/\[([A-Z0-9]{1,2})\]/g)].map((m) => m[1].replace(/^([67F])X$/, '$1')))].filter((l) => subwayData.routes[l]); // ("[7X]": the 7's express run)
 
 // A station name as the MTA writes it in a notice -> a station id. Names are
 // compared loosely ("Hoyt-Schermerhorn Sts" = "Hoyt–Schermerhorn Sts"); when

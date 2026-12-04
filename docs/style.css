@@ -780,6 +780,9 @@ body.hub-gct {
 .b-row .bullet.tiny { display: inline-grid; width: 1.15rem; height: 1.15rem; font-size: .7rem; vertical-align: -.15em; box-shadow: none; }
 .bullet.tiny.diamond { margin: 0; }
 .b-row .bullet.tiny.diamond { width: 1.4rem; height: 1.4rem; margin: -.12rem -.12rem; vertical-align: -.3em; }
+/* The diamond in alert text ("[7X]", owner Dec 4): a little larger than the round bullet beside it, as it's clipped to a diamond. */
+:is(.al-item, .al-card, .drop, .lirr-advice, .cm-mta, .ev-note .ev-sub, .wk-row, .wk-none, .dir-adv, .njt-alt button, .cm-back) .bullet.tiny.diamond { width: 1.4rem; height: 1.4rem; margin: -.12rem -.04rem; vertical-align: -.3em; }
+#change .bullet.diamond { width: 1.7em; height: 1.7em; margin: -.15em -.02em; vertical-align: -.45em; }
 
 /* Flip board on Grand Central: teal tiles, gold letters. */
 .hub-gct .mast-flip .f, .hub-gct.flipboard .clock .f { --tile: #123f48; --tile-top: #174a54; --seam: #08262c; color: #f3d88f; }
