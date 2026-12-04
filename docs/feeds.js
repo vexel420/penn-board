@@ -114,6 +114,7 @@ function parseTripUpdates(buf) {
 const SUBWAY_FEEDS = HUBX.subwayFeeds.map((f) => `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2F${f}`);
 // The hub's subway stations (Penn: 34 St-Penn Station, 7 Av line and 8 Av line).
 const PENN_STOPS = new Set(HUBX.stations.map((x) => x.id));
+const LINE_ORDER = new Map(HUBX.stations.flatMap((x) => x.lines).map((l, i) => [l, i]).reverse());
 
 // Express or local, by the stops the train actually makes next, with rules
 // worked out from the MTA timetable for every hub station (docs/subway-rules.json,
@@ -250,8 +251,10 @@ const subway = source('subway', 20, async () => {
     g.trains.sort((a, b) => a.time - b.time);
     g.trains = g.trains.slice(0, 4);
     return g;
-  // Lines in order; a line's destinations by its next train.
-  }).sort((a, b) => (a.route + a.dir + a.svc).localeCompare(b.route + b.dir + b.svc) || a.trains[0].time - b.trains[0].time);
+  // Lines in the hub's own order (Columbus Circle, owner Dec 4: A C B D, the
+  // pairs together), others after; a line's destinations by its next train.
+  }).sort((a, b) => (LINE_ORDER.has(a.route) ? LINE_ORDER.get(a.route) : 99) - (LINE_ORDER.has(b.route) ? LINE_ORDER.get(b.route) : 99)
+    || (a.route + a.dir + a.svc).localeCompare(b.route + b.dir + b.svc) || a.trains[0].time - b.trains[0].time);
 });
 
 // ---------- PATH (Port Authority feed; 33 St station, a block east of Penn) ----------

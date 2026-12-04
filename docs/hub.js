@@ -197,18 +197,18 @@
     },
     // Columbus Circle (owner, Dec 4: "The Globe" design). A subway station.
     col: {
-      tab: { code: 'COL', serves: 'Subway 1 A B C D', label: 'Columbus Circle', bg: '#14213d', ink: '#c9d6ea', stripe: '#c9d6ea' },
+      tab: { code: 'COL', serves: 'Subway 1 A C B D', label: 'Columbus Circle', bg: '#14213d', ink: '#c9d6ea', stripe: '#c9d6ea' },
       platCols: [['A24'], ['125']],
       id: 'col', page: 'col.html', name: '59 St–Columbus Circle', short: 'Columbus Circle', kicker: 'Manhattan · Central Park South', title: 'Columbus Circle', subwayTab: 'subway',
       ll: [40.7682, -73.9819],
       directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=59+St-Columbus+Circle+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Columbus+Circle+New+York&dirflg=r' },
       layout: 'subway', mainLabel: 'subway',
       stations: [
-        { id: 'A24', lines: ['A', 'B', 'C', 'D'], platform: '8 Av line' },
+        { id: 'A24', lines: ['A', 'C', 'B', 'D'], platform: '8 Av line' },
         { id: '125', lines: ['1'], platform: 'Broadway–7 Av line' }],
       subwayName: '59 St–Columbus Circle', subwayWalk: 3,
       dirs: { A24: { N: 'Uptown and the Bronx', S: 'Downtown and Brooklyn' }, 125: { N: 'Uptown and the Bronx', S: 'Downtown' } },
-      subwayFeeds: ['gtfs', 'gtfs-ace', 'gtfs-bdfm'], subwayAlerts: 'subway-lines?lines=1,A,B,C,D&stops=A24,125',
+      subwayFeeds: ['gtfs', 'gtfs-ace', 'gtfs-bdfm'], subwayAlerts: 'subway-lines?lines=1,A,C,B,D&stops=A24,125',
       rails: [], path: false, buses: true,
       elevatorStations: ['59 St-Columbus Circle'],
       eventVenues: /^$/,
