@@ -89,7 +89,10 @@ body.too-small .small { display: block; }
 <script src="hub.js"></script>
 <script>
 // Every station with a page (hub.js), in the same order as the station bar.
-const HUB_LIST = Object.values(window.HUBS).filter((h) => h.page);
+// In the two groups (rail and bus terminals, then subway stations; Dec 4).
+const GROUPS = (window.HUB_GROUPS || [{ label: 'Stations', hubs: Object.values(window.HUBS) }]).map((g) => ({ ...g, hubs: g.hubs.filter((h) => h.page) })).filter((g) => g.hubs.length);
+const HUB_LIST = GROUPS.flatMap((g) => g.hubs);
+const grouped = (opt) => GROUPS.map((g) => `<optgroup label="${g.label}">${g.hubs.map(opt).join('')}</optgroup>`).join('');
 const byId = Object.fromEntries(HUB_LIST.map((h) => [h.id, h]));
 // Each board is drawn at this computer width (the boards' desktop layout starts at
 // 961 px), so it shrinks less to fit half the screen (owner, Nov 25: easier to read).
@@ -112,7 +115,7 @@ back.title = `Back to the ${backHub.name} board`;
 document.getElementById('small-links').innerHTML = HUB_LIST.map((h) => `<a href="${h.page}" style="background:${h.tab ? h.tab.bg : '#1b2520'};color:${h.tab ? h.tab.ink : '#f2ead8'}">${h.name}</a>`).join('');
 const picks = [document.getElementById('pick0'), document.getElementById('pick1')];
 picks.forEach((sel, i) => {
-  sel.innerHTML = HUB_LIST.map((h) => `<option value="${h.id}">${h.name}</option>`).join('');
+  sel.innerHTML = grouped((h) => `<option value="${h.id}">${h.name}</option>`);
   sel.addEventListener('change', () => {
     const other = 1 - i;
     // Picking the board already on the other side swaps them.
@@ -128,7 +131,7 @@ let four = store.get('splitFour', '').split(',').filter((id) => byId[id]);
 if (four.length !== 4 || new Set(four).size !== 4) four = HUB_LIST.slice(0, 4).map((h) => h.id);
 const fourPicks = [0, 1, 2, 3].map((i) => document.getElementById(`four${i}`));
 fourPicks.forEach((sel, i) => {
-  sel.innerHTML = HUB_LIST.map((h) => `<option value="${h.id}">${h.short || h.name}</option>`).join('');
+  sel.innerHTML = grouped((h) => `<option value="${h.id}">${h.short || h.name}</option>`);
   sel.addEventListener('change', () => {
     const j = four.indexOf(sel.value);
     if (j >= 0 && j !== i) four[j] = four[i];

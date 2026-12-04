@@ -62,7 +62,9 @@ function countdown(epoch) {
 // desktop"). Phones get a bar at the bottom of the screen with every hub; on a
 // computer the bar is hidden by CSS and a ▾ next to the station name opens a
 // menu of the stations instead. Neither inside the side-by-side page's frames.
-const SWITCH_HUBS = Object.values(window.HUBS || {}).filter((h) => h.page && h.tab);
+const SWITCH_GROUPS = (window.HUB_GROUPS || [{ label: 'Stations', hubs: Object.values(window.HUBS || {}) }])
+  .map((g) => ({ ...g, hubs: g.hubs.filter((h) => h.page && h.tab) })).filter((g) => g.hubs.length);
+const SWITCH_HUBS = SWITCH_GROUPS.flatMap((g) => g.hubs);
 const CAN_SWITCH = SWITCH_HUBS.length > 1 && window.self === window.top;
 const hubTile = (h) => `<i style="background:${h.tab.bg};color:${h.tab.ink}${h.tab.stripe ? `;box-shadow:inset 0 -4px 0 ${h.tab.stripe}` : ''}">${esc(h.tab.code)}</i>`;
 const HUB_DD = CAN_SWITCH ? '<button type="button" class="hub-dd" aria-haspopup="true" aria-expanded="false" aria-controls="hub-menu" title="Change station" aria-label="Change station">▾</button>' : '';
@@ -71,7 +73,9 @@ if (CAN_SWITCH) {
   bar.className = 'station-bar';
   bar.setAttribute('aria-label', 'Stations');
   bar.style.setProperty('--n', SWITCH_HUBS.length);
-  bar.innerHTML = SWITCH_HUBS.map((h) => `<a href="${h.page}"${h.id === HUB.id ? ' class="on" aria-current="page"' : ''}>${hubTile(h)}<span>${esc(h.tab.label)}</span></a>`).join('');
+  // A thin line before the first station of each later group (subway stations after the terminals).
+  const barLink = (h, i, gi) => `<a href="${h.page}" class="${h.id === HUB.id ? 'on' : ''}${gi && !i ? ' group-start' : ''}"${h.id === HUB.id ? ' aria-current="page"' : ''}>${hubTile(h)}<span>${esc(h.tab.label)}</span></a>`;
+  bar.innerHTML = SWITCH_GROUPS.map((g, gi) => g.hubs.map((h, i) => barLink(h, i, gi)).join('')).join('');
   document.body.appendChild(bar);
   document.body.classList.add('has-station-bar');
   // More stations than fit: the bar starts scrolled to this one.
@@ -83,7 +87,8 @@ if (CAN_SWITCH) {
   menu.hidden = true;
   menu.setAttribute('role', 'menu');
   menu.setAttribute('aria-label', 'Stations');
-  menu.innerHTML = `<div class="hub-menu-head">Stations</div>` + SWITCH_HUBS.map((h) => `<a role="menuitem" href="${h.page}"${h.id === HUB.id ? ' class="on" aria-current="page"' : ''}>${hubTile(h)}<span><b>${esc(h.name)}</b><small>${esc(h.tab.serves || '')}</small></span>${h.id === HUB.id ? '<em aria-hidden="true">✓</em>' : ''}</a>`).join('');
+  const menuItem = (h) => `<a role="menuitem" href="${h.page}"${h.id === HUB.id ? ' class="on" aria-current="page"' : ''}>${hubTile(h)}<span><b>${esc(h.name)}</b><small>${esc(h.tab.serves || '')}</small></span>${h.id === HUB.id ? '<em aria-hidden="true">✓</em>' : ''}</a>`;
+  menu.innerHTML = SWITCH_GROUPS.map((g) => `<div class="hub-menu-head">${esc(g.label)}</div>` + g.hubs.map(menuItem).join('')).join('');
   document.body.appendChild(menu);
   const btn = () => document.querySelector('.hub-dd');
   const close = (focus) => { if (menu.hidden) return; menu.hidden = true; btn()?.setAttribute('aria-expanded', 'false'); if (focus) btn()?.focus(); };

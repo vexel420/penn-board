@@ -94,6 +94,7 @@
       ],
     },
     pabt: {
+      kind: 'rail', // (a bus terminal: with the rail and bus terminals in the station lists)
       tab: { code: 'PABT', serves: 'Buses, A C E', label: 'Port Authority', bg: '#1d3f86', ink: '#ffd24a' }, // the station bar (phones) and the station menu (computers), owner Nov 26
       // Computers, side panel as the main board: subway (only the A C E) and MTA buses together (owner, Nov 26).
       mergeSide: true,
@@ -316,6 +317,13 @@
   };
   const id = (typeof window !== 'undefined' && window.HUB_ID) || 'nyp';
   const root = typeof window !== 'undefined' ? window : globalThis;
+  // Two groups in every list of stations (owner, Dec 4: "organize subway only
+  // and heavy rail intermodal hubs"): a hub with railroad departures (or its
+  // own `kind: 'rail'`, Port Authority) is a rail and bus terminal; the rest
+  // are subway stations. Each group keeps the order of this file.
+  const GROUPS = [{ kind: 'rail', label: 'Rail and bus terminals', short: 'Rail' }, { kind: 'subway', label: 'Subway stations', short: 'Subway' }];
+  for (const h of Object.values(HUBS)) h.kind = h.kind || ((h.rails || []).length ? 'rail' : 'subway');
+  root.HUB_GROUPS = GROUPS.map((g) => ({ ...g, hubs: Object.values(HUBS).filter((h) => h.kind === g.kind) }));
   root.HUBS = HUBS;
   root.HUB = HUBS[id] || HUBS.nyp;
 })();

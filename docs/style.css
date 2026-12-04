@@ -968,6 +968,9 @@ body.hub-atl { --enamel: #16100d; --enamel-2: #201713; --enamel-3: #2a1f19; --li
   overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
   background: #0e1411; border-top: 1px solid var(--line); padding: .35rem .15rem calc(.35rem + env(safe-area-inset-bottom)); }
 .station-bar::-webkit-scrollbar { display: none; }
+/* Between the rail and bus terminals and the subway stations (Dec 4). */
+.station-bar a.group-start { position: relative; }
+.station-bar a.group-start::before { content: ''; position: absolute; left: 0; top: .3rem; bottom: .3rem; border-left: 1px solid #3a463e; }
 .station-bar a { display: grid; justify-items: center; align-content: start; gap: .2rem; padding: .25rem .1rem; color: #a3b0a4; text-decoration: none;
   font: 700 .72rem "Archivo", sans-serif; letter-spacing: 0; text-transform: none; }
 .station-bar a span { text-align: center; line-height: 1.1; }
