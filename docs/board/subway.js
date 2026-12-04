@@ -904,7 +904,7 @@ function renderPathPattern() {
   // Late night or weekend, not both (owner: keep the two patterns distinct).
   if (st && st.phase === 'night') tags.push(`<span class="tag night">${ICON.moon}Late-night service</span>`);
   else if (day === 'saturday' || day === 'sunday') tags.push(`<span class="tag wknd">${ICON.cal}Weekend service</span>`);
-  setHTML($('path-h'), `PATH${tags.join('')}<span>33 St station, Sixth Av at 32 St</span>`);
+  setHTML($('path-h'), `PATH${tags.join('')}<span>${esc(HUB.pathName || '33 St station, Sixth Av at 32 St')}</span>`);
   if (!st) return '';
   if (st.phase === 'countdown') {
     // Live times where PATH has them, so the banner agrees with the rows below.
@@ -1048,7 +1048,7 @@ const rowMax = new Map();
 let rowMaxKey = '', rowMaxAt = 0, pageMax = 0;
 function holdHeights(root) {
   if (!root) return;
-  const key = `${innerWidth}|${document.body.className}|${flipMode}`; // (not the height: Safari's toolbar changes it all the time; not the subway style: switching it mustn't collapse the page)
+  const key = `${innerWidth}|${document.body.className}|${document.body.dataset.view}|${flipMode}`; // (not the height: Safari's toolbar changes it all the time; not the subway style: switching it mustn't collapse the page)
   if (key !== rowMaxKey || Date.now() - rowMaxAt > 15 * 60000) {
     rowMax.clear(); rowMaxKey = key; rowMaxAt = Date.now();
     document.querySelectorAll('#subway, #path').forEach((x) => { x.style.minHeight = ''; });
@@ -1070,10 +1070,27 @@ function holdHeights(root) {
     if (h > m) { rowMax.set(el.dataset.k, h); el.style.minHeight = `${h}px`; }
   }
 }
+// Let go of the held page height (a phone tab switch, or spare room: below).
+function releasePageHeight() { pageMax = 0; document.body.style.minHeight = ''; }
+// Where the page's own content ends: the fine print, and the room kept for the
+// phone station bar.
+function contentEnd() {
+  const m = document.querySelector('main.wrap');
+  return m ? m.getBoundingClientRect().bottom + window.scrollY + (parseFloat(getComputedStyle(document.body).paddingBottom) || 0) : Infinity;
+}
 let subwayEmptySince = 0;
 // (Also between redraws: the bus list and alerts change on their own timers.)
 setInterval(() => {
   if (typeof scrollBusy === 'function' && scrollBusy()) return;
+  // Spare room under the fine print is only for a reader at the bottom of a
+  // page that just got a little shorter (the Nov 26 Safari pull). Out of
+  // sight, or more than a third of a screen of empty page in sight, it goes
+  // (owner, Dec 4: scrolling to the bottom went "way too far … to a fully
+  // green screen": the Alerts or Buses tab held the Departures tab's height).
+  if (document.body.style.minHeight) {
+    const end = contentEnd(), viewEnd = window.scrollY + innerHeight;
+    if (pageMax > end + 2 && (viewEnd <= end + 2 || viewEnd - end > innerHeight / 3)) releasePageHeight();
+  }
   const h = document.body.offsetHeight;
   if (h > pageMax) { pageMax = h; document.body.style.minHeight = `${h}px`; }
 }, 1000);
@@ -1109,7 +1126,11 @@ function renderSubway() {
   // Two separate stations: the 7 Av line (1 2 3) and the 8 Av line (A C E).
   // A train belongs to the station it calls at, so a rerouted train lands
   // in the right box.
-  const STATIONS = HUB.stations;
+  // Weekend mode (notices.js): platforms with a line changing this weekend
+  // first (on phones; computers keep their fixed columns), marked as such.
+  const wkLines = typeof weekendLines === 'function' ? weekendLines() : new Set();
+  const wkHit = (stn) => stn.lines.some((l) => wkLines.has(l));
+  const STATIONS = wkLines.size ? [...HUB.stations.filter(wkHit), ...HUB.stations.filter((s) => !wkHit(s))] : HUB.stations;
   const states = [];
   setHTML($('subway'), STATIONS.map((stn) => {
   const here = mergeScheduled(board.subway.filter((g) => (g.trains[0] && g.trains[0].stops ? g.trains[0].stops[0] : '') === stn.id));
@@ -1267,7 +1288,8 @@ function renderSubway() {
     return parts ? `<div class="dir" data-k="${stn.id}|${dir}"><h3>${DIRS[stn.id][dir]}</h3>${parts}</div>` : '';
   }).join('');
   // Each platform named by its line where the hub says (Times Square: they're far apart).
-  const label = stn.lines.map((l) => bulletHtml(l, 'small')).join('') + (stn.platform ? `<span class="plat-name">${esc(stn.platform)}</span>` : '');
+  const label = stn.lines.map((l) => bulletHtml(l, 'small')).join('') + (stn.platform ? `<span class="plat-name">${esc(stn.platform)}</span>` : '')
+    + (wkHit(stn) ? `<span class="wk-chip">${ICON.cal}Changes this weekend</span>` : '');
   // A platform in another station of the complex gets that station's name above
   // it, like PATH (owner, Nov 26: the A C E on the Times Square board, under
   // "42 St–Port Authority Bus Terminal"), and how to get there: the tunnel.

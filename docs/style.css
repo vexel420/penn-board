@@ -554,7 +554,7 @@ button.late-pill { border: 0; font: inherit; font-size: .72rem; font-weight: 700
 .side-switch button[aria-pressed="true"] { background: var(--ivory); color: #121815; }
 .bus-part { display: none; }
 .bus-part .buses-tab { display: block; max-width: none; }
-.bus-h:first-child { margin-top: 0; }
+.bus-h:first-child, aside.subway > .path-part > .path-h:first-child { margin-top: 0; }
 body[data-side="buses"] .sub-part { display: none; }
 body[data-side="buses"] .bus-part { display: block; }
 .njt-xh { margin: 0 0 .7rem; padding: .6rem .75rem; border: 1px solid #6b4ea0; border-left: 4px solid #8a3db5; border-radius: 8px; background: rgba(138, 61, 181, .12); font-size: .92rem; line-height: 1.4; }
@@ -718,6 +718,25 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 .ene-alt { margin-top: .4rem; }
 .ene-alt summary { cursor: pointer; color: var(--late); font-weight: 700; font-size: .95rem; }
 .ene-alt p { margin: .35rem 0 0; font-size: .98rem; }
+/* Every elevator and escalator out in one box (owner, Dec 4): closed, one line
+   naming what's out; open, each with its return time and the MTA's advice. */
+details.ene-box { display: block; padding: 0; }
+.ene-box > summary { display: flex; align-items: center; gap: .65rem; padding: .5rem .85rem; list-style: none; cursor: pointer; }
+.ene-box > summary::-webkit-details-marker { display: none; }
+.ene-box > summary .ene-ic { margin-top: 0; }
+.ene-line { flex: 1; min-width: 0; font-size: .98rem; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ene-line b, .ene-row p > b:first-child { color: var(--late); }
+.ene-sep { color: var(--dim); }
+.ene-box .ev-open { flex: none; margin-left: auto; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.ene-box[open] .ev-open .show, .ene-box:not([open]) .ev-open .hide { display: none; }
+.ene-box[open] .ene-line, .ene-box:not([open]) .ene-title { display: none; }
+.ene-title { flex: 1; min-width: 0; font-weight: 800; color: var(--late); }
+.ene-rows { padding: 0 .85rem .7rem 2.85rem; }
+.ene-row + .ene-row { margin-top: .55rem; padding-top: .55rem; border-top: 1px solid rgba(240, 169, 74, .22); }
+.ene-row p { margin: 0; font-size: .98rem; line-height: 1.4; }
+.ene-list > div { padding-right: 0; flex: 1; min-width: 0; }
+.ene-at { margin: 0 0 .35rem; color: var(--dim); font-size: .85rem; }
+.ene-box .ene-at { display: none; }
 
 .split-btn { display: none; align-items: center; gap: .4rem; border: 1px solid var(--line); color: var(--ivory); border-radius: 99px;
   padding: .45rem .95rem; font-weight: 700; text-decoration: none; }
@@ -845,6 +864,36 @@ body.hub-tsq { --gold: #fccc0a; }
 .hub-tsq .mast::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: linear-gradient(90deg, #ee352e 0 22%, #b933ad 22% 34%, #fccc0a 34% 66%, #808183 66% 74%, #0039a6 74% 100%); }
 .hub-tsq .mast h1, .hub-tsq .mast-flip, .hub-tsq .mast .clock { color: #111; text-shadow: none; font-family: "Archivo", sans-serif; font-weight: 900; }
 .hub-tsq .mast-kicker { color: #555; }
+/* A masthead picture behind the title (Columbus Circle's globe). */
+.mast .motif { position: absolute; inset: 0; pointer-events: none; }
+.mast .motif svg { width: 100%; height: 100%; display: block; }
+.mast:has(.motif) .mast-in { position: relative; z-index: 1; }
+/* Herald Square, "The Herald" (owner, Dec 4): a newspaper front page, for the
+   New York Herald the square is named after. Paper masthead, a serif
+   nameplate, the dateline between rules, and a double rule over the 6 Av
+   orange and the Broadway yellow. */
+body.hub-hsq { --enamel: #15130f; --enamel-2: #1e1b15; --enamel-3: #28241c; --line: #3a342a; --gold: #f7a541; --dim: #bdb4a4; }
+.hub-hsq .mast { background: #f5f0e6; border-bottom: 0; overflow: hidden; }
+.hub-hsq .mast::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 63px, rgba(0, 0, 0, .07) 63px 64px); -webkit-mask-image: linear-gradient(90deg, transparent 40%, #000 90%); mask-image: linear-gradient(90deg, transparent 40%, #000 90%); }
+.hub-hsq .mast::after { bottom: 0; height: 13px; background: linear-gradient(#111 0 3px, transparent 3px 6px, #111 6px 7px, transparent 7px) top / 100% 9px no-repeat, linear-gradient(90deg, #ff6319 0 50%, #fccc0a 50% 100%) bottom / 100% 4px no-repeat; }
+.hub-hsq .mast-in { position: relative; z-index: 1; }
+.hub-hsq .mast h1, .hub-hsq .mast-flip { font-family: "Playfair Display", Georgia, serif; font-weight: 900; color: #111; letter-spacing: -.01em; text-shadow: none; }
+.hub-hsq .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #5f5444; display: table; border-top: 1px solid #111; border-bottom: 1px solid #111; padding: .25em 0; margin-bottom: .45em; letter-spacing: .22em; }
+.hub-hsq .mast .clock { color: #111; text-shadow: none; }
+.hub-hsq .clock .secs, .hub-hsq .clock .ap { color: #9a8f7c; }
+/* Columbus Circle, "The Globe" (owner, Dec 4): navy and silver, a wire globe
+   and orbit ring for the circle, a classic serif nameplate. */
+body.hub-col { --enamel: #0c1120; --enamel-2: #121a2c; --enamel-3: #192238; --line: #28344f; --gold: #c9d6ea; --dim: #a9b5ca; }
+.hub-col .mast { background: radial-gradient(120% 160% at 85% 50%, #263a68 0%, #14213d 48%, #0b1326 100%); border-bottom: 0; overflow: hidden; }
+.hub-col .mast::after { bottom: 0; height: 3px; background: linear-gradient(90deg, transparent, #c9d6ea 18%, #c9d6ea 82%, transparent); }
+.hub-col .mast h1, .hub-col .mast-flip { font-family: "DM Serif Display", Georgia, serif; font-weight: 400; color: #f3f1ea; letter-spacing: .005em; }
+.hub-col .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #9fb0cc; letter-spacing: .22em; }
+.hub-col .mast .clock { color: #f3f1ea; }
+.hub-col .clock .secs, .hub-col .clock .ap { color: #9fb0cc; }
+/* Flip board style: the tiles in each board's colors, in the board's sans (as at Grand Central). */
+.hub-hsq .mast-flip .f, .hub-hsq.flipboard .clock .f { --tile: #1e1b15; --tile-top: #28241c; --seam: #000; color: #f5f0e6; }
+.hub-col .mast-flip .f, .hub-col.flipboard .clock .f { --tile: #14213d; --tile-top: #1a2a4c; --seam: #08101f; color: #f3f1ea; }
+.hub-hsq .mast-flip, .hub-col .mast-flip { font-family: "Archivo", sans-serif; }
 /* Bus companies at the terminal. */
 .carriers { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
 .carriers li { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--enamel-2); display: grid; gap: .2rem; }
@@ -869,10 +918,15 @@ body.hub-tsq { --gold: #fccc0a; }
 .late-pill.wknd-pill { background: #2a2333; color: #e3c6f0; }
 
 /* ---------- stations: the bar at the bottom (owner, Nov 26: "bottom bar for now") ---------- */
-.station-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: grid; grid-template-columns: repeat(var(--n), 1fr);
-  background: #0e1411; border-top: 1px solid var(--line); padding: .35rem .3rem calc(.35rem + env(safe-area-inset-bottom)); }
-.station-bar a { display: grid; justify-items: center; gap: .2rem; padding: .25rem 0; color: #a3b0a4; text-decoration: none;
-  font: 700 .72rem "Archivo", sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+/* (Six stations from Dec 4: names wrap to two lines, and with more than fit
+   the bar scrolls sideways, starting at this board's station: core.js.) */
+.station-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(3.8rem, 1fr);
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  background: #0e1411; border-top: 1px solid var(--line); padding: .35rem .15rem calc(.35rem + env(safe-area-inset-bottom)); }
+.station-bar::-webkit-scrollbar { display: none; }
+.station-bar a { display: grid; justify-items: center; align-content: start; gap: .2rem; padding: .25rem .1rem; color: #a3b0a4; text-decoration: none;
+  font: 700 .72rem "Archivo", sans-serif; letter-spacing: 0; text-transform: none; }
+.station-bar a span { text-align: center; line-height: 1.1; }
 .station-bar a i { width: 2.6rem; height: 1.6rem; border-radius: 8px; display: grid; place-items: center;
   font: 900 .7rem "Archivo", sans-serif; font-style: normal; opacity: .55; }
 .station-bar a:hover i, .station-bar a:focus-visible i { opacity: .85; }
@@ -1112,10 +1166,8 @@ body.subd-v1 #subway section.stn:not([aria-label^="N, Q, R, W"]) .nc .it > .bull
 body.sub-fit .mast-in { padding-block: .45rem .75rem; }
 body.sub-fit .mast h1 { font-size: clamp(1.6rem, 3vw, 2.4rem); }
 body.sub-fit .controls { margin-block: .4rem; }
-body.sub-fit #elevators .ene-note { padding-block: .3rem; }
-body.sub-fit #elevators .ene-note details { display: none; }
-body.sub-fit #elevators .ene-note p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-body.sub-fit #elevators .ene-note > div { min-width: 0; }
+body.sub-fit #elevators .ene-box > summary { padding-block: .3rem; }
+body.sub-fit #elevators .ene-line { -webkit-line-clamp: 1; }
 #subway .plats.fit { display: flex !important; flex-direction: row !important; gap: .75rem; align-items: flex-start; columns: auto; }
 #subway .plats.fit > .pcol { display: flex !important; flex-direction: column; gap: .75rem; flex: 1 1 0; min-width: 0; }
 #subway .plats.fit section.stn { margin: 0; order: 0 !important; }
@@ -1127,3 +1179,39 @@ body.sub-fit #elevators .ene-note > div { min-width: 0; }
 .zchip.here { border-color: var(--gold); }
 .zchip.here small { color: var(--gold); }
 .zchip:hover, .zchip:focus-visible { border-color: var(--gold); }
+/* ---------- weekend mode (owner, Dec 4): "This weekend" atop the subway ---------- */
+.wknd { margin: .2rem 0 .7rem; border: 1px solid #5b4a73; border-radius: 10px; background: linear-gradient(180deg, #221c2c, #1b1722); overflow: hidden; }
+.wknd h3 { margin: 0; padding: .6rem .85rem .5rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .55rem; font-size: 1.02rem; font-weight: 800; color: #efe3fa; }
+.wknd h3 .ic { width: 1.05em; height: 1.05em; align-self: center; color: #cdb2ea; }
+.wknd h3 > span { font-size: .8rem; font-weight: 600; color: #b9a8cc; }
+.wk-tag { margin: 0; padding: .35rem .85rem .15rem; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.wk-tag.now { color: #ffcf6e; }
+.wk-tag.later { color: #cdb2ea; }
+.wk-list { list-style: none; margin: 0; padding: 0 0 .25rem; }
+.wk-list li + li { border-top: 1px solid rgba(205, 178, 234, .14); }
+.wk-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .55rem; align-items: start; width: 100%; padding: .5rem .85rem; border: 0; background: none; color: var(--ivory); font: inherit; font-size: .9rem; line-height: 1.35; text-align: left; }
+button.wk-row { cursor: pointer; }
+button.wk-row:hover, button.wk-row:focus-visible, .wk-row summary:hover { background: rgba(205, 178, 234, .08); }
+details.wk-row { display: block; padding: 0; }
+.wk-row summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .55rem; align-items: start; padding: .5rem .85rem; list-style: none; cursor: pointer; }
+.wk-row summary::-webkit-details-marker { display: none; }
+.wk-row .who { display: flex; flex-wrap: wrap; gap: .2rem; max-width: 3rem; padding-top: .1rem; }
+.wk-row .bullet.tiny { display: inline-grid; width: 1.15rem; height: 1.15rem; font-size: .7rem; vertical-align: -.15em; box-shadow: none; }
+.wk-when { display: inline-block; color: #cdb2ea; font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.wk-go { align-self: center; color: var(--gold); font-size: .8rem; font-weight: 700; white-space: nowrap; }
+details[open] > summary .wk-go { opacity: .6; }
+.wk-more { margin: 0; padding: 0 .85rem .6rem 4.2rem; color: var(--dim); font-size: .84rem; line-height: 1.4; }
+.wk-none { margin: 0; padding: 0 .85rem .7rem; color: #d9cde6; font-size: .9rem; }
+.wk-none .bullet.tiny { display: inline-grid; width: 1.15rem; height: 1.15rem; font-size: .7rem; vertical-align: -.2em; margin: 0 .08rem; box-shadow: none; }
+.wk-chip { margin-left: auto; display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .5rem; border-radius: 99px; background: #2a2333; color: #e3c6f0; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.wk-chip .ic { width: .95em; height: .95em; }
+.stn-lines:has(.wk-chip) { align-items: center; flex-wrap: wrap; row-gap: .35rem; }
+/* Weekday-only notices step back on the weekend (still there for Monday). */
+.al-item.wk-weekday { opacity: .55; }
+.wk-rest > summary { list-style: none; cursor: pointer; padding: .45rem .85rem .55rem; border-top: 1px solid rgba(205, 178, 234, .14); color: var(--gold); font-size: .85rem; font-weight: 700; }
+.wk-rest > summary::-webkit-details-marker { display: none; }
+.wk-rest[open] > summary .show, .wk-rest:not([open]) > summary .hide { display: none; }
+.wk-rest[open] > summary { order: 2; }
+.wk-rest[open] { display: flex; flex-direction: column; }
+.wk-rest[open] > .wk-list:first-of-type, .wk-rest[open] > h4:first-of-type { border-top: 1px solid rgba(205, 178, 234, .14); }
+

@@ -177,11 +177,13 @@ function everyMinute() {
 document.querySelector('.seg').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   view = b.dataset.view; document.body.dataset.view = view;
+  // Another tab is another page: the last tab's height isn't kept (owner, Dec 4).
+  releasePageHeight();
   setPressed('.seg', 'view', view); setHeading(); render();
 });
 
 // The masthead names the view: Penn Station departures, arrivals, or subway and PATH.
-const HEADINGS = { departures: HUB.mainLabel || 'departures', arrivals: 'arrivals', subway: HUB.subwayTab, alerts: 'service alerts', buses: 'buses' };
+const HEADINGS = { departures: HUB.mainLabel || 'departures', arrivals: 'arrivals', subway: HUB.subwayTab, alerts: 'service alerts', buses: HUB.layout === 'subway' && HUB.path ? 'PATH and buses' : 'buses' };
 // No airport routes from this hub yet (Port Authority, Times Square): no button.
 if (HUB.airport === false) { const b = document.getElementById('to-airport'); if (b) { b.hidden = true; b.style.display = 'none'; } }
 // A subway hub (Times Square): the subway is the main view and the side panel holds only buses.

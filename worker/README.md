@@ -33,5 +33,9 @@ seconds per open page, so that's about 4,300 requests a day for each page left
 open all day. Cloudflare caches PATH's feed for 15 seconds, so PATH itself is
 asked far less.
 
-The same Worker can carry NJ Transit later, with the login kept as a Worker
-secret rather than in the public page.
+The same Worker carries NJ Transit, with the login kept as Worker secrets
+rather than in the public page. `/njt` is New York Penn's board; add
+`?station=SE` (or `HB`, `NP`, any two-letter NJ Transit station code) for
+another station's departures, each cached on its own for 60 seconds so the
+relay stays well inside NJ Transit's 40,000 data calls a day. Every route is
+listed at the top of `worker.js`.

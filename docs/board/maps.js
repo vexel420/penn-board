@@ -89,6 +89,10 @@ async function openReroute({ route, svc, train }) {
   const unusual = new Set(unusualStops(route, train));
   const dest = stationName(stops[stops.length - 1]);
   $('reroute-h').innerHTML = `${bulletHtml(route)}<span>${esc(l.label)} train to ${esc(dest)}</span>`;
+  // (The list starts at this board's station, whichever page this is: the
+  // heading said "Grand Central" on the Times Sq and Port Authority boards.)
+  const listH = document.querySelector('#reroute .rr-list-h');
+  if (listH) listH.textContent = `Stops from ${stationName(stops[0]) || HUB.name}`;
   // The line it's borrowing: the one that normally stops at most of the
   // unusual stations (the E to Inwood runs via the A), and where it joins and leaves it.
   const odd = stops.filter((id) => unusual.has(id));
@@ -327,7 +331,10 @@ function changeModel(n) {
   if (!closed.size) return null;
   return { n, route, closed, whole, skip, alt: readAlternatives(n.desc, route, n.affected[route] || []), via: readVia(`${n.text}\n${n.desc || ''}`, route) };
 }
-const changeModels = () => ((board && board.notices && board.notices.subway) || []).map(changeModel).filter(Boolean);
+let wkExtras = []; // set by notices.js weekendItems
+// (With weekend mode's notices for later this weekend, notices.js wkExtras:
+// they open maps, and happeningNow keeps them off the train rows.)
+const changeModels = () => [...((board && board.notices && board.notices.subway) || []), ...wkExtras].map(changeModel).filter(Boolean);
 
 // ---------- Delay map (owner, Dec 3: "there is no map for the service advisory for
 // ABCD") ----------
@@ -1168,15 +1175,15 @@ function drawPathMap(map, { state = {}, marks = {}, flagged = [], fit = null, ne
     }
   };
   map.whenReady(draw); map.on('zoomend', draw);
-  // The walk from Penn to PATH's 33 St station.
+  // The walk from the hub (Penn, Herald Sq) to PATH's 33 St station.
   L.polyline([PENN_LL, PP('33S')], { color: '#222', weight: 4, dashArray: '2 7', lineCap: 'round', interactive: false }).addTo(map);
   for (const c of Object.keys(PATH_STATIONS)) {
     const red = flagged.includes(c);
     L.circleMarker(PP(c), { radius: red ? 6 : 4, weight: 2, color: red ? '#c0392b' : '#1b1b1b', fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(map);
   }
   // Penn and PATH's 33 St are a block apart: one label for both.
-  const at33 = flagged.includes('33S') ? `PATH 33 St: ${(marks['33S'] || '').toLowerCase()}` : '5 min walk to PATH 33 St';
-  const labels = [{ at: PENN_LL, must: true, cls: 'here', html: `★ Penn Station<small${flagged.includes('33S') ? ' style="color:#c0392b"' : ''}>${esc(at33)}</small>`, w: Math.round(at33.length * 6.2 + 20), h: 36 }];
+  const at33 = flagged.includes('33S') ? `PATH 33 St: ${(marks['33S'] || '').toLowerCase()}` : `${HUB.pathWalk || 5} min walk to PATH 33 St`;
+  const labels = [{ at: PENN_LL, must: true, cls: 'here', html: `★ ${esc(HUB.id === 'nyp' ? 'Penn Station' : HUB.name)}<small${flagged.includes('33S') ? ' style="color:#c0392b"' : ''}>${esc(at33)}</small>`, w: Math.round(at33.length * 6.2 + 20), h: 36 }];
   for (const [c, text] of Object.entries(marks)) if (c !== '33S') labels.push({ at: PP(c), must: true, cls: flagged.includes(c) ? 'off' : '', html: `${esc(PATH_STATIONS[c][0])}${text ? `<small${flagged.includes(c) ? ' style="color:#ffd9d3"' : ''}>${esc(text)}</small>` : ''}`, w: textWidth(Math.max(PATH_STATIONS[c][0].length, text.length) > 18 ? text : PATH_STATIONS[c][0]) + 10, h: text ? 36 : 26 });
   for (const ln of PATH_LINES) {
     const s = state[ln.id];

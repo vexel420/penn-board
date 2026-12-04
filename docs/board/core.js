@@ -74,6 +74,9 @@ if (CAN_SWITCH) {
   bar.innerHTML = SWITCH_HUBS.map((h) => `<a href="${h.page}"${h.id === HUB.id ? ' class="on" aria-current="page"' : ''}>${hubTile(h)}<span>${esc(h.tab.label)}</span></a>`).join('');
   document.body.appendChild(bar);
   document.body.classList.add('has-station-bar');
+  // More stations than fit: the bar starts scrolled to this one.
+  const on = bar.querySelector('.on');
+  if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
   const menu = document.createElement('div');
   menu.className = 'hub-menu';
   menu.id = 'hub-menu';

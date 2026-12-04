@@ -15,7 +15,13 @@
 //                       owner's NJ Transit RailData login, kept as the Worker
 //                       secrets NJT_USERNAME and NJT_PASSWORD (never sent to
 //                       the page). Cached 30 s.
-//   GET /njt-day        NJ Transit's whole-day schedule from Penn (cached 1 h)
+//   GET /njt?station=SE NJ Transit's departures from another station (its
+//                       two-letter code: SE Secaucus, NP Newark Penn, HB
+//                       Hoboken...), with its station messages; no arrivals.
+//                       Cached 60 s per station (messages 5 min), to keep
+//                       within NJ Transit's 40,000 data calls a day.
+//   GET /njt-day        NJ Transit's whole-day schedule from Penn (cached 1 h);
+//                       ?station=SE for another station
 //   GET /delay-history?hub=nyp|gct|pabt  how late each train or bus usually
 //                       leaves, from the last 4 weeks (recorded every 10 min
 //                       by the scheduled run below; cached 1 h)
@@ -164,6 +170,12 @@ async function njtCall(env, endpoint, fields) {
   if (env.NJT_KV) await env.NJT_KV.delete(`${KV_TOKEN}-${env.NJT_PROD_USERNAME ? 'prod' : 'test'}`);
   return njtPost(endpoint, { token: await getToken(env, true), ...fields });
 }
+// ?station= on /njt and /njt-day: an NJ Transit station code (two letters or
+// digits), NY when not given; null when it isn't one.
+function njtStationParam(request) {
+  const s = (new URL(request.url).searchParams.get('station') || 'NY').trim().toUpperCase();
+  return /^[A-Z0-9]{2}$/.test(s) ? s : null;
+}
 async function newarkBoards(env) {
   const key = new Request('https://penn-board-relay.internal/njt-newark-boards');
   try { const h = await caches.default.match(key); if (h) return await h.json(); } catch {}
@@ -171,6 +183,22 @@ async function newarkBoards(env) {
   const items = boards.flatMap((b) => (b && b.ITEMS) || []);
   await caches.default.put(key, new Response(JSON.stringify(items), { headers: { 'cache-control': 'max-age=120' } }));
   return items;
+}
+// Another station's board (owner, Dec 4: Secaucus, Newark Penn, Hoboken):
+// its departures and messages as sent. Arrivals are New York's only.
+async function njtStation(env, station) {
+  if (!env.NJT_USERNAME || !env.NJT_PASSWORD) throw new Error('NJ Transit login not set');
+  const msgKey = new Request(`https://penn-board-relay.internal/njt-msg/${station}`);
+  const messages = async () => {
+    try { const h = await caches.default.match(msgKey); if (h) return await h.json(); } catch {}
+    const m = await njtCall(env, 'getStationMSG', { station, line: '' }).catch(() => null);
+    const list = Array.isArray(m) ? m : [];
+    if (m) await caches.default.put(msgKey, new Response(JSON.stringify(list), { headers: { 'cache-control': 'max-age=300' } }));
+    return list;
+  };
+  const [sched, msgs] = await Promise.all([njtCall(env, 'getTrainSchedule', { station }), messages()]);
+  if (!sched || !sched.ITEMS) throw new Error((sched && sched.errorMessage) || 'NJ Transit sent no departures');
+  return JSON.stringify({ STATION: station, ITEMS: sched.ITEMS, MESSAGES: msgs, ARRIVALS: [] });
 }
 async function njt(env) {
   if (!env.NJT_USERNAME || !env.NJT_PASSWORD) throw new Error('NJ Transit login not set');
@@ -529,7 +557,9 @@ export default {
         const key = new Request(request.url, { method: 'GET' });
         const hit = await cache.match(key);
         if (hit) return hit;
-        const r = await njtCall(env, 'getStationSchedule', { station: 'NY', NJTOnly: 'true' });
+        const station = njtStationParam(request);
+        if (!station) return fail(400, 'station must be a two-letter NJ Transit code, like SE');
+        const r = await njtCall(env, 'getStationSchedule', { station, NJTOnly: 'true' });
         const items = (Array.isArray(r) ? r.flatMap((x) => x.ITEMS || []) : (r && r.ITEMS) || [])
           .map((x) => ({ t: x.SCHED_DEP_DATE, id: x.TRAIN_ID, line: x.LINE, dest: x.DESTINATION }));
         const res = json(JSON.stringify({ ITEMS: items }), 3600);
@@ -548,16 +578,20 @@ export default {
         return res;
       }
       if (pathname === '/njt') {
+        // ?station=SE for another station's board; New York (NY) by default,
+        // exactly as before. Each station is cached on its own.
+        const station = njtStationParam(request);
+        if (!station) return fail(400, 'station must be a two-letter NJ Transit code, like SE');
         const cache = caches.default;
-        const key = new Request(request.url, { method: 'GET' });
+        const key = new Request(station === 'NY' ? request.url : `https://penn-board-relay.internal/njt-board/${station}`, { method: 'GET' });
         const hit = await cache.match(key);
         if (hit) return hit;
         // The last good copy is kept 6 h, and sent (marked STALE with its
         // time) if NJ Transit can't be reached, rather than an error.
-        const lastKey = new Request('https://penn-board-relay.internal/njt-last');
+        const lastKey = new Request(`https://penn-board-relay.internal/njt-last${station === 'NY' ? '' : `-${station}`}`);
         try {
-          const body = await njt(env);
-          const res = json(body, 30);
+          const body = station === 'NY' ? await njt(env) : await njtStation(env, station);
+          const res = json(body, station === 'NY' ? 30 : 60);
           ctx.waitUntil(cache.put(key, res.clone()));
           ctx.waitUntil(cache.put(lastKey, new Response(JSON.stringify({ at: Date.now(), body }), { headers: { 'cache-control': 'max-age=21600' } })));
           return res;

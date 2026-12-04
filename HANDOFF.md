@@ -60,7 +60,7 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
   - AirTrain JFK: no public live feed known, so show its frequency and walk time; the airport helper becomes "AirTrain from here".
   - Buses: the Jamaica bus terminals from MTA Bus Time.
   - Medium to large.
-- [ ] **34 St–Herald Sq (B D F M N Q R W + PATH 33 St). #3 busiest.** Subway-only board like Times Square: `D17` (B D F M), `R17` (N Q R W), feeds gtfs-bdfm, gtfs-nqrw. PATH 33 St is the same station Penn's PATH panel already uses. Small. (Replaces the earlier idea of adding it to the Penn board; it can be both: a hub of its own, and it shows up next to Penn in side by side.)
+- [x] (built Dec 4: `hsq.html`, see "Dec 4" below) **34 St–Herald Sq (B D F M N Q R W + PATH 33 St). #3 busiest.** Subway-only board like Times Square: `D17` (B D F M), `R17` (N Q R W), feeds gtfs-bdfm, gtfs-nqrw. PATH 33 St is the same station Penn's PATH panel already uses. Small. (Replaces the earlier idea of adding it to the Penn board; it can be both: a hub of its own, and it shows up next to Penn in side by side.)
 - [ ] **World Trade Center / Fulton St (PATH + 1 2 3 4 5 A C E J Z R W + ferries). Fulton #5 busiest.**
   - PATH from World Trade Center: both NJ lines; the relay's /path already has WTC.
   - Subway, as station cards: `418` 4 5, `229` 2 3, `A38` A C, `M22` J Z (Fulton Center); `E01` E; `138` 1; `R25` R W.
@@ -73,7 +73,7 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
   - Barclays Center events like the Madison Square Garden ones (Ticketmaster key still pending).
   - Medium.
 - [ ] **Secaucus Junction (NJ Transit rail transfer hub + MetLife Meadowlands trains + buses).** Where most NJ Transit lines meet; game and concert trains to MetLife Stadium leave from here.
-  - Uses the NJ Transit API the Penn board already uses, but the relay calls `getTrainSchedule` with `station: 'NY'` hardcoded (worker.js). It needs a station parameter (Secaucus `SE`; also `HB`, `NP` below) and per-station caching.
+  - Uses the NJ Transit API the Penn board already uses. Done Dec 4: the relay takes `/njt?station=SE` (also `HB`, `NP`; NY by default, unchanged), cached per station. Next: `relayNjt` in feeds.js passes `HUB.njtStation`.
   - The board engine assumes a subway panel. A New Jersey hub needs a "no subway" layout: rail main board, side panel with buses (and PATH or light rail where there is one).
   - MetLife events: from the events source, with the Meadowlands Rail Line.
   - Local buses are a must (owner, Dec 4): NJ Transit buses live through the relay, the same NJ Transit bus API (getBusDV) Port Authority already uses, with Secaucus's stop codes instead of PABT.
@@ -88,7 +88,7 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
 - [ ] **74 St–Broadway / Jackson Hts–Roosevelt Av (7 E F M R + the Q70 LaGuardia Link). #10 busiest.** Subway-only board (`710` 7, `G14` E F M R) plus the Q70 to LaGuardia (MTA Bus Time), which makes it the subway's LaGuardia connection for the airport helper. Small.
 
 *Maybe*
-- [ ] **59 St–Columbus Circle (1 A C B D). #8 busiest.** (`125` 1, `A24` A B C D) Subway-only, cheap, but no railroad, airport or big bus terminal to add. Only if the owner uses it.
+- [x] (built Dec 4: `col.html`, see "Dec 4" below) **59 St–Columbus Circle (1 A C B D). #8 busiest.** (`125` 1, `A24` A B C D) Subway-only, cheap, but no railroad, airport or big bus terminal to add. Only if the owner uses it.
 
 *PATH on subway boards (owner, Dec 4: "if PATH is close by for a quick transfer … include it like Penn")*
 - Any hub with a PATH station a short walk away gets a PATH section like Penn's (live times from the relay's /path, with its station code): Herald Sq (33 St, same corridor), World Trade Center (WTC), Union Sq (14 St at 6 Av, about 7 min west), Hoboken (HOB), Newark Penn (NWK); and 23 St (23S), 14 St / 6 Av (14S), W 4 St (9 St, 09S) below if they're built. No free transfer between PATH and the subway: say so.
@@ -129,7 +129,7 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
 - [ ] **Leave-by countdown.** "Leave in 4 min" from the walk time to each platform.
 - [ ] **"Next to where people go" strip.** Per hub: Jamaica to Penn / Grand Central / Atlantic; Secaucus to New York / Hoboken; Atlantic to Jamaica.
 - [ ] **Level or concourse column** where it matters (Secaucus upper/lower; Penn already has where to board).
-- [ ] **Weekend mode.** Herald Sq, Union Sq, Flushing and 74 St are busier on weekends (MTA 2025 tables): on Sat/Sun put weekend service changes at the top.
+- [x] (built Dec 4, see "Dec 4" below) **Weekend mode.** Herald Sq, Union Sq, Flushing and 74 St are busier on weekends (MTA 2025 tables): on Sat/Sun put weekend service changes at the top.
 - [ ] **Last train countdown for the subway.** Rail already flags the last LIRR and NJ Transit train (final call at 2 min) and the subway has late-night gap notes; new: after 11 PM, "last Q in 18 min" per line and direction.
 - [ ] **Airport helper per hub.** AirTrain JFK from Jamaica, Q70 from Jackson Hts, NJ Transit to Newark Airport from Newark Penn and Secaucus.
 - [ ] **Event crowd warnings.** Barclays Center, MetLife Stadium, Citi Field (Ticketmaster key pending).
@@ -250,11 +250,12 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
 
 ## Deploying changes (cache busting)
 
-GitHub Pages lets browsers keep files for 10 minutes. The four board pages
-(`index.html`, `gct.html`, `pabt.html`, `tsq.html`) load every script and the
+GitHub Pages lets browsers keep files for 10 minutes. The six board pages
+(`index.html`, `gct.html`, `pabt.html`, `tsq.html`, `hsq.html`, `col.html`) load every script and the
 stylesheet with `?v=<stamp>`; bump the stamp on all of them whenever anything
 changes (this covers `board/*.js` too):
-`V=$(date -u +%Y%m%d%H%M); sed -i -E "s#((board/)?[a-z-]+\.(js|css))\?v=[0-9]+#\1?v=$V#g" docs/index.html docs/gct.html docs/pabt.html docs/tsq.html`.
+`V=$(date -u +%Y%m%d%H%M); sed -i -E "s#((board/)?[a-z-]+\.(js|css))\?v=[0-9]+#\1?v=$V#g" docs/index.html docs/gct.html docs/pabt.html docs/tsq.html docs/hsq.html docs/col.html`.
+A new board page goes on this list, in the tests' board lists (tests/smoke.test.js, tests/airport.test.js, the split frame regex) and in docs/board/README.md.
 Run `npm test` (or `QUICK=1 node tests/run.js`) before pushing; GitHub runs it too.
 Worker changes deploy separately (Workers API with the saved token, or the
 dashboard); the board's alerts now come through `/alerts/subway` and
@@ -1426,3 +1427,20 @@ Tests (Chromium, iPhone 13 profile, overflow-anchor none): 90 s of scroll bursts
 - Owner: "some stations do not show entrances/exits on maps … verify they all have them". 14 of 496 had none (222, 718, 725 Times Sq 7, A12/D13 145 St, A32/D20 W 4 St, A38 Fulton, J27/L22 Broadway Junction, L03 Union Sq, M08 Myrtle-Wyckoff, Q01 Canal, R09): the MTA's entrances data files each entrance under ONE station of its complex. `scripts/build-subway-entrances.py` now also reads the MTA "Subway Stations" open data (39hk-dx4f, station → complex) and gives a station with none of its own its complex's entrances (stations with their own keep them). All 496 have entrances; test "Every subway station has entrances" guards it. (The weekly rebuild-data workflow runs the script.) Entrances still show only at the map's chosen stations (advisory ends, transfers, the hub, the problem spot) plus any station tapped (Nov 24 rule).
 - Owner: "many maps do not have the list of stations under the map to zoom in". `zoomListHtml()` (maps.js) chips under: the subway service-change map view 1 (`changeZoomList`: You are here, closed/skipped stations in line order, the open ones either side; a whole-line suspension lists the ends), the delay map (problem spot, the stations either side on each line, live last stops, You are here), the LIRR map view 1 (affected stations). Already had lists: reroute map, change view 2 (transfers), LIRR view 2, PATH.
 - **Bug found on the way (phones):** the change dialog's click handler did `closest('[data-view]')`, which matched `<body data-view="departures">`, so any tap inside the map dialog (a station name on the map or in a list) reopened the map and cancelled the zoom. Now `closest('#change [data-view]')` with a numeric view only.
+
+### Dec 4: Herald Sq and Columbus Circle boards, weekend mode, NJ Transit stations, one elevator box, no empty page at the bottom
+- **Two new boards** (owner: "build 34 St Herald Sq and 59 St Columbus Circle … make sure all features remain consistent"). Both are subway-first like Times Square (`layout: 'subway'`, fixed platform columns `platCols`), built from `tsq.html`, with the full feature set: station bar and menu, side by side, To the airport (`airport-buses-hsq/col.json`), elevators, buses (MTA Bus Time stops in hub.js), alerts, maps, flip board, late-night/weekend/holiday tags.
+  - **Herald Sq** (`hsq.html`, "The Herald": paper masthead, Playfair Display nameplate, dateline kicker between rules, double rule over the 6 Av orange and Broadway yellow). `D17` B D F M, `R17` N Q R W. **PATH 33 St** in the side panel above the buses, like Penn's: hub.js `path: true, pathStation: '33S', pathName`. Engine changes for any hub with PATH: `hubBoard` takes the PATH times and alerts loadBoard already fetches (`extra.path`, `extra.pathAlerts`); `parsePath` reads `HUB.pathStation`; the PATH heading uses `HUB.pathName`; the PATH map's star says the hub's name and `HUB.pathWalk` (default 5 min). Bus note links Penn (a block west). On phones the side tab says **PATH & buses** (`sideName`, and the heading in refresh.js `HEADINGS.buses`, when `HUB.path`); in hsq.html `.path-part` comes before `.bus-part` so PATH is on screen first on desktop, and its heading has no top margin when it starts the panel (style.css, next to `.bus-h:first-child`). Smoke test "Herald Square shows PATH".
+  - **Columbus Circle** (`col.html`, "The Globe": navy and silver, a wire globe in the masthead `.motif`, DM Serif Display). `A24` A B C D, `125` 1.
+  - Data: subway-data, subway-guide, subway-rules/times, airport buses and penn-elevators.json rebuilt with the new stations (the weekly workflow reads hub.js, so they stay in).
+  - Phone station bar: six stations now fit (names wrap to two lines; more than fit scroll sideways, starting at this board's station).
+  - Fixed on the way: the reroute dialog's list said "Stops from Grand Central" on the Port Authority and Times Sq boards; it now names the train's first station.
+- **Weekend mode** (all boards; notices.js "weekend mode"). From Friday 5 PM to Monday 5 AM (Tuesday 5 AM after a Monday holiday; 5 PM/5 AM on the clock the weekend the clocks change):
+  - "This weekend" card at the top of the subway section (`#weekend`, made by the script before `#subway-notices`): one line per planned change on the board's lines, under **Now** and **Later this weekend** with its times, four shown and the rest behind "N more". A line with a map opens it (later ones too: `wkExtras` joins `changeModels`, and `happeningNow` keeps them off the train rows until they start); others open the MTA's text.
+  - Source: `PennFeeds.weekendNotices(end)`: the hub's subway notices through the relay with `ahead=` hours to the weekend's end, parsed with `parseAlerts(…, { until })` so later periods are kept; same filters as the board (`subwayKeep`, `reachableFromPenn`); planned work / reduced service / suspensions / reroutes / skips only (not live delays). Fetched every 3 min. Notices with the same text now keep all their periods (`parseAlerts` merge).
+  - Platforms with a line changing this weekend come first on phones and carry a "Changes this weekend" chip (desktop columns don't move). Weekday-only notices (all periods outside the weekend, or "weekdays"/"rush hours") go last in the notices strip, dimmed.
+  - Add `#weekend` to a board's address to see the coming weekend on a weekday. Tests: logic.test.js (window times; card, maps, weekday notices).
+- **Relay: NJ Transit station parameter** (deployed Dec 4). `/njt?station=SE|HB|NP|…` gives that station's departures and messages (no arrivals; those are New York's); cached 60 s per station, messages 5 min, last good copy 6 h per station (`njt-last-XX`). `/njt` with no station is New York exactly as before. `/njt-day?station=` too. Bad codes get a 400. Checked live: NY 19 departures + 14 arrivals; SE, HB and NP each 19 departures (SE and NP with tracks).
+- **One box for elevators and escalators** (owner's screenshot: three one-line notes, two of them the same escalator). `elevatorsHtml()`: closed, one line naming what's out, elevators first ("Elevator out: Landing to mezzanine · 2 escalators out: 7 platform to upper mezzanine"); open, a row each with its return time and "What to do instead"; the same outage twice is one row; the station's lines only when they differ. Open/closed is remembered (`localStorage eneOpen`). The Alerts tab lists the rows under its own heading. The old per-note minimize is gone for elevators (events keep it).
+- **Bug: scrolling past the fine print into empty green** (owner, on a phone). The page never got shorter (holdHeights' `pageMax`, the Nov 26 fix for Safari pulling the view up), and a phone tab switch kept the longest tab's height: Penn's Alerts tab had 2,819px of empty page under the footer, Buses 3,915px. Now a tab switch lets the height go (`releasePageHeight`), the held-height key includes the view, and every second spare room is let go when it's out of sight or more than a third of a screen of it is showing (a little is still kept while the reader is at the bottom, so the Nov 26 fix holds). Test: scroll.test.js "No empty page under the fine print".
+

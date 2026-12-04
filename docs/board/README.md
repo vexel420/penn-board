@@ -1,7 +1,7 @@
 # The board engine, in parts
 
 `docs/app.js` was split into these files on Dec 1, 2026, without changing what
-they do. Every board page (index, gct, pabt, tsq) loads them in this order,
+they do. Every board page (index, gct, pabt, tsq, hsq, col) loads them in this order,
 after `config.js`, `hub.js`, `feeds.js` and `flip.js` and before `airport.js`:
 
 | File | What's in it |

@@ -154,4 +154,76 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    name: 'Weekend mode: Friday 5 PM to Monday 5 AM, Tuesday after a Monday holiday',
+    async run(h, t) {
+      const p = await h.open('hsq.html', { settle: 500 });
+      const r = await p.evaluate(() => {
+        const at = (s) => weekendWindow(Date.parse(s) / 1000);
+        const f = (x) => x && new Date(x * 1000).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+        return {
+          friEarly: at('2026-12-04T16:59:00-05:00'), friOn: at('2026-12-04T17:00:00-05:00'), monLate: at('2026-12-07T04:59:00-05:00'), monOff: at('2026-12-07T05:00:00-05:00'),
+          memorial: f((at('2027-05-31T12:00:00-04:00') || {}).end), clocks: f((at('2026-11-01T12:00:00-05:00') || {}).start),
+        };
+      });
+      t.check(r.friEarly === null && !!r.friOn, 'on at 5 PM Friday, not before');
+      t.check(!!r.monLate && r.monOff === null, 'off at 5 AM Monday');
+      t.check(r.memorial === 'Tue 5:00 AM', `Memorial Day weekend runs to Tuesday 5 AM (${r.memorial})`);
+      t.check(r.clocks === 'Fri 5:00 PM', `starts 5 PM the weekend the clocks change (${r.clocks})`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Weekend mode: "This weekend" card, later changes open maps, weekday notices step back',
+    async run(h, t) {
+      const p = await h.open('hsq.html#weekend', { settle: 4000 });
+      await p.evaluate(() => {
+        const span = weekendWindow();
+        const later = { id: 'wk-test-1', type: 'Planned - Reroute', lines: ['F'], text: 'Test: [F] trains are rerouted via [C] between Jay St-MetroTech and Church Av', more: '', desc: '',
+          affected: { F: ['A41', 'F20', 'F21', 'F22', 'F23', 'F24', 'F25', 'F26', 'F27'] }, where: [], activeNow: false, periods: [[span.start + 6 * 3600, span.end]], trips: [], carrier: 'subway' };
+        wkList = [later]; wkKey = String(span.end); wkAt = Date.now();
+        const weekday = { id: 'wk-test-2', type: 'Planned - Stops Skipped', lines: ['M'], text: 'Weekdays, [M] skips 23 St', activeNow: false, periods: [[span.end + 4 * 3600, span.end + 14 * 3600]], affected: {}, where: [], carrier: 'subway' };
+        board.notices.subway = [weekday, ...board.notices.subway.filter((n) => !/^wk-test/.test(n.id))];
+        renderServiceNotices(); // (redraws wait a moment for the scroll guard: board/scroll.js)
+      });
+      await p.waitForTimeout(400);
+      const r = await p.evaluate(() => {
+        const card = document.getElementById('weekend');
+        const strip = [...document.querySelectorAll('#subway-notices .al-item')];
+        return {
+          before: !!card && card.nextElementSibling === document.getElementById('subway-notices'),
+          later: !!card && /Later this weekend/i.test(card.textContent) && card.textContent.includes('Test: F trains are rerouted'),
+          opens: !!card && !!card.querySelector('[data-change="wk-test-1"]') && changeModels().some((m) => m.n.id === 'wk-test-1'),
+          offRows: typeof changeFor === 'function' && !changeFor('F', 'S'),
+          last: strip.length > 0 && strip[strip.length - 1].dataset.nid === 'wk-test-2' && strip[strip.length - 1].classList.contains('wk-weekday'),
+        };
+      });
+      t.check(r.before, 'the card is at the top of the subway section');
+      t.check(r.later, 'a change starting later this weekend is listed under "Later this weekend"');
+      t.check(r.opens, 'it opens its map');
+      t.check(r.offRows, 'it doesn\'t change the train rows before it starts');
+      t.check(r.last, 'a weekday-only notice goes last in the strip, dimmed');
+      await p.close2();
+    },
+  },
+  {
+    name: 'Elevators and escalators out: one box, the same outage once',
+    async run(h, t) {
+      const p = await h.open('tsq.html', { settle: 1500 });
+      const r = await p.evaluate(() => {
+        eneOut = [
+          { equipment: 'T1', equipmenttype: 'EL', serving: 'Landing to mezzanine', trainno: '1/2/3' },
+          { equipment: 'T2', equipmenttype: 'ES', serving: '7 platform to upper mezzanine', trainno: '1/2/3' },
+          { equipment: 'T3', equipmenttype: 'ES', serving: '7 platform to upper mezzanine', trainno: '1/2/3' },
+        ];
+        renderElevators();
+        const el = document.getElementById('elevators');
+        return { boxes: el.querySelectorAll('.ene-box').length, line: el.querySelector('.ene-line')?.textContent || '', rows: el.querySelectorAll('.ene-row').length };
+      });
+      t.check(r.boxes === 1, `one box (${r.boxes})`);
+      t.check(/^Elevator out: Landing to mezzanine · 2 escalators out: 7 platform to upper mezzanine$/.test(r.line), `one line, elevators first: "${r.line}"`);
+      t.check(r.rows === 2, `the two escalators on one stair are one row (${r.rows} rows)`);
+      await p.close2();
+    },
+  },
 ];

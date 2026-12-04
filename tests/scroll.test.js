@@ -72,4 +72,28 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    // Owner, Dec 4: scrolling to the bottom went "way too far under the fine
+    // print … to a fully green screen" (a short tab kept a long tab's height).
+    name: 'No empty page under the fine print (tab switches, content getting shorter)',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 4000 });
+      const gap = () => p.evaluate(() => Math.round(document.documentElement.scrollHeight - (document.querySelector('footer.foot').getBoundingClientRect().bottom + scrollY)));
+      const bar = await gap(); // (room for the phone station bar)
+      for (const v of ['alerts', 'buses', 'departures']) {
+        await p.tap(`.seg button[data-view="${v}"]`); await p.waitForTimeout(1500);
+        const g = await gap();
+        t.check(g <= bar + 4, `${v} tab: ${g}px under the fine print (the station bar's ${bar})`);
+      }
+      // A long stretch of the page goes away while the reader is at the bottom:
+      // a little is kept (no Safari pull), a big empty gap isn't.
+      await p.evaluate(() => { const d = document.createElement('div'); d.id = 'tall'; d.style.height = '1500px'; document.querySelector('main.wrap').appendChild(d); });
+      await p.waitForTimeout(1500);
+      await p.evaluate(() => { scrollTo(0, 1e6); document.getElementById('tall').remove(); });
+      await p.waitForTimeout(2000);
+      const g = await gap();
+      t.check(g <= bar + 4, `after 1500px of content went: ${g}px under the fine print`);
+      await p.close2();
+    },
+  },
 ];

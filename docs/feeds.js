@@ -187,7 +187,7 @@ const subway = source('subway', 20, async () => {
 // ---------- PATH (Port Authority feed; 33 St station, a block east of Penn) ----------
 
 function parsePath(feed) {
-  const station = (feed.results || []).find((r) => r.consideredStation === '33S');
+  const station = (feed.results || []).find((r) => r.consideredStation === (HUBX.pathStation || '33S'));
   if (!station) return [];
   const t = now();
   return (station.destinations || []).flatMap((d) => d.messages || [])
@@ -411,7 +411,9 @@ function alertText(t) {
   return text.split(/\n+/).map((x) => x.trim()).filter(Boolean).join('. ').replace(/([.!?:])\. /g, '$1 ');
 }
 // Notices in effect now (or about to be, if the MTA says to show them early).
-function parseAlerts(feed, keep) {
+// `until` (epoch s, weekend mode): also keep notices that start before then,
+// not only those in effect (or shown early) now.
+function parseAlerts(feed, keep, { until = 0 } = {}) {
   const t = now();
   const out = [];
   for (const e of feed.entity || []) {
@@ -419,7 +421,7 @@ function parseAlerts(feed, keep) {
     const meta = a['transit_realtime.mercury_alert'] || {};
     const early = +meta.display_before_active || 0;
     const periods = a.active_period || [];
-    const active = !periods.length || periods.some((p) => (+p.start || 0) - early <= t && t <= (+p.end || Infinity));
+    const active = !periods.length || periods.some((p) => (+p.start || 0) - early <= Math.max(t, until) && t <= (+p.end || Infinity));
     if (!active) continue;
     const ents = a.informed_entity || [];
     const lines = [...new Set(ents.map((x) => x.route_id).filter(Boolean))];
@@ -457,7 +459,13 @@ function parseAlerts(feed, keep) {
   for (const n of out) {
     const key = n.text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     const seen = byText.get(key);
-    if (seen) { seen.lines = [...new Set([...seen.lines, ...n.lines])]; seen.trips = [...new Set([...(seen.trips || []), ...(n.trips || [])])]; }
+    if (seen) {
+      seen.lines = [...new Set([...seen.lines, ...n.lines])]; seen.trips = [...new Set([...(seen.trips || []), ...(n.trips || [])])];
+      // The same work on more than one night or day (weekend mode lists them
+      // ahead): every period kept, in effect now if either is.
+      seen.periods = [...(seen.periods || []), ...(n.periods || [])].sort((x, y) => x[0] - y[0]);
+      seen.activeNow = seen.activeNow || n.activeNow;
+    }
     else byText.set(key, n);
   }
   return [...byText.values()];
@@ -490,15 +498,25 @@ const IN_BROWSER = typeof window !== 'undefined';
 const relayBase = () => (IN_BROWSER && window.PENN_RELAY ? window.PENN_RELAY.replace(/\/$/, '') : '');
 const FAST_ALERTS = !IN_BROWSER || !!relayBase();
 const alertUrl = (feed) => (relayBase() ? `${relayBase()}/alerts/${feed}` : ALERT_FEEDS[/^subway/.test(feed) ? 'subway' : feed]);
+const subwayKeep = (lines, stops, text, type) => {
+  if (stops.some((s) => HUB_STOP.test(s))) return true; // about the hub's own stations
+  if (!lines.some((l) => PENN_LINES.has(l))) return false;
+  // Station notices only matter at those stations; suspensions, reroutes,
+  // delays and the like change the trip itself. (Skipped stops are checked
+  // against where trains from Penn go: see reachableFromPenn.)
+  return !/station notice|boarding change|extra transfer|elevator|escalator/i.test(type);
+};
 const subwayAlerts = source('subway-alerts', FAST_ALERTS ? 20 : 180, async () =>
-  parseAlerts(await (await get(alertUrl(HUBX.subwayAlerts || 'subway'))).json(), (lines, stops, text, type) => {
-    if (stops.some((s) => HUB_STOP.test(s))) return true; // about the hub's own stations
-    if (!lines.some((l) => PENN_LINES.has(l))) return false;
-    // Station notices only matter at those stations; suspensions, reroutes,
-    // delays and the like change the trip itself. (Skipped stops are checked
-    // against where trains from Penn go: see reachableFromPenn.)
-    return !/station notice|boarding change|extra transfer|elevator|escalator/i.test(type);
-  }));
+  parseAlerts(await (await get(alertUrl(HUBX.subwayAlerts || 'subway'))).json(), subwayKeep));
+// Weekend mode (board/notices.js, owner Dec 4): the same notices for this
+// hub's lines, in effect at any time from now until `until` (epoch s), each
+// with its own periods, so Saturday's planned work shows on Friday evening.
+async function weekendNotices(until) {
+  const hours = Math.min(168, Math.max(1, Math.ceil((until - now()) / 3600)));
+  const base = alertUrl(HUBX.subwayAlerts || 'subway');
+  const url = relayBase() ? `${base}${base.includes('?') ? '&' : '?'}ahead=${hours}` : base;
+  return parseAlerts(await (await get(url)).json(), subwayKeep, { until }).map((x) => ({ ...x, carrier: 'subway' }));
+}
 // LIRR notices about branches and stations apply to trains from Penn too;
 // leave out ones about Grand Central only, which LIRR trains from Penn
 // don't reach.
@@ -704,10 +722,13 @@ function busTerminalRows(live, tt) {
   return rows.sort((a, b) => a.time - b.time);
 }
 
-async function hubBoard(force) {
+async function hubBoard(force, extra = {}) {
   const fastAlerts = force && FAST_ALERTS;
   const has = (c) => (HUBX.rails || []).includes(c);
   const none = async () => ({ data: null, error: null });
+  // PATH: hubs with a PATH station in the complex (Herald Sq: 33 St). The page
+  // reads its times and alerts through the relay, as on Penn's board (loadBoard).
+  const p = extra.path || { data: null, error: null };
   const [l, m, s, sa, la, ma, nb, tt] = await Promise.all([has('lirr') ? lirr(force) : none(), has('mnr') ? mnr(force) : none(), subway(force), subwayAlerts(fastAlerts),
     has('lirr') ? lirrAlerts(fastAlerts) : none(), has('mnr') ? mnrAlerts(fastAlerts) : none(),
     HUBX.busTerminal && relayBase() ? njtBusLive(force) : none(), HUBX.busTerminal ? busTimetable() : none()]);
@@ -725,20 +746,20 @@ async function hubBoard(force) {
     departures: HUBX.busTerminal ? busTerminalRows(nb.data, tt.data) : pick('departures').filter(live).sort(byTime),
     arrivals: pick('arrivals').filter(live).sort(byTime),
     subway: s.data || [],
-    path: [],
-    notices: { rail, subway: (sa.data || []).filter((x) => reachableFromPenn(x, s.data)).map((x) => ({ ...x, carrier: 'subway' })), path: [] },
+    path: p.data || [],
+    notices: { rail, subway: (sa.data || []).filter((x) => reachableFromPenn(x, s.data)).map((x) => ({ ...x, carrier: 'subway' })), path: HUBX.path ? extra.pathAlerts || [] : [] },
     sources: {
       lirr: has('lirr') ? { ok: !!l.data && !l.error, error: l.error } : off,
       mnr: has('mnr') ? { ok: !!m.data && !m.error, error: m.error } : off,
       subway: { ok: !!s.data && !s.error, error: s.error },
       ...(HUBX.busTerminal ? { njtbus: { ok: !!nb.data && !nb.error, error: nb.error }, buses: { ok: !!tt.data && !tt.error, error: tt.error } } : {}),
-      njt: off, amtrak: off, path: off,
+      njt: off, amtrak: off, path: HUBX.path ? { ok: !!p.data && !p.error, error: p.error, needsServer: !extra.server && !extra.path } : off,
     },
   };
 }
 
 async function board(extra = {}) {
-  if (!IS_PENN) return hubBoard(!!extra.force);
+  if (!IS_PENN) return hubBoard(!!extra.force, extra);
   const force = !!extra.force;
   const fastAlerts = force && FAST_ALERTS;
   const [l, a, s, sa, la] = await Promise.all([lirr(force), amtrak(force), subway(force), subwayAlerts(fastAlerts), lirrAlerts(fastAlerts)]);
@@ -858,7 +879,7 @@ async function upcomingNotices(feed) {
   return parseAlerts(raw, () => true).map((n) => ({ ...n, id: `preview-${n.id}`, carrier: feed === 'lirr' ? 'lirr' : 'subway', preview: true }));
 }
 
-return { board, njtActiveNow, upcomingNotices, parsePathAlerts, relayPathAlerts, parseNjt, njtNotices, reachableFromPenn, source, get, now, nyToEpoch, parsePath, relayPath,
+return { board, njtActiveNow, upcomingNotices, weekendNotices, parsePathAlerts, relayPathAlerts, parseNjt, njtNotices, reachableFromPenn, source, get, now, nyToEpoch, parsePath, relayPath,
   // Shared with the Grand Central page (docs/gct.js).
   parseTripUpdates, parseAlerts, alertUrl, subwayRules: () => subwayRules, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
 });

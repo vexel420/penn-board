@@ -4,6 +4,8 @@ const BOARDS = [
   { page: 'gct.html', name: 'Grand Central', main: '#rows' },
   { page: 'pabt.html', name: 'Port Authority', main: '#rows' },
   { page: 'tsq.html', name: 'Times Square', main: '#subway' },
+  { page: 'hsq.html', name: 'Herald Square', main: '#subway' },
+  { page: 'col.html', name: 'Columbus Circle', main: '#subway' },
 ];
 // Timed redraws must go through the scroll gate (app.js "Hold still"): if a
 // file split or a rename leaves one unwrapped, the page jumps on iPhones again.
@@ -25,13 +27,27 @@ module.exports = [
     },
   })),
   {
-    name: 'Penn and Times Square load on a computer',
+    name: 'Penn and the subway boards load on a computer',
     async run(h, t) {
-      for (const page of ['index.html', 'tsq.html']) {
+      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html']) {
         const p = await h.open(page, { desktop: true, settle: 5000 });
         t.check(!p.errors.length, `${page}: no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
         await p.close2();
       }
+    },
+  },
+  {
+    // PATH's 33 St station is in the Herald Square complex (owner, Dec 4).
+    name: 'Herald Square shows PATH',
+    async run(h, t) {
+      const p = await h.open('hsq.html', { settle: 6000 });
+      // (Phones: PATH is with the buses, on the "PATH & buses" tab.)
+      t.check(await p.evaluate(() => /PATH/.test(document.querySelector('.seg button[data-view="buses"]').textContent)), 'the side tab says PATH');
+      await p.tap('.seg button[data-view="buses"]'); await p.waitForTimeout(800);
+      t.check(await p.evaluate(() => { const x = document.getElementById('path-h'); return !!x && x.offsetParent !== null && /33 St/.test(x.textContent); }), 'PATH heading shows, naming 33 St');
+      t.check(await p.evaluate(() => (document.getElementById('path')?.children.length || 0) > 0), 'PATH times (live or timetable) show');
+      t.check(await p.evaluate(() => !document.getElementById('sub-h')?.textContent.includes('Times Sq')), 'subway heading names Herald Sq');
+      await p.close2();
     },
   },
   {
@@ -41,7 +57,7 @@ module.exports = [
       const p = await h.open('index.html', { settle: 500, desktop: true });
       await p.goto(p.url().replace('index.html', 'split.html?from=tsq'));
       await p.waitForTimeout(8000);
-      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq)\.html/.test(f.url()));
+      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col)\.html/.test(f.url()));
       t.check(frames.length >= 2, `${frames.length} boards in frames`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
       await p.close2();

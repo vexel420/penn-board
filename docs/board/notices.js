@@ -44,7 +44,7 @@ function noticeStrip(list, where) {
   const label = where === 'subway' ? 'Subway service notices' : where === 'path' ? 'PATH alerts' : `Service notices for trains at ${HUB.short}`;
   // Notices that close or reroute part of a line open a map.
   const mapBtn = (n) => (typeof changeModel === 'function' && (changeModel(n) || lirrModel(n) || pathModel(n) || delayModel(n)) ? ` <button type="button" class="al-map" data-change="${esc(n.id)}">See map</button>` : '');
-  const items = list.map((n) => `<div class="al-item${n.urgent ? ' urgent' : ''}" data-nid="${esc(n.id)}"><span class="who">${noticeWho(n)}</span><p style="margin:0"><span class="kind">${esc(friendlyType(n.type))}</span>${noticeFull(n)}${mapBtn(n)}${optionsBtn(n)}</p></div>`).join('');
+  const items = list.map((n) => `<div class="al-item${n.urgent ? ' urgent' : ''}${n.weekdayOnly ? ' wk-weekday' : ''}" data-nid="${esc(n.id)}"><span class="who">${noticeWho(n)}</span><p style="margin:0"><span class="kind">${esc(friendlyType(n.type))}</span>${noticeFull(n)}${mapBtn(n)}${optionsBtn(n)}</p></div>`).join('');
   return `<details class="al-strip${urgent ? ' urgent' : ''}" data-where="${where}" data-sig="${esc(sig)}"${opened ? ' open' : ''}><summary><span class="n">${list.length}</span><span>${label}</span><span class="more"><span class="hide">Hide</span><span class="show">Show</span></span></summary>${items}</details>`;
 }
 // Add #preview to the address to see the next week's planned LIRR and subway
@@ -65,10 +65,157 @@ function renderServiceNotices() {
     }
   }
   setHTML($('rail-notices'), noticeStrip(board.notices.rail, 'rail'));
-  setHTML($('subway-notices'), noticeStrip(board.notices.subway, 'subway'));
+  renderWeekend();
+  setHTML($('subway-notices'), noticeStrip(weekendSort(board.notices.subway), 'subway'));
   setHTML($('path-notices'), noticeStrip(board.notices.path, 'path'));
   setHTML($('njt-alt'), railAltHtml());
   renderAlertsTab();
+}
+
+// ---------- weekend mode (owner, Dec 4) ----------
+// From Friday 5 PM to Monday 5 AM (Tuesday 5 AM after a Monday holiday) the
+// subway section opens with "This weekend": one plain line per service change
+// on this board's lines, under "Now" or "Later this weekend", so Saturday's
+// work shows on Friday evening. Each line opens its map and station list.
+// Platforms with a line changing this weekend come first (phones), and notices
+// about weekdays only go to the end of the notices strip. The same MTA notices
+// as the rest of the board; it switches itself off on Monday morning. Add
+// #weekend to the address to see the coming weekend on a weekday.
+const WK_FORCED = /weekend/i.test(location.hash);
+const nyWeekParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+// Minutes since Monday 0:00, New York time.
+function nyWeekMins(t) {
+  const p = {};
+  nyWeekParts.formatToParts(new Date(t * 1000)).forEach((x) => { p[x.type] = x.value; });
+  return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(p.weekday) * 1440 + (+p.hour % 24) * 60 + +p.minute;
+}
+const WK_FROM = 4 * 1440 + 17 * 60; // Friday 5 PM
+const WK_TO = 7 * 1440 + 5 * 60; // Monday 5 AM (the next week's Monday)
+// This weekend's span { start, end } in epoch seconds, or null on a weekday.
+function weekendWindow(nowS = Date.now() / 1000) {
+  const m = nyWeekMins(nowS);
+  const at = Math.floor(nowS / 60) * 60;
+  const mm = m < 5 * 60 ? m + 7 * 1440 : m; // Monday before 5 AM is still last weekend
+  let span = null;
+  if (mm >= WK_FROM && mm < WK_TO) span = { start: at - (mm - WK_FROM) * 60, end: at + (WK_TO - mm) * 60 };
+  else {
+    // A Monday holiday (Memorial Day, Labor Day): the subway runs a Sunday
+    // schedule, so the weekend runs on to Tuesday 5 AM.
+    const mon0 = at - m * 60;
+    if (m < 1440 + 5 * 60 && subwayHoliday(nyDayAt(mon0 + 12 * 3600).date)) span = { start: mon0 - (3 * 1440 - 17 * 60) * 60, end: mon0 + (1440 + 5 * 60) * 60 };
+    else if (WK_FORCED) span = { start: at + (WK_FROM - mm) * 60, end: at + (WK_TO - mm) * 60 };
+  }
+  if (span && mm >= WK_FROM && subwayHoliday(nyDayAt(span.end + 12 * 3600).date)) span.end += 86400;
+  // (The weekend the clocks change: back to 5 PM and 5 AM on the clock.)
+  if (span) {
+    const fix = (s, want) => { const d = (nyWeekMins(s) - want + 10080) % 10080; return s - (d > 5040 ? d - 10080 : d) * 60; };
+    span.start = fix(span.start, WK_FROM);
+    span.end = fix(span.end, 5 * 60 + (nyWeekMins(span.end) >= 1440 ? 1440 : 0));
+  }
+  return span;
+}
+// Planned work and other changes to service, not live delays or elevators.
+const WK_TYPES = /planned|reduced|suspend|reroute|skip|express to local|local to express|shuttle|special schedule/i;
+const isWeekendChange = (n) => WK_TYPES.test(n.type) && !/elevator|escalator|delay/i.test(n.type);
+let wkList = null; // this hub's notices from now to the weekend's end (feeds.js weekendNotices)
+let wkKey = '', wkAt = 0, wkLoading = false;
+function loadWeekend(span) {
+  const key = String(span.end);
+  if (wkLoading || (key === wkKey && Date.now() - wkAt < 180000)) return;
+  wkLoading = true;
+  PennFeeds.weekendNotices(span.end)
+    .then((list) => { wkList = list; wkKey = key; })
+    .catch(() => {})
+    .finally(() => { wkAt = Date.now(); wkLoading = false; if (board) renderServiceNotices(); });
+}
+// "9:45 PM" today, "Sat 9:45 PM" on another day.
+function wkTime(t, nowS = Date.now() / 1000, always = false) {
+  const c = clock(t), time = `${c.hm} ${c.ap}`.replace(':00 ', ' ');
+  return !always && nyDayAt(t).date === nyDayAt(nowS).date ? time : `${new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(new Date(t * 1000))} ${time}`;
+}
+// Each change in effect this weekend: { n, now, from, to } (the first period
+// that touches the weekend), "now" ones first, then by start.
+function weekendItems(span) {
+  if (!board || !board.notices) return [];
+  const nowS = Date.now() / 1000;
+  const cur = (board.notices.subway || []).filter((n) => !n.preview);
+  const have = new Set(cur.map((n) => n.id));
+  const reach = (n) => typeof PennFeeds.reachableFromPenn !== 'function' || PennFeeds.reachableFromPenn(n, board.subway);
+  // Later this weekend: not on the board yet; they open maps like the rest
+  // (maps.js changeModels), without changing any train rows before they start.
+  wkExtras = (wkList || []).filter((n) => !have.has(n.id) && reach(n)).map((n) => ({ ...n, preview: true }));
+  const from = Math.max(nowS, span.start);
+  const out = [];
+  for (const n of [...cur, ...wkExtras]) {
+    if (!isWeekendChange(n)) continue;
+    const now = happeningNow(n) && nowS >= span.start;
+    const ps = (n.periods || []).filter(([a, b]) => a < span.end && b > from).sort((x, y) => x[0] - y[0]);
+    if (!now && !ps.length) continue;
+    const p = now ? (ps.find(([a]) => a <= nowS + 60) || ps[0] || [nowS, Infinity]) : ps[0];
+    out.push({ n, now, from: now ? p[0] : Math.max(p[0], span.start), to: p[1] });
+  }
+  return out.sort((x, y) => (y.now - x.now) || (x.from - y.from));
+}
+// Lines with a change this weekend (renderSubway puts their platforms first).
+function weekendLines() {
+  const span = weekendWindow();
+  if (!span) return new Set();
+  return new Set(weekendItems(span).flatMap((x) => x.n.lines || []));
+}
+// Notices about weekdays only, kept for Monday: last in the strip, dimmed.
+const weekdayOnly = (n, span) => !happeningNow(n)
+  && (((n.periods || []).length > 0 && n.periods.every(([a, b]) => b <= span.start || a >= span.end)) || /\b(weekdays?|rush hours?)\b/i.test(`${n.text} ${n.type}`));
+function weekendSort(list) {
+  const span = weekendWindow();
+  if (!span || !list) return list;
+  const later = list.filter((n) => weekdayOnly(n, span));
+  return later.length ? [...list.filter((n) => !later.includes(n)), ...later.map((n) => ({ ...n, weekdayOnly: true }))] : list;
+}
+function weekendHtml(span) {
+  const items = weekendItems(span);
+  const nowS = Date.now() / 1000;
+  const lines = [...new Set(HUB.stations.flatMap((s) => s.lines))];
+  const row = (x) => {
+    const n = x.n;
+    const when = x.now
+      ? (isFinite(x.to) ? `until ${wkTime(x.to, nowS)}` : '')
+      : (isFinite(x.to) ? `${wkTime(x.from, nowS)} to ${wkTime(x.to, nowS)}` : `from ${wkTime(x.from, nowS)}`);
+    const body = `<span class="who">${noticeWho(n)}</span><span class="wk-text">${noticeText(n.text)}${when ? ` <span class="wk-when">${esc(when)}</span>` : ''}</span>`;
+    const hasMap = typeof changeModel === 'function' && changeModel(n);
+    if (hasMap) return `<li><button type="button" class="wk-row" data-change="${esc(n.id)}">${body}<span class="wk-go">Map<span aria-hidden="true"> ›</span></span></button></li>`;
+    const more = String(n.desc || n.more || '').split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    return more.length
+      ? `<li><details class="wk-row" data-k="wk-${esc(n.id)}"><summary>${body}<span class="wk-go">More</span></summary><p class="wk-more">${more.map(noticeText).join('<br>')}</p></details></li>`
+      : `<li><div class="wk-row">${body}</div></li>`;
+  };
+  const group = (label, cls, xs) => (xs.length ? `${label ? `<h4 class="wk-tag ${cls}">${label}</h4>` : ''}<ul class="wk-list">${xs.map(row).join('')}</ul>` : '');
+  // Four at most, the rest a tap away (Penn had seven: the panel ran long).
+  const SHOW = 4;
+  const groups = (xs, labelled) => group(labelled.now ? 'Now' : '', 'now', xs.filter((x) => x.now)) + group(labelled.later ? 'Later this weekend' : '', 'later', xs.filter((x) => !x.now));
+  const first = items.slice(0, SHOW), rest = items.slice(SHOW);
+  const restHtml = rest.length
+    ? `<details class="wk-rest" data-k="wk-rest"><summary><span class="show">${rest.length} more this weekend</span><span class="hide">Fewer</span></summary>${groups(rest, { now: false, later: !first.some((x) => !x.now) })}</details>` : '';
+  const span2 = `${wkTime(span.start, nowS, true)} to ${wkTime(span.end, nowS, true)}`;
+  const body = items.length
+    ? groups(first, { now: true, later: true }) + restHtml
+    : `<p class="wk-none">${wkList ? `No planned changes on the ${lines.map((l) => bulletHtml(l, 'tiny')).join('')} this weekend, per the MTA.` : 'Checking the MTA’s plans for this weekend…'}</p>`;
+  return `<section class="wknd" aria-labelledby="wknd-h"><h3 id="wknd-h">${ICON.cal}This weekend<span>${esc(span2)}</span></h3>${body}</section>`;
+}
+function renderWeekend() {
+  const sub = $('subway-notices');
+  if (!sub) return;
+  let el = document.getElementById('weekend');
+  const span = weekendWindow();
+  document.body.classList.toggle('weekend-mode', !!span);
+  if (!span) { wkExtras = []; if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'weekend';
+    sub.before(el);
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-change]'); if (b) openChange(b.dataset.change); });
+  }
+  loadWeekend(span);
+  setKeepOpen(el, weekendHtml(span));
 }
 // ---------- elevator and escalator outages at Penn (owner, Nov 25) ----------
 // The MTA's live outage feed (no key; the page reads it directly) for 34 St-Penn
@@ -109,21 +256,59 @@ addEventListener('storage', (e) => {
   evMin.clear(); readMin().forEach((x) => evMin.add(x));
   renderElevators(); renderEvents();
 });
-function elevatorsHtml() {
-  return eneOut.map((x) => {
+// One box for every elevator and escalator out (owner, Dec 4: "save space and
+// merge these into one"). Closed, its one line names what's out, elevators
+// first; the same outage twice (two escalators on one stair) is one row.
+// Opening it shows each with its return time and the MTA's advice. It stays
+// open or closed as the reader left it, on every board. `list`: the rows
+// alone (the Alerts tab, under its own heading).
+function eneGroups() {
+  const groups = new Map();
+  for (const x of eneOut) {
     const info = eneInfo[x.equipment] || {};
     const kind = x.equipmenttype === 'ES' ? 'Escalator' : 'Elevator';
     const what = info.short || x.serving || '';
-    const back = eneWhen(x.estimatedreturntoservice);
+    const key = `${kind}|${what}`;
+    const g = groups.get(key) || { kind, what, n: 0, back: '', backT: 0, station: x.trainno, advice: '', id: x.equipment || what };
+    g.n += 1;
+    // The later return time, when both say.
+    const t = Date.parse(x.estimatedreturntoservice || '') || 0;
+    if (t >= g.backT) { g.backT = t; g.back = eneWhen(x.estimatedreturntoservice); }
     // The MTA's advice, without its own status line ("out of service for replacement"), which may be older than the outage.
-    const advice = String(info.alt || '').replace(/^[^.]*out of service[^.]*\.\s*/i, '');
-    const alt = advice ? `<details class="ene-alt" data-k="ene-${esc(x.equipment || '')}"><summary>What to do instead</summary><p>${esc(advice)}</p></details>` : '';
-    // Minimizes like the event alerts (owner, Nov 26: "same with the elevator alert").
-    const id = `ene-${x.equipment || what}`;
-    if (evMin.has(id)) return `<button type="button" class="ene-note ev-min" data-evmin="${esc(id)}" aria-expanded="false">${ENE_ICON}<span><b>${kind} out</b>: ${esc(what)}</span><span class="ev-open">Show</span></button>`;
-    return `<div class="ene-note">${ENE_ICON}<div><p><b>${kind} out</b>${x.trainno ? ` at the ${esc(x.trainno)} station` : ''}: ${esc(what)}.${back ? ` Back in service by ${esc(back)} (MTA estimate).` : ''}</p>${alt}</div><button type="button" class="ev-hide" data-evmin="${esc(id)}" aria-expanded="true" aria-label="Minimize the ${kind.toLowerCase()} alert" title="Minimize">–</button></div>`;
-  }).join('');
+    g.advice = g.advice || String(info.alt || '').replace(/^[^.]*out of service[^.]*\.\s*/i, '');
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'Elevator' ? -1 : 1));
 }
+const eneLabel = (g) => (g.n > 1 ? `${g.n} ${g.kind.toLowerCase()}s out` : `${g.kind} out`);
+function elevatorsHtml({ list = false } = {}) {
+  const groups = eneGroups();
+  if (!groups.length) return '';
+  // The station's lines only where they differ between rows (Times Square's
+  // "A/C/E/N/Q/R/W/1/2/3/7/S" once is enough: it was on every row).
+  const oneStation = new Set(groups.map((g) => g.station || '')).size === 1;
+  const rows = groups.map((g) => {
+    const alt = g.advice ? `<details class="ene-alt" data-k="ene-${esc(g.id)}"><summary>What to do instead</summary><p>${esc(g.advice)}</p></details>` : '';
+    return `<div class="ene-row"><p><b>${eneLabel(g)}</b>${g.station && !oneStation ? ` at the ${esc(g.station)} station` : ''}: ${esc(g.what)}.${g.back ? ` Back in service by ${esc(g.back)} (MTA estimate).` : ''}</p>${alt}</div>`;
+  }).join('');
+  if (list) return `<div class="ene-note ene-list">${ENE_ICON}<div>${oneStation && groups[0].station ? `<p class="ene-at">At the ${esc(groups[0].station)} station</p>` : ''}${rows}</div></div>`;
+  let open = false;
+  try { open = localStorage.getItem('eneOpen') === '1'; } catch {}
+  // Closed: one entry per kind, "2 elevators out: Street to mezzanine; Mezzanine to downtown B/D/F/M".
+  const kinds = [...new Set(groups.map((g) => g.kind))];
+  const line = kinds.map((k) => {
+    const gs = groups.filter((g) => g.kind === k);
+    const n = gs.reduce((s, g) => s + g.n, 0);
+    return `<b>${eneLabel({ kind: k, n })}</b>: ${gs.map((g) => esc(g.what)).join('; ')}`;
+  }).join('<span class="ene-sep"> · </span>');
+  const n = eneOut.length;
+  const title = kinds.length > 1 ? `${n} elevators and escalators out` : `${n > 1 ? `${n} ${kinds[0].toLowerCase()}s` : kinds[0]} out`;
+  return `<details class="ene-note ene-box"${open ? ' open' : ''}><summary>${ENE_ICON}<span class="ene-line">${line}</span><span class="ene-title">${title}</span><span class="ev-open"><span class="show">Show</span><span class="hide">Hide</span></span></summary><div class="ene-rows">${rows}</div></details>`;
+}
+document.addEventListener('toggle', (e) => {
+  if (!e.target.classList || !e.target.classList.contains('ene-box')) return;
+  try { localStorage.setItem('eneOpen', e.target.open ? '1' : '0'); } catch {}
+}, true);
 function renderElevators() {
   const el = $('elevators');
   if (el) setKeepOpen(el, elevatorsHtml());
@@ -398,7 +583,7 @@ function renderAlertsTab() {
   };
   const group = (title, list, none) => `<h2 class="al-h">${title}</h2>${list.length ? list.map(card).join('') : `<p class="al-none">${none}</p>`}`;
   const ev = eventsHtml();
-  const lifts = elevatorsHtml();
+  const lifts = elevatorsHtml({ list: true });
   const railNames = HUB.rails.map((c) => CARRIERS[c]);
   setKeepOpen($('alerts'), (ev ? `<h2 class="al-h">Events</h2>${ev}` : '') + lirrAltHtml() + njtAltHtml() + group(`Trains at ${HUB.short}`, rail, `No notices for ${railNames.slice(0, -1).join(', ')}${railNames.length > 2 ? ',' : ''} or ${railNames[railNames.length - 1]} right now.`)
     + group('Subway', subway, `No subway notices for the lines at ${HUB.short} right now.`)
@@ -469,7 +654,7 @@ try {
   localStorage.removeItem('sideMain'); localStorage.removeItem('panelOff'); // the old shared settings
 } catch {}
 const mainName = () => (HUB.layout === 'subway' ? 'Subway' : (HUB.mainLabel || 'departures').replace(/^./, (c) => c.toUpperCase()));
-const sideName = () => (HUB.layout === 'subway' || (side === 'buses' && !HUB.mergeSide) ? 'Buses' : HUB.mergeSide ? 'Subway & buses' : (HUB.path ? 'Subway & PATH' : 'Subway'));
+const sideName = () => (HUB.layout === 'subway' ? (HUB.path ? 'PATH & buses' : 'Buses') : (side === 'buses' && !HUB.mergeSide) ? 'Buses' : HUB.mergeSide ? 'Subway & buses' : (HUB.path ? 'Subway & PATH' : 'Subway'));
 function applyDeskLayout() {
   document.body.classList.toggle('side-main', sideMain);
   document.body.classList.toggle('panel-off', panelOff);

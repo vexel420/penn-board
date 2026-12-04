@@ -168,6 +168,57 @@
         { stop: '450045', ll: [40.755498, -73.987324], lines: ['M7', 'M20'], label: 'Downtown on 7 Av', where: '7 Av at W 41 St' },
       ],
     },
+    // Herald Square (owner, Dec 4: "The Herald" design). A subway station like
+    // Times Square, with PATH's 33 St station in the same complex (owner, Dec 4:
+    // "if PATH is close by for a quick transfer … include it like Penn").
+    hsq: {
+      tab: { code: 'HSQ', serves: 'Subway, PATH 33 St', label: 'Herald Sq', bg: '#f5f0e6', ink: '#111111', stripe: '#ff6319' },
+      platCols: [['D17'], ['R17']],
+      id: 'hsq', page: 'hsq.html', name: '34 St–Herald Sq', short: 'Herald Sq', kicker: 'New York · Broadway at Sixth Avenue', title: '34 St–Herald Sq', subwayTab: 'subway and PATH',
+      ll: [40.7496, -73.9877],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=34+St-Herald+Sq+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Herald+Square+New+York&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: 'D17', lines: ['B', 'D', 'F', 'M'], platform: '6 Av line' },
+        { id: 'R17', lines: ['N', 'Q', 'R', 'W'], platform: 'Broadway line' }],
+      subwayName: '34 St–Herald Sq', subwayWalk: 3,
+      dirs: { D17: { N: 'Uptown, the Bronx and Queens', S: 'Downtown and Brooklyn' }, R17: { N: 'Uptown and Queens', S: 'Downtown and Brooklyn' } },
+      subwayFeeds: ['gtfs-bdfm', 'gtfs-nqrw'], subwayAlerts: 'subway-lines?lines=B,D,F,M,N,Q,R,W&stops=D17,R17',
+      // PATH: its 33 St station is in the complex, at 6 Av and 32 St.
+      rails: [], path: true, pathStation: '33S', pathName: '33 St station, 6 Av at 32 St', buses: true,
+      elevatorStations: ['34 St-Herald Sq'],
+      eventVenues: /^$/,
+      busStops: [
+        { stop: '401821', ll: [40.749624, -73.987617], lines: ['M34-SBS', 'M34A-SBS'], label: '34 St crosstown, eastbound', where: 'W 34 St at Broadway' },
+        { stop: '400716', ll: [40.749982, -73.98805], lines: ['M34-SBS', 'M34A-SBS'], label: 'To Javits Center and Port Authority', where: 'W 34 St at Broadway' },
+        { stop: '400933', ll: [40.74986, -73.987669], lines: ['M5', 'M7', 'M55'], label: 'Uptown on 6 Av', where: '6 Av at W 34 St' },
+        { stop: '400552', ll: [40.748909, -73.989861], lines: ['Q32'], label: 'To Jackson Heights, Queens', where: 'W 32 St at 7 Av' },
+      ],
+    },
+    // Columbus Circle (owner, Dec 4: "The Globe" design). A subway station.
+    col: {
+      tab: { code: 'COL', serves: 'Subway 1 A B C D', label: 'Columbus Circle', bg: '#14213d', ink: '#c9d6ea', stripe: '#c9d6ea' },
+      platCols: [['A24'], ['125']],
+      id: 'col', page: 'col.html', name: '59 St–Columbus Circle', short: 'Columbus Circle', kicker: 'Manhattan · Central Park South', title: 'Columbus Circle', subwayTab: 'subway',
+      ll: [40.7682, -73.9819],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=59+St-Columbus+Circle+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Columbus+Circle+New+York&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: 'A24', lines: ['A', 'B', 'C', 'D'], platform: '8 Av line' },
+        { id: '125', lines: ['1'], platform: 'Broadway–7 Av line' }],
+      subwayName: '59 St–Columbus Circle', subwayWalk: 3,
+      dirs: { A24: { N: 'Uptown and the Bronx', S: 'Downtown and Brooklyn' }, 125: { N: 'Uptown and the Bronx', S: 'Downtown' } },
+      subwayFeeds: ['gtfs', 'gtfs-ace', 'gtfs-bdfm'], subwayAlerts: 'subway-lines?lines=1,A,B,C,D&stops=A24,125',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['59 St-Columbus Circle'],
+      eventVenues: /^$/,
+      busStops: [
+        { stop: '401016', ll: [40.769517, -73.981883], lines: ['M5', 'M7', 'M104'], label: 'Uptown on Broadway', where: 'Broadway at W 61 St' },
+        { stop: '404871', ll: [40.768686, -73.98134], lines: ['M10', 'M20'], label: 'Uptown on Central Park W', where: 'Central Park W at Columbus Circle' },
+        { stop: '403781', ll: [40.767567, -73.980989], lines: ['M7', 'M20', 'M104'], label: 'Downtown on 7 Av and Broadway', where: 'Central Park S at Columbus Circle' },
+        { stop: '403562', ll: [40.766592, -73.982719], lines: ['M31', 'M57'], label: '57 St crosstown, eastbound', where: 'W 57 St at 8 Av' },
+      ],
+    },
   };
   const id = (typeof window !== 'undefined' && window.HUB_ID) || 'nyp';
   const root = typeof window !== 'undefined' ? window : globalThis;

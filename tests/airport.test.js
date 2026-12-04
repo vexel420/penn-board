@@ -1,5 +1,5 @@
 // "To the airport" on every board (owner, Nov 30: built in for every hub).
-const BOARDS = ['index.html', 'gct.html', 'pabt.html', 'tsq.html'];
+const BOARDS = ['index.html', 'gct.html', 'pabt.html', 'tsq.html', 'hsq.html', 'col.html'];
 
 module.exports = [
   ...BOARDS.map((page) => ({
