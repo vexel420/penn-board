@@ -117,7 +117,7 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
 - Secaucus "Meadowlands": dawn sky, reeds, deep teal; Level column; "Which level?" card.
 - Union Sq "Metronome": graphite, amber LED-dot field, amber mono clock, tick rule over 4 5 6 / L / N Q R W colours.
 - Hoboken "Copper Clock Tower": verdigris, clock tower, Zilla Slab, copper rules.
-- Newark Penn "Deco": black and brass sunburst, zigzag border, Josefin Sans. Owner unsure (Dec 4): needs another direction.
+- Newark Penn "Station Clock" (owner chose, Dec 4, over Deco, Ironbound Brick and Modern Signage): ivory masthead, deep green Libre Baskerville name, a large station clock face behind the time, green and gold double rule; deep green board.
 - Flushing "End of the Line": 7 purple, elevated truss; buses lead (wide two-column panel; Buses first tab on phones); live LIRR card.
 - Jackson Heights "Diversity Plaza": marigold, woven band in E F M R 7 colours; Q70 first in buses.
 - Columbus Circle "The Globe": navy and silver wire globe, DM Serif Display.
