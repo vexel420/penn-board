@@ -8,6 +8,18 @@ Written 16 Nov 2026 (evening, New York time). Read this first, then `README.md`.
 > mean those files: `docs/board/README.md` says which part holds what, and the
 > two rules for editing them.
 
+## Game plan (owner, Dec 4, 10 AM)
+"Monday I want to implement a lot of heavy building ... focus more on subway builds this weekend since they are mostly plumbed in then next week go for heavy rail hubs." Each batch ships with time to watch for bugs before the next.
+- **Dec 4 until 10:50 AM:** bug fixes only (Express/Local by track and its notes; side-by-side overlap on the iPad, not testable in Safari here; A C B D at Columbus Circle; Barclays game warnings).
+- **Weekend, subway-only boards** (existing pieces: subway, alerts, elevators, buses, weekend mode, airport helper; a hub.js entry, data rebuilds, a theme). Run scripts/check-subway-tracks.py for each.
+  - Saturday (weekend-heavy, test under real crowds): Canal St, W 4 St, Bedford Av, 14 St/8 Av.
+  - Sunday (PATH already wired): 14 St/6 Av + PATH 14 St, 23 St + PATH, Flushing–Main St (LIRR stop already in the LIRR data).
+  - Later (weekday office stations, test on a weekday): 47–50 Sts, Lex/53 St, Lex/59 St, 86 St.
+- **WTC:** weekend or next week; mostly subway + PATH, ferries are the new part. Needs the owner's pick of one tab or two (mockups). Possible: Sunday without ferries, ferries next week.
+- **From Monday, rail hubs one at a time, a day of watching each:** Jamaica (LIRR wired, AirTrain JFK); Secaucus (relay takes SE; MetLife game warnings, data already collected); Hoboken (NJ Transit, PATH, HBLR, ferries); Newark Penn (NJ Transit, Amtrak, PATH, Newark Light Rail; the heaviest).
+- **Open any time:** Ticketmaster key (concerts); owner's verdict on the delayed-train layout (mockup E).
+- **Organizing the hubs (owner considering, Dec 4):** with ~20 boards the switcher needs groups. Proposed: hub.js gets `kind: 'rail'` (Penn, Grand Central, Port Authority, Atlantic Terminal, then Jamaica, Secaucus, Hoboken, Newark Penn, WTC) or `kind: 'subway'` (Times Sq, Herald Sq, Columbus Circle, Union Sq, Jackson Hts and the weekend boards); the switcher, the side-by-side pickers and the 4-board chooser show two labeled groups ("Rail and bus terminals", "Subway stations"), and possibly by borough within the subway group once it passes ~10. Decide before the weekend batch so new boards land in the right group.
+
 ## Next week: features to build when the owner's usage resets (list started Nov 26)
 
 The owner is spending the rest of this week's usage on **bugs only**. New features
