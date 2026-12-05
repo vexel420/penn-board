@@ -655,4 +655,49 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    name: 'Late-night pills: weekend trips the timetable lacks, lines that stop here only at night, and the heading tag where no line switches',
+    async run(h, t) {
+      const p = await h.open('st23.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && subwayData.night && subwayData.nightGaps, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const sat233 = Date.UTC(2026, 11, 5, 7, 33) / 1000; // Sat Dec 5, 2:33 AM
+        const sat2pm = Date.UTC(2026, 11, 5, 19, 0) / 1000;
+        const w = subwayData.night.D18.F.N.saturday;
+        const nearEnd = Date.UTC(2026, 11, 5, 5, 0) / 1000 + (w.to - 10) * 60; // 10 min before the night ends
+        const out = {
+          rerouted: lateNightTrain('D18', 'F', 'N', sat233, '011600'),
+          dayUnknown: lateNightTrain('D18', 'F', 'N', sat2pm, '099999'),
+          edgeUnknown: lateNightTrain('D18', 'F', 'N', nearEnd, '099999'),
+          two59: lateNightTrain('125', '2', 'S', sat233, '099999'),
+          four: lateNightTrain('639', '4', 'N', sat233),
+          nCortlandt: lateNightTrain('R25', 'N', 'S', sat233),
+          twoDay: lateNightTrain('125', '2', 'S', sat2pm),
+          // Across midnight: Saturday's 11:23 PM F (140300) at 23 St at 12:08 AM Sunday
+          // is a day train (12 min apart), not Sunday night's 11:23 PM train.
+          satLate: lateNightTrain('D18', 'F', 'S', Date.UTC(2026, 11, 6, 5, 8) / 1000, '140300'),
+          // Friday night: Friday's 12:34 AM F has the pill, so does Saturday's first, at 12:47 AM.
+          friLast: lateNightTrain('D18', 'F', 'S', Date.UTC(2026, 11, 5, 5, 34) / 1000, '142500'),
+          satFirst: lateNightTrain('D18', 'F', 'S', Date.UTC(2026, 11, 5, 5, 47) / 1000, '000300'),
+          // The Z runs only in the rush hours: never late night.
+          zRush: lateNightTrain('M20', 'Z', 'S', Date.UTC(2026, 11, 7, 13, 4) / 1000),
+        };
+        const realNow = Date.now, realSubway = board.subway;
+        Date.now = () => sat233 * 1000 - 60000;
+        board.subway = [{ route: 'F', dir: 'N', svc: 'local', trains: [{ time: sat233, code: '011600', stops: ['D18'] }] },
+          { route: 'F', dir: 'S', svc: 'local', trains: [{ time: sat233 + 120, code: '011950', stops: ['D18'] }] }];
+        try { renderSubwayTags([]); out.allNight = document.getElementById('subway').classList.contains('all-night'); } finally { Date.now = realNow; board.subway = realSubway; }
+        return out;
+      });
+      t.check(r.rerouted, 'the 2:33 AM uptown F at 23 St on a trip the timetable lacks (011600, rerouted this weekend): late night');
+      t.check(!r.dayUnknown && !r.edgeUnknown, `an unknown trip at 2 PM, or 10 min before the night ends: not late night (${r.dayUnknown}, ${r.edgeUnknown})`);
+      t.check(r.two59 && r.four && r.nCortlandt, `lines that stop here only late nights (2 at 59 St, 4 at Canal, N at Cortlandt): late night (${r.two59}, ${r.four}, ${r.nCortlandt})`);
+      t.check(!r.twoDay, 'a 2 at 59 St at 2 PM (a reroute): not late night');
+      t.check(!r.satLate, 'a trip that set off before midnight is matched to last night, not the next (23 St, 12:08 AM Sunday)');
+      t.check(r.friLast && r.satFirst, `Friday night into Saturday's timetable keeps the pill (${r.friLast}, ${r.satFirst})`);
+      t.check(!r.zRush, 'the Z (rush hours only) at 8:04 AM Monday: not late night');
+      t.check(r.allNight, 'a board with no switching line (23 St) shows "Late-night service" when every line is on late nights');
+      await p.close2();
+    },
+  },
 ];

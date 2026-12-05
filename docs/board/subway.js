@@ -238,31 +238,68 @@ const nyDayAt = (epoch) => {
 };
 function lateNightTrain(stationId, route, dir, epoch, code) {
   const w = subwayData && subwayData.night && ((subwayData.night[stationId] || {})[route] || {})[dir];
-  if (!w) return false;
+  if (!w) return nightOnlyStop(stationId, route, dir, epoch);
   const at = nyDayAt(epoch), m = at.mins, day = at;
   const sched = (x) => w[subSched(x)];
+  // By the clock: inside the line's late-night hours here, at least `slack`
+  // minutes from either end of them.
+  const clock = (slack, slackFrom = slack) => {
+    if (m >= 12 * 60) { const T = sched(day); return !!T && T.from >= 12 * 60 && m >= T.from + slackFrom; }
+    // After midnight: the night began the evening before (or just after midnight).
+    const T = sched(day), Y = sched(nyDayAt(epoch - 86400));
+    if (!T || m >= T.to - slack) return false;
+    return !Y || Y.from >= 12 * 60 || m >= Y.from + slackFrom;
+  };
   // Like PATH: go by which scheduled trip this train is (its id in the live
   // feed). A night train running late keeps its pill until it leaves Penn; a
   // day train never gets one. Morning: today's early trips, or last night's
   // trips listed past midnight (start 24:00+, id 144000 and up).
   if (code) {
     const T = sched(day), Y = sched(nyDayAt(epoch - 86400));
-    const inT = !!(T && T.trips && T.trips.includes(code));
-    const exact = m >= 12 * 60 ? inT : (inT && code < '144000') || !!(Y && Y.trips && Y.trips.includes(code) && code >= '144000');
+    // After midnight, a trip that set off before midnight is last night's,
+    // even with an id under 144000 (owner's audit, Dec 5: the F that leaves
+    // Jamaica at 11:23 PM, 140300, is at 23 St at 12:08 AM, and took the pill
+    // of the next night's 11:23 PM train).
+    const lastNight = m < 12 * 60 && (code >= '144000' || +code / 100 > m + 60);
+    const list = lastNight ? Y : T;
+    const exact = !!(list && list.trips && list.trips.includes(code));
     if (exact) return true;
     // The live feed's id can be a few minutes off the timetable's (owner, Nov
     // 28: the 4:34 AM uptown 7 was 027150, its late-night trip 027650, and got
     // the weekend pill). Within 5 minutes of a late-night trip, and inside the
     // late-night hours by the clock: late night.
     const near = (x) => !!(x && x.trips && x.trips.some((c) => Math.abs(+c - +code) <= 500));
-    const fuzzy = m >= 12 * 60 ? near(T) : (code < '144000' ? near(T) : near(Y));
-    if (!fuzzy) return false;
+    if (near(list)) return clock(0);
+    // Not a late-night trip in the timetable: a day train, or a trip the
+    // timetable doesn't have at all (weekend work adds its own: owner, Dec 5,
+    // the 2:33 AM uptown F at 23 St and 14 St, 011600, rerouted via the C in
+    // Brooklyn, had no pill). Go by the clock, well inside the late-night
+    // hours so a day train at either edge still has none. After midnight on
+    // today's own trip, from when last night's late-night service began
+    // (Friday night at 23 St: the 12:34 AM F is Friday's last, the 12:47 AM is
+    // Saturday's first, and Saturday's own night "starts" at 1:07 AM).
+    return lastNight || m >= 12 * 60 ? clock(30) : clock(30, 0);
   }
-  if (m >= 12 * 60) { const T = sched(day); return !!T && T.from >= 12 * 60 && m >= T.from; }
-  // After midnight: the night began the evening before (or just after midnight).
-  const T = sched(day), Y = sched(nyDayAt(epoch - 86400));
-  if (!T || m >= T.to) return false;
-  return !Y || Y.from >= 12 * 60 || m >= Y.from;
+  return clock(0);
+}
+// A line that stops here only late at night (the 2 at 59 St, the 4 at Canal
+// St, the N at Canal St and Cortlandt St): subway-data.json "nightGaps" has
+// its break here over the middle of the day. Its trains outside that break
+// are late-night trains (owner, Dec 5: none had a pill).
+function nightOnlyStop(stationId, route, dir, epoch) {
+  const g = subwayData && subwayData.nightGaps && ((subwayData.nightGaps[stationId] || {})[route] || {})[dir];
+  if (!g) return false;
+  const at = nyDayAt(epoch), m = at.mins;
+  const inGap = (x, t) => (x.after <= x.until ? t > x.after && t < x.until : t > x.after || t < x.until);
+  // (Its trains run only at night: the last before the break by 8 AM, the
+  // first after it from 8 PM. Not the Z, which runs only in the rush hours.)
+  const overDay = (x) => !!x && inGap(x, 12 * 60) && x.after <= 8 * 60 && (x.until >= 20 * 60 || x.until <= 3 * 60);
+  // (Each day's timetable holds its own small hours, so the day the train runs.)
+  const T = g[subSched(at)];
+  if (!overDay(T)) return false;
+  // A train here in the middle of the day is a reroute, not the night; the
+  // last one of the night running a little late keeps its pill.
+  return !inGap(T, m) || (m < 12 * 60 && m <= T.after + 30);
 }
 
 // A line with no late-night trains in either direction (the C), by the
@@ -1585,11 +1622,28 @@ function applySubDesign() {
   });
 }
 
+// Each line and direction here, by its next train: 'night' when that train
+// is a late-night train, else 'day' (for renderSubwayTags).
+function nightByTrains() {
+  const ids = new Set(HUB.stations.map((x) => x.id)), nowS = Date.now() / 1000;
+  return ((board && board.subway) || []).flatMap((g) => {
+    const t = (g.trains || []).find((x) => x.time >= nowS - 30);
+    const stn = t && t.stops ? t.stops[0] : '';
+    if (!t || !ids.has(stn)) return [];
+    const night = lateNightTrain(stn, g.route, g.dir, t.time, t.code) || localNight(stn, g, g.dir, t.time) || cutbackNight(stn, g.route, g.dir, t.time);
+    return [{ phase: night ? 'night' : 'day' }];
+  });
+}
+
 // Tags beside the Subway heading. Late-night service shows once no more
 // daytime express trains are due on any switching line, and goes in the
 // morning when the first daytime express shows "now" at Penn.
 function renderSubwayTags(states) {
   const tags = [];
+  // A board with no line that switches between express and local at night
+  // (23 St's F, Flushing's 7) goes by its trains' own late-night pills
+  // instead (owner, Dec 5: 23 St never showed "Late-night service").
+  if (!states.length) states = nightByTrains();
   const isNight = (st) => st.phase === 'night' || st.phase === 'morning';
   const allNight = states.length > 0 && states.every(isNight);
   const someNight = states.some(isNight);

@@ -292,6 +292,20 @@ Owner, Dec 4: "I want to try one unified tab first" (of the two WTC mockups). `w
 - Fixed a race: `stretchDirAt` ran before subway-data.json loaded on a first draw with a suspension (WTC page error).
 - Test made steady: "Daytime service: a heads-up…" mocked trains were replaced by a live refresh mid-test, and read before the redraw; it failed now and then before these changes.
 
+## Dec 5 (overnight): late-night pills re-audited; side-by-side bar at the bottom
+Owner, 2:33 AM Sat: "I believe there is a bug at 23rd st with the late nite pills… re Audit the late nite pills", "14th st 6th Av and flushing seem to also have the bug". Audited every row on all 15 subway boards (scratchpad lnaudit.js: each line's next train, what `lateNightTrain`/`localNight`/`cutbackNight` say, and what the page shows). Three causes:
+- **Trips the timetable lacks:** this weekend's work runs its own trips (the rerouted F's 011600; D, N, 4, A trips too), so the trip-id match found nothing and the train got no pill even at 2:30 AM. `lateNightTrain` now goes by the clock for an unknown trip, but only 30+ min inside the late-night hours (a day train at either edge still has none). Known trips work as before (exact, then within 5 min).
+- **Lines that stop somewhere only late at night** (the 2 at 59 St, the 4 and N at Canal St, the N at Cortlandt St) have no late-night window, only a `nightGaps` break over the middle of the day. `nightOnlyStop`: their trains outside that break are late-night trains (one in the middle of the day is a reroute: none).
+- **No "Late-night service" by the heading at 23 St and Flushing:** that tag came only from lines that switch express/local at night, which those boards don't have. `renderSubwayTags` now goes by each line's next train there (`nightByTrains`). As on the other boards, once every line is on late nights the tag says it and the per-train pills hide (Dec 1). 14 St–6 Av was already all late nights (the 2 switches there), so its pills were hidden by design; its uptown F was the first cause.
+- After the fix: every row on every board is late night at 2:37 AM. Test in logic.test.js.
+- **Transitions checked against the timetable (owner: "verify the schedules for the transition into daytime/weekend service too"):** every scheduled train 9 PM–10 AM, every line and direction at all 16 boards (566), Fri→Sat, Sat→Sun and Sun→Mon, through the pill logic (scratchpad dawn.js, dawntrips.py). Fixed along the way:
+  - A trip that sets off before midnight and gets here after it (the F leaving Jamaica 11:23 PM, id 140300, at 23 St 12:08 AM) was matched to the *next* night's 11:23 PM trip: a stray pill on one day train. After midnight an id later than the train's own time (+1 h) now goes to last night's timetable.
+  - Friday night into Saturday: Friday's last F (12:34 AM) had the pill, Saturday's first (12:47 AM) didn't, the next (1:07 AM) did. Today's own trip after midnight is late night from when last night's late-night service began.
+  - The Z (rush hours only) got the pill on Monday morning from the new night-only rule; that rule now needs trains only at night (last before the break by 8 AM, first after it from 8 PM).
+  - Now each line's pill comes on once in the evening and goes once in the morning, everywhere. Tests in logic.test.js.
+- **Open (owner's call):** Sunday mornings many lines keep the pill until 8–10 AM (1, 2, 3, 5, A C E, F, J, R…), on old and new boards alike, because Sunday trains stay 15+ min apart until then (the NIGHT_HEADWAY rule). One-minute timetable differences split neighbours: the downtown F's pill goes at 5:41 AM at 23 St but 8:42 AM at 14 St. A cap (e.g. no later than 6:30 AM) would make them agree.
+- **Side by side (owner: the station pickers blurry, "an iOS Liquid Glass issue… maybe we need to move it down"):** the bar is now at the bottom edge (split.html), where each board's station bar already sits and stays sharp; the boards start under the status bar.
+
 ## Deploying changes (cache busting)
 
 GitHub Pages lets browsers keep files for 10 minutes. The board pages
