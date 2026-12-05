@@ -352,6 +352,31 @@ function stretchEnds(n, route, closed) {
   return out;
 }
 let wkExtras = []; // set by notices.js weekendItems
+// A notice whose change stands in for another line's suspension opens that
+// line's map (owner, Dec 5: "a map for the A going local … link it with the C
+// advisory to reuse the same map": "[A] runs local … [C] service is suspended").
+// Only when the suspended line's own notice names this notice's line too, and
+// this notice's line stops at nearly all the suspended stretch.
+function linkedChange(n) {
+  if (!n || n.carrier !== 'subway' || !subwayData || changeModel(n)) return null;
+  const t = `${n.text}\n${n.desc || ''}`;
+  for (const m of changeModels()) {
+    const L = m.route;
+    if (m.n.id === n.id || !/suspend/i.test(m.n.type) || (n.lines || []).includes(L)) continue;
+    if (!new RegExp(`\\[${L}\\][^.\\n]{0,30}\\bsuspended`, 'i').test(t)) continue;
+    const other = `${m.n.text}\n${m.n.desc || ''}`;
+    if (!(n.lines || []).some((l) => other.includes(`[${l}]`))) continue;
+    if (standInCover(n, m) < 0.9) continue;
+    return m;
+  }
+  return null;
+}
+// How much of the suspended line's stretch the stand-in line's notice covers.
+function standInCover(n, m) {
+  const ids = new Set(Object.values(n.affected || {}).flat());
+  return m.closed.size ? [...m.closed].filter((id) => ids.has(id)).length / m.closed.size : 0;
+}
+const mapNotice = (n) => changeModel(n) || linkedChange(n);
 // (With weekend mode's notices for later this weekend, notices.js wkExtras:
 // they open maps, and happeningNow keeps them off the train rows.)
 const changeModels = () => [...((board && board.notices && board.notices.subway) || []), ...wkExtras].map(changeModel).filter(Boolean);
@@ -540,24 +565,66 @@ function changeZoomList(model) {
     : { name: stationName(id), attr: zoomAttr(id), tag: model.skip ? '' : 'Trains run here' });
   return zoomListHtml(items);
 }
+const subwayNoticesAll = () => [...((board && board.notices && board.notices.subway) || []), ...wkExtras]
+  .filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i);
+// Notices that share one map, as tabs across its top (owner, Dec 5: "maybe we
+// could have options to select at the top to show each advisory since the map
+// is shared"): the suspended line and the lines standing in for it (the C, the
+// A running local), and every other mapped notice on those lines (no A north
+// of 168 St). Each tab opens that notice's own map, zoomed to its part.
+function mapGroup(id) {
+  const all = subwayNoticesAll().filter((x) => x.carrier === 'subway' && mapNotice(x));
+  const me = all.find((x) => x.id === id);
+  if (!me) return [];
+  const lines = new Set(me.lines || []);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const x of all) {
+      if (!(x.lines || []).some((l) => lines.has(l))) continue;
+      const lk = linkedChange(x);
+      const add = [...(lk ? [lk.route] : []), ...(changeModel(x) ? standIns(changeModel(x)).flatMap((y) => y.lines || []) : [])];
+      for (const l of add) if (!lines.has(l)) { lines.add(l); grew = true; }
+    }
+  }
+  const g = all.filter((x) => (x.lines || []).length && x.lines.every((l) => lines.has(l)));
+  const rank = (x) => (/suspend/i.test(x.type) && !/part/i.test(x.type) ? 0 : /local/i.test(x.type) ? 1 : 2);
+  return g.sort((a, b) => rank(a) - rank(b) || String(a.lines[0]).localeCompare(String(b.lines[0])));
+}
+const TAB_WORDS = [[/part suspended/i, 'Part closed'], [/suspend/i, 'No trains'], [/express to local/i, 'Running local'], [/reroute/i, 'Rerouted'], [/skip/i, 'Skipping stops']];
+function mapTabsHtml(id) {
+  const g = mapGroup(id);
+  if (g.length < 2) return '';
+  return `<div class="cm-tabs" role="tablist" aria-label="Notices on this map">${g.map((x) => {
+    const w = (TAB_WORDS.find(([re]) => re.test(x.type)) || [null, friendlyType(x.type)])[1];
+    return `<button type="button" role="tab" data-tab="${esc(x.id)}" aria-selected="${x.id === id}">${(x.lines || []).map((l) => bulletHtml(l, 'tiny')).join('')} ${esc(w)}</button>`;
+  }).join('')}</div>`;
+}
+// Notices in effect now (or later this weekend) that stand in for this
+// suspension by running local (the A for the C, Dec 5).
+const standIns = (model) => subwayNoticesAll()
+  .filter((x) => /express to local/i.test(x.type) && linkedChange(x) && linkedChange(x).n.id === model.n.id);
 async function openChange(id, view = 1) {
   const pm = pathModels().find((m) => m.n.id === id);
   if (pm) return openPathIssue(pm);
   const lm = lirrModels().find((m) => m.n.id === id);
   if (lm) { changeOpen = { id, view }; return openLirrChange(lm, view); }
-  const model = changeModels().find((m) => m.n.id === id);
+  const asked = id;
+  let model = changeModels().find((m) => m.n.id === id), via = null;
+  if (!model) { const ln = subwayNoticesAll().find((x) => x.id === id); model = ln && linkedChange(ln); if (model) { via = ln; id = model.n.id; } }
   if (!model) { const dm = delayModels().find((m) => m.n.id === id); if (dm) { changeOpen = { id, view: 1 }; return openDelay(dm); } return; }
-  changeOpen = { id, view };
+  changeOpen = { id: asked, view };
   const { n, route, alt } = model;
   const label = lineName(route);
   $('chg-kind').textContent = friendlyType(n.type);
   const hasAlt = alt.text.length > 0;
   const canMapAlt = alt.transfers.length || alt.buses.length;
   if (view === 1) {
-    $('chg-h').innerHTML = noticeText(n.text);
-    $('chg-top').innerHTML = `<ul class="cm-key">
+    $('chg-h').innerHTML = noticeText((via || n).text);
+    if (via) $('chg-kind').textContent = friendlyType(via.type);
+    $('chg-top').innerHTML = `${mapTabsHtml(asked)}<ul class="cm-key">
         ${model.whole ? '' : `<li><span class="sw" style="border-color:${esc(lineInfo(route).color)}"></span>${label} trains running</li>`}
         <li>${model.skip ? `<span class="sw-skip"></span>${label} trains skip these stations` : `<span class="sw off"></span>No ${label} trains`}</li>
+        ${standIns(model).map((x) => `<li>${bulletHtml(x.lines.find((l) => l !== route) || x.lines[0], 'tiny')} runs local here, stopping at these stations</li>`).join('')}
         <li class="ent-li">Zoom in for entrances: <span class="ent">${ENT_STAIR}</span> stairs <span class="ent el">${ENT_ELEV}</span> elevator <span class="ent ex">${ENT_STAIR}</span> exit only</li>
         ${alt.buses.length ? '<li><span class="sw bus"></span>Free shuttle bus</li>' : ''}
         ${model.via && model.via.length ? `<li>${bulletHtml(route, 'tiny')} on its temporary route, via the ${[...new Set(model.via.map((v) => v.line))].map((l) => bulletHtml(l, 'tiny')).join(' and ')}</li>` : ''}

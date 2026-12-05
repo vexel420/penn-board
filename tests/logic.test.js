@@ -700,4 +700,34 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    name: 'The A running local for a suspended C opens the C map, which says the A stops at those stations; tabs for the notices sharing it',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && subwayData.routes, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const cIds = subwayData.routes.C.normal.filter((id) => subwayData.stops[id]);
+        const c = { id: 'tC', carrier: 'subway', type: 'Planned - Suspended', lines: ['C'], text: '[C] is suspended - take [A][F]', desc: '[A] runs local in both directions between 168 St and Canal St all weekend.', affected: { C: cIds } };
+        const a = { id: 'tA', carrier: 'subway', type: 'Planned - Express to Local', lines: ['A'], text: '[A] runs local in both directions between 168 St, Manhattan and Euclid Av, Brooklyn', desc: 'Note: [C] service is suspended during this time.', affected: { A: cIds } };
+        const lone = { ...a, id: 'tA2', desc: 'Schedule reminder: Late night [A] also runs local.' };
+        const aIds = subwayData.routes.A.normal.filter((id) => subwayData.stops[id]);
+        const north = { id: 'tAN', carrier: 'subway', type: 'Planned - Part Suspended', lines: ['A'], text: 'In Upper Manhattan, no [A] between 168 St and 207 St', desc: 'Notes: [A] runs local. [C] service is suspended during this time.', affected: { A: aIds.slice(0, 5) } };
+        const other = { id: 'tF', carrier: 'subway', type: 'Planned - Suspended', lines: ['F'], text: '[F] is suspended', desc: '', affected: { F: subwayData.routes.F.normal.filter((id) => subwayData.stops[id]) } };
+        const real = board.notices.subway;
+        board.notices.subway = [c, a, lone, north, other];
+        try {
+          const m = mapNotice(a), m2 = mapNotice(lone);
+          const cm = changeModels().find((x) => x.n.id === 'tC');
+          const tabs = (id) => { const d = document.createElement('div'); d.innerHTML = mapTabsHtml(id); return [...d.querySelectorAll('[data-tab]')].map((b) => `${b.dataset.tab}${b.getAttribute('aria-selected') === 'true' ? '*' : ''}`).join(' '); };
+          return { linked: m && m.n.id, lone: !!m2, stand: standIns(cm).map((x) => x.id), tabsC: tabs('tC'), tabsN: tabs('tAN'), tabsF: tabs('tF') };
+        } finally { board.notices.subway = real; }
+      });
+      t.check(r.linked === 'tC', `the A's notice opens the C's map (${r.linked})`);
+      t.check(!r.lone, 'an A notice that names no suspended line has no map');
+      t.check(JSON.stringify(r.stand) === '["tA"]', `the C map lists the A running local (${JSON.stringify(r.stand)})`);
+      t.check(r.tabsC === 'tC* tA tAN' && r.tabsN === 'tC tA tAN*', `one tab per notice sharing the map, the open one picked (${r.tabsC} | ${r.tabsN})`);
+      t.check(r.tabsF === '', `an unrelated notice gets no tabs (${r.tabsF})`);
+      await p.close2();
+    },
+  },
 ];

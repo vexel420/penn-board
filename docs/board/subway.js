@@ -518,7 +518,7 @@ function dirAdvisory(stn, here, dir, nowS) {
   const mta = notices.map((n) => mtaAlternatives(n.desc));
   for (const b of mta.flatMap((x) => x.buses).filter(uniq).slice(0, 2)) items.push(`<li>${noticeText(b)}</li>`);
   const alts = mta.flatMap((x) => x.alts).filter(uniq);
-  const maps = notices.filter((n) => typeof changeModel === 'function' && changeModel(n)).map((n) => `<button type="button" class="al-map" data-change="${esc(n.id)}">See map${notices.length > 1 ? `: ${n.lines.map((l) => lineName(l)).join(' ')}` : ''}</button>`).join(' ');
+  const maps = notices.filter((n) => typeof changeModel === 'function' && mapNotice(n)).map((n) => `<button type="button" class="al-map" data-change="${esc(n.id)}">See map${notices.length > 1 ? `: ${n.lines.map((l) => lineName(l)).join(' ')}` : ''}</button>`).join(' ');
   return `<div class="dir-adv" role="note"><p class="adv-h">${ICON.warn}<span><b>No ${way}trains from this platform${until}.</b></span></p>`
     + `<ul class="adv-mta">${notices.map((n) => `<li>${noticeText(n.text)}.</li>`).join('')}</ul>`
     + (items.length ? `<p class="adv-sub">How to go ${way || 'this way '}instead:</p><ul>${items.join('')}</ul>` : '')
@@ -537,7 +537,7 @@ function lineAwayNote(stn, here, line, dir, svc, nowS) {
   if (!n) return null;
   if (lineSection(here, stn.id, line, dir) !== svc) return '';
   const u = untilText(n);
-  const map = typeof changeModel === 'function' && changeModel(n) ? ` <button type="button" class="al-map" data-change="${esc(n.id)}">See map</button>` : '';
+  const map = typeof changeModel === 'function' && mapNotice(n) ? ` <button type="button" class="al-map" data-change="${esc(n.id)}">See map</button>` : '';
   // Still stopping here the other way (the D ends at 59 St overnight: downtown
   // trains leave from here; owner, Dec 4): "No uptown D trains".
   const heading = String((DIRS[stn.id] || {})[dir] || '');
