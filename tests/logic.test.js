@@ -771,4 +771,66 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    name: 'Weekend pills on each train only at a late-night change-over, not because of advisory pills',
+    async run(h, t) {
+      const p = await h.open('wtc.html', { settle: 1500 });
+      await p.waitForFunction(() => document.querySelector('#subway section.stn'), null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const sub = document.getElementById('subway');
+        // An advisory pill on a row, as on a weekend with planned work.
+        const row = sub.querySelector('section.stn');
+        const pill = document.createElement('span'); pill.className = 'late-pill info-pill'; pill.textContent = 'Reduced service'; row.appendChild(pill);
+        const night = !!sub.querySelector('.ln-pill');
+        renderSubway();
+        return { night, nosp: sub.classList.contains('no-sp'), info: !!sub.querySelector('.info-pill') };
+      });
+      if (r.night) t.check(true, '(late-night pills on the board right now: a change-over, nothing to check)');
+      else t.check(r.nosp, `with no late-night pill, weekend/holiday pills are hidden on the trains (no-sp: ${r.nosp}, advisory pills: ${r.info})`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Rerouted "via [C]": the F map lists the C stations it stops at, under the C signs; Jay St is open',
+    async run(h, t) {
+      const p = await h.open('av6.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && subwayData.routes, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const ids = subwayData.routes.F.normal.filter((id) => subwayData.stops[id]);
+        const from = ids.indexOf('A41');
+        const n = { id: 'tFr', carrier: 'subway', type: 'Planned - Reroute', lines: ['F'], text: 'In Brooklyn, [F] trains are rerouted in both directions via [C] between Jay St-MetroTech and Euclid Av, the last stop', desc: '', affected: { F: ids.slice(from) } };
+        const m = changeModel(n);
+        const d = document.createElement('div'); d.innerHTML = changeZoomList(m);
+        const chips = [...d.querySelectorAll('.zchip')].map((b) => `${b.querySelector('span').textContent}: ${b.querySelector('small') ? b.querySelector('small').textContent : ''}`);
+        return { via: m.via, jay: m.closed.has('A41'), chips };
+      });
+      t.check(r.via.length === 1 && r.via[0].line === 'C' && r.via[0].from === 'A41' && r.via[0].to === 'A55', `the temporary route is read: via the C, Jay St to Euclid Av (${JSON.stringify(r.via)})`);
+      t.check(!r.jay, 'Jay St-MetroTech is not "No trains"');
+      t.check(r.chips.includes('Hoyt-Schermerhorn Sts: F trains stop here · follow the C signs') && r.chips.includes('Euclid Av: F trains end here · follow the C signs'), `the C stations listed (${r.chips.slice(0, 4).join(' | ')} …)`);
+      t.check(r.chips.includes('Bergen St: No trains'), 'the F stations it misses still say No trains');
+      await p.close2();
+    },
+  },
+  {
+    name: 'The A running local for planned work: its Express section says so, like late nights',
+    async run(h, t) {
+      const p = await h.open('col.html', { settle: 1500 });
+      await p.waitForFunction(() => document.querySelector('#subway section.stn') && board.notices && window.PennFeeds.subwayRules(), null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const nowS = Date.now() / 1000;
+        const aLocal = board.subway.some((g) => g.route === 'A' && g.svc === 'local') && !board.subway.some((g) => g.route === 'A' && g.svc === 'express');
+        const night = ['N', 'S'].some((d) => { const st = switchState('A24', 'A', d); return st && st.phase !== 'day'; });
+        const real = board.notices.subway;
+        board.notices.subway = [...real.filter((n) => !/express to local/i.test(n.type)), { id: 'tAe', carrier: 'subway', type: 'Planned - Express to Local', lines: ['A'], text: '[A] runs local', desc: '', activeNow: true, periods: [[nowS - 3600, nowS + 7200]], affected: {}, where: [] }];
+        try {
+          renderSubway();
+          const ex = [...document.querySelectorAll('#subway .svc')].filter((x) => /^Express/.test(x.innerText)).map((x) => x.innerText).join(' ');
+          return { aLocal, night, row: /Local until|A trains run local/.test(ex) };
+        } finally { board.notices.subway = real; renderSubway(); }
+      });
+      if (!r.aLocal || r.night) t.check(true, '(no A running local in the feed right now, or late nights: nothing to check)');
+      else t.check(r.row, 'the Express section has the A running local row');
+      await p.close2();
+    },
+  },
 ];

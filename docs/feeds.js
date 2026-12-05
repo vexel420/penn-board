@@ -259,7 +259,7 @@ const subway = source('subway', 20, async () => {
     // track decides, and not the diamond trains, which have their own mark.
     if (!byTrack && svc === 'local' && !diamondTrain(route, stops, stop.time)) {
       const after = expressAfter(route, stops);
-      if (after) { svc = 'express'; pattern = { kind: 'express', after }; }
+      if (after) svc = 'express';
     }
     // One row per destination: during a service change trains of the same
     // line can end at different places (A to Far Rockaway, A to Chambers St),

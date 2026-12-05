@@ -53,7 +53,7 @@ function zoomListHtml(items, title = 'Tap a station to zoom in') {
   const seen = new Set();
   const list = items.filter((x) => x && x.attr && !seen.has(x.name) && seen.add(x.name));
   if (!list.length) return '';
-  return `<h3 class="cm-h">${title}</h3><ul class="zlist">${list.map((x) => `<li><button type="button" class="zchip${x.cls ? ` ${x.cls}` : ''}"${x.attr}><span>${esc(x.name)}</span>${x.tag ? `<small>${esc(x.tag)}</small>` : ''}</button></li>`).join('')}</ul>`;
+  return `<h3 class="cm-h">${title}</h3><ul class="zlist">${list.map((x) => `<li><button type="button" class="zchip${x.cls ? ` ${x.cls}` : ''}"${x.attr}><span>${esc(x.name)}</span>${x.tagHtml ? `<small>${x.tagHtml}</small>` : x.tag ? `<small>${esc(x.tag)}</small>` : ''}</button></li>`).join('')}</ul>`;
 }
 document.addEventListener('click', (e) => {
   const z = e.target.closest('[data-zoomll]');
@@ -230,11 +230,13 @@ function readVia(desc, route) {
   // [A][C] trains are running via the [F] from W 4 St to Jay St", "[Q] trains
   // run via the [R] between DeKalb Av and Canal St": headline or details, the
   // first sentence that names the stations.
-  const said = new RegExp(`\\[${route}\\][^.]*\\b(?:runs?|running|operates?|operating|travels?|go(?:es)?)\\s+via the \\[`);
+  // (Also "[F] trains are rerouted in both directions via [C] between Jay
+  // St-MetroTech and Euclid Av, the last stop", Dec 5: no "the".)
+  const said = new RegExp(`\\[${route}\\][^.]*\\b(?:runs?|running|operates?|operating|travels?|go(?:es)?|(?:are |is )?rerouted(?: in both directions)?)\\s+via (?:the )?\\[`);
   for (const sentence of String(desc || '').split(/\n|(?<=\.)\s+(?=[A-Z\[])/).filter((x) => said.test(x))) {
     const out = [];
     let from = null;
-    for (const m of sentence.matchAll(/via the \[([A-Z0-9]{1,2})\](?: (?:from|between) (.+?))? (?:to|and) (.+?)(?= and via|\.|$)/g)) {
+    for (const m of sentence.matchAll(/via (?:the )?\[([A-Z0-9]{1,2})\](?: (?:from|between) (.+?))? (?:to|and) (.+?)(?= and via|,|\.|$)/g)) {
       const line = m[1];
       if (!subwayData.routes[line]) continue;
       const a = m[2] ? findStation(m[2], [line]) : from;
@@ -335,13 +337,17 @@ function changeModel(n) {
   // Where the headline lists the stops skipped ("[7] skips 52 St, 69 St and
   // 74 St-Broadway"), exactly those (the MTA's affected list also has stops
   // the trains make: Grand Central and 125 St on the 6, Woodside on the 7).
+  // A rerouted line stops where its temporary route starts ("via [C] between Jay
+  // St-MetroTech and Euclid Av": the MTA lists Jay St as affected).
+  const via = readVia(`${n.text}\n${n.desc || ''}`, route);
+  for (const v of via) { closed.delete(v.from); closed.delete(v.to); }
   if (skip) {
     const named = skipNamed(n, closed);
     if (named.size) { for (const id of [...closed]) if (!named.has(id)) closed.delete(id); }
     else for (const id of skipStillStops(n, route)) closed.delete(id);
   }
   if (!closed.size) return null;
-  return { n, route, closed, whole, skip, stretchEnds: skip || whole ? new Set() : stretchEnds(n, route, closed), alt: readAlternatives(n.desc, route, n.affected[route] || []), via: readVia(`${n.text}\n${n.desc || ''}`, route) };
+  return { n, route, closed, whole, skip, stretchEnds: skip || whole ? new Set() : stretchEnds(n, route, closed), alt: readAlternatives(n.desc, route, n.affected[route] || []), via };
 }
 // The stations named as the ends of a closed stretch ("No [D] between 161 St-
 // Yankee Stadium and 59 St-Columbus Circle"): trains still stop there, so the
@@ -590,9 +596,30 @@ function changeZoomList(model) {
   for (const id of closed) { const i = lineIds.indexOf(id); for (const j of [i - 1, i + 1]) if (i >= 0 && lineIds[j] && !closedSet.has(lineIds[j])) edges.add(lineIds[j]); }
   const here = new Set(items.map((x) => x.name));
   const all = [...new Set([...closed, ...[...edges].filter((id) => !here.has(stationName(id)))])].sort((a, b) => at(a) - at(b));
-  for (const id of all) items.push(closedSet.has(id)
+  // The stations on its temporary route, where the signs still say the other
+  // line (owner, Dec 5: "it should show up under the C even if the C is not
+  // running since the signs in the station will be C still").
+  const viaItems = [], viaSet = new Set();
+  for (const v of model.via || []) {
+    const ids = subwayData.routes[v.line].normal.filter((id) => subwayData.stops[id]);
+    const a = ids.indexOf(v.from), b = ids.indexOf(v.to);
+    if (a < 0 || b < 0) continue;
+    const run = a <= b ? ids.slice(a, b + 1) : ids.slice(b, a + 1).reverse();
+    run.forEach((id, i) => {
+      if (viaSet.has(id)) return;
+      viaSet.add(id);
+      const last = i === run.length - 1 && !lineIds.includes(id);
+      viaItems.push({ name: stationName(id), attr: zoomAttr(id), tagHtml: `${bulletHtml(route, 'tiny')} trains ${last ? 'end' : 'stop'} here · follow the ${bulletHtml(v.line, 'tiny')} signs` });
+    });
+  }
+  let viaPlaced = !viaItems.length;
+  for (const id of all) {
+    if (viaSet.has(id)) { if (!viaPlaced) { items.push(...viaItems); viaPlaced = true; } continue; }
+    items.push(closedSet.has(id)
     ? { name: stationName(id), attr: zoomAttr(id), tag: model.skip ? 'Skipped' : 'No trains', cls: 'off' }
     : { name: stationName(id), attr: zoomAttr(id), tag: model.skip ? '' : 'Trains run here' });
+  }
+  if (!viaPlaced) items.push(...viaItems);
   return zoomListHtml(items);
 }
 const subwayNoticesAll = () => [...((board && board.notices && board.notices.subway) || []), ...wkExtras]

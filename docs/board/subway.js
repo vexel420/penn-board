@@ -1437,6 +1437,25 @@ function renderSubway() {
       }).join('');
     }
     notes += gaps;
+    // A line that runs express here running local for planned work: its express
+    // section says so, the way late nights do (owner, Dec 5: "treat the A
+    // express to local like we do overnight and still have an express section
+    // listing it is running local"). Its trains stay listed under Local.
+    if (svc === 'express') for (const line of stn.lines) {
+      const rules = window.PennFeeds && window.PennFeeds.subwayRules();
+      if (!rules || (rules.usual || {})[`${stn.id}|${line}|${dir}`] !== 'express') continue;
+      const sw = switching.find((x) => x.line === line);
+      if (sw && sw.st.phase !== 'day') continue;
+      const ofLine = (v) => here.some((g) => g.route === line && g.dir === dir && g.svc === v && g.trains.some((t) => t.time >= nowS - 30));
+      if (ofLine('express') || !ofLine('local')) continue;
+      const n = subNotices(line, dir, /express to local/i)[0];
+      if (!n) continue;
+      const p = (n.periods || []).find(([a, b]) => a <= nowS + 60 && b > nowS);
+      const day = (t) => new Date(t * 1000).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'America/New_York' });
+      const until = p ? ` until ${clockText(p[1])}${day(p[1]) === day(nowS) ? '' : ` ${day(p[1])}`}` : '';
+      const label = lineName(line);
+      notes += `<div class="none-row">${bulletHtml(line)}<span>${label} trains run local${until}.</span></div>`;
+    }
     notes = mergeDayBanners(mergeNightBanners(notes));
     // Express trains skipping local stops, with no local trains of that line listed.
     if (svc === 'local') for (const line of stn.lines) {
@@ -1555,7 +1574,7 @@ function renderSubway() {
   // starting or ending at this hub (some train or line still on late nights);
   // once it's all daytime service, only the tag by the Subway heading says so,
   // until the next change-over tonight (owner, Nov 26).
-  const changing = !!$('subway').querySelector('.late-pill:not(.hol-pill):not(.wx-pill):not(.wknd-pill):not(.warn-pill)')
+  const changing = !!$('subway').querySelector('.ln-pill')
     || states.some((st) => st.phase === 'night' || st.phase === 'morning');
   $('subway').classList.toggle('no-sp', !changing);
   applySubDesign();
