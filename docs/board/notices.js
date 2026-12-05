@@ -12,7 +12,7 @@ const friendlyType = (t) => {
   return x.charAt(0).toUpperCase() + x.slice(1).toLowerCase(); // sentence case
 };
 function noticeWho(n) {
-  if (n.carrier === 'subway') return n.lines.filter((l) => /^[A-Z0-9]{1,2}$/.test(l)).slice(0, 4).map((l) => bulletHtml(l, 'tiny')).join('') || bulletHtml('S', 'tiny');
+  if (n.carrier === 'subway') return [...new Set(n.lines.filter((l) => /^[A-Z0-9]{1,2}$/.test(l)))].slice(0, 4).map((l) => bulletHtml(l, 'tiny')).join('') || bulletHtml('S', 'tiny');
   return `<span class="plate ${n.carrier}">${CARRIERS[n.carrier]}</span>`;
 }
 // The MTA writes symbols into notice text: "[1]" is a line, "[SIR]" the

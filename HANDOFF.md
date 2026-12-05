@@ -285,6 +285,13 @@ Owner, Dec 4: "I want to try one unified tab first" (of the two WTC mockups). `w
 - **Fix:** the PATH timetable fallback is 33 St's alone; 14 St, 23 St and WTC (rail-help.js `PATH_SCHED_HERE`) now say the times aren't available instead of showing 33 St's.
 - **Not yet:** ferries at Brookfield Place (see "Wiring in ferries" plan: data check, timetable build, panel, hub.js `ferries`). The two-tab version stays possible (scratchpad mockup) if one tab is too long on phones.
 
+## Dec 5: 7X diamond everywhere, side-by-side overlap, track at terminals
+- **7X (owner: "The 7X bug is still on some boards please make sure it is the diamond"):** the notice headings drew the alert's own line list, where the diamond 7 is "7X". `bulletHtml` now turns 6X/7X/FX into the diamond of the line wherever it's called; a notice for the 7 and 7X shows the round 7 and the diamond 7. Test in logic.test.js.
+- **Overlapping text (owner: WTC and two 14 St boards):** in side by side (and other narrow widths) the fixed platform columns (`platCols`) made cards narrower than a row, so names ran into the minutes. subway.js now joins columns, in order, until each is at least 17.5rem (`platColsShown`, redrawn on resize). Checked with every new board paired in side by side at 1024–1440 px wide: no overlaps. (Script: scratchpad ovsplit.js.)
+- **Track at terminals (owner: "yes build the option one"):** `trackTag` in subway.js: where a line starts its trip (subway-data `terminals`, the other direction's end), the next train's track from the MTA feed (NYCT extension 1001): "Track 1", "Middle track" (Flushing's M), lettered tracks by number (the E's A2 at WTC = "Track 2"). Dashed and "planned" until the MTA sends the actual track (a few minutes before it leaves; planned ones change: Dec 4 Hudson Yards, planned 2, left from 1). Shows today at Flushing (7), WTC (E), 8 Av (L) and the Times Sq shuttle. **Not said:** which side of the platform each track is (not in the data; the owner may check Flushing's signs).
+- Fixed a race: `stretchDirAt` ran before subway-data.json loaded on a first draw with a suspension (WTC page error).
+- Test made steady: "Daytime service: a heads-up…" mocked trains were replaced by a live refresh mid-test, and read before the redraw; it failed now and then before these changes.
+
 ## Deploying changes (cache busting)
 
 GitHub Pages lets browsers keep files for 10 minutes. The board pages

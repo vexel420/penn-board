@@ -468,20 +468,27 @@ module.exports = [
       // starting"; at 5:38 "Daytime service has started on the B" with the B 32 min away.)
       const p = await h.open('hsq.html', { settle: 2500 });
       await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && typeof board !== 'undefined' && board, null, { timeout: 30000 });
+      let lastRead = '';
       const read = async (mins, firstIn) => {
         await p.evaluate(([mins, firstIn]) => {
           nyNow = (off = 0) => ({ day: 'weekday', mins: mins + off * 1440, date: `2026-12-${String(9 + off).padStart(2, '0')}` });
           const T = { after: 1385, until: 350, firstStart: 320, svc: 'local' };
           subwayData.nightGaps.D17 = { ...(subwayData.nightGaps.D17 || {}), M: { N: { weekday: T, saturday: T, sunday: T } } };
           const now = Date.now() / 1000;
-          board.subway = [
+          const mock = [
             { route: 'M', dir: 'N', svc: 'local', dest: 'G08', trains: [{ time: now + firstIn * 60, stops: ['D17', 'D16', 'D15'] }] },
             { route: 'F', dir: 'N', svc: 'local', dest: 'F01', trains: [{ time: now + 240, stops: ['D17', 'D16', 'D15', 'B06'] }] },
           ];
+          // (A live refresh mid-test would put the real trains back: it was flaky.)
+          Object.defineProperty(board, 'subway', { get: () => mock, set: () => {}, configurable: true });
           renderSubway();
         }, [mins, firstIn]);
-        await p.waitForTimeout(800);
-        return p.evaluate(() => [...document.querySelectorAll('#subway .svc-line, #subway .none-row')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).filter((x) => /\bM\b/.test(x)).join(' | '));
+        // (Redraws can be held a moment, by the scroll gate: wait for this one.)
+        const text = () => p.evaluate(() => [...document.querySelectorAll('#subway .svc-line, #subway .none-row')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).filter((x) => /\bM\b/.test(x)).join(' | '));
+        let x = '';
+        for (let i = 0; i < 12; i++) { await p.waitForTimeout(400); x = await text(); if (x && x !== lastRead) break; }
+        lastRead = x;
+        return x;
       };
       const before = await read(294, 56); // 4:54 AM, the first M at 5:50
       // (Clock times come from the real clock; the minutes from the mock.)
@@ -612,6 +619,39 @@ module.exports = [
       t.check(r.own && r.l, 'the A C E and L elevators count');
       t.check(!r.other, 'the 14 St–6 Av complex\'s "14 St" elevators don\'t');
       t.check(JSON.stringify(r.names) === '["14 St","8 Av"]', `named as the MTA does (${JSON.stringify(r.names)})`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'The 6X, 7X and FX are always the diamond, never a "7X" circle (notice headings too)',
+    async run(h, t) {
+      const p = await h.open('gct.html', { settle: 1500 });
+      const r = await p.evaluate(() => ['6X', '7X', 'FX'].map((l) => {
+        const d = document.createElement('div'); d.innerHTML = bulletHtml(l, 'tiny');
+        const b = d.firstElementChild;
+        return { l, diamond: b.classList.contains('diamond'), text: b.textContent, aria: b.getAttribute('aria-label') };
+      }).concat([(() => { const d = document.createElement('div'); d.innerHTML = noticeWho({ carrier: 'subway', lines: ['7', '7X'] }); return { who: [...d.children].map((b) => `${b.textContent}${b.classList.contains('diamond') ? '◆' : ''}`).join(' ') }; })()]));
+      for (const x of r.slice(0, 3)) t.check(x.diamond && x.text === x.l[0] && !/X/.test(x.aria), `${x.l}: a diamond ${x.l[0]} (${x.text}, ${x.aria})`);
+      t.check(r[3].who === '7 7◆', `a notice for the 7 and 7X: the round 7 and the diamond 7 (${r[3].who})`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Terminals: the track the next train leaves from, "planned" until the MTA confirms it; not at stations trains pass through',
+    async run(h, t) {
+      const p = await h.open('fl.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && subwayData.terminals, null, { timeout: 30000 });
+      const r = await p.evaluate(() => ({
+        planned: trackTag('701', '7', 'S', { track: '1', trackPlanned: true }),
+        sure: trackTag('701', '7', 'S', { track: 'M' }),
+        lettered: trackTag('E01', 'E', 'N', { track: 'A2' }),
+        through: trackTag('710', '7', 'S', { track: '1' }),
+        arriving: trackTag('701', '7', 'N', { track: '1' }),
+      }));
+      t.check(/Track 1/.test(r.planned) && /planned/.test(r.planned) && /trk-tag planned/.test(r.planned), `planned track at Flushing (${r.planned})`);
+      t.check(/Middle track/.test(r.sure) && !/planned/.test(r.sure), `confirmed middle track (${r.sure})`);
+      t.check(/Track 2/.test(r.lettered), `the E at World Trade Center, track A2 as "Track 2" (${r.lettered})`);
+      t.check(!r.through && !r.arriving, 'nothing at 74 St (trains pass through) or for trains ending here');
       await p.close2();
     },
   },

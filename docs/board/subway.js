@@ -62,7 +62,40 @@ const patternNote = (t) => {
   return `<small class="dnote">${p.at ? `stops at ${esc(name)}` : `${p.kind} after ${esc(name)}`}</small>`;
 };
 const diamondNote = (g, t) => (isDiamond(g, t) ? `<small class="dnote">${DIAMOND_NOTE[g.route] || 'express part of the way'}</small>` : patternNote(t));
+// The track the next train leaves from, where trains start their trip (owner,
+// Dec 5: "yes build the option one"): Flushing–Main St, World Trade Center,
+// 8 Av. The MTA's own track numbers ("M": Flushing's middle track), marked
+// "planned" until the MTA confirms the track, a few minutes before it leaves
+// (planned tracks do change). Which side of the platform each track is isn't
+// in the data, so it isn't said.
+function trackTag(stnId, route, dir, t) {
+  if (!t || !t.track) return '';
+  const ends = subwayData && subwayData.terminals && subwayData.terminals[route];
+  if (!ends || !(ends[dir === 'N' ? 'S' : 'N'] || []).includes(stnId)) return '';
+  const m = /^[A-Z]?([1-9])$/.exec(t.track);
+  const name = t.track === 'M' ? 'Middle track' : m ? `Track ${m[1]}` : '';
+  if (!name) return '';
+  return ` <span class="trk-tag${t.trackPlanned ? ' planned' : ''}" title="${t.trackPlanned ? 'The track the MTA plans; it can change before the train leaves' : 'The track the MTA says this train is on'}">${name}${t.trackPlanned ? ' <small>planned</small>' : ''}</span>`;
+}
+// How many platform columns the last draw used, to redraw when a resize changes it.
+let platColsShown = 0, platColsTimer = 0;
+addEventListener('resize', () => {
+  if (!HUB.platCols || typeof renderSubway !== 'function') return;
+  clearTimeout(platColsTimer);
+  platColsTimer = setTimeout(() => {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const w = ($('subway') && $('subway').clientWidth) || innerWidth;
+    const fit = Math.max(1, Math.floor((w + rem) / (17.5 * rem)));
+    const per = Math.ceil(HUB.platCols.length / Math.min(fit, HUB.platCols.length));
+    if (Math.ceil(HUB.platCols.length / per) !== platColsShown) renderSubway();
+  }, 250);
+});
 function bulletHtml(route, extraClass = '') {
+  // The express runs of the 6, 7 and F, as the MTA's alerts name them ("7X"):
+  // always the diamond of the line, never a "7X" circle (owner, Dec 5: "The 7X
+  // bug is still on some boards"; the notice headings drew the alert's lines).
+  const x = /^([67F])X$/.exec(route || '');
+  if (x) return bulletHtml(x[1], `${extraClass} diamond`.trim()).replace(/aria-label="[^"]*"/, `aria-label="${x[1]} express train"`);
   const l = lineInfo(route);
   return `<span class="bullet ${extraClass}${l.label.length > 2 ? ' wide' : ''}" style="background:${esc(l.color)};color:${esc(l.text)}" aria-label="${esc(l.label)} train">${esc(l.label)}</span>`;
 }
@@ -499,6 +532,7 @@ function resumesAt(stnId, line, dir, end) {
 // 'S') toward the stretch, or null when the station isn't such an end. (The
 // line's stations are in running order, uptown end first.)
 function stretchDirAt(stnId, line, n) {
+  if (!subwayData || !subwayData.routes) return null; // (not loaded yet: the first draw)
   const m = /\bbetween\b(.*)$/i.exec(String(n.text || ''));
   const ids = ((subwayData.routes[line] || {}).normal || []).filter((id) => subwayData.stops[id]);
   const at = ids.indexOf(stnId);
@@ -1103,7 +1137,7 @@ function optionBRow(g, stn, dir, upcoming, ends, arriving, nowS) {
       const p = (lateB ? SUB_LATE_PILL : '') + (subHolidayTrip(mine[0]) ? HOLIDAY_PILL : specialPills(mine[0].time, lateB));
       // A row with diamond trains marks each end with its own small bullet.
       const mark = anyDiamond ? bulletHtml(g.route, `tiny${isDiamond(g, mine[0]) ? ' diamond' : ''}`) + ' ' : '';
-      return `<span class="b-row"><span>${mark}${esc(name(e.split('|')[0]))}${diamondNote(g, mine[0])}${pills(p, subwayPills(g.route, dir, g.svc, stn.id, mine[0]))}</span><span class="smins">${first}${ts.length > 1 ? `, ${ts.slice(1).join(', ')}` : ''}</span></span>`;
+      return `<span class="b-row"><span>${mark}${esc(name(e.split('|')[0]))}${diamondNote(g, mine[0])}${trackTag(stn.id, g.route, dir, mine[0])}${pills(p, subwayPills(g.route, dir, g.svc, stn.id, mine[0]))}</span><span class="smins">${first}${ts.length > 1 ? `, ${ts.slice(1).join(', ')}` : ''}</span></span>`;
     }).join('')}</span>`;
   }
   const before = bShown.get(key);
@@ -1422,11 +1456,11 @@ function renderSubway() {
       const linePills = subwayPills(g.route, dir, svc, stn.id, trains[0]);
       // (A rerouted train under a notice: the notice's pill is already in linePills.)
       if (!rerouted || changeFor(g.route, dir)) {
-        return `<div class="sline" data-k="${esc(rowKey)}">${rowBullet(g, first, rowKey)}<span class="sdest">${destHtml}${pills(pill, linePills)}</span><span class="smins">${minsHtml(firstMin + rest)}</span></div>`;
+        return `<div class="sline" data-k="${esc(rowKey)}">${rowBullet(g, first, rowKey)}<span class="sdest">${destHtml}${trackTag(stn.id, g.route, dir, first)}${pills(pill, linePills)}</span><span class="smins">${minsHtml(firstMin + rest)}</span></div>`;
       }
       // Rerouted with no notice behind it: the row itself opens the map.
       const i = subwayShown.push({ route: g.route, dir, svc: g.svc, train: rerouted }) - 1;
-      return `<button type="button" class="sline rerouted" data-k="${esc(rowKey)}" data-reroute="${i}" aria-haspopup="dialog">${rowBullet(g, first, rowKey)}<span class="sdest">${destHtml}${staticPills(pills(pill && LATE_PILL, linePills))}<span class="reroute-tag">Rerouted, see map</span></span><span class="smins">${minsHtml(firstMin + rest)}</span></button>`;
+      return `<button type="button" class="sline rerouted" data-k="${esc(rowKey)}" data-reroute="${i}" aria-haspopup="dialog">${rowBullet(g, first, rowKey)}<span class="sdest">${destHtml}${trackTag(stn.id, g.route, dir, first)}${staticPills(pills(pill && LATE_PILL, linePills))}<span class="reroute-tag">Rerouted, see map</span></span><span class="smins">${minsHtml(firstMin + rest)}</span></button>`;
     }).join('');
       return lines || notes ? `<div class="svc"><h4>${SVC[svc]}</h4>${notes}${lines}</div>` : '';
     }).join('');
@@ -1456,7 +1490,20 @@ function renderSubway() {
     // them in station order (CSS order).
     if (i < all.length - 1) return html;
     const card = (y) => y.sec.replace('<section class="stn" style="', `<section class="stn" style="order:${all.indexOf(y)};`);
-    const pc = HUB.platCols;
+    // Fewer columns where each would be too narrow for a row (side by side,
+    // an iPad): the name ran into the minutes (owner, Dec 5: "WTC is having
+    // overlapping text"; the 14 St boards too). The columns join in order.
+    let pc = HUB.platCols;
+    if (pc) {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const w = ($('subway') && $('subway').clientWidth) || innerWidth;
+      const fit = Math.max(1, Math.floor((w + rem) / (17.5 * rem)));
+      if (fit < pc.length) {
+        const per = Math.ceil(pc.length / fit);
+        pc = Array.from({ length: Math.ceil(pc.length / per) }, (_, i) => pc.slice(i * per, i * per + per).flat());
+      }
+      platColsShown = pc.length;
+    }
     if (pc) {
       const placed = new Set(pc.flat());
       const cols = pc.map((ids) => `<div class="pcol">${ids.map((id) => all.find((y) => y.id === id)).filter(Boolean).map(card).join('')}</div>`);

@@ -805,6 +805,9 @@ html.split-big .smins { font-size: .9em; }
 html.split-big .cols, html.split-big .row { grid-template-columns: 5.4rem 4.6rem minmax(0, 1fr) 7rem 3.9rem; column-gap: .6rem; }
 html.split-big .plate { font-size: .72rem; padding: .15rem .35rem; }
 
+.trk-tag { display: inline-block; margin-left: .3rem; padding: .05rem .4rem; border-radius: 4px; border: 1px solid var(--gold); color: var(--gold); font-size: .72rem; font-weight: 700; letter-spacing: .02em; white-space: nowrap; vertical-align: .1em; }
+.trk-tag.planned { border-style: dashed; color: var(--dim); border-color: var(--dim); }
+.sdest .trk-tag small { display: inline; color: inherit; font-weight: 500; font-size: .9em; }
 .sdest .dnote { display: block; color: var(--dim); font-size: .85em; font-weight: 500; }
 
 /* Buses: route badges link to the MTA's route page; the stops on a map. */

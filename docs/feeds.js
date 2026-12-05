@@ -99,8 +99,11 @@ function parseTripUpdates(buf) {
       // the track it's actually on where signals report it, else the planned one).
       const ext = first(sf, 1001);
       const ef = ext ? readFields(ext) : [];
-      const track = str(first(ef, 2)) || str(first(ef, 1));
-      return { id: str(first(sf, 4)), time: ev ? first(readFields(ev), 2) : undefined, ...(track ? { track } : {}) };
+      const sure = str(first(ef, 2)), track = sure || str(first(ef, 1));
+      // (`trackPlanned`: only the planned track so far; the actual one comes a
+      // few minutes before a train leaves, and can differ: Dec 4 at 34 St–Hudson
+      // Yards, planned 2, left from 1.)
+      return { id: str(first(sf, 4)), time: ev ? first(readFields(ev), 2) : undefined, ...(track ? { track } : {}), ...(track && !sure ? { trackPlanned: true } : {}) };
     });
     trips.push({ route: str(first(trip, 5)), trip: str(first(trip, 1)), stops });
   }
@@ -248,7 +251,7 @@ const subway = source('subway', 20, async () => {
     // `code`: the trip's scheduled start ("033750" of "033750_1..N03R"), which
     // says which timetable trip this is (the late-night pill uses it).
     const code = (/^(\d{6})_/.exec(trip.trip || '') || [])[1] || '';
-    groups.get(key).trains.push({ time: stop.time, stops, code, ...(stop.track ? { track: stop.track } : {}), ...(pattern ? { pattern } : {}), ...(diamondTrain(route, stops, stop.time) ? { diamond: true } : {}) });
+    groups.get(key).trains.push({ time: stop.time, stops, code, ...(stop.track ? { track: stop.track } : {}), ...(stop.trackPlanned ? { trackPlanned: true } : {}), ...(pattern ? { pattern } : {}), ...(diamondTrain(route, stops, stop.time) ? { diamond: true } : {}) });
   }
   return [...groups.values()].map((g) => {
     g.trains.sort((a, b) => a.time - b.time);
