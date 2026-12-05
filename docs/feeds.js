@@ -167,6 +167,15 @@ function diamondTrain(route, stops, t) {
   return false;
 }
 
+// The stop after which a train runs its line's timetable express run
+// (subway-rules.json expressPairs), if within its next six stops; null if not.
+function expressAfter(route, stops) {
+  const pairs = subwayRules.expressPairs && subwayRules.expressPairs[route];
+  if (!pairs) return null;
+  for (let i = 1; i <= 5 && i + 1 < stops.length; i++) if (pairs.includes(`${stops[i]}|${stops[i + 1]}`)) return stops[i];
+  return null;
+}
+
 // Express or local is first the MTA's own call: the track it sends the train
 // along (owner, Dec 4: "If the MTA classifies trains as local or express we
 // should default to their guidance"). Lettered lines number their local tracks
@@ -239,9 +248,19 @@ const subway = source('subway', 20, async () => {
     rows.push({ trip, stop, dir, route, stops, kind, where, byStops: serviceAt(stops[0], dir, route, stops) });
   }
   for (const { trip, stop, dir, route, stops, kind, where, byStops } of rows) {
-    const svc = kind && kinds.get(where).size === 2 ? kind : byStops;
-    const pattern = svc !== byStops && patternOf(svc, byStops, stops, dir,
+    const byTrack = kind && kinds.get(where).size === 2;
+    let svc = byTrack ? kind : byStops;
+    let pattern = svc !== byStops && patternOf(svc, byStops, stops, dir,
       rows.filter((r) => r.where === where && r.byStops === 'local').map((r) => r.stops.slice(1)));
+    // Where every train makes the same stops for a while, a train that soon runs
+    // express is express here too, with where it starts (owner, Dec 5: the 4 at
+    // Fulton St to Brooklyn, express from Atlantic Av, as the Atlantic Av board
+    // calls it; "keep them express in both directions"). Not where the MTA's
+    // track decides, and not the diamond trains, which have their own mark.
+    if (!byTrack && svc === 'local' && !diamondTrain(route, stops, stop.time)) {
+      const after = expressAfter(route, stops);
+      if (after) { svc = 'express'; pattern = { kind: 'express', after }; }
+    }
     // One row per destination: during a service change trains of the same
     // line can end at different places (A to Far Rockaway, A to Chambers St),
     // and each needs its own row rather than one row that flips between them.
@@ -962,5 +981,5 @@ async function upcomingNotices(feed) {
 
 return { board, njtActiveNow, upcomingNotices, weekendNotices, parsePathAlerts, relayPathAlerts, parseNjt, njtNotices, reachableFromPenn, source, get, now, nyToEpoch, parsePath, relayPath,
   // Shared with the Grand Central page (docs/gct.js).
-  parseTripUpdates, parseAlerts, alertUrl, subwayRules: () => subwayRules, serviceAt, trackKind, patternOf, diamondTrain, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
+  parseTripUpdates, parseAlerts, alertUrl, subwayRules: () => subwayRules, serviceAt, trackKind, patternOf, diamondTrain, expressAfter, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
 });

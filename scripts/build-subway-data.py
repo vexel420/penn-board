@@ -189,7 +189,29 @@ def service_rules(calls, trips, trip_line, day_of):
                 else:
                     merged.append([a, z])
             hours[line][day] = merged
-    return {'localNext': local_next, 'diamond': {k: sorted(v) for k, v in diamond.items() if v}, 'diamondHours': hours}
+    # expressPairs["<line>"]: consecutive stops "a|b" the line's weekday daytime
+    # trains run between while other daytime trains call in between (the 4 from
+    # Atlantic Av to Franklin Av; the 2 from Chambers St to 14 St). Where every
+    # train makes the same stops for a while (Fulton St, Dec 5: the 4 to Brooklyn
+    # stops at Wall St, Bowling Green, Borough Hall, Nevins St, Atlantic Av, then
+    # runs express), a live train that soon runs one of its line's pairs is
+    # express, as the MTA calls it at Atlantic Av. The line's own timetable
+    # pairs only: planned work that has a 6 skip the stops the 4 skips doesn't
+    # make the 6 express.
+    day_trips = [(trip_line[tid], [c[1] for c in cs]) for tid, cs in calls.items()
+                 if day_of.get(trips[tid]['service_id']) == 'weekday' and 6 * 60 <= minutes(cs[0][3]) < 21 * 60]
+    hops = defaultdict(set)
+    for line, p in day_trips:
+        for i in range(len(p) - 1):
+            hops[(p[i], p[i + 1])].add(line)
+    express_pairs = defaultdict(set)
+    for _, p in day_trips:
+        for i in range(len(p)):
+            for j in range(i + 2, min(len(p), i + 10)):
+                for line in hops.get((p[i], p[j]), ()):
+                    express_pairs[line].add(f'{p[i]}|{p[j]}')
+    return {'localNext': local_next, 'diamond': {k: sorted(v) for k, v in diamond.items() if v}, 'diamondHours': hours,
+            'expressPairs': {k: sorted(v) for k, v in sorted(express_pairs.items())}}
 
 
 def simplify(p, eps):

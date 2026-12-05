@@ -328,6 +328,18 @@ function changeModel(n) {
   // either, so the whole line is drawn as closed.
   const whole = /suspended/i.test(n.type) && !/part/i.test(n.type);
   if (whole) for (const id of subwayData.routes[route].normal) if (subwayData.stops[id]) closed.add(id);
+  // Trains still stop at the ends of an express run and the stops named on the
+  // way (owner, Dec 5: "express doesn't mean it stops running": the 6's
+  // "runs express from Hunts Point Av to Pelham Bay Park … Trains stop at
+  // Parkchester" had all three marked skipped; the MTA lists them as affected).
+  // Where the headline lists the stops skipped ("[7] skips 52 St, 69 St and
+  // 74 St-Broadway"), exactly those (the MTA's affected list also has stops
+  // the trains make: Grand Central and 125 St on the 6, Woodside on the 7).
+  if (skip) {
+    const named = skipNamed(n, closed);
+    if (named.size) { for (const id of [...closed]) if (!named.has(id)) closed.delete(id); }
+    else for (const id of skipStillStops(n, route)) closed.delete(id);
+  }
   if (!closed.size) return null;
   return { n, route, closed, whole, skip, stretchEnds: skip || whole ? new Set() : stretchEnds(n, route, closed), alt: readAlternatives(n.desc, route, n.affected[route] || []), via: readVia(`${n.text}\n${n.desc || ''}`, route) };
 }
@@ -339,6 +351,24 @@ function changeModel(n) {
 // closed one on the line, named after "between". (Some notices list the end
 // stations among the closed ones, "no [A] between Inwood-207 St and 59 St":
 // then nothing is added.)
+// A name as its parts ("Woodside-61 St" = "61 St-Woodside"; "103 St" is part of
+// "103 St-Corona Plaza").
+const nameParts = (x) => String(x).split(/\s*[-\u2013\u2014]\s*/).map(normName).filter(Boolean);
+function skipNamed(n, ids) {
+  const m = /\bskips?\b([^.\n]*)/i.exec(String(n.text || ''));
+  if (!m) return new Set();
+  const items = m[1].replace(/\[[^\]]*\]/g, ' ').split(/,|\band\b/i).map(nameParts).filter((x) => x.length);
+  return new Set([...ids].filter((id) => { const p = nameParts(stationName(id)); return items.some((it) => it.every((x) => p.includes(x))); }));
+}
+function skipStillStops(n, route) {
+  const parts = [];
+  const ex = /\bexpress from (.+?) to (.+?)(?:[.;\n]|$)/i.exec(String(n.text || ''));
+  if (ex) parts.push(ex[1], ex[2]);
+  for (const m of String(n.desc || '').matchAll(/\btrains? (?:also )?stops? (?:only )?at ([^.\n]+)/gi)) parts.push(m[1]);
+  if (!parts.length) return new Set();
+  const text = ` ${normName(parts.join(' , ').replace(/\[[^\]]*\]/g, ' '))} `;
+  return new Set(subwayData.routes[route].normal.filter((id) => subwayData.stops[id] && text.includes(` ${normName(stationName(id))} `)));
+}
 function stretchEnds(n, route, closed) {
   const m = /\bbetween\b(.*)$/i.exec(String(n.text || ''));
   if (!m) return new Set();

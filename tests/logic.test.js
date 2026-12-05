@@ -730,4 +730,45 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    name: 'Skipped stops: only the stops the headline names; an express run\'s ends and its named stops are stops',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && subwayData.routes, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const ids = (route, names) => subwayData.routes[route].normal.filter((id) => subwayData.stops[id] && names.includes(stationName(id)));
+        const six = ['Hunts Point Av', 'Whitlock Av', 'Elder Av', 'Parkchester', 'Castle Hill Av', 'Pelham Bay Park'];
+        const bronx = { id: 's6', carrier: 'subway', type: 'Planned - Stops Skipped', lines: ['6'], text: 'In the Bronx, Pelham Bay Park-bound [6] runs express from Hunts Point Av to Pelham Bay Park', desc: 'Trains stop at Parkchester and board from the Manhattan-bound platform.', affected: { 6: ids('6', six) } };
+        const seven = { id: 's7', carrier: 'subway', type: 'Planned - Stops Skipped', lines: ['7'], text: 'In Queens, Flushing-bound [7] skips 52 St and 69 St. All trains at Woodside-61 St board from the Manhattan-bound platform', desc: '', affected: { 7: ids('7', ['52 St', '61 St-Woodside', '69 St']) } };
+        const name = (n) => [...changeModel(n).closed].map(stationName).sort().join(', ');
+        return { bronx: name(bronx), seven: name(seven) };
+      });
+      t.check(r.bronx === 'Castle Hill Av, Elder Av, Whitlock Av', `the 6 stops at Hunts Point Av, Parkchester and Pelham Bay Park (skipped: ${r.bronx})`);
+      t.check(r.seven === '52 St, 69 St', `the 7 skips only 52 St and 69 St, not Woodside (${r.seven})`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Express further on: the 4 and A to Brooklyn from Fulton St are express; the E and a 6 skipping stops are not',
+    async run(h, t) {
+      const p = await h.open('wtc.html', { settle: 1500 });
+      const r = await p.evaluate(() => {
+        const at = (route, stops) => { const x = window.PennFeeds.expressAfter(route, stops); return x ? stationName(x) : '-'; };
+        return {
+          four: at('4', ['418', '419', '420', '423', '234', '235', '239', '250']),
+          a: at('A', ['A38', 'A40', 'A41', 'A42', 'A46', 'A48', 'A51']),
+          aLocal: at('A', ['A38', 'A40', 'A41', 'A42', 'A43', 'A44', 'A45']),
+          six: at('6', ['634', '633', '632', '631', '629', '626', '621']),
+          e: at('E', ['E01', 'A36', 'A34', 'A33', 'A32', 'A31', 'A30', 'A28']),
+          late4: at('4', ['418', '419', '420', '423', '234', '235', '236', '237']),
+        };
+      });
+      t.check(r.four === 'Atlantic Av-Barclays Ctr', `the 4 to Utica Av: express after Atlantic Av (${r.four})`);
+      t.check(r.a === 'Hoyt-Schermerhorn Sts', `the A to Brooklyn: express after Hoyt-Schermerhorn (${r.a})`);
+      t.check(r.aLocal === '-' && r.late4 === '-', `the A running local and the late-night 4 stay local (${r.aLocal}, ${r.late4})`);
+      t.check(r.six === '-', `a 6 skipping 51 St and 68 St for planned work isn't express (${r.six})`);
+      t.check(r.e === '-', `the E from World Trade Center is local (${r.e})`);
+      await p.close2();
+    },
+  },
 ];
