@@ -56,6 +56,12 @@ def live_checks():
         ('LIRR at Penn (TrainTime /arrivals/NYK)', lambda: isinstance(get_json('https://backend-unified.mylirr.org/arrivals/NYK', TT).get('arrivals'), list) or 'no arrivals list'),
         ('Metro-North at Grand Central (TrainTime /arrivals/0NY)', lambda: isinstance(get_json('https://backend-unified.mylirr.org/arrivals/0NY', TT).get('arrivals'), list) or 'no arrivals list'),
         ('Amtrak (Amtraker)', lambda: len(get_json('https://api-v3.amtraker.com/v3/trains')) > 0 or 'empty answer'),
+        # The sports schedules behind the event warnings (scripts/build-events.py,
+        # daily). A source that fails keeps its last copy there, so the workflow
+        # still succeeds: these say when one has stopped answering (owner, Dec 6).
+        ('Sports schedules: MLB (Mets, Yankees)', lambda: 'dates' in get_json('https://statsapi.mlb.com/api/v1/schedule?sportId=1&teamId=121') or 'no dates in the answer'),
+        ('Sports schedules: ESPN (Knicks, Nets, Liberty, St. John\'s, Giants, Jets)', lambda: 'events' in get_json('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/ny/schedule?seasontype=2') or 'no events in the answer'),
+        ('Sports schedules: NHL (Rangers, Islanders)', lambda: 'games' in get_json('https://api-web.nhle.com/v1/club-schedule-season/NYR/now') or 'no games in the answer'),
         ('Subway times (MTA feed, 1 2 3 4 5 6 7 S)', lambda: len(get('https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs')[1]) > 1000 or 'feed nearly empty'),
     ]
     problems, ok = [], []
@@ -99,23 +105,31 @@ def data_checks(today):
     return problems, ok
 
 
-def rebuild_check():
-    """The weekly data rebuild (rebuild-data.yml) succeeded in the last 9 days."""
+def workflow_check(file, name, days):
+    """A scheduled workflow last succeeded within `days` days."""
     token, repo = os.environ.get('GITHUB_TOKEN'), os.environ.get('GITHUB_REPOSITORY')
     if not token or not repo:
-        return [], ['Weekly rebuild: not checked (no GitHub token here)']
+        return [], [f'{name}: not checked (no GitHub token here)']
     try:
-        runs = get_json(f'https://api.github.com/repos/{repo}/actions/workflows/rebuild-data.yml/runs?status=success&per_page=1',
+        runs = get_json(f'https://api.github.com/repos/{repo}/actions/workflows/{file}/runs?status=success&per_page=1',
                         {'Authorization': f'Bearer {token}', 'Accept': 'application/vnd.github+json'}).get('workflow_runs', [])
     except Exception as e:  # noqa: BLE001
-        return [f'Weekly rebuild: could not ask GitHub ({type(e).__name__})'], []
+        return [f'{name}: could not ask GitHub ({type(e).__name__})'], []
     if not runs:
-        return ['Weekly rebuild: no successful run found'], []
+        return [f'{name}: no successful run found'], []
     when = dt.datetime.fromisoformat(runs[0]['updated_at'].replace('Z', '+00:00'))
     age = (dt.datetime.now(dt.timezone.utc) - when).days
-    if age > 9:
-        return [f'Weekly rebuild: last success {age} days ago ({when:%b %-d})'], []
-    return [], [f'Weekly rebuild: last success {when:%b %-d}']
+    if age > days:
+        return [f'{name}: last success {age} days ago ({when:%b %-d})'], []
+    return [], [f'{name}: last success {when:%b %-d}']
+
+
+def rebuild_check():
+    """The weekly data rebuild (rebuild-data.yml) succeeded in the last 9 days,
+    and the daily events refresh (events.yml) in the last 2."""
+    p1, o1 = workflow_check('rebuild-data.yml', 'Weekly rebuild', 9)
+    p2, o2 = workflow_check('events.yml', 'Daily events refresh', 2)
+    return p1 + p2, o1 + o2
 
 
 def main(out):
