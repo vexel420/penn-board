@@ -316,7 +316,8 @@ module.exports = [
           before: !!card && card.nextElementSibling === document.getElementById('subway-notices'),
           later: !!card && /Later this weekend/i.test(card.textContent) && card.textContent.includes('Test: F trains are rerouted'),
           opens: !!card && !!card.querySelector('[data-change="wk-test-1"]') && changeModels().some((m) => m.n.id === 'wk-test-1'),
-          offRows: typeof changeFor === 'function' && !changeFor('F', 'S'),
+          // (Only the test notice: a real F change can be on this weekend, as on Dec 5-6.)
+          offRows: typeof changeFor === 'function' && (changeFor('F', 'S') || { n: {} }).n.id !== 'wk-test-1',
           last: strip.length > 0 && strip[strip.length - 1].dataset.nid === 'wk-test-2' && strip[strip.length - 1].classList.contains('wk-weekday'),
         };
       });
