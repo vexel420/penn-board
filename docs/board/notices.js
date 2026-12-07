@@ -600,12 +600,14 @@ function renderAlertsTab() {
   const ev = eventsHtml();
   const lifts = elevatorsHtml({ list: true });
   const railNames = HUB.rails.map((c) => CARRIERS[c]);
-  setKeepOpen($('alerts'), (ev ? `<h2 class="al-h">Events</h2>${ev}` : '') + lirrAltHtml() + njtAltHtml() + group(`Trains at ${HUB.short}`, rail, `No notices for ${railNames.slice(0, -1).join(', ')}${railNames.length > 2 ? ',' : ''} or ${railNames[railNames.length - 1]} right now.`)
+  setKeepOpen($('alerts'), (ev ? `<h2 class="al-h">Events</h2>${ev}` : '') + lirrAltHtml() + njtAltHtml() + (railNames.length ? group(`Trains at ${HUB.short}`, rail, `No notices for ${railNames.length > 1 ? `${railNames.slice(0, -1).join(', ')}${railNames.length > 2 ? ',' : ''} or ` : ''}${railNames[railNames.length - 1]} right now.`) : '') // (subway-only boards have no railroads: owner, Dec 7, "No notices for or undefined" at Jay St)
     + group('Subway', subway, `No subway notices for the lines at ${HUB.short} right now.`)
     + (HUB.path ? group('PATH', board.notices.path || [], 'No PATH alerts right now.') : '')
+    // Ferry advisories with the other alerts (owner, Dec 7: "Ferry service advisories should be under the normal tab").
+    + (HUB.ferries && typeof ferryAlertsHere === 'function' ? `<h2 class="al-h">Ferries</h2>${ferryAlertsHere().length ? ferryAlertsHere().map((a) => `<div class="al-card"><span class="who"><span class="ferry-who">NYC Ferry</span></span><p><span class="kind">Service advisory</span>${esc(a.header || a.text)}${a.header && a.text && a.text !== a.header ? `<br><small>${esc(a.text)}</small>` : ''}</p></div>`).join('') : '<p class="al-none">No NYC Ferry advisories for Battery Park City right now. (NY Waterway publishes none.)</p>'}` : '')
     + (HUB_BUS_LINES.length ? `<h2 class="al-h">Buses</h2>${busAlerts.length ? busAlertsHtml('bus-al al-bus') : `<p class="al-none">No MTA alerts for the buses at ${esc(HUB.short)} right now.</p>`}` : '')
     + `<h2 class="al-h">Elevators and escalators</h2>${lifts || (ENE_NAMES.length ? `<p class="al-none">All elevators and escalators at ${esc(ENE_NAMES.join(' and '))} are working, per the MTA.</p>` : `<p class="al-none">The MTA lists no elevators or escalators at the ${esc(HUB.short)} subway station.</p>`)}`);
-  const n = rail.length + subway.length + (board.notices.path || []).length + eventsNow(Date.now() / 1000).length + cityEventsNow(Date.now() / 1000).length + busAlerts.length + eneOut.length;
+  const n = rail.length + subway.length + (board.notices.path || []).length + (HUB.ferries && typeof ferryAlertsHere === 'function' ? ferryAlertsHere().length : 0) + eventsNow(Date.now() / 1000).length + cityEventsNow(Date.now() / 1000).length + busAlerts.length + eneOut.length;
   $('alerts-count').textContent = n ? String(n) : '';
 }
 document.addEventListener('toggle', (e) => {
@@ -748,7 +750,7 @@ function fitScale(box, z) {
 const fitScaleOf = (box) => parseFloat(box.dataset.scale) || 1;
 function fitPlatsFull() {
   const b = document.body, box = document.querySelector('.main-sub'), pl = document.querySelector('#subway .plats');
-  const on = HUB.layout === 'subway' && WIDE.matches && window.self === window.top && b.dataset.view !== 'buses' && b.dataset.view !== 'alerts';
+  const on = HUB.layout === 'subway' && WIDE.matches && window.self === window.top && b.dataset.view !== 'buses' && b.dataset.view !== 'path' && b.dataset.view !== 'alerts';
   b.classList.toggle('sub-fit', on);
   if (!box) return;
   if (!on || !pl) { fitScale(box, null); delete box.dataset.fit; return; }
@@ -907,7 +909,7 @@ function keepAnchor(fn) {
   return function anchored(...args) {
     if (window.scrollY < 5) return fn.apply(this, args);
     const el = document.elementFromPoint(innerWidth / 2, Math.min(160, innerHeight / 3));
-    if (!el || el === document.body || el === document.documentElement || el.closest('dialog, .station-bar')) return fn.apply(this, args);
+    if (!el || el === document.body || el === document.documentElement || el.closest('dialog, .station-bar, [data-sw]')) return fn.apply(this, args);
     const path = []; let n = el;
     while (n && !n.id && n.parentElement && n !== document.body) { path.unshift([...n.parentElement.children].indexOf(n)); n = n.parentElement; }
     const root = n && n.id, sig = el.tagName + '.' + el.className, top = el.getBoundingClientRect().top;

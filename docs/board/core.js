@@ -68,19 +68,158 @@ const SWITCH_HUBS = SWITCH_GROUPS.flatMap((g) => g.hubs);
 const CAN_SWITCH = SWITCH_HUBS.length > 1 && window.self === window.top;
 const hubTile = (h) => `<i style="background:${h.tab.bg};color:${h.tab.ink}${h.tab.stripe ? `;box-shadow:inset 0 -4px 0 ${h.tab.stripe}` : ''}">${esc(h.tab.code)}</i>`;
 const HUB_DD = CAN_SWITCH ? '<button type="button" class="hub-dd" aria-haspopup="true" aria-expanded="false" aria-controls="hub-menu" title="Change station" aria-label="Change station">▾</button>' : '';
-if (CAN_SWITCH) {
-  const bar = document.createElement('nav');
-  bar.className = 'station-bar';
-  bar.setAttribute('aria-label', 'Stations');
-  bar.style.setProperty('--n', SWITCH_HUBS.length);
-  // A thin line before the first station of each later group (subway stations after the terminals).
-  const barLink = (h, i, gi) => `<a href="${h.page}" class="${h.id === HUB.id ? 'on' : ''}${gi && !i ? ' group-start' : ''}"${h.id === HUB.id ? ' aria-current="page"' : ''}>${hubTile(h)}<span>${esc(h.tab.label)}</span></a>`;
-  bar.innerHTML = SWITCH_GROUPS.map((g, gi) => g.hubs.map((h, i) => barLink(h, i, gi)).join('')).join('');
-  document.body.appendChild(bar);
-  document.body.classList.add('has-station-bar');
+// Phones: four ways to switch boards to try out (owner, Dec 7: "I want to be
+// able to try all of these board switchers ... so we can beta test it"):
+// Classic (the bar of every board), A (a bigger bar, one group at a time),
+// B (one button opening the full list) and C (your boards, plus All). Picked
+// under the board ("Board switcher (beta)") or with ?switcher=a|b|c|classic;
+// remembered on this device. Computers keep the ▾ menu.
+const SW_MODES = [['classic', 'Classic'], ['a', 'A · Bigger bar'], ['b', 'B · One button'], ['c', 'C · Your boards']];
+const swGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch { return d; } };
+const swSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+let swMode = swGet('switcher', 'classic');
+{ const q = /[?&]switcher=(classic|a|b|c)\b/i.exec(location.search); if (q) { swMode = q[1].toLowerCase(); swSet('switcher', swMode); } }
+if (!SW_MODES.some(([m]) => m === swMode)) swMode = 'classic';
+const swRead = (k) => { try { return JSON.parse(swGet(k, '[]')).filter((id) => SWITCH_HUBS.some((h) => h.id === id)); } catch { return []; } };
+// This board among the recent ones (the list's "Recent").
+if (CAN_SWITCH) swSet('recentBoards', JSON.stringify([HUB.id, ...swRead('recentBoards').filter((x) => x !== HUB.id)].slice(0, 6)));
+// Starred boards (C's dock, A's "Mine"): Penn, Grand Central and Times Sq to
+// start with, changed with the stars in the full list. The dock adds this board
+// when it isn't one of them.
+const swFavs = () => (swGet('myBoards', null) == null ? ['nyp', 'gct', 'tsq'].filter((id) => SWITCH_HUBS.some((h) => h.id === id)) : swRead('myBoards'));
+const swDock = () => {
+  const d = swFavs().slice(0, 4);
+  return d.includes(HUB.id) ? d : [...d.slice(0, 3), HUB.id];
+};
+const swHub = (id) => SWITCH_HUBS.find((h) => h.id === id);
+// The full list: the rail and bus terminals, then the subway by borough.
+const swBoro = (h) => (h.kind === 'rail' ? 'Rail and bus terminals' : `Subway · ${(/Brooklyn|Queens|Bronx|Staten Island/.exec(String(h.kicker || '')) || ['Manhattan'])[0]}`);
+const SW_SECTIONS = (() => {
+  const m = new Map();
+  for (const h of SWITCH_HUBS) { const k = swBoro(h); if (!m.has(k)) m.set(k, []); m.get(k).push(h); }
+  const rank = (k) => (k.startsWith('Rail') ? 0 : k.includes('Manhattan') ? 1 : 2);
+  return [...m.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]));
+})();
+const swWords = (h) => `${h.name} ${h.tab.label} ${h.tab.code} ${h.short || ''} ${h.kicker || ''} ${h.tab.serves || ''}`;
+function swMatch(h, q) {
+  q = q.trim().toLowerCase();
+  if (!q) return true;
+  // A line ("L", "7", "PATH"): the boards serving it; otherwise any part of the name.
+  const tokens = String(h.tab.serves || '').toLowerCase().split(/[\s,]+/);
+  if (q.length <= 4 && tokens.includes(q)) return true;
+  return q.length > 1 && swWords(h).toLowerCase().includes(q);
+}
+const swTile = (h, stars) => `<a href="${h.page}" class="sw-t${h.id === HUB.id ? ' on' : ''}" data-hub="${h.id}"${h.id === HUB.id ? ' aria-current="page"' : ''}>${hubTile(h)}<span>${esc(h.tab.label)}</span>${stars ? `<button type="button" class="sw-star${swFavs().includes(h.id) ? ' is' : ''}" data-star="${h.id}" aria-pressed="${swFavs().includes(h.id)}" aria-label="${swFavs().includes(h.id) ? 'Remove' : 'Add'} ${esc(h.tab.label)} ${swFavs().includes(h.id) ? 'from' : 'to'} your boards">${swFavs().includes(h.id) ? '★' : '☆'}</button>` : ''}</a>`;
+const swChooser = () => `<div class="sw-beta" data-sw-chooser><span>Board switcher (beta)</span>${SW_MODES.map(([m, l]) => `<button type="button" data-swmode="${m}" aria-pressed="${m === swMode}">${l}</button>`).join('')}</div>`;
+let swSheetStars = false;
+function swSheetHtml() {
+  const stars = swSheetStars;
+  const top = stars
+    ? `<div class="sw-sec" data-top><h3>★ Your boards</h3><div class="sw-grid">${swFavs().length ? swFavs().map((id) => swTile(swHub(id), true)).join('') : '<p class="sw-note">Tap ☆ on a board to put it in your dock (up to four).</p>'}</div></div>`
+    : swRead('recentBoards').length > 1 ? `<div class="sw-sec" data-top><h3>Recent</h3><div class="sw-grid">${swRead('recentBoards').slice(0, 3).map((id) => swTile(swHub(id), false)).join('')}</div></div>` : '';
+  return `<div class="sw-sheet-h"><b id="sw-sheet-t">Change board</b><button type="button" class="sw-done" data-sw-close>Done</button></div>
+    <input type="search" class="sw-search" placeholder="Search a station or a line (L, 7, PATH…)" aria-label="Search boards" autocomplete="off">
+    <div class="sw-list">${top}${SW_SECTIONS.map(([k, hs]) => `<div class="sw-sec"><h3>${esc(k)} · ${hs.length}</h3><div class="sw-grid">${hs.map((h) => swTile(h, stars)).join('')}</div></div>`).join('')}
+    <p class="sw-none" hidden>No board matches.</p>${swChooser()}</div>`;
+}
+function swOpenSheet(stars) {
+  swSheetStars = !!stars;
+  let sh = document.getElementById('sw-sheet');
+  if (!sh) {
+    sh = document.createElement('div');
+    sh.id = 'sw-sheet'; sh.dataset.sw = ''; sh.className = 'sw-sheet-wrap'; sh.hidden = true;
+    sh.innerHTML = '<div class="sw-dim" data-sw-close></div><div class="sw-sheet" role="dialog" aria-modal="true" aria-labelledby="sw-sheet-t"></div>';
+    document.body.appendChild(sh);
+  }
+  sh.querySelector('.sw-sheet').innerHTML = swSheetHtml();
+  sh.hidden = false;
+  document.documentElement.classList.add('sw-open');
+  const on = sh.querySelector('.sw-list .sw-t.on');
+  if (on && !stars) on.scrollIntoView({ block: 'center' });
+}
+function swCloseSheet() {
+  const sh = document.getElementById('sw-sheet');
+  if (!sh || sh.hidden) return;
+  sh.hidden = true;
+  document.documentElement.classList.remove('sw-open');
+}
+let swGroup = null; // (A: which group shows: this board's, until another is picked)
+function buildSwitcher() {
+  document.querySelectorAll('[data-sw]').forEach((x) => { if (x.id !== 'sw-sheet') x.remove(); });
+  swCloseSheet();
+  document.body.classList.remove('has-station-bar', 'sw-mode-a', 'sw-mode-b', 'sw-mode-c');
+  document.body.classList.add('has-station-bar', `sw-mode-${swMode}`);
+  const nav = document.createElement('nav');
+  nav.dataset.sw = '';
+  nav.setAttribute('aria-label', 'Stations');
+  if (swMode === 'classic') {
+    nav.className = 'station-bar';
+    nav.style.setProperty('--n', SWITCH_HUBS.length);
+    // A thin line before the first station of each later group (subway stations after the terminals).
+    const barLink = (h, i, gi) => `<a href="${h.page}" class="${h.id === HUB.id ? 'on' : ''}${gi && !i ? ' group-start' : ''}"${h.id === HUB.id ? ' aria-current="page"' : ''}>${hubTile(h)}<span>${esc(h.tab.label)}</span></a>`;
+    nav.innerHTML = SWITCH_GROUPS.map((g, gi) => g.hubs.map((h, i) => barLink(h, i, gi)).join('')).join('');
+  } else if (swMode === 'a') {
+    nav.className = 'sw-a';
+    if (!swGroup) swGroup = (SWITCH_GROUPS.find((g) => g.hubs.some((h) => h.id === HUB.id)) || SWITCH_GROUPS[0]).label;
+    const mine = swFavs();
+    const hubs = swGroup === 'mine' ? mine.map(swHub) : (SWITCH_GROUPS.find((g) => g.label === swGroup) || SWITCH_GROUPS[0]).hubs;
+    nav.innerHTML = `<div class="sw-a-seg" role="group" aria-label="Which boards">${SWITCH_GROUPS.map((g) => `<button type="button" data-swgroup="${esc(g.label)}" aria-pressed="${swGroup === g.label}">${esc(g.short || g.label)} · ${g.hubs.length}</button>`).join('')}<button type="button" data-swgroup="mine" aria-pressed="${swGroup === 'mine'}">★ Mine</button></div>`
+      + `<div class="sw-a-row">${hubs.map((h) => swTile(h, false)).join('')}${swGroup === 'mine' ? `<button type="button" class="sw-t sw-edit" data-sw-open="stars"><i>${mine.length ? '✎' : '☆'}</i><span>${mine.length ? 'Edit' : 'Star boards'}</span></button>` : ''}</div>`;
+  } else if (swMode === 'b') {
+    nav.className = 'sw-b';
+    nav.innerHTML = `<button type="button" class="sw-b-btn" data-sw-open aria-haspopup="dialog">${hubTile(HUB)}<span class="sw-b-t"><b>${esc(HUB.tab.label)}</b><small>${esc(HUB.tab.serves || '')}</small></span><span class="sw-b-go">Change ▴</span></button>`;
+  } else {
+    nav.className = 'sw-c';
+    nav.innerHTML = swDock().map((id) => swTile(swHub(id), false)).join('') + '<button type="button" class="sw-t sw-all" data-sw-open="stars" aria-haspopup="dialog"><i>▦</i><span>All boards</span></button>';
+  }
+  document.body.appendChild(nav);
   // More stations than fit: the bar starts scrolled to this one.
-  const on = bar.querySelector('.on');
-  if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+  const row = nav.classList.contains('station-bar') ? nav : nav.querySelector('.sw-a-row');
+  const on = row && row.querySelector('.on');
+  if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  // The choice of switcher, under the board.
+  const foot = document.querySelector('.foot');
+  if (foot && !foot.querySelector('[data-sw-chooser]')) foot.insertAdjacentHTML('beforeend', swChooser());
+  document.querySelectorAll('[data-swmode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.swmode === swMode)));
+}
+if (CAN_SWITCH) {
+  buildSwitcher();
+  document.addEventListener('click', (e) => {
+    const m = e.target.closest('[data-swmode]');
+    if (m) { swMode = m.dataset.swmode; swSet('switcher', swMode); buildSwitcher(); return; }
+    const st = e.target.closest('[data-star]');
+    if (st) {
+      e.preventDefault(); e.stopPropagation();
+      const id = st.dataset.star, f = swFavs();
+      const next = f.includes(id) ? f.filter((x) => x !== id) : [...f, id].slice(-4);
+      swSet('myBoards', JSON.stringify(next));
+      const sh = document.getElementById('sw-sheet'), list = sh && sh.querySelector('.sw-list'), y = list ? list.scrollTop : 0;
+      const q = sh && sh.querySelector('.sw-search') ? sh.querySelector('.sw-search').value : '';
+      buildSwitcher(); swOpenSheet(true);
+      const s2 = document.querySelector('#sw-sheet .sw-search'); if (s2 && q) { s2.value = q; s2.dispatchEvent(new Event('input')); }
+      const l2 = document.querySelector('#sw-sheet .sw-list'); if (l2) l2.scrollTop = y;
+      return;
+    }
+    const g = e.target.closest('[data-swgroup]');
+    if (g) { swGroup = g.dataset.swgroup; buildSwitcher(); return; }
+    const o = e.target.closest('[data-sw-open]');
+    if (o) { swOpenSheet(o.dataset.swOpen === 'stars'); return; }
+    if (e.target.closest('[data-sw-close]')) swCloseSheet();
+  });
+  document.addEventListener('input', (e) => {
+    if (!e.target.classList || !e.target.classList.contains('sw-search')) return;
+    const q = e.target.value, sh = document.getElementById('sw-sheet');
+    let any = false;
+    sh.querySelectorAll('.sw-sec').forEach((sec) => {
+      if (sec.hasAttribute('data-top')) { sec.hidden = !!q.trim(); return; }
+      let n = 0;
+      sec.querySelectorAll('.sw-t').forEach((t) => { const ok = swMatch(swHub(t.dataset.hub), q); t.hidden = !ok; if (ok) n++; });
+      sec.hidden = !n; if (n) any = true;
+    });
+    sh.querySelector('.sw-none').hidden = any;
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') swCloseSheet(); });
+  matchMedia('(min-width: 961px)').addEventListener('change', (e) => { if (e.matches) swCloseSheet(); });
   const menu = document.createElement('div');
   menu.className = 'hub-menu';
   menu.id = 'hub-menu';
@@ -729,7 +868,7 @@ function scheduleFinalCall(rows) {
   if (next - nowS < 10 * 60) finalTimer = setTimeout(renderRail, (next - nowS) * 1000 + 100);
 }
 function renderRail() {
-  if (!board || view === 'subway' || view === 'alerts' || view === 'buses') return;
+  if (!board || view === 'subway' || view === 'alerts' || view === 'buses' || view === 'path') return;
   // The chips filter by railroad, or (Grand Central) by Metro-North line.
   const rows = visibleRows(board[view], view).filter((r) => carrier === 'all' || r.carrier === carrier || r.group === carrier);
   scheduleFinalCall(rows);

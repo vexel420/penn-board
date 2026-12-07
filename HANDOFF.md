@@ -1724,3 +1724,18 @@ Owner, Dec 7: "I like the option B for busses let's try that and if I dislike it
 - The choice is remembered per browser (`localStorage.busView`), and refreshes keep the map and the selected pin.
 - Grand Central's 47 express routes stay as they are (owner, Dec 7). Desktop Grand Central still hides the bus panel, as before.
 - Test: logic "Buses: List | Map switch; a pin per block…".
+
+## Dec 7 (afternoon): switcher beta, WTC with the subway, PATH tabs, fixes
+
+- **Board switchers to try (owner: "build all 4 ways so we can beta test it").** Phones only (computers keep the ▾ menu; the desktop redesign is still on the list). core.js `buildSwitcher`, styles after `.station-bar`'s.
+  - Classic: today's bar. A: bigger tiles, one group at a time (Rail | Subway | ★ Mine). B: one button with this board's name that opens the full list. C: a dock with your starred boards (Penn, Grand Central, Times Sq to start) plus this board, and "All boards".
+  - The full list (B, C, A's Mine "Edit"): search by name or line ("L", "7", "PATH": a short query must match a line in `tab.serves` exactly), Recent (B), ★ stars (C), then rail terminals and the subway by borough (from the kicker).
+  - Picked under each board ("Board switcher (beta)") or with `?switcher=classic|a|b|c`. localStorage: `switcher`, `myBoards`, `recentBoards`.
+  - When the owner picks one, delete the others and the chooser.
+- **WTC is in the subway group** (owner: "the WTC station should be linked in with subway").
+- **Phone tabs on the subway boards with PATH** (WTC, Herald Sq, 14 St–6 Av, 23 St): Subway | PATH (WTC: "PATH & ferries") | Buses | Alerts (owner: "make PATH and ferries one tab and busses another"; done on all four to keep them alike). New view `path`; the CSS is with the other phone tab rules.
+- **Ferry advisories** are on the Alerts tab on phones (owner: "Ferry service advisories should be under the normal tab"); computers keep them above the ferry times.
+- **Fixes:**
+  - The bus map opened on a hidden tab with Map remembered showed the whole world. busFit now measures the map first.
+  - The Alerts tab on subway-only boards said "No notices for or undefined right now". That railroad line is now left out there.
+  - A closure the MTA sends without a station list (Dec 7: "no [A] … between Far Rockaway-Mott Av and Euclid Av") had no map. maps.js `inferAffected` reads the stretch from the text along the line's track, so the right branch is closed. Stations another regular branch still serves stay open (the Lefferts A).

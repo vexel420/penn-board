@@ -766,6 +766,40 @@ module.exports = [
     },
   },
   {
+    name: 'Bus map opened on a hidden tab fits the stops, not the whole world',
+    async run(h, t) {
+      // (Owner, Dec 7: WTC's Buses tab opened with Map remembered showed the world map.)
+      const p = await h.open('jay.html', { settle: 500 });
+      await p.evaluate(() => { try { localStorage.setItem('busView', 'map'); } catch {} });
+      await p.reload(); await p.waitForTimeout(2500);
+      await p.tap('.seg button[data-view="buses"]');
+      await p.waitForFunction(() => typeof busMapV !== 'undefined' && busMapV && busMapV.map, null, { timeout: 30000 });
+      await p.waitForTimeout(1500);
+      const z = await p.evaluate(() => busMapV.map.getZoom());
+      t.check(z >= 13, `zoomed in on the stops (zoom ${z})`);
+      await p.evaluate(() => { try { localStorage.removeItem('busView'); } catch {} });
+      await p.close2();
+    },
+  },
+  {
+    name: 'Alerts tab: no railroad line on subway-only boards; a closure with no stations listed gets its map from the text',
+    async run(h, t) {
+      // (Owner, Dec 7, Jay St: "No notices for or undefined right now", and "The A should have a map".)
+      const p = await h.open('jay.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && board && board.notices, null, { timeout: 60000 });
+      const r = await p.evaluate(async () => {
+        await loadSubwayShapes();
+        const n = { id: 't-arock', carrier: 'subway', type: 'Part Suspended', lines: ['A'], affected: {}, text: 'There is no [A] service in either direction between Far Rockaway-Mott Av and Euclid Av.' };
+        const m = changeModel(n);
+        renderAlertsTab();
+        return { closed: m ? [...m.closed].sort() : null, txt: document.getElementById('alerts').textContent };
+      });
+      t.check(!/No notices for|undefined/.test(r.txt), 'no railroad notices line at a subway-only board');
+      t.check(r.closed && r.closed.includes('H11') && r.closed.includes('H01') && !r.closed.includes('A57') && !r.closed.includes('A55'), `Far Rockaway branch closed; Euclid Av and the Lefferts stretch open (${r.closed})`);
+      await p.close2();
+    },
+  },
+  {
     name: 'Subway maps draw the routes running at the hour (the N: Montague tunnel at night only, never 2 Av)',
     async run(h, t) {
       // (Owner, Dec 4, the N's delay map at 5:40 AM: "I also don't think this map is correct".)

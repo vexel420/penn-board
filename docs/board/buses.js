@@ -332,6 +332,12 @@ function busDeclutter() {
 function busFit() {
   if (!busMapV) return;
   const { Lf, map } = busMapV;
+  // (Made while its tab was hidden, the map still thinks it's 0×0 until told,
+  // and a fit then zooms out to the whole world: owner, Dec 7, the Buses tab
+  // opened with Map remembered. Measure first; no size yet, no fit.)
+  map.invalidateSize();
+  const sz = map.getSize();
+  if (!sz.x || !sz.y) return;
   // (More room than the stops need: the map is turned to Manhattan's grid, so its corners cut in.)
   map.fitBounds(Lf.latLngBounds([HUB.ll, ...[...busMapV.markers.values()].map((m) => m.getLatLng())]).pad(0.18));
   busMapFitted = true;

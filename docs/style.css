@@ -853,6 +853,16 @@ a.bus-pl:hover, a.bus-pl:focus-visible { outline: 2px solid var(--gold); outline
   body[data-view][data-side] .bus-part { display: none; }
   body[data-view="buses"][data-side] .sub-part { display: none; }
   body[data-view="buses"][data-side] .bus-part { display: block; }
+  /* Subway boards with PATH (owner, Dec 7: "make PATH and ferries one tab and busses another"):
+     PATH (and WTC's ferries) on their own tab, the buses on theirs. */
+  body[data-view="path"] .subway { display: block; }
+  body[data-view="path"] .rail, body[data-view="path"] .chips, body[data-view="path"] #rail-notices, body[data-view="path"] .style-bar { display: none; }
+  body.layout-subway[data-view="buses"] aside.subway > .path-part { display: none; }
+  /* (Phones: ferry advisories are on the Alerts tab.) */
+  .ferry-alert { display: none; }
+  /* (The rule above a heading separates sections; at the top of a tab there's nothing to separate.) */
+  body.layout-subway[data-view="buses"] .bus-part > .path-h:first-child,
+  body.layout-subway[data-view="path"] aside.subway > .path-part:not(.ferry-part) > .path-h:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
 }
 
 /* ---------- More hubs (owner, Nov 26): station menu, bus terminal, subway hubs ---------- */
@@ -1167,6 +1177,70 @@ body.has-station-bar { padding-bottom: calc(4.6rem + env(safe-area-inset-bottom)
 .hub-menu small { display: block; font-size: .82rem; color: #5d635a; margin-top: .1rem; }
 .hub-menu em { font-style: normal; font-weight: 900; color: #1d7a3e; font-size: 1.1rem; }
 @media print { .station-bar { display: none; } }
+/* ---------- Board switchers to try (owner, Dec 7: "build all 4 ways so we can beta test it"): core.js buildSwitcher ---------- */
+.sw-a, .sw-b, .sw-c { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: rgba(13, 17, 14, .96); border-top: 1px solid var(--line);
+  padding: .45rem .6rem calc(.5rem + env(safe-area-inset-bottom)); font-family: "Archivo", sans-serif; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.sw-t { position: relative; display: grid; justify-items: center; align-content: start; gap: .3rem; padding: .35rem .15rem; border-radius: 12px;
+  color: #a3b0a4; text-decoration: none; font: 700 .76rem/1.1 "Archivo", sans-serif; text-align: center; background: none; border: 0; cursor: pointer; }
+.sw-t i { width: 3.6rem; height: 2.7rem; border-radius: 10px; display: grid; place-items: center; font: 900 .95rem "Archivo", sans-serif; font-style: normal; }
+.sw-t.on { color: #f2ead8; background: rgba(255, 255, 255, .08); }
+.sw-t.on i { outline: 2px solid #f2ead8; outline-offset: 2px; }
+.sw-t[hidden] { display: none; }
+/* A: a group at a time, bigger tiles. */
+.sw-a-seg { display: flex; gap: .35rem; margin-bottom: .35rem; }
+.sw-a-seg button { font: 700 .78rem "Archivo", sans-serif; padding: .3rem .75rem; border-radius: 99px; border: 0; background: #222a24; color: #a3b0a4; cursor: pointer; }
+.sw-a-seg button[aria-pressed="true"] { background: var(--gold); color: #111; }
+.sw-a-row { display: flex; gap: .3rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.sw-a-row::-webkit-scrollbar { display: none; }
+.sw-a-row .sw-t { flex: 0 0 4.4rem; }
+.sw-edit i, .sw-all i { background: #2a332c; color: #f2ead8; font-size: 1.3rem; }
+/* B: one button. */
+.sw-b { background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0 .75rem calc(.75rem + env(safe-area-inset-bottom)); pointer-events: none; }
+.sw-b-btn { pointer-events: auto; width: 100%; display: flex; align-items: center; gap: .75rem; padding: .55rem .7rem .55rem .55rem; border-radius: 16px;
+  background: rgba(27, 33, 29, .97); border: 1px solid #3a463e; color: #f2ead8; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); cursor: pointer; text-align: left; font-family: "Archivo", sans-serif; }
+.sw-b-btn > i { flex: none; width: 3.3rem; height: 2.5rem; border-radius: 10px; display: grid; place-items: center; font: 900 .9rem "Archivo", sans-serif; font-style: normal; }
+.sw-b-t { flex: 1; min-width: 0; }
+.sw-b-t b { display: block; font-size: 1.05rem; }
+.sw-b-t small { display: block; color: #a3b0a4; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw-b-go { flex: none; font-weight: 800; font-size: .88rem; color: #111; background: var(--gold); padding: .45rem .7rem; border-radius: 10px; }
+/* C: your boards, plus All. */
+.sw-c { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; }
+/* Room at the bottom of the page for each. */
+body.has-station-bar.sw-mode-a { padding-bottom: calc(7.4rem + env(safe-area-inset-bottom)); }
+body.has-station-bar.sw-mode-b { padding-bottom: calc(5.4rem + env(safe-area-inset-bottom)); }
+body.has-station-bar.sw-mode-c { padding-bottom: calc(5.6rem + env(safe-area-inset-bottom)); }
+/* The full list (B, and C's "All boards"). */
+.sw-sheet-wrap { position: fixed; inset: 0; z-index: 200; font-family: "Archivo", sans-serif; }
+.sw-sheet-wrap[hidden] { display: none; }
+.sw-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, .6); }
+.sw-sheet { position: absolute; left: 0; right: 0; bottom: 0; top: max(3.5rem, env(safe-area-inset-top)); display: flex; flex-direction: column;
+  background: #161b17; color: #f2ead8; border-radius: 20px 20px 0 0; border-top: 1px solid #3a463e; padding: .9rem .9rem 0; }
+.sw-sheet-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: .6rem; }
+.sw-sheet-h b { font-size: 1.25rem; }
+.sw-done { font: 800 1rem "Archivo", sans-serif; color: var(--gold); background: none; border: 0; padding: .3rem .2rem; cursor: pointer; }
+.sw-search { font: 500 1rem "Archivo", sans-serif; width: 100%; box-sizing: border-box; padding: .65rem .8rem; border-radius: 12px; border: 1px solid #333d35; background: #0f1310; color: #f2ead8; }
+.sw-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: .2rem 0 calc(1.2rem + env(safe-area-inset-bottom)); margin-top: .4rem; }
+.sw-sec h3 { font: 800 .72rem "Archivo", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #a3b0a4; margin: .9rem .1rem .45rem; }
+.sw-sec[hidden] { display: none; }
+.sw-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.sw-grid .sw-t { background: #1f2621; padding: .5rem .3rem; color: #dfe3dc; }
+.sw-grid .sw-t i { width: 100%; }
+.sw-grid .sw-t.on { outline: 2px solid var(--gold); background: #1f2621; }
+.sw-grid .sw-t.on i { outline: 0; }
+.sw-star { position: absolute; right: .15rem; top: .05rem; font-size: 1.15rem; line-height: 1; padding: .25rem; color: rgba(255, 255, 255, .75); background: none; border: 0; cursor: pointer; text-shadow: 0 1px 2px #000; }
+.sw-star.is { color: var(--gold); }
+.sw-note, .sw-none { grid-column: 1 / -1; color: #a3b0a4; font-size: .9rem; margin: .2rem; }
+.sw-beta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 1.4rem 0 .4rem; font-family: "Archivo", sans-serif; }
+.sw-beta span { width: 100%; font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dim, #a3b0a4); }
+.sw-beta button { font: 700 .82rem "Archivo", sans-serif; padding: .35rem .7rem; border-radius: 99px; border: 1px solid #3a463e; background: none; color: inherit; cursor: pointer; }
+.sw-beta button[aria-pressed="true"] { background: var(--gold); color: #111; border-color: var(--gold); }
+html.sw-open, html.sw-open body { overflow: hidden; }
+@media (min-width: 961px) {
+  .sw-a, .sw-b, .sw-c, .sw-sheet-wrap, .foot .sw-beta { display: none !important; }
+  body.has-station-bar.sw-mode-a, body.has-station-bar.sw-mode-b, body.has-station-bar.sw-mode-c { padding-bottom: 0; }
+}
+@media print { .sw-a, .sw-b, .sw-c, .sw-sheet-wrap { display: none; } }
+
 
 /* Port Authority: long company names ("Newark Airport Express") wrap inside their column instead of running into the destination. */
 @media (min-width: 641px) {

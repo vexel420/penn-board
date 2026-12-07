@@ -811,7 +811,7 @@ function loadFerryLive() {
     for (const t of PennFeeds.parseTripUpdates(b)) m.set(t.trip, t.stops);
     ferryLive = { at: Date.now(), trips: m };
   }).catch(() => { ferryLive = null; }).then(renderFerries);
-  buf(`${base}/nycferry-alerts`).then((b) => { ferryAlerts = PennFeeds.parseRtAlerts(b); }).catch(() => {}).then(renderFerries);
+  buf(`${base}/nycferry-alerts`).then((b) => { ferryAlerts = PennFeeds.parseRtAlerts(b); }).catch(() => {}).then(() => { renderFerries(); if (board && board.notices) renderAlertsTab(); });
 }
 // A NYC Ferry boat's live time at Vesey St (epoch s), from the feed: its own
 // stop if listed; else an earlier stop's delay carried forward. undefined: no

@@ -574,11 +574,11 @@
     // World Trade Center–Fulton St (owner, Dec 4: "I want to try one unified
     // tab first"; "Oculus" design). One board for the whole complex: the E at
     // World Trade Center, the 1 at WTC Cortlandt, the R W at Cortlandt St, the
-    // A C, 2 3, 4 5 and J Z at Fulton Center, and PATH in the Oculus. In the
-    // rail group, with the PATH terminal. Ferries (Brookfield Place) later.
+    // A C, 2 3, 4 5 and J Z at Fulton Center, and PATH in the Oculus. With the
+    // subway stations (owner, Dec 7: "the WTC station should be linked in with
+    // subway"); on phones PATH and the ferries have a tab, the buses another.
     wtc: {
       tab: { code: 'WTC', serves: 'PATH, subway 1 2 3 4 5 A C E J Z R W', label: 'World Trade Ctr', bg: '#f4f6f9', ink: '#0f1b2d', stripe: '#8aa0b8' },
-      kind: 'rail',
       platCols: [['E01', '138', 'R25'], ['A38', '229'], ['418', 'M22']],
       id: 'wtc', page: 'wtc.html', name: 'World Trade Center', short: 'WTC–Fulton', kicker: 'Lower Manhattan · Fulton St · PATH', title: 'World Trade Center', subwayTab: 'subway and PATH',
       ll: [40.7115, -74.0102],

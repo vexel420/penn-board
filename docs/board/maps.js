@@ -316,10 +316,55 @@ function readAlternatives(desc, route, near = []) {
 // Skipped stops and a local line running express get a map too (owner, Nov 24):
 // the skipped stations grayed out, zoomed in on that stretch.
 const SKIP_TYPES = /stops skipped|local to express/i;
+// A closure the MTA sent without its list of stations (owner, Dec 7, at Jay
+// St: "There is no [A] service in either direction between Far Rockaway-Mott
+// Av and Euclid Av." had no map): the stretch read from the text, along the
+// line's track (subway-shapes.json, so the right branch), the stations
+// strictly between the two named, and a named end that is the end of the line
+// (no trains reach Far Rockaway). Until the track has loaded: nothing, and the
+// notices are redrawn once it has.
+let inferShapesAsked = false;
+function inferAffected(n) {
+  const m = /\bbetween (.+?) and (.+?)(?:\.(?:\s|$)|[;,\n]|$)/i.exec(String(n.text || '').replace(/\[[^\]]*\]/g, ' '));
+  if (!m) return {};
+  if (!subwayShapes) {
+    if (!inferShapesAsked) { inferShapesAsked = true; loadSubwayShapes().then(() => { if (board && board.notices) { renderNotices(); renderServiceNotices(); renderAlertsTab(); } }).catch(() => {}); }
+    return {};
+  }
+  const same = (id, text) => { const a = nameParts(stationName(id)), b = nameParts(text); return a.length && a.every((x) => b.includes(x)) && b.every((x) => a.includes(x)); };
+  const out = {};
+  for (const r of new Set([...bulletsIn(n.text), ...(n.lines || [])])) {
+    const info = subwayData.routes[r];
+    if (!info) continue;
+    const ids = info.normal.filter((id) => subwayData.stops[id]);
+    const a = ids.find((id) => same(id, m[1])), b = ids.find((id) => same(id, m[2]));
+    if (!a || !b || a === b) continue;
+    const paths = subwayShapes[r] || [], use = subwayShapesUse && subwayShapesUse[r];
+    const total = use && use.length === paths.length ? use.reduce((t, u) => t + u.n, 0) || 1 : 0;
+    const on = (path, id) => along(path, LL(id)).d < 0.0015;
+    for (const path of paths) {
+      const pa = along(path, LL(a)), pb = along(path, LL(b));
+      if (pa.d > 0.0015 || pb.d > 0.0015) continue;
+      const lo = Math.min(pa.s, pb.s), hi = Math.max(pa.s, pb.s), last = path.length - 1;
+      let closed = ids.filter((id) => { const x = along(path, LL(id)); return x.d < 0.0015 && x.s > lo + 1e-6 && x.s < hi - 1e-6; });
+      for (const [id, x] of [[a, pa], [b, pb]]) if (x.s < 0.5 || x.s > last - 0.5) closed.push(id);
+      // (Stations another regular branch still runs through stay open: the
+      // Lefferts A at Grant Av to Rockaway Blvd. A branch that doesn't reach
+      // both named ends, with a tenth of the line's trips or more.)
+      paths.forEach((q, i) => {
+        if (q === path || !total || use[i].n / total < 0.1 || (on(q, a) && on(q, b))) return;
+        closed = closed.filter((id) => !on(q, id));
+      });
+      if (closed.length) { out[r] = closed; break; }
+    }
+  }
+  return out;
+}
 function changeModel(n) {
   if (!n || n.carrier !== 'subway' || !subwayData) return null;
   const skip = !CHANGE_TYPES.test(n.type) && (SKIP_TYPES.test(n.type) || isSwitchNotice(n));
   if (!CHANGE_TYPES.test(n.type) && !skip) return null;
+  if (!Object.keys(n.affected || {}).length && CHANGE_TYPES.test(n.type)) { const inf = inferAffected(n); if (Object.keys(inf).length) n.affected = inf; }
   const named = Object.keys(n.affected || {}).filter((r) => subwayData.routes[r]);
   if (!named.length) return null;
   const route = bulletsIn(n.text).find((r) => named.includes(r)) || named[0];

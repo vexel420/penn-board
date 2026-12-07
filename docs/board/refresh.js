@@ -183,7 +183,7 @@ document.querySelector('.seg').addEventListener('click', (e) => {
 });
 
 // The masthead names the view: Penn Station departures, arrivals, or subway and PATH.
-const HEADINGS = { departures: HUB.mainLabel || 'departures', arrivals: 'arrivals', subway: HUB.subwayTab, alerts: 'service alerts', buses: HUB.layout === 'subway' && HUB.path ? (HUB.ferries ? 'PATH, ferries and buses' : 'PATH and buses') : 'buses' };
+const HEADINGS = { departures: HUB.mainLabel || 'departures', arrivals: 'arrivals', subway: HUB.subwayTab, alerts: 'service alerts', buses: 'buses', path: HUB.ferries ? 'PATH and ferries' : 'PATH' };
 // No airport routes from this hub yet (Port Authority, Times Square): no button.
 if (HUB.airport === false) { const b = document.getElementById('to-airport'); if (b) { b.hidden = true; b.style.display = 'none'; } }
 // A subway hub (Times Square): the subway is the main view and the side panel holds only buses.
@@ -205,7 +205,7 @@ $('rows').addEventListener('toggle', (e) => {
 }, true);
 // The Subway tab only exists on narrow screens; fall back when the window widens.
 matchMedia('(min-width: 961px)').addEventListener('change', (e) => {
-  if (e.matches && (view === 'subway' || view === 'alerts' || view === 'buses')) {
+  if (e.matches && (view === 'subway' || view === 'alerts' || view === 'buses' || view === 'path')) {
     // (Coming from the Buses tab: the side panel shows the buses.)
     if (view === 'buses' || view === 'subway') setSide(view);
     document.querySelector('.seg button[data-view="departures"]').click();

@@ -53,16 +53,50 @@ module.exports = [
     },
   },
   {
+    // (Owner, Dec 7: "I want to be able to try all of these board switchers".)
+    name: 'Board switchers: Classic, A, B and C on a phone',
+    async run(h, t) {
+      const p = await h.open('jay.html', { settle: 800 });
+      const go = async (m) => { await p.goto(p.url().replace(/\?.*$/, '') + `?switcher=${m}`); await p.waitForTimeout(1200); };
+      await go('classic');
+      t.check(await p.evaluate(() => document.querySelectorAll('.station-bar a').length === SWITCH_HUBS.length), 'Classic: the bar of every board');
+      await go('a');
+      const a = await p.evaluate(() => ({ seg: document.querySelectorAll('.sw-a [data-swgroup]').length, on: !!document.querySelector('.sw-a .sw-t.on[data-hub="jay"]') }));
+      t.check(a.seg === 3 && a.on, `A: Rail | Subway | Mine, this board's group showing (${JSON.stringify(a)})`);
+      await go('b');
+      await p.tap('.sw-b-btn'); await p.waitForTimeout(400);
+      t.check(await p.evaluate(() => !document.getElementById('sw-sheet').hidden && document.querySelectorAll('#sw-sheet .sw-list .sw-sec:not([data-top]) .sw-t').length === SWITCH_HUBS.length), 'B: the button opens every board');
+      await p.fill('#sw-sheet .sw-search', 'L'); await p.waitForTimeout(200);
+      const l = await p.evaluate(() => [...document.querySelectorAll('#sw-sheet .sw-t')].filter((x) => x.offsetParent).map((x) => x.dataset.hub).sort().join());
+      t.check(l === 'av6,av8,bwj,usq', `searching "L": the boards with the L (${l})`);
+      await p.tap('#sw-sheet .sw-done'); await p.waitForTimeout(200);
+      t.check(await p.evaluate(() => document.getElementById('sw-sheet').hidden), 'Done closes it');
+      await go('c');
+      t.check(await p.evaluate(() => [...document.querySelectorAll('.sw-c .sw-t[data-hub]')].map((x) => x.dataset.hub).join()) === 'nyp,gct,tsq,jay', 'C: Penn, Grand Central, Times Sq and this board');
+      await p.tap('.sw-all'); await p.waitForTimeout(300);
+      await p.tap('#sw-sheet .sw-sec:not([data-top]) .sw-t[data-hub="tsq"] .sw-star'); await p.waitForTimeout(300);
+      t.check(await p.evaluate(() => [...document.querySelectorAll('.sw-c .sw-t[data-hub]')].map((x) => x.dataset.hub).join()) === 'nyp,gct,jay', 'unstarring Times Sq takes it off the dock');
+      t.check(await p.evaluate(() => localStorage.getItem('switcher')) === 'c', 'the switcher is remembered');
+      t.check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scrolling');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.evaluate(() => { try { localStorage.removeItem('switcher'); localStorage.removeItem('myBoards'); } catch {} });
+      await p.close2();
+    },
+  },
+  {
     // PATH's 33 St station is in the Herald Square complex (owner, Dec 4).
     name: 'Herald Square shows PATH',
     async run(h, t) {
       const p = await h.open('hsq.html', { settle: 6000 });
-      // (Phones: PATH is with the buses, on the "PATH & buses" tab.)
-      t.check(await p.evaluate(() => /PATH/.test(document.querySelector('.seg button[data-view="buses"]').textContent)), 'the side tab says PATH');
-      await p.tap('.seg button[data-view="buses"]'); await p.waitForTimeout(800);
+      // (Phones: PATH has its own tab, the buses another: owner, Dec 7.)
+      t.check(await p.evaluate(() => /PATH/.test(document.querySelector('.seg button[data-view="path"]').textContent)), 'a PATH tab');
+      await p.tap('.seg button[data-view="path"]'); await p.waitForTimeout(800);
+      t.check(await p.evaluate(() => document.getElementById('bus-panel')?.offsetParent === null), 'no buses on the PATH tab');
       t.check(await p.evaluate(() => { const x = document.getElementById('path-h'); return !!x && x.offsetParent !== null && /33 St/.test(x.textContent); }), 'PATH heading shows, naming 33 St');
       t.check(await p.evaluate(() => (document.getElementById('path')?.children.length || 0) > 0), 'PATH times (live or timetable) show');
       t.check(await p.evaluate(() => !document.getElementById('sub-h')?.textContent.includes('Times Sq')), 'subway heading names Herald Sq');
+      await p.tap('.seg button[data-view="buses"]'); await p.waitForTimeout(800);
+      t.check(await p.evaluate(() => document.getElementById('path-h')?.offsetParent === null && document.getElementById('bus-panel')?.offsetParent !== null), 'the Buses tab: buses, no PATH');
       await p.close2();
     },
   },
