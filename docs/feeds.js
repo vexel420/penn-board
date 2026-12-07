@@ -257,11 +257,15 @@ const subway = source('subway', 20, async () => {
     const stops = trip.stops.slice(at).map((s) => s.id.slice(0, -1));
     const kind = trackKind(stops[0], stop.track);
     const where = `${stops[0]}|${dir}`;
-    if (kind) kinds.set(where, (kinds.get(where) || new Set()).add(kind));
-    rows.push({ trip, stop, dir, route, stops, kind, where, byStops: serviceAt(stops[0], dir, route, stops) });
+    // (Tracks of the same line only: at Jay St–MetroTech the A and C run on
+    // the A tracks' 3 and 4 and the F on the B tracks' 1 and 2, two lines side
+    // by side, not express and local. Dec 7: the C read "express" there.)
+    const trunk = `${where}|${(/^([A-Z]?)[1-4]$/.exec(stop.track || '') || [])[1] || ''}`;
+    if (kind) kinds.set(trunk, (kinds.get(trunk) || new Set()).add(kind));
+    rows.push({ trip, stop, dir, route, stops, kind, where, trunk, byStops: serviceAt(stops[0], dir, route, stops) });
   }
-  for (const { trip, stop, dir, route, stops, kind, where, byStops } of rows) {
-    const byTrack = kind && kinds.get(where).size === 2;
+  for (const { trip, stop, dir, route, stops, kind, where, trunk, byStops } of rows) {
+    const byTrack = kind && kinds.get(trunk).size === 2;
     let svc = byTrack ? kind : byStops;
     let pattern = svc !== byStops && patternOf(svc, byStops, stops, dir,
       rows.filter((r) => r.where === where && r.byStops === 'local').map((r) => r.stops.slice(1)));

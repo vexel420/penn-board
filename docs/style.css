@@ -763,7 +763,7 @@ details.ene-box { display: block; padding: 0; }
 .in-split .split-btn { display: none; }
 .bus-pl { display: inline-grid; place-items: center; min-width: 3.1rem; padding: .15rem .35rem; border-radius: 4px; background: #0b5fa5; color: #fff; font-weight: 800; font-size: .9rem; }
 .sline .sdest small { display: block; color: var(--dim); font-size: .85em; font-weight: 500; }
-#gct-buses .sline, #hub-buses .sline { grid-template-columns: 3.6rem minmax(0, 1fr) auto; gap: .6rem; }
+#gct-buses .sline, #hub-buses .sline, #bus-card .sline { grid-template-columns: 3.6rem minmax(0, 1fr) auto; gap: .6rem; }
 #gct-buses .bus-pl, #hub-buses .bus-pl { flex: none; align-self: start; margin-top: .1rem; }
 .bus-pl small { display: block; font-size: .6rem; letter-spacing: .06em; line-height: 1; }
 .plate.hu { background: #009b3a; }
@@ -1034,6 +1034,72 @@ body.hub-wtc { --enamel: #0c131b; --enamel-2: #121b25; --enamel-3: #192430; --li
 .hub-fl .mast-flip .f, .hub-fl.flipboard .clock .f { --tile: #6a1b63; --tile-top: #7d2275; --seam: #3a0a35; color: #fff3fb; }
 .hub-wtc .mast-flip .f, .hub-wtc.flipboard .clock .f { --tile: #0f1b2d; --tile-top: #18273e; --seam: #070d17; color: #f4f6f9; }
 .hub-wtc .mast-flip, .hub-can .mast-flip, .hub-w4 .mast-flip, .hub-av8 .mast-flip, .hub-av6 .mast-flip, .hub-st23 .mast-flip, .hub-fl .mast-flip { font-family: "Archivo", sans-serif; }
+/* Broadway Junction: "The El" (owner, Dec 7: "Let's build 1-6 right now"). */
+body.hub-bwj { --enamel: #0f1412; --enamel-2: #161d1a; --enamel-3: #1e2723; --line: #31403a; --gold: #f0b323; --dim: #b5c2bb; }
+.hub-bwj .mast { background: linear-gradient(180deg, #2c3a34, #1b2420); border-bottom: 0; overflow: hidden; }
+.hub-bwj .mast .motif { background: repeating-linear-gradient(45deg, rgba(150, 178, 164, .18) 0 3px, transparent 3px 26px), repeating-linear-gradient(-45deg, rgba(150, 178, 164, .18) 0 3px, transparent 3px 26px), radial-gradient(circle, rgba(200, 220, 210, .3) 0 1.5px, transparent 2px) 0 0 / 13px 13px; -webkit-mask-image: linear-gradient(90deg, transparent 42%, #000 92%); mask-image: linear-gradient(90deg, transparent 42%, #000 92%); }
+.hub-bwj .mast::after { bottom: 0; height: 9px; background: linear-gradient(#5d7268 0 3px, transparent 3px) top / 100% 5px no-repeat, linear-gradient(90deg, #0039a6 0 34%, #996633 34% 67%, #a7a9ac 67% 100%) bottom / 100% 4px no-repeat; }
+.hub-bwj .mast h1 { font-family: "Archivo", sans-serif; font-weight: 900; font-stretch: 75%; text-transform: uppercase; color: #f0b323; letter-spacing: .03em; }
+.hub-bwj .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #c9d6cf; letter-spacing: .24em; }
+.hub-bwj .mast .clock { color: #f0b323; }
+.hub-bwj .clock .secs, .hub-bwj .clock .ap { color: #9fb3a9; }
+.hub-bwj .mast-flip .f, .hub-bwj.flipboard .clock .f { --tile: #1b2420; --tile-top: #26322d; --seam: #080b0a; color: #f0b323; }
+.hub-bwj .mast-flip { font-family: "Archivo", sans-serif; }
+/* Jay St–MetroTech: "Brownstone" (owner, Dec 7: "Let's build 1-6 right now"). */
+body.hub-jay { --enamel: #15100c; --enamel-2: #1e1712; --enamel-3: #281f18; --line: #463527; --gold: #f2c98f; --dim: #ccbba7; }
+.hub-jay .mast { background: linear-gradient(180deg, #5a3a26, #3a2417); border-bottom: 0; overflow: hidden; }
+.hub-jay .mast .motif { background: repeating-linear-gradient(90deg, rgba(20, 12, 8, .55) 0 3px, transparent 3px 15px) bottom / 100% 42% no-repeat, linear-gradient(rgba(20, 12, 8, .55), rgba(20, 12, 8, .55)) 0 58% / 100% 3px no-repeat; -webkit-mask-image: linear-gradient(90deg, transparent 45%, #000 92%); mask-image: linear-gradient(90deg, transparent 45%, #000 92%); }
+.hub-jay .mast::after { bottom: 0; height: 8px; background: linear-gradient(#f2c98f 0 2px, transparent 2px) top / 100% 4px no-repeat, linear-gradient(90deg, #0039a6 0 50%, #ff6319 50% 75%, #fccc0a 75% 100%) bottom / 100% 4px no-repeat; }
+.hub-jay .mast h1 { font-family: "Zilla Slab", Georgia, serif; font-weight: 700; color: #f6e2c4; letter-spacing: .01em; }
+.hub-jay .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #e8c79c; letter-spacing: .24em; }
+.hub-jay .mast .clock { color: #f6e2c4; }
+.hub-jay .clock .secs, .hub-jay .clock .ap { color: #d2a77a; }
+.hub-jay .mast-flip .f, .hub-jay.flipboard .clock .f { --tile: #3a2417; --tile-top: #4a2f1f; --seam: #170e08; color: #f6e2c4; }
+.hub-jay .mast-flip { font-family: "Archivo", sans-serif; }
+/* 86 St: "Museum Mile" (owner, Dec 7: "Let's build 1-6 right now"). */
+body.hub-e86 { --enamel: #150f10; --enamel-2: #1e1617; --enamel-3: #281e1f; --line: #43302f; --gold: #f0dcb0; --dim: #cdbdb0; }
+.hub-e86 .mast { background: linear-gradient(180deg, #7a2331, #4d1520); border-bottom: 0; overflow: hidden; }
+.hub-e86 .mast .motif { background: repeating-linear-gradient(90deg, rgba(240, 220, 176, .13) 0 3px, transparent 3px 7px, rgba(0, 0, 0, .12) 7px 9px, transparent 9px 22px); -webkit-mask-image: linear-gradient(90deg, transparent 45%, #000 92%); mask-image: linear-gradient(90deg, transparent 45%, #000 92%); }
+.hub-e86 .mast::after { bottom: 0; height: 8px; background: linear-gradient(#f0dcb0 0 2px, transparent 2px) top / 100% 4px no-repeat, linear-gradient(90deg, #00933c 0 100%) bottom / 100% 4px no-repeat; }
+.hub-e86 .mast h1 { font-family: "Cinzel", Georgia, serif; font-weight: 700; color: #f0dcb0; letter-spacing: .06em; }
+.hub-e86 .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #e9cfa6; letter-spacing: .26em; }
+.hub-e86 .mast .clock { color: #f0dcb0; }
+.hub-e86 .clock .secs, .hub-e86 .clock .ap { color: #d6a99a; }
+.hub-e86 .mast-flip .f, .hub-e86.flipboard .clock .f { --tile: #4d1520; --tile-top: #61202b; --seam: #24080d; color: #f0dcb0; }
+.hub-e86 .mast-flip { font-family: "Archivo", sans-serif; }
+/* Lexington Av–59 St: "Tramway" (owner, Dec 7: "Let's build 1-6 right now"). */
+body.hub-lex59 { --enamel: #0d141d; --enamel-2: #141c27; --enamel-3: #1c2532; --line: #2e3a4b; --gold: #ff6b5e; --dim: #b4bfcd; }
+.hub-lex59 .mast { background: linear-gradient(180deg, #13243a, #0b1524); border-bottom: 0; overflow: hidden; }
+.hub-lex59 .mast .motif { background: linear-gradient(-12deg, transparent 0 46%, rgba(255, 255, 255, .28) 46% 46.4%, transparent 46.4% 52%, rgba(255, 255, 255, .2) 52% 52.3%, transparent 52.3%), radial-gradient(circle at 74% 47%, #e2231a 0 9px, transparent 10px); -webkit-mask-image: linear-gradient(90deg, transparent 40%, #000 90%); mask-image: linear-gradient(90deg, transparent 40%, #000 90%); }
+.hub-lex59 .mast::after { bottom: 0; height: 8px; background: linear-gradient(#e2231a 0 2px, transparent 2px) top / 100% 4px no-repeat, linear-gradient(90deg, #fccc0a 0 50%, #00933c 50% 100%) bottom / 100% 4px no-repeat; }
+.hub-lex59 .mast h1 { font-family: "Archivo", sans-serif; font-weight: 800; font-stretch: 87.5%; color: #ffffff; letter-spacing: .01em; }
+.hub-lex59 .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #ff8a80; letter-spacing: .24em; }
+.hub-lex59 .mast .clock { color: #ffffff; }
+.hub-lex59 .clock .secs, .hub-lex59 .clock .ap { color: #ff8a80; }
+.hub-lex59 .mast-flip .f, .hub-lex59.flipboard .clock .f { --tile: #13243a; --tile-top: #1b3150; --seam: #060c15; color: #ffffff; }
+.hub-lex59 .mast-flip { font-family: "Archivo", sans-serif; }
+/* Lexington Av–53 St: "Slant" (owner, Dec 7: "Let's build 1-6 right now"). */
+body.hub-lex53 { --enamel: #11151a; --enamel-2: #181d24; --enamel-3: #20262f; --line: #333b47; --gold: #e4e9ef; --dim: #b8c0cb; }
+.hub-lex53 .mast { background: linear-gradient(180deg, #2b323c, #1a1f26); border-bottom: 0; overflow: hidden; }
+.hub-lex53 .mast .motif { background: linear-gradient(135deg, transparent 0 58%, rgba(228, 233, 239, .16) 58% 58.6%, transparent 58.6% 66%, rgba(228, 233, 239, .12) 66% 100%), repeating-linear-gradient(90deg, rgba(228, 233, 239, .07) 0 2px, transparent 2px 12px); -webkit-mask-image: linear-gradient(90deg, transparent 38%, #000 90%); mask-image: linear-gradient(90deg, transparent 38%, #000 90%); }
+.hub-lex53 .mast::after { bottom: 0; height: 8px; background: linear-gradient(#c9d1db 0 2px, transparent 2px) top / 100% 4px no-repeat, linear-gradient(90deg, #0039a6 0 50%, #ff6319 50% 75%, #00933c 75% 100%) bottom / 100% 4px no-repeat; }
+.hub-lex53 .mast h1 { font-family: "Archivo", sans-serif; font-weight: 800; font-stretch: 125%; color: #eef2f6; letter-spacing: .01em; }
+.hub-lex53 .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #c4ccd6; letter-spacing: .24em; }
+.hub-lex53 .mast .clock { color: #eef2f6; }
+.hub-lex53 .clock .secs, .hub-lex53 .clock .ap { color: #98a2b0; }
+.hub-lex53 .mast-flip .f, .hub-lex53.flipboard .clock .f { --tile: #2b323c; --tile-top: #353d48; --seam: #0e1116; color: #eef2f6; }
+.hub-lex53 .mast-flip { font-family: "Archivo", sans-serif; }
+/* 47–50 Sts–Rockefeller Ctr: "Deco" (owner, Dec 7: "Let's build 1-6 right now"). */
+body.hub-rock { --enamel: #121110; --enamel-2: #1a1816; --enamel-3: #23201c; --line: #3a342a; --gold: #e0bb5c; --dim: #c4b9a4; }
+.hub-rock .mast { background: linear-gradient(180deg, #1d1a15, #0f0e0c); border-bottom: 0; overflow: hidden; }
+.hub-rock .mast .motif { background: repeating-linear-gradient(90deg, rgba(224, 187, 92, .22) 0 1px, transparent 1px 9px), linear-gradient(180deg, transparent 0 22%, rgba(224, 187, 92, .1) 22% 23%, transparent 23% 48%, rgba(224, 187, 92, .1) 48% 49%, transparent 49%); -webkit-mask-image: linear-gradient(90deg, transparent 42%, #000 92%); mask-image: linear-gradient(90deg, transparent 42%, #000 92%); }
+.hub-rock .mast::after { bottom: 0; height: 9px; background: linear-gradient(#e0bb5c 0 1px, transparent 1px 3px, #e0bb5c 3px 4px, transparent 4px) top / 100% 5px no-repeat, linear-gradient(90deg, #ff6319 0 100%) bottom / 100% 4px no-repeat; }
+.hub-rock .mast h1 { font-family: "Limelight", Georgia, serif; font-weight: 400; color: #e0bb5c; letter-spacing: .02em; }
+.hub-rock .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #d8c89f; letter-spacing: .3em; }
+.hub-rock .mast .clock { color: #e0bb5c; }
+.hub-rock .clock .secs, .hub-rock .clock .ap { color: #a99a76; }
+.hub-rock .mast-flip .f, .hub-rock.flipboard .clock .f { --tile: #1d1a15; --tile-top: #29251e; --seam: #070605; color: #e0bb5c; }
+.hub-rock .mast-flip { font-family: "Archivo", sans-serif; }
 /* Bus companies at the terminal. */
 .carriers { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
 .carriers li { padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--enamel-2); display: grid; gap: .2rem; }
@@ -1052,7 +1118,7 @@ body.hub-wtc { --enamel: #0c131b; --enamel-2: #121b25; --enamel-3: #192430; --li
 .main-sub h2 .tag.wx { background: #3a1f1a; color: var(--late); }
 .main-sub .stn-head { margin: 0 0 .3rem; font-size: 1.15rem; }
 .main-sub .stn-head span { display: block; font-size: .9rem; font-weight: 400; color: var(--dim); }
-#hub-buses .late-pill { white-space: nowrap; }
+#hub-buses .late-pill, #bus-card .late-pill { white-space: nowrap; }
 .late-pill.hol-pill { background: #332a17; color: var(--gold); }
 .late-pill.wx-pill { background: #3a1f1a; color: var(--late); }
 .late-pill.wknd-pill { background: #2a2333; color: #e3c6f0; }
@@ -1391,9 +1457,38 @@ details[open] > summary .wk-go { opacity: .6; }
 html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 #change, #reroute, #change .cm-body { overscroll-behavior: contain; }
 /* Buses: the timetable's next bus when none is live, and routes not running. */
-#hub-buses .smins .sb-dim small { display: block; font-size: .72rem; }
-#hub-buses .smins .bus-off { white-space: normal; display: inline-block; max-width: 8.5rem; text-align: right; line-height: 1.25; }
+#hub-buses .smins .sb-dim small, #bus-card .smins .sb-dim small { display: block; font-size: .72rem; }
+#hub-buses .smins .bus-off, #bus-card .smins .bus-off { white-space: normal; display: inline-block; max-width: 8.5rem; text-align: right; line-height: 1.25; }
 /* Express buses (owner, Dec 4): the MTA's express green, under their own heading. */
 .bus-pl.exp { background: #00933c; }
 #hub-buses .exp-buses .bus-pl { font-size: .8rem; padding-inline: .2rem; } /* (six characters: "SIM33C") */
 #hub-buses .bus-sub-h { margin: 1.1rem 0 .4rem; font-size: .78rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+/* Buses: List | Map (owner, Dec 7, option B). Pins: minutes to the stop's next bus. */
+.bus-seg { display: inline-flex; margin: .1rem 0 .7rem; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.bus-seg button { appearance: none; border: 0; background: none; color: var(--dim); font: 700 .85rem/1 Archivo, sans-serif; padding: .45rem 1.05rem; cursor: pointer; }
+.bus-seg button[aria-pressed="true"] { background: var(--gold); color: #111; }
+.bus-map { height: 340px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--enamel-2); }
+.bus-pin-icon { overflow: visible; }
+.bus-pin { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; align-content: center; width: 34px; height: 34px; border-radius: 50%; background: #15191f; border: 2.5px solid var(--gold); color: #fff; font: 800 14px/1 Archivo, sans-serif; box-shadow: 0 2px 5px rgba(0, 0, 0, .55); cursor: pointer; }
+.bus-pin small { font: 700 8px/1 Archivo, sans-serif; color: #cfd5de; margin-top: 1px; }
+.bus-pin.exp { border-color: #2fa36b; }
+.bus-pin.ewr { border-color: #8a5cc4; }
+.bus-pin.quiet { width: 26px; height: 26px; border-color: #6a717c; color: #9aa3b0; font-size: 12px; }
+.bus-pin.sel { width: 44px; height: 44px; font-size: 18px; background: var(--gold); color: #111; box-shadow: 0 0 0 4px rgba(255, 255, 255, .25), 0 3px 8px rgba(0, 0, 0, .6); }
+.bus-pin.sel small { color: #333; }
+.bus-pin-n { position: absolute; top: -7px; left: -8px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: #fff; color: #111; font: 800 9px/15px Archivo, sans-serif; text-align: center; box-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+.bus-legend { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin: .45rem .1rem .7rem; font-size: .78rem; color: var(--dim); }
+.bus-legend span[class^="lg-"]:not(.lg-t)::before { content: ''; display: inline-block; width: .65rem; height: .65rem; margin-right: .3rem; border-radius: 50%; border: 2px solid var(--gold); vertical-align: -.1rem; }
+.bus-legend .lg-e::before { border-color: #2fa36b !important; }
+.bus-legend .lg-q::before { border-color: #6a717c !important; }
+.bus-card { border: 1px solid var(--line); border-radius: 10px; padding: .6rem .75rem .3rem; background: var(--enamel-2); }
+.bus-card-h { display: flex; align-items: center; gap: .5rem; margin-bottom: .2rem; }
+.bus-card-h b { font-size: 1rem; }
+.bus-card-h b small { font-weight: 500; color: var(--dim); font-size: .85em; }
+.bus-card .stn { border: 0; padding: 0; margin: 0; background: none; box-shadow: none; }
+.bus-card-h .bus-pin-n { position: static; display: inline-block; min-width: 1.25rem; height: 1.25rem; font-size: .72rem; line-height: 1.25rem; border-radius: 999px; background: var(--gold); color: #111; box-shadow: none; }
+.bus-card-h .bus-pin-n.ewr { background: #6b3fa0; color: #fff; }
+.bus-card-lab { margin: .45rem 0 .1rem; font-size: .78rem; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+.bus-card-lab small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.bus-card .bus-pl { flex: none; align-self: start; margin-top: .1rem; }
+.bus-card .exp-buses .bus-pl { font-size: .8rem; padding-inline: .2rem; }

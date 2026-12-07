@@ -16,6 +16,12 @@ const BOARDS = [
   { page: 'st23.html', name: '23 St', main: '#subway' },
   { page: 'fl.html', name: 'Flushing', main: '#rows' },
   { page: 'wtc.html', name: 'World Trade Center', main: '#subway' },
+  { page: 'rock.html', name: '47–50 Sts–Rockefeller Ctr', main: '#subway' },
+  { page: 'lex53.html', name: 'Lexington Av–53 St', main: '#subway' },
+  { page: 'lex59.html', name: 'Lexington Av–59 St', main: '#subway' },
+  { page: 'e86.html', name: '86 St', main: '#subway' },
+  { page: 'jay.html', name: 'Jay St–MetroTech', main: '#subway' },
+  { page: 'bwj.html', name: 'Broadway Junction', main: '#subway' },
 ];
 // Timed redraws must go through the scroll gate (app.js "Hold still"): if a
 // file split or a rename leaves one unwrapped, the page jumps on iPhones again.
@@ -39,7 +45,7 @@ module.exports = [
   {
     name: 'Penn and the subway boards load on a computer',
     async run(h, t) {
-      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html']) {
+      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html']) {
         const p = await h.open(page, { desktop: true, settle: 5000 });
         t.check(!p.errors.length, `${page}: no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
         await p.close2();
@@ -67,7 +73,7 @@ module.exports = [
       const p = await h.open('index.html', { settle: 500, desktop: true });
       await p.goto(p.url().replace('index.html', 'split.html?from=tsq'));
       await p.waitForTimeout(8000);
-      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc)\.html/.test(f.url()));
+      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc|rock|lex53|lex59|e86|jay|bwj)\.html/.test(f.url()));
       t.check(frames.length >= 2, `${frames.length} boards in frames`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
       await p.close2();

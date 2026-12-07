@@ -184,14 +184,20 @@ def main(argv):
     # style.css: after the last per-hub flip-tile line, so it sits with the themes.
     edit('docs/style.css', lambda s: re.sub(r'(\.hub-wtc \.mast-flip, [^\n]*\n)', lambda m: m.group(1) + theme(a), s, count=1), changes, a.dry_run)
     # tests/smoke.test.js: board list, side-by-side page list, frame regex.
+    # (Each after the list's last board, whichever it is, so the script can be
+    # run for several boards in a row: Dec 7, it had looked for "wtc".)
+    page_ = f"'{a.id}.html'"
     def smoke(s):
-        s = add_to_list(s, r"\{ page: 'wtc\.html', name: '[^']*', main: '[^']*' \},\n", f"  {{ page: '{a.id}.html', name: {js(a.name)}, main: '#subway' }},\n", 'smoke')
-        s = re.sub(r"(for \(const page of \[[^\]]*)'wtc\.html'\]", rf"\1'wtc.html', '{a.id}.html']", s, count=1)
-        return re.sub(r"(\|wtc)\)\\\.html/", rf"\1|{a.id})\\.html/", s, count=1)
+        last = list(re.finditer(r"\{ page: '\w+\.html', name: [^\n]*?, main: '[^']*' \},\n", s))
+        if not last:
+            die('tests/smoke.test.js: board list not found')
+        s = s[:last[-1].end()] + f"  {{ page: '{a.id}.html', name: {js(a.name)}, main: '#subway' }},\n" + s[last[-1].end():]
+        s = re.sub(r"(for \(const page of \['index\.html'[^\]]*)\]", lambda m: m.group(1) + f', {page_}]', s, count=1)
+        return re.sub(r"(\(index\|[a-z0-9|]+)\)\\\.html/", lambda m: m.group(1) + f'|{a.id})\\.html/', s, count=1)
     edit('tests/smoke.test.js', smoke, changes, a.dry_run)
-    edit('tests/airport.test.js', lambda s: s.replace("'wtc.html'];", f"'wtc.html', '{a.id}.html'];", 1), changes, a.dry_run)
-    edit('docs/board/README.md', lambda s: s.replace(', fl, wtc)', f', fl, wtc, {a.id})', 1), changes, a.dry_run)
-    edit('HANDOFF.md', lambda s: s.replace('docs/fl.html docs/wtc.html`', f'docs/fl.html docs/wtc.html docs/{a.id}.html`', 1), changes, a.dry_run)
+    edit('tests/airport.test.js', lambda s: re.sub(r"(const BOARDS = \[[^\]]*)\];", lambda m: m.group(1) + f', {page_}];', s, count=1), changes, a.dry_run)
+    edit('docs/board/README.md', lambda s: re.sub(r"(Every board page \(index, [a-z0-9, ]+)\)", lambda m: m.group(1) + f', {a.id})', s, count=1), changes, a.dry_run)
+    edit('HANDOFF.md', lambda s: re.sub(r"(docs/wtc\.html(?: docs/[a-z0-9]+\.html)*)`", lambda m: m.group(1) + f' docs/{a.id}.html`', s, count=1), changes, a.dry_run)
 
     print(('Would change' if a.dry_run else 'Changed') + ':\n  ' + '\n  '.join(changes))
     if left:

@@ -713,6 +713,59 @@ module.exports = [
     },
   },
   {
+    name: 'Buses: List | Map switch; a pin per block with the minutes to its next bus; tapping a pin shows its routes',
+    async run(h, t) {
+      // (Owner, Dec 7: "I like the option B for busses let's try that".)
+      const p = await h.open('hsq.html', { settle: 1500 });
+      await p.evaluate(() => { window.PENN_RELAY = null; try { localStorage.removeItem('busView'); } catch {} });
+      await p.waitForTimeout(1500);
+      await p.evaluate(() => {
+        const at = (m) => new Date(Date.now() + m * 60000).toISOString();
+        hubBuses.clear();
+        for (const b of HUB_BUS_STOPS) hubBuses.set(b.stop, []);
+        // Two stops on W 34 St at Broadway (one pin): the M34A in 9 min, the M34 in 4.
+        const [a, b] = HUB_BUS_STOPS.filter((x) => /W 34 St at Broadway/.test(x.where));
+        hubBuses.set(a.stop, [{ line: a.lines[0], at: at(9) }]);
+        hubBuses.set(b.stop, [{ line: b.lines[b.lines.length - 1], at: at(4) }]);
+        renderHubBuses();
+      });
+      await p.waitForTimeout(500);
+      const r0 = await p.evaluate(() => ({ seg: !!document.querySelector('[data-busview="map"]'), list: !document.getElementById('hub-buses').hidden, map: !document.getElementById('bus-mapview').hidden }));
+      t.check(r0.seg && r0.list && !r0.map, 'the list first, with a List | Map switch above it');
+      await p.evaluate(() => document.querySelector('[data-busview="map"]').click());
+      await p.waitForFunction(() => document.querySelectorAll('#bus-map .bus-pin').length > 0, null, { timeout: 30000 });
+      await p.waitForTimeout(800);
+      const r = await p.evaluate(() => {
+        const pins = [...document.querySelectorAll('#bus-map .bus-pin')];
+        const spot = BUS_SPOTS.find((s) => s.stops.some((i) => /W 34 St at Broadway/.test(HUB_BUS_STOPS[i].where)));
+        const pin = pins.find((x) => x.querySelector('.bus-pin-n').textContent === String(spot.n));
+        return { pins: pins.length, spots: BUS_SPOTS.length, merged: spot.stops.length, pinText: pin && pin.querySelector('b').textContent, sel: pin && pin.classList.contains('sel'),
+          card: document.querySelector('#bus-card .bus-card-h').textContent, cardRows: [...document.querySelectorAll('#bus-card .sline')].map((x) => `${x.querySelector('.bus-pl').textContent}: ${x.querySelector('.smins').textContent}`),
+          listHidden: document.getElementById('hub-buses').hidden, saved: localStorage.getItem('busView'), stops: HUB_BUS_STOPS.length };
+      });
+      t.check(r.pins >= r.spots && r.spots < r.stops, `one pin per block, not per stop (${r.spots} pins for ${r.stops} stops)`);
+      t.check(r.merged >= 2, `the W 34 St at Broadway stops share a pin (${r.merged})`);
+      t.check(r.pinText === '4' && r.sel, `that pin shows the sooner bus, 4 min, and is picked first (${r.pinText})`);
+      t.check(/W 34 St at Broadway/.test(r.card) && r.cardRows.some((x) => /^M34.*: 4 min/.test(x)) && r.cardRows.some((x) => /: 9 min/.test(x)), `its card lists both stops' routes (${r.cardRows.join(' | ')})`);
+      t.check(r.listHidden, 'the list is hidden while the map shows');
+      t.check(r.saved === 'map', 'the choice is remembered');
+      // Tap another pin: its card.
+      const r2 = await p.evaluate(async () => {
+        const other = BUS_SPOTS.find((s) => !s.stops.some((i) => /W 34 St at Broadway/.test(HUB_BUS_STOPS[i].where)));
+        busMapV.markers.get(other.key).fire('click');
+        await new Promise((res) => setTimeout(res, 300));
+        return { want: HUB_BUS_STOPS[other.stops[0]].where, card: document.querySelector('#bus-card .bus-card-h').textContent, sel: busMapV.markers.get(other.key).getElement().querySelector('.bus-pin').classList.contains('sel') };
+      });
+      t.check(r2.card.includes(r2.want) && r2.sel, `tapping another pin shows its stop (${r2.card})`);
+      // A refresh keeps the map and the pin that's picked.
+      const r3 = await p.evaluate(async () => { const m = busMapV.map; renderHubBuses(); await new Promise((res) => setTimeout(res, 300)); return { same: busMapV.map === m, card: document.querySelector('#bus-card .bus-card-h').textContent }; });
+      t.check(r3.same && r3.card === r2.card, 'a refresh keeps the map and the picked stop');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.evaluate(() => { try { localStorage.removeItem('busView'); } catch {} });
+      await p.close2();
+    },
+  },
+  {
     name: 'Subway maps draw the routes running at the hour (the N: Montague tunnel at night only, never 2 Av)',
     async run(h, t) {
       // (Owner, Dec 4, the N's delay map at 5:40 AM: "I also don't think this map is correct".)
