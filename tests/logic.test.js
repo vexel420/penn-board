@@ -206,6 +206,7 @@ module.exports = [
         const one = row({ time: at + 60, leaves: at + 60, lateMin: 1 });
         const cxl = row({ status: 'Cancelled', tone: 'stop' });
         const njt = row({ carrier: 'njt', time: at + 300, leaves: at + 300, lateMin: 5, status: 'STAND BY', tone: 'late' });
+        const amtk = row({ carrier: 'amtrak', time: at + 180, leaves: at + 180, lateMin: 3, status: 'On time', tone: 'ok' });
         const txt = (li, s) => (li.querySelector(s) || { textContent: '' }).textContent.trim();
         return {
           late: [txt(late, '.time b del'), txt(late, '.dl-word'), txt(late, '.dl-now'), txt(late, '.status'), late.textContent.includes('min late'), late.textContent.includes('scheduled')],
@@ -213,12 +214,14 @@ module.exports = [
           one: [!!one.querySelector('del, .dl-word, .dl-now'), txt(one, '.time b')],
           cxl: [!!cxl.querySelector('.time b del'), !!cxl.querySelector('.dl-word')],
           njt: [txt(njt, '.status'), txt(njt, '.dl-word'), txt(njt, '.dl-now')],
+          amtk: [txt(amtk, '.status'), txt(amtk, '.dl-word')],
         };
       });
       t.check(r.late[0] === r.sched && r.late[1] === 'Delayed' && r.late[2] === `Now ${r.now}`, `7 min late: ${JSON.stringify(r.late)}`);
-      t.check(r.late[3] === 'Delayed' && !r.late[4] && !r.late[5], 'no "7 min late" and no "scheduled …" in the row');
+      t.check(r.late[3] === 'Waiting for track' && !r.late[4] && !r.late[5], `status "Waiting for track", no "7 min late" or "scheduled …": ${r.late[3]}`);
       t.check(!r.one[0], `1 min late shows nothing: ${JSON.stringify(r.one)}`);
       t.check(r.cxl[0] && !r.cxl[1], 'cancelled: time struck, no "Delayed"');
+      t.check(r.amtk[0] === '' && r.amtk[1] === 'Delayed', `Amtrak: "Delayed" on the left, nothing in the status: ${JSON.stringify(r.amtk)}`);
       t.check(r.njt[0] === 'STAND BY' && r.njt[1] === 'Delayed' && /^Now /.test(r.njt[2]), `NJ Transit keeps its own status: ${JSON.stringify(r.njt)}`);
       await p.close2();
     },
@@ -645,6 +648,66 @@ module.exports = [
       const sim30 = r.exp.find((x) => /^SIM30/.test(x)) || '';
       t.check(!/3 min/.test(sim30) && /No buses until \w{3} 3:50 PM/.test(sim30), `the SIM30 heading into Midtown isn't counted; on a Saturday, Monday's first (${sim30})`);
       t.check(r.green, 'express route badges in express green');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Express buses on every board: Staten Island and the rest, set up alike; a stop shared with local buses',
+    async run(h, t) {
+      // (Owner, Dec 7: "have we expanded their implementation to all boards? I
+      // specifically want to include any Statton Island busses if they are
+      // within the station radius".)
+      const p = await h.open('wtc.html', { settle: 1500 });
+      // (The page's own Bus Time fetches stopped, and any still on the way let land first.)
+      await p.evaluate(() => { window.PENN_RELAY = null; });
+      await p.waitForTimeout(1500);
+      const r = await p.evaluate(() => {
+        const bad = [], count = {};
+        for (const [id, hb] of Object.entries(window.HUBS || {})) {
+          for (const b of hb.busStops || []) {
+            const exp = b.lines.filter((ln) => EXPRESS_BUS.test(ln));
+            if (!b.express) { if (exp.length) bad.push(`${id} ${b.stop}: ${exp} among the local buses`); continue; }
+            count[id] = (count[id] || 0) + b.lines.length;
+            if (!/^[01]$/.test(b.dir || '')) bad.push(`${id} ${b.stop}: no direction`);
+            if (!b.where || !b.label || !b.ll) bad.push(`${id} ${b.stop}: no where, label or place`);
+            for (const ln of b.lines) {
+              if (!EXPRESS_BUS.test(ln)) bad.push(`${id} ${b.stop}: ${ln} isn't an express route`);
+              if (!(b.to && b.to[ln])) bad.push(`${id} ${b.stop}: no destination for ${ln}`);
+              if (busHours && !busHours.stops[`${b.stop}|${ln.toUpperCase()}`]) bad.push(`${id} ${b.stop}: ${ln} not in bus-hours.json`);
+            }
+          }
+        }
+        // WTC: the M55 and the SIM32 share Broadway at Barclay St (one fetch, two sections).
+        const at = (m) => new Date(Date.now() + m * 60000).toISOString();
+        hubBuses.clear();
+        for (const b of HUB_BUS_STOPS) hubBuses.set(b.stop, []);
+        hubBuses.set('404225', [{ line: 'M55', dir: '1', at: at(4) }, { line: 'SIM32', dir: '1', at: at(9) }, { line: 'X27', dir: '0', at: at(2) }]);
+        renderHubBuses();
+        return { bad, count };
+      });
+      await p.waitForTimeout(800);
+      Object.assign(r, await p.evaluate(() => {
+        const el = document.getElementById('hub-buses');
+        const row = (sel, ln) => { const x = [...el.querySelectorAll(`${sel} .sline`)].find((y) => y.querySelector('.bus-pl').textContent === ln); return x ? x.querySelector('.smins').textContent : null; };
+        return { m55: row('section.stn:not(.exp-buses)', 'M55'), sim32: row('.exp-buses', 'SIM32'), x27: row('.exp-buses', 'X27'), sim32local: row('section.stn:not(.exp-buses)', 'SIM32') };
+      }));
+      t.check(!r.bad.length, `every express stop has a direction, a destination for each route and timetable hours (${r.bad.slice(0, 3).join('; ')})`);
+      for (const id of ['nyp', 'gct', 'pabt', 'tsq', 'hsq', 'col', 'usq', 'st23', 'can', 'wtc']) t.check(r.count[id] > 0, `${id} lists express buses (${r.count[id] || 0} routes)`);
+      for (const id of ['jh', 'atl', 'fl', 'w4', 'av8', 'av6']) t.check(!r.count[id], `${id}: no express pickup within 450 m, none listed`);
+      t.check(/^4 min/.test(r.m55 || ''), `WTC: the M55 among the local buses (${r.m55})`);
+      t.check(/^9 min/.test(r.sim32 || '') && r.sim32local === null, `WTC: the SIM32 at the same stop, under "Express buses" (${r.sim32})`);
+      t.check(!/^2 min/.test(r.x27 || ''), `WTC: an X27 heading the other way isn't counted (${r.x27})`);
+      // The MTA's alerts name the route "BXM18": the board's BxM18 gets them.
+      const al = await p.evaluate(async () => {
+        const real = window.fetch, nowS = Math.floor(Date.now() / 1000);
+        window.fetch = (u) => (String(u) === BUS_ALERTS_URL ? Promise.resolve(new Response(JSON.stringify({ entity: [{ id: 'x1', alert: { informed_entity: [{ route_id: 'BXM18' }], active_period: [{ start: nowS - 60 }], header_text: { translation: [{ language: 'en', text: 'BxM18 buses are detoured' }] } } }] }))) : real(u));
+        loadBusAlerts();
+        await new Promise((res) => setTimeout(res, 500));
+        window.fetch = real;
+        return busAlerts.map((a) => a.mine.join());
+      });
+      t.check(al.includes('BxM18'), `a "BXM18" alert reaches the BxM18 row (${al})`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
     },

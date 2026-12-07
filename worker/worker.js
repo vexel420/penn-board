@@ -473,13 +473,15 @@ export default {
       if (pathname === '/mta-bus-stop') {
         // Next MTA buses at one stop (MTA Bus Time, SIRI stop monitoring; owner's key
         // MTA_BUSTIME_KEY stays here). ?stop= is the Bus Time stop code. Cached 30 s.
+        // Up to 30 buses (Dec 7): a stop shared by local and express routes kept
+        // only the next 12, which could all be locals.
         const stop = new URL(request.url).searchParams.get('stop') || '';
         if (!/^\d{6}$/.test(stop)) return fail(400, 'stop must be a 6-digit Bus Time stop code');
         if (!env.MTA_BUSTIME_KEY) return fail(503, 'MTA Bus Time key not set');
         const cache = caches.default, key = new Request(`https://cache.local/mta-bus-stop/${stop}`);
         const hit = await cache.match(key);
         if (hit) return hit;
-        const u = `https://bustime.mta.info/api/siri/stop-monitoring.json?version=2&key=${encodeURIComponent(String(env.MTA_BUSTIME_KEY).trim())}&MonitoringRef=${stop}&MaximumStopVisits=12`;
+        const u = `https://bustime.mta.info/api/siri/stop-monitoring.json?version=2&key=${encodeURIComponent(String(env.MTA_BUSTIME_KEY).trim())}&MonitoringRef=${stop}&MaximumStopVisits=30`;
         const r = await fetch(u, { headers: { accept: 'application/json' } });
         if (!r.ok) return fail(502, `MTA Bus Time answered ${r.status}`);
         const d = await r.json();

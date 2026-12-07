@@ -633,9 +633,14 @@ function rowHtml(r) {
   const lateBy = !gone && r.tone !== 'stop' && !shown.held && !!r.sched && isDelayed(r);
   const t = clock(lateBy ? r.sched : r.time);
   const nowT = lateBy ? clock(r.leaves ?? r.time) : null;
-  // The status column no longer repeats the minutes: the board's own
-  // "7 min late" reads "Delayed" (a railroad's own text stays as sent).
-  if (lateBy && r.status === `${r.lateMin} min late`) r = { ...r, status: 'Delayed' };
+  // "Delayed" shows only in the time column (owner, Dec 7). The status column
+  // then says what the rider waits for: an LIRR, Metro-North or NJ Transit
+  // train with no track yet reads "Waiting for track"; Amtrak (its estimates
+  // are often off, and its tracks come late), buses and arrivals say nothing
+  // more. A railroad's own text (NJ Transit "STAND BY") stays as sent.
+  if (lateBy && (r.status === `${r.lateMin} min late` || (r.carrier === 'amtrak' && /^on time$/i.test(r.status)))) {
+    r = { ...r, status: view === 'departures' && !r.bus && !r.track && /^(lirr|mnr|njt)$/.test(r.carrier) ? 'Waiting for track' : '' };
+  }
   // A late train counts down to when it is now expected to leave.
   const left = gone ? agoText(departedAt(r) ?? r.time) : countdown(r.tone === 'stop' ? r.time : (r.leaves ?? r.time));
   // Past its time but not reported gone (late Amtrak, a delayed or held

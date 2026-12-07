@@ -1623,6 +1623,7 @@ Owner: "I also have a lot of sports data with diamond weather ... can we use tha
 - Struck through for any other change too: held (service suspended), cancelled (red).
 - Gone: the "N min late" pill (`rowAlertHtml`, hidden delays) and the "N min late, scheduled …" text under the status. The board's own status "7 min late" reads "Delayed"; railroads' own text stays as sent (NJ Transit "STAND BY"). An early arrival still says "scheduled …". NJ Transit's "Possible delays" notice pill is unchanged.
 - Flip-board mode: the struck time is dimmed, not lined (lines don't read across the tiles).
+- "Delayed" shows only on the left (owner, Dec 7: "I only want it to show delayed off to the left. We can do waiting for track instead if it's late we should probably exclude Amtrak"). The status column of a late LIRR, Metro-North or NJ Transit departure with no track yet reads "Waiting for track". For Amtrak (its estimates are often off), buses and arrivals the board's own "N min late" / "On time" is blanked. Railroads' own text (NJ Transit "STAND BY") still shows.
 - Test: logic "Delayed trains (layout E)".
 
 ## Dec 7: crowding (priority 8): what the data allows
@@ -1670,4 +1671,25 @@ It doesn't guess anything else. These are marked TODO in hub.js and printed at t
 - the theme design
 
 It then prints the data rebuilds to run (scripts/hubs.py reads hub.js, so the builds pick the board up). It's tried on a scratch copy with Jay St–MetroTech (A41 A C F, R29 R): the page loads in the smoke test and hubs.py reads it. Nothing was added to the real board.
+
+## Dec 7: express buses on every board
+
+Owner, Dec 7: "have we expanded their implementation to all boards? I specifically want to include any Statton Island busses if they are within the station radius like we currently operate."
+
+- Every MTA express route (SIM, X, BM, QM, BxM) that picks up within 450 m of a board, at its nearest stop. 450 m: Columbus Circle's furthest express stop was 426 m.
+- Each route counts only buses going the way that picks up there (`dir`). From Manhattan that is outbound, except the BxM18 downtown at Herald Sq and 23 St.
+- Routes per board: Penn 2 (SIM23, SIM24 on W 34 St at 8 Av), Grand Central 47, Herald Sq 33, WTC 22, Times Sq 19, 23 St 16, Union Sq 9, Canal 8, Columbus Circle 8 (unchanged), Port Authority 5.
+- No express pickup within 450 m: Jackson Hts, Atlantic Terminal, Flushing, W 4 St, 14 St/8 Av, 14 St/6 Av. None listed there.
+- How the stops were picked:
+  - Scratch scripts, not in the repo. They read the six MTA bus timetables (`rrgtfsfeeds.s3.amazonaws.com/gtfs_{m,bx,q,b,busco,si}.zip`).
+  - They found every stop within 450 m where an express trip picks up (pickup_type not 1), then kept each route's nearest stop.
+  - Destination names (`to`) were cleaned by hand from the timetables' headsigns.
+- To redo: rerun that search and edit hub.js. Then run `python3 scripts/build-bus-hours.py gtfs_m.zip gtfs_bx.zip gtfs_q.zip gtfs_b.zip gtfs_busco.zip gtfs_si.zip`. All six are needed: express routes are in the Bronx, Queens, Brooklyn, MTA Bus Co. and Staten Island files.
+- Fixes found on the way:
+  - `scripts/hubs.py` kept only the last entry for a stop listed twice (local and express, or express each way). Port Authority's and Grand Central's local routes at shared poles had lost their timetable hours. It now merges them (bus-hours.json: 258 → 270 stop/route pairs).
+  - The board fetches each stop once.
+  - The relay returns up to 30 buses per stop, not 12, so locals can't crowd out the express buses.
+  - Bus alerts: the MTA's feed says "BXM2"; the boards say "BxM2". BxM alerts never matched, Columbus Circle included. Case is now ignored.
+- Grand Central's list is long (47 routes). Routes not running sit at the bottom with "No buses until …". If it's too much, a per-board limit or a "show all" fold is the next step.
+- Test: logic "Express buses on every board".
 

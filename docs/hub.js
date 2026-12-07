@@ -52,6 +52,13 @@
         { stop: '401231', ll: [40.752329, -73.993258], lines: ['M34A-SBS'], label: 'To Port Authority on 8 Av', where: '8 Av at W 34 St' },
         { stop: '404847', ll: [40.749952, -73.994947], lines: ['M20'], label: 'Uptown on 8 Av', where: '8 Av at W 31 St' },
         { stop: '401360', ll: [40.750627, -73.99102], lines: ['M20', 'M7'], label: 'Downtown on 7 Av', where: '7 Av at W 34 St' },
+        // Express buses (owner, Dec 7: "have we expanded their implementation to
+        // all boards? I specifically want to include any Staten Island busses if
+        // they are within the station radius"): every MTA express route that picks
+        // up within 450 m (Columbus Circle's furthest, 426 m), at its nearest stop,
+        // from the MTA's timetables (scripts: HANDOFF.md, "express buses").
+        { stop: '405166', ll: [40.752353, -73.993674], express: true, dir: '1', lines: ['SIM23', 'SIM24'], label: 'Express to Staten Island', where: 'W 34 St at 8 Av',
+          to: { SIM23: 'Annadale via Arden Av', SIM24: 'Prince’s Bay via Huguenot Av' } },
       ],
     },
     gct: {
@@ -91,6 +98,39 @@
         { stop: '402679', ll: [40.751085, -73.974122], lines: ['M101', 'M102', 'M103'], label: 'Uptown on 3 Av', where: '3 Av at E 42 St' },
         { stop: '400018', ll: [40.753349, -73.978759], lines: ['M1', 'M2'], label: 'Uptown on Madison Av', where: 'Madison Av at E 43 St' },
         { stop: '400561', ll: [40.753337, -73.978759], lines: ['M3', 'M4'], label: 'Uptown on Madison Av', where: 'Madison Av at E 42 St' },
+        // Express buses (Dec 7): every route picking up within 450 m, at its nearest stop (see Penn's note).
+        { stop: '982460', ll: [40.753764, -73.978495], express: true, dir: '0', lines: ['BxM6', 'BxM9', 'BxM18'], label: 'Express to the Bronx', where: 'Madison Av at E 44 St',
+          to: { BxM6: 'Parkchester via Metropolitan Av', BxM9: 'Throgs Neck via Tremont Av', BxM18: 'Riverdale (263 St) via Madison Av' } },
+        { stop: '450097', ll: [40.754032, -73.9783], express: true, dir: '0', lines: ['BxM7', 'BxM8', 'BxM10'], label: 'Express to the Bronx', where: 'Madison Av at E 44 St',
+          to: { BxM7: 'Co-op City via Bruckner Expy', BxM8: 'Pelham Bay via Bruckner Blvd', BxM10: 'Williamsbridge via Morris Park Av' } },
+        { stop: '402843', ll: [40.753095, -73.974905], express: true, dir: '1', lines: ['SIM6', 'SIM11', 'SIM22', 'SIM26'], label: 'Express to Staten Island', where: 'Lexington Av at E 45 St',
+          to: { SIM6: 'Eltingville via Father Capodanno Blvd', SIM11: 'New Dorp via Hylan Blvd', SIM22: 'Eltingville via Arthur Kill Rd', SIM26: 'Tottenville via Bloomingdale Rd' } },
+        { stop: '450098', ll: [40.754483, -73.977988], express: true, dir: '0', lines: ['QM21'], label: 'Express to Queens', where: 'Madison Av at E 45 St',
+          to: { QM21: 'Rochdale Village via Brewer Blvd' } },
+        { stop: '400358', ll: [40.755015, -73.977583], express: true, dir: '0', lines: ['BxM3', 'BxM4'], label: 'Express to the Bronx', where: 'Madison Av at E 45 St',
+          to: { BxM3: 'Yonkers (Getty Sq) via Sedgwick Av', BxM4: 'Woodlawn (242 St) via the Grand Concourse' } },
+        { stop: '400019', ll: [40.755267, -73.977407], express: true, dir: '0', lines: ['BxM11'], label: 'Express to the Bronx', where: 'Madison Av at E 46 St',
+          to: { BxM11: 'Wakefield (241 St) via White Plains Rd' } },
+        { stop: '404298', ll: [40.751419, -73.980196], express: true, dir: '0', lines: ['QM63', 'QM64', 'QM68'], label: 'Express to Queens', where: 'Madison Av at E 40 St',
+          to: { QM63: 'Rosedale', QM64: 'Elmont', QM68: 'Floral Park' } },
+        { stop: '450004', ll: [40.751559, -73.973767], express: true, dir: '0', lines: ['QM32', 'QM34', 'QM40', 'QM42'], label: 'Express to Queens', where: '3 Av at E 43 St',
+          to: { QM32: 'Bay Terrace via Whitestone Expy', QM34: 'Glendale (73 Pl) via Eliot Av', QM40: 'Lefrak City', QM42: 'Forest Hills' } },
+        { stop: '400134', ll: [40.7545, -73.980223], express: true, dir: '1', lines: ['X27', 'X28', 'X37', 'X38'], label: 'Express to Brooklyn', where: '5 Av at W 44 St',
+          to: { X27: 'Bay Ridge via Shore Rd', X28: 'Sea Gate and Bensonhurst via Cropsey Av', X37: 'Bay Ridge via Shore Rd', X38: 'Sea Gate and Bensonhurst via Cropsey Av' } },
+        { stop: '450060', ll: [40.754111, -73.980576], express: true, dir: '1', lines: ['SIM23', 'SIM24'], label: 'Express to Staten Island', where: '5 Av at W 43 St',
+          to: { SIM23: 'Annadale via Arden Av', SIM24: 'Prince’s Bay via Huguenot Av' } },
+        { stop: '450005', ll: [40.751994, -73.973438], express: true, dir: '0', lines: ['QM31', 'QM35', 'QM36', 'QM44'], label: 'Express to Queens', where: '3 Av at E 44 St',
+          to: { QM31: 'Fresh Meadows (188 St) via Union Tpke', QM35: 'Glen Oaks (260 St) via Horace Harding Expy', QM36: 'Lake Success via Union Tpke', QM44: 'Electchester (164 St) via Jewel Av' } },
+        { stop: '403257', ll: [40.75357, -73.98098], express: true, dir: '1', lines: ['SIM8', 'SIM25', 'SIM30'], label: 'Express to Staten Island', where: 'W 42 St at 5 Av',
+          to: { SIM8: 'Arden Heights via Richmond Av', SIM25: 'Tottenville via Rossville Av', SIM30: 'Rosebank and Sunnyside via Forest Av' } },
+        { stop: '450048', ll: [40.749971, -73.974926], express: true, dir: '0', lines: ['BxM1'], label: 'Express to the Bronx', where: '3 Av at E 41 St',
+          to: { BxM1: 'Riverdale (263 St) via Inwood' } },
+        { stop: '404228', ll: [40.752548, -73.981679], express: true, dir: '1', lines: ['SIM1C', 'SIM3', 'SIM3C', 'SIM10', 'SIM31', 'SIM33C'], label: 'Express to Staten Island', where: '5 Av at W 40 St',
+          to: { SIM1C: 'Eltingville via Hylan Blvd', SIM3: 'Port Richmond via Watchogue Rd', SIM3C: 'Port Richmond via Watchogue Rd', SIM10: 'Eltingville via Hylan Blvd', SIM31: 'Eltingville via Forest Hill Rd', SIM33C: 'Mariners Harbor via Gannon Av' } },
+        { stop: '404205', ll: [40.752314, -73.981856], express: true, dir: '1', lines: ['SIM4C'], label: 'Express to Staten Island', where: '5 Av at W 40 St',
+          to: { SIM4C: 'Huguenot via Richmond Av' } },
+        { stop: '450057', ll: [40.751679, -73.982272], express: true, dir: '0', lines: ['BM1', 'BM2', 'BM3', 'BM4', 'BM5'], label: 'Express to Brooklyn', where: '5 Av at W 39 St',
+          to: { BM1: 'Mill Basin via Avenue K', BM2: 'Canarsie via Avenues H and M', BM3: 'Sheepshead Bay via Ocean Av', BM4: 'Gerritsen Beach', BM5: 'Spring Creek via Linden Blvd' } },
       ],
     },
     pabt: {
@@ -137,6 +177,9 @@
         { stop: '403239', ll: [40.757191, -73.989904], lines: ['M42'], label: '42 St crosstown, eastbound', where: 'W 42 St at 8 Av' },
         { stop: '404870', ll: [40.757537, -73.98947], lines: ['M104', 'M20'], label: 'Uptown on 8 Av', where: '8 Av at W 42 St' },
         { stop: '401497', ll: [40.758584, -73.992665], lines: ['M11', 'M34A-SBS'], label: '9 Av, downtown and to Penn', where: '9 Av at W 42 St' },
+        // Express buses (Dec 7): every route picking up within 450 m, at its nearest stop (see Penn's note).
+        { stop: '401851', ll: [40.757575, -73.990464], express: true, dir: '1', lines: ['SIM8', 'SIM22', 'SIM25', 'SIM26', 'SIM30'], label: 'Express to Staten Island', where: 'W 42 St at 8 Av',
+          to: { SIM8: 'Arden Heights via Richmond Av', SIM22: 'Eltingville via Arthur Kill Rd', SIM25: 'Tottenville via Rossville Av', SIM26: 'Tottenville via Bloomingdale Rd', SIM30: 'Rosebank and Sunnyside via Forest Av' } },
       ],
     },
     tsq: {
@@ -167,9 +210,22 @@
         { stop: '403240', ll: [40.756259, -73.987735], lines: ['M42'], label: '42 St crosstown, eastbound', where: 'W 42 St at 7 Av' },
         { stop: '404153', ll: [40.755694, -73.987208], lines: ['M104'], label: 'Downtown on 7 Av', where: '7 Av at W 42 St' },
         { stop: '450045', ll: [40.755498, -73.987324], lines: ['M7', 'M20'], label: 'Downtown on 7 Av', where: '7 Av at W 41 St' },
+        // Express buses (Dec 7): every route picking up within 450 m, at its nearest stop (see Penn's note).
+        { stop: '403259', ll: [40.756311, -73.98737], express: true, dir: '1', lines: ['SIM8', 'SIM22', 'SIM25', 'SIM26', 'SIM30'], label: 'Express to Staten Island', where: 'W 42 St at 7 Av',
+          to: { SIM8: 'Arden Heights via Richmond Av', SIM22: 'Eltingville via Arthur Kill Rd', SIM25: 'Tottenville via Rossville Av', SIM26: 'Tottenville via Bloomingdale Rd', SIM30: 'Rosebank and Sunnyside via Forest Av' } },
+        { stop: '450014', ll: [40.75459, -73.984193], express: true, dir: '0', lines: ['QM2', 'QM4', 'QM20'], label: 'Express to Queens', where: '6 Av at W 42 St',
+          to: { QM2: 'Bay Terrace via Whitestone Expy', QM4: 'Electchester (164 St) via Jewel Av', QM20: 'Bay Terrace via Willets Point Blvd' } },
+        { stop: '450015', ll: [40.754737, -73.984088], express: true, dir: '0', lines: ['QM1', 'QM5', 'QM6'], label: 'Express to Queens', where: '6 Av at W 42 St',
+          to: { QM1: 'Fresh Meadows (188 St) via Union Tpke', QM5: 'Glen Oaks via Fresh Meadows', QM6: 'Lake Success via Union Tpke' } },
+        { stop: '404040', ll: [40.75365, -73.984867], express: true, dir: '0', lines: ['BxM2'], label: 'Express to the Bronx', where: '6 Av at W 40 St',
+          to: { BxM2: 'Riverdale (263 St) via Henry Hudson Pkwy' } },
+        { stop: '450016', ll: [40.75576, -73.983318], express: true, dir: '0', lines: ['QM10', 'QM12', 'QM24'], label: 'Express to Queens', where: '6 Av at W 43 St',
+          to: { QM10: 'Lefrak City', QM12: 'Forest Hills', QM24: 'Glendale (73 Pl) via Eliot Av' } },
+        { stop: '450017', ll: [40.755988, -73.983132], express: true, dir: '0', lines: ['QM15', 'QM16', 'QM17', 'QM18'], label: 'Express to Queens', where: '6 Av at W 44 St',
+          to: { QM15: 'Lindenwood and Howard Beach via Woodhaven Blvd', QM16: 'Neponsit (Riis Park) via Cross Bay Blvd', QM17: 'Far Rockaway via Cross Bay Blvd', QM18: 'South Ozone Park via Lefferts Blvd' } },
       ],
     },
-    // Herald Square (owner, Dec 4: "The Herald" design). A subway station like
+    // Herald Square (owner, Dec 4: 'The Herald' design). A subway station like
     // Times Square, with PATH's 33 St station in the same complex (owner, Dec 4:
     // "if PATH is close by for a quick transfer … include it like Penn").
     hsq: {
@@ -194,9 +250,36 @@
         { stop: '400716', ll: [40.749982, -73.98805], lines: ['M34-SBS', 'M34A-SBS'], label: 'To Javits Center and Port Authority', where: 'W 34 St at Broadway' },
         { stop: '400933', ll: [40.74986, -73.987669], lines: ['M5', 'M7', 'M55'], label: 'Uptown on 6 Av', where: '6 Av at W 34 St' },
         { stop: '400552', ll: [40.748909, -73.989861], lines: ['Q32'], label: 'To Jackson Heights, Queens', where: 'W 32 St at 7 Av' },
+        // Express buses (Dec 7): every route picking up within 450 m, at its nearest stop (see Penn's note).
+        { stop: '400715', ll: [40.749773, -73.98753], express: true, dir: '1', lines: ['SIM23', 'SIM24'], label: 'Express to Staten Island', where: 'W 34 St at 6 Av',
+          to: { SIM23: 'Annadale via Arden Av', SIM24: 'Prince’s Bay via Huguenot Av' } },
+        { stop: '450066', ll: [40.750341, -73.987222], express: true, dir: '0', lines: ['BxM2', 'QM10', 'QM12', 'QM24'], label: 'Express to the Bronx and Queens', where: '6 Av at W 35 St',
+          to: { BxM2: 'Riverdale (263 St) via Henry Hudson Pkwy', QM10: 'Lefrak City', QM12: 'Forest Hills', QM24: 'Glendale (73 Pl) via Eliot Av' } },
+        { stop: '450392', ll: [40.750759, -73.986967], express: true, dir: '0', lines: ['QM2', 'QM20'], label: 'Express to Queens', where: '6 Av at W 35 St',
+          to: { QM2: 'Bay Terrace via Whitestone Expy', QM20: 'Bay Terrace via Willets Point Blvd' } },
+        { stop: '450011', ll: [40.751003, -73.98679], express: true, dir: '0', lines: ['QM4'], label: 'Express to Queens', where: '6 Av at W 36 St',
+          to: { QM4: 'Electchester (164 St) via Jewel Av' } },
+        { stop: '450538', ll: [40.748974, -73.9855], express: true, dir: '0', lines: ['QM15', 'QM16', 'QM17', 'QM18'], label: 'Express to Queens', where: 'W 34 St at 5 Av',
+          to: { QM15: 'Lindenwood and Howard Beach via Woodhaven Blvd', QM16: 'Neponsit (Riis Park) via Cross Bay Blvd', QM17: 'Far Rockaway via Cross Bay Blvd', QM18: 'South Ozone Park via Lefferts Blvd' } },
+        { stop: '450453', ll: [40.751378, -73.986524], express: true, dir: '0', lines: ['QM6'], label: 'Express to Queens', where: '6 Av at W 37 St',
+          to: { QM6: 'Lake Success via Union Tpke' } },
+        { stop: '450012', ll: [40.751612, -73.986325], express: true, dir: '0', lines: ['QM1', 'QM5'], label: 'Express to Queens', where: '6 Av at W 37 St',
+          to: { QM1: 'Fresh Meadows (188 St) via Union Tpke', QM5: 'Glen Oaks via Fresh Meadows' } },
+        { stop: '450055', ll: [40.748726, -73.984482], express: true, dir: '1', lines: ['BxM18'], label: 'Express to Lower Manhattan', where: '5 Av at W 34 St',
+          to: { BxM18: 'Wall St via 5 Av and Broadway' } },
+        { stop: '405049', ll: [40.748922, -73.984296], express: true, dir: '1', lines: ['X27', 'X28', 'X37', 'X38'], label: 'Express to Brooklyn', where: '5 Av at W 35 St',
+          to: { X27: 'Bay Ridge via Shore Rd', X28: 'Sea Gate and Bensonhurst via Cropsey Av', X37: 'Bay Ridge via Shore Rd', X38: 'Sea Gate and Bensonhurst via Cropsey Av' } },
+        { stop: '401822', ll: [40.748302, -73.984386], express: true, dir: '0', lines: ['BM5'], label: 'Express to Brooklyn', where: 'E 34 St at 5 Av',
+          to: { BM5: 'Spring Creek via Linden Blvd' } },
+        { stop: '400323', ll: [40.749477, -73.983921], express: true, dir: '1', lines: ['SIM10', 'SIM31'], label: 'Express to Staten Island', where: '5 Av at W 36 St',
+          to: { SIM10: 'Eltingville via Hylan Blvd', SIM31: 'Eltingville via Forest Hill Rd' } },
+        { stop: '404206', ll: [40.747215, -73.985526], express: true, dir: '1', lines: ['SIM1C', 'SIM3', 'SIM3C', 'SIM4C', 'SIM33C'], label: 'Express to Staten Island', where: '5 Av at W 32 St',
+          to: { SIM1C: 'Eltingville via Hylan Blvd', SIM3: 'Port Richmond via Watchogue Rd', SIM3C: 'Port Richmond via Watchogue Rd', SIM4C: 'Huguenot via Richmond Av', SIM33C: 'Mariners Harbor via Gannon Av' } },
+        { stop: '450157', ll: [40.746027, -73.986439], express: true, dir: '0', lines: ['BM1', 'BM2', 'BM3', 'BM4'], label: 'Express to Brooklyn', where: '5 Av at W 30 St',
+          to: { BM1: 'Mill Basin via Avenue K', BM2: 'Canarsie via Avenues H and M', BM3: 'Sheepshead Bay via Ocean Av', BM4: 'Gerritsen Beach' } },
       ],
     },
-    // Columbus Circle (owner, Dec 4: "The Globe" design). A subway station.
+    // Columbus Circle (owner, Dec 4: 'The Globe' design). A subway station.
     col: {
       tab: { code: 'COL', serves: 'Subway 1 A C B D', label: 'Columbus Circle', bg: '#14213d', ink: '#c9d6ea', stripe: '#c9d6ea' },
       platCols: [['A24'], ['125']],
@@ -257,6 +340,13 @@
         { stop: '403893', ll: [40.735465, -73.992137], lines: ['M14A-SBS', 'M14D-SBS'], label: '14 St crosstown, westbound', where: 'E 14 St at Union Sq W' },
         { stop: '404271', ll: [40.735177, -73.991881], lines: ['M14A-SBS', 'M14D-SBS'], label: '14 St crosstown, eastbound', where: 'E 14 St at University Pl' },
         { stop: '404120', ll: [40.73555, -73.989612], lines: ['M1', 'M2', 'M3'], label: 'Uptown on Park Av S', where: 'Union Sq E at E 15 St' },
+        // Express buses (Dec 7): every route picking up within 450 m, at its nearest stop (see Penn's note).
+        { stop: '404993', ll: [40.734565, -73.990896], express: true, dir: '1', lines: ['SIM1C', 'SIM3C', 'SIM4C', 'SIM33C'], label: 'Express to Staten Island', where: 'Broadway at E 13 St',
+          to: { SIM1C: 'Eltingville via Hylan Blvd', SIM3C: 'Port Richmond via Watchogue Rd', SIM4C: 'Huguenot via Richmond Av', SIM33C: 'Mariners Harbor via Gannon Av' } },
+        { stop: '404197', ll: [40.733849, -73.991058], express: true, dir: '1', lines: ['SIM7', 'SIM9', 'SIM33', 'X28'], label: 'Express to Staten Island and Brooklyn', where: 'Broadway at E 13 St',
+          to: { SIM7: 'Eltingville via Hylan Blvd', SIM9: 'Eltingville via Father Capodanno Blvd', SIM33: 'Mariners Harbor via Gannon Av', X28: 'Sea Gate and Bensonhurst via Cropsey Av' } },
+        { stop: '404914', ll: [40.733779, -73.991037], express: true, dir: '1', lines: ['X27'], label: 'Express to Brooklyn', where: 'Broadway at E 13 St',
+          to: { X27: 'Bay Ridge via Shore Rd' } },
       ],
     },
     // Jackson Heights (owner, Dec 4; "Diversity Plaza" design). A subway
@@ -338,6 +428,11 @@
       eventVenues: /^$/,
       busStops: [
         { stop: '405266', ll: [40.718758, -74.002543], lines: ['M55'], label: 'Downtown on Broadway, to South Ferry', where: 'Broadway at Walker St' },
+        // Express buses (Dec 7): every route picking up within 450 m, at its nearest stop (see Penn's note).
+        { stop: '405218', ll: [40.718583, -74.002673], express: true, dir: '1', lines: ['X27', 'X28'], label: 'Express to Brooklyn', where: 'Broadway at Walker St',
+          to: { X27: 'Bay Ridge via Shore Rd', X28: 'Sea Gate and Bensonhurst via Cropsey Av' } },
+        { stop: '405277', ll: [40.721704, -74.000018], express: true, dir: '1', lines: ['SIM1', 'SIM1C', 'SIM3C', 'SIM4C', 'SIM33C', 'SIM34'], label: 'Express to Staten Island', where: 'Broadway at Broome St',
+          to: { SIM1: 'Eltingville via Hylan Blvd', SIM1C: 'Eltingville via Hylan Blvd', SIM3C: 'Port Richmond via Watchogue Rd', SIM4C: 'Huguenot via Richmond Av', SIM33C: 'Mariners Harbor via Gannon Av', SIM34: 'Mariners Harbor via Watchogue Rd' } },
       ],
     },
     // W 4 St–Washington Sq (owner, Dec 4; "The Arch" design, for Washington
@@ -436,6 +531,17 @@
         { stop: '402152', ll: [40.743101, -73.993064], lines: ['M23-SBS'], label: '23 St crosstown, westbound', where: 'W 23 St at 6 Av' },
         { stop: '402128', ll: [40.74236, -73.991763], lines: ['M23-SBS'], label: '23 St crosstown, eastbound', where: 'W 23 St at 6 Av' },
         { stop: '400929', ll: [40.743027, -73.992644], lines: ['M7', 'M55'], label: 'Uptown on 6 Av', where: '6 Av at W 23 St' },
+        // Express buses (Dec 7): every route picking up within 450 m, at its nearest stop (see Penn's note).
+        { stop: '402130', ll: [40.741142, -73.98879], express: true, dir: '1', lines: ['SIM10', 'SIM31'], label: 'Express to Staten Island', where: 'E 23 St at Broadway',
+          to: { SIM10: 'Eltingville via Hylan Blvd', SIM31: 'Eltingville via Forest Hill Rd' } },
+        { stop: '450054', ll: [40.743613, -73.988216], express: true, dir: '0', lines: ['BM3', 'BM4'], label: 'Express to Brooklyn', where: '5 Av at W 26 St',
+          to: { BM3: 'Sheepshead Bay via Ocean Av', BM4: 'Gerritsen Beach' } },
+        { stop: '404942', ll: [40.741032, -73.988625], express: true, dir: '1', lines: ['SIM1C', 'SIM3', 'SIM3C', 'SIM4C', 'SIM33C', 'X27', 'X28', 'X37', 'X38'], label: 'Express to Staten Island and Brooklyn', where: 'E 23 St at Broadway',
+          to: { SIM1C: 'Eltingville via Hylan Blvd', SIM3: 'Port Richmond via Watchogue Rd', SIM3C: 'Port Richmond via Watchogue Rd', SIM4C: 'Huguenot via Richmond Av', SIM33C: 'Mariners Harbor via Gannon Av', X27: 'Bay Ridge via Shore Rd', X28: 'Sea Gate and Bensonhurst via Cropsey Av', X37: 'Bay Ridge via Shore Rd', X38: 'Sea Gate and Bensonhurst via Cropsey Av' } },
+        { stop: '981012', ll: [40.743842, -73.988048], express: true, dir: '0', lines: ['BM1', 'BM2'], label: 'Express to Brooklyn', where: '5 Av at W 27 St',
+          to: { BM1: 'Mill Basin via Avenue K', BM2: 'Canarsie via Avenues H and M' } },
+        { stop: '981012', ll: [40.743842, -73.988048], express: true, dir: '1', lines: ['BxM18'], label: 'Express to Lower Manhattan', where: '5 Av at W 27 St',
+          to: { BxM18: 'Wall St via 5 Av and Broadway' } },
       ],
     },
     // Flushing–Main St (owner, Dec 4; "Main Street" design). A railroad hub
@@ -491,7 +597,7 @@
       subwayFeeds: ['gtfs', 'gtfs-ace', 'gtfs-nqrw', 'gtfs-jz'], subwayAlerts: 'subway-lines?lines=1,2,3,4,5,A,C,E,J,Z,R,W&stops=E01,138,R25,A38,229,418,M22',
       rails: [], path: true, pathStation: 'WTC', pathName: 'World Trade Center, under the Oculus', buses: true,
       ferries: true, // NYC Ferry (live) and NY Waterway (timetable): docs/ferry-data.json, rail-help.js renderFerries
-      // (The MTA's names: "Cortlandt St" is both WTC Cortlandt's 1 and the
+      // (The MTA's names: 'Cortlandt St' is both WTC Cortlandt's 1 and the
       // R W/E side; "Fulton St" is also the G in Brooklyn: the lines tell them apart.)
       elevatorStations: ['World Trade Center', 'Cortlandt St|1', 'Cortlandt St|A/C/E/R/W/2/3', 'Fulton St|A/C/J/2/3/4/5/Z', 'Fulton St|A/C/E/J/R/W/2/3/4/5/Z'],
       eventVenues: /^$/,
@@ -499,6 +605,27 @@
         { stop: '404108', ll: [40.712127, -74.010049], lines: ['M55'], label: 'Uptown on 6 Av', where: 'Church St at Vesey St' },
         { stop: '404225', ll: [40.711896, -74.008313], lines: ['M55'], label: 'To South Ferry', where: 'Broadway at Barclay St' },
         { stop: '403639', ll: [40.711591, -74.007131], lines: ['M103'], label: 'Uptown on Lexington and 3 Av', where: 'Park Row at Beekman St' },
+        // Express buses (Dec 7): every route picking up within 450 m, at its nearest stop (see Penn's note).
+        { stop: '450402', ll: [40.711665, -74.010267], express: true, dir: '0', lines: ['QM7', 'QM8', 'QM11', 'QM25', 'QM65'], label: 'Express to Queens', where: 'Church St at Fulton St',
+          to: { QM7: 'Fresh Meadows (188 St) via Union Tpke', QM8: 'Glen Oaks (260 St) via Horace Harding Expy', QM11: 'Forest Hills', QM25: 'Glendale (73 Pl) via Eliot Av', QM65: 'Laurelton' } },
+        { stop: '450402', ll: [40.711665, -74.010267], express: true, dir: '1', lines: ['SIM15'], label: 'Express to Staten Island', where: 'Church St at Fulton St',
+          to: { SIM15: 'Eltingville via Richmond Av' } },
+        { stop: '405060', ll: [40.711917, -74.010139], express: true, dir: '0', lines: ['BxM18'], label: 'Express to the Bronx', where: 'Church St at Vesey St',
+          to: { BxM18: 'Riverdale (263 St) via Madison Av' } },
+        { stop: '404220', ll: [40.711545, -74.008596], express: true, dir: '1', lines: ['SIM2', 'SIM34'], label: 'Express to Staten Island', where: 'Broadway at Vesey St',
+          to: { SIM2: 'Tottenville via Huguenot Av', SIM34: 'Mariners Harbor via Watchogue Rd' } },
+        { stop: '404225', ll: [40.711896, -74.008313], express: true, dir: '1', lines: ['SIM32', 'X27', 'X28'], label: 'Express to Staten Island and Brooklyn', where: 'Broadway at Barclay St',
+          to: { SIM32: 'Travis via Victory Blvd', X27: 'Bay Ridge via Shore Rd', X28: 'Sea Gate and Bensonhurst via Cropsey Av' } },
+        { stop: '404240', ll: [40.709999, -74.009912], express: true, dir: '1', lines: ['SIM4', 'SIM4C'], label: 'Express to Staten Island', where: 'Broadway at Cortlandt St',
+          to: { SIM4: 'Annadale via Richmond Av', SIM4C: 'Huguenot via Richmond Av' } },
+        { stop: '404238', ll: [40.712076, -74.008112], express: true, dir: '1', lines: ['SIM1', 'SIM1C', 'SIM3C'], label: 'Express to Staten Island', where: 'Broadway at Barclay St',
+          to: { SIM1: 'Eltingville via Hylan Blvd', SIM1C: 'Eltingville via Hylan Blvd', SIM3C: 'Port Richmond via Watchogue Rd' } },
+        { stop: '450387', ll: [40.713055, -74.009355], express: true, dir: '0', lines: ['BM1', 'BM2'], label: 'Express to Brooklyn', where: 'Church St at Park Pl',
+          to: { BM1: 'Mill Basin via Avenue K', BM2: 'Canarsie via Avenues H and M' } },
+        { stop: '450176', ll: [40.713187, -74.009252], express: true, dir: '0', lines: ['BM3', 'BM4'], label: 'Express to Brooklyn', where: 'Church St at Park Pl',
+          to: { BM3: 'Sheepshead Bay via Ocean Av', BM4: 'Gerritsen Beach' } },
+        { stop: '404201', ll: [40.71233, -74.007961], express: true, dir: '1', lines: ['SIM33C'], label: 'Express to Staten Island', where: 'Broadway at Barclay St',
+          to: { SIM33C: 'Mariners Harbor via Gannon Av' } },
       ],
     },
   };

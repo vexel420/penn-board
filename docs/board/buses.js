@@ -10,8 +10,9 @@ const HUB_BUS_STOPS = HUB.busStops; // docs/hub.js
 const hubBuses = new Map();
 function loadHubBuses() {
   if (!window.PENN_RELAY) return;
-  Promise.all(HUB_BUS_STOPS.map((b) => fetch(`${window.PENN_RELAY}/mta-bus-stop?stop=${b.stop}`, { cache: 'no-store' })
-    .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) hubBuses.set(b.stop, d.buses || []); }).catch(() => {}))).then(() => renderHubBuses()); // (called by name: the scroll gate wraps it later, in boot.js)
+  // (Once per stop: an express pickup can share a pole with local buses.)
+  Promise.all([...new Set(HUB_BUS_STOPS.map((b) => b.stop))].map((stop) => fetch(`${window.PENN_RELAY}/mta-bus-stop?stop=${stop}`, { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) hubBuses.set(stop, d.buses || []); }).catch(() => {}))).then(() => renderHubBuses()); // (called by name: the scroll gate wraps it later, in boot.js)
 }
 // When each route runs at each stop (owner, Dec 4: "Do we have late nite bus
 // services that should be treated differently like the subway?"): the MTA's

@@ -422,7 +422,7 @@ function checkHtml(e, nowS) {
   // Only what concerns this hub: its bus routes, its subway lines, its railroads.
   const mine = c.events[e.id].filter((a) => {
     const k = AGENCY_FOR[a.agency];
-    if (k === 'bus') return (a.routes || []).some((r) => HUB_BUS_LINES.includes(lineName(r)));
+    if (k === 'bus') return (a.routes || []).some((r) => HUB_BUS_LINES.some((l) => l.toUpperCase() === lineName(r).toUpperCase()));
     if (k === 'subway') return (a.routes || []).some((r) => HUB_SUB_LINES.includes(r));
     if (k === 'path') return !!HUB.path;
     return !k || HUB.rails.includes(k);
@@ -532,7 +532,8 @@ function loadBusAlerts() {
     busAlerts = (d.entity || []).map((x) => {
       const a = x.alert || {};
       const routes = [...new Set((a.informed_entity || []).map((ie) => ie.route_id && busRouteName(ie.route_id)).filter(Boolean))];
-      const mine = HUB_BUS_LINES.filter((l) => routes.includes(l));
+      // (The feed's route ids are upper case: "BXM2" is the board's BxM2.)
+      const mine = HUB_BUS_LINES.filter((l) => routes.includes(l) || routes.includes(l.toUpperCase()));
       const per = (a.active_period || []).map((p) => ({ start: +p.start || 0, end: +p.end || Infinity })).filter((p) => p.end > nowS).sort((p, q) => p.start - q.start)[0];
       return { id: x.id, mine, start: per && per.start, end: per && per.end, head: alertText(a.header_text), desc: alertText(a.description_text) };
     }).filter((a) => a.mine.length && a.start !== undefined && a.start <= nowS + 48 * 3600 && a.head && aboutHubStop(a.head))
