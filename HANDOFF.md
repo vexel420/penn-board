@@ -19,9 +19,9 @@ Written 16 Nov 2026 (evening, New York time). Read this first, then `README.md`.
 - **WTC:** weekend or next week; mostly subway + PATH, ferries are the new part. Needs the owner's pick of one tab or two (mockups). Possible: Sunday without ferries, ferries next week.
 - **From Monday, rail hubs one at a time, a day of watching each:** Jamaica (LIRR wired, AirTrain JFK); Secaucus (relay takes SE; MetLife game warnings, data already collected); Hoboken (NJ Transit, PATH, HBLR, ferries); Newark Penn (NJ Transit, Amtrak, PATH, Newark Light Rail; the heaviest).
 - **Open any time:** owner's verdict on the delayed-train layout (mockup E).
-- **Priority order for Monday and next week (owner, Dec 5):** 1) one official start and end of late-night service per line (first and last late-night train, same rule both ends); 2) delayed-train layout E (see below); 3) Ticketmaster key in the relay; 4) ~~events check-up~~ (done Dec 6, see below); 5) ferries at WTC; 6) starter script for new subway boards; 7) ~~last-train countdown for the subway~~ (already built: see Dec 6 note); 8) crowding on trains and MTA buses; 9) "Watch my train"; 10) "My usual trip" pin and leave-by countdown; 11) subway office boards (47-50 Sts, Lex/53 St, Lex/59 St, 86 St), Jay St-MetroTech (A C F R, N late nights) and Broadway Junction (A C J Z L) (owner, Dec 5: "add jay st metrotech to the board and broadway junction to the planned work next week"), Bedford Av if wanted, then the "Going to the game" sheet; 12) Jamaica; 13) Harlem-125 St; 14) Secaucus; 15) Newark Penn; 16) Hoboken; 17) step-free mode; 18) app name, icon and link preview; 19) "About and data sources" page (owner, Dec 7: "maybe", not required); 20) accessibility pass. Not in the order: the MTA/licensing email (owner sends), the Times Sq phone jump (held).
+- **Priority order for Monday and next week (owner, Dec 5):** 1) ~~one official start and end of late-night service per line~~ (done Dec 7, see below); 2) ~~delayed-train layout E~~ (done Dec 7, see below); 3) Ticketmaster key in the relay; 4) ~~events check-up~~ (done Dec 6, see below); 5) ~~ferries at WTC~~ (done Dec 7, see below); 6) ~~starter script for new subway boards~~ (done Dec 7, see below); 7) ~~last-train countdown for the subway~~ (already built: see Dec 6 note); 8) ~~crowding on trains and MTA buses~~ (done Dec 7 as far as the data goes, see below); 9) "Watch my train"; 10) "My usual trip" pin and leave-by countdown; 11) subway office boards (47-50 Sts, Lex/53 St, Lex/59 St, 86 St), Jay St-MetroTech (A C F R, N late nights) and Broadway Junction (A C J Z L) (owner, Dec 5: "add jay st metrotech to the board and broadway junction to the planned work next week"), Bedford Av if wanted, then the "Going to the game" sheet; 12) Jamaica; 13) Harlem-125 St; 14) Secaucus; 15) Newark Penn; 16) Hoboken; 17) step-free mode; 18) app name, icon and link preview; 19) "About and data sources" page (owner, Dec 7: "maybe", not required); 20) accessibility pass. Not in the order: the MTA/licensing email (owner sends), the Times Sq phone jump (held).
   - **Delayed-train layout E (owner, Dec 5: "I want E"):** every rail board (Penn, Grand Central, Port Authority, Atlantic Terminal, Flushing, WTC). The left column keeps the scheduled time, with "Delayed" and "Now 9:08" in amber under it, then "in N min"; the "N min late" pill and the "scheduled …" text after the status go. The scheduled time gets a line through it when the train is late or its status has changed (owner: "if it's late or status has changed"); cancelled: the scheduled time red with a line through it. Mockup: scratchpad dm-E.png (today's layout: dm-now.png). Keep NJ Transit's "Possible delays" pill as is. **Decided (owner, Dec 7: "I guess 2 minutes should be the rule at this point for consistency and clarity"):** the scheduled time is struck through whenever "Delayed" shows under it, from 2 min late (the board's existing `isDelayed`, lateMin >= 2); on time or 1 min late shows nothing, as today. Any other status change (a new posted time, etc.) is struck through too; cancelled is red and struck through.
-- **Monday Dec 7: ferries at WTC (owner, Dec 5: "put that on the list for Monday").** Checked Dec 5, 3 AM:
+- **(Done Dec 7, see "Dec 7: ferries at World Trade Center") Monday Dec 7: ferries at WTC (owner, Dec 5: "put that on the list for Monday").** Checked Dec 5, 3 AM:
   - NYC Ferry: stop 136 "Battery Park City/Vesey St." is served only by the St. George route (St. George, Battery Park City, Wall St/Pier 11, Midtown West/Pier 79). Weekdays about 6:36 AM-9 PM; weekends shorter (about 9:20 AM-9:15 PM, or 10 AM-6 PM by service; match the service ids to days first). Feeds, no key: timetable `http://nycferry.connexionz.net/rtt/public/resource/gtfs.zip` (also https), live `https://nycferry.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/tripupdate` and `/alert` (empty at 3 AM, no boats; confirm they fill in the daytime). Terms on ferry.nyc/developer-tools: revocable, non-exclusive right to use; read ferry.nyc/legal before going live.
   - NY Waterway: its sites (gtfs.nywaterway.com, www.nywaterway.com) answered 522 (server down) Dec 5. Third-party listings (not yet confirmed by NY Waterway) name Hoboken (NJT terminal, 14th St), Paulus Hook, Harborside, Liberty Harbor, Edgewater and Port Imperial/Weehawken from Brookfield Place. It seems to publish a timetable only (no live data found). Retry, confirm the routes, then add as scheduled times.
   - Plan: a Ferries section on the WTC tab, NYC Ferry live first, NY Waterway from its timetable; reuse NY Waterway for Hoboken. The four hosts are allowed in the penn-board environment.
@@ -57,13 +57,13 @@ wait for next week. Add to this list instead of building them now.
 - [x] (done Dec 1: live direct trains end late-night mode; see below) PATH holiday timetables: today the board uses the weekend timetable on
   holidays, which is close but not exact (Thanksgiving's direct Journal Square
   trains started 9:40 AM, the weekend's 10:10 AM).
-- [ ] Owner's feedback on the delayed-train layout (mockup E).
+- [x] Owner's feedback on the delayed-train layout (mockup E): chosen and built Dec 7.
 - [ ] Ticketmaster key in the relay (event warnings beyond the NHL schedule).
-- [ ] Licensing: check the FlixBus/Greyhound GTFS terms; MTA data email (mention
+- [ ] Licensing: check the FlixBus/Greyhound GTFS terms and NY Waterway's (its GTFS is published through Trillium; its website terms reserve the site's own content); MTA data email (mention
   Grand Central/Metro-North); a Port Authority MyTerminal data request (offered).
 - [ ] A name for the app.
 
-- [ ] **Crowding on trains and MTA buses** (owner, Nov 28; only show when a vehicle is getting full). Done: NJ Transit buses at Port Authority ("Getting full" / "Full" pills from NJ Transit's `passload`). To do: MTA buses (Bus Time SIRI may carry occupancy for some routes), LIRR/Metro-North (TrainTime has car loads on some trains), NJ Transit rail (check whether the rail API gives a load). Subway has no public crowding feed.
+- [x] (done Dec 7 as far as the data goes: MTA buses, NJ Transit buses, LIRR through Flushing; see "Dec 7: crowding") **Crowding on trains and MTA buses** (owner, Nov 28; only show when a vehicle is getting full). Done: NJ Transit buses at Port Authority ("Getting full" / "Full" pills from NJ Transit's `passload`). To do: MTA buses (Bus Time SIRI may carry occupancy for some routes), LIRR/Metro-North (TrainTime has car loads on some trains), NJ Transit rail (check whether the rail API gives a load). Subway has no public crowding feed.
 
 - [x] (done Nov 30: pickups and "Where to board"; no live bus location exists) **Newark Airport Express: where it is** (owner, Nov 28; tabled until Monday). Show where the bus
   is and where it stops (likely a map, like the MTA bus stop map). First check for a live vehicle
@@ -1606,3 +1606,68 @@ Owner: "I also have a lot of sports data with diamond weather ... can we use tha
 - **Health check (scripts/health-check.py):** live checks for the MLB, ESPN and NHL schedules (a failing source keeps its last copy in build-events.py, so the workflow alone wouldn't show it), and the daily events refresh must have succeeded within 2 days (`workflow_check`, shared with the weekly rebuild's 9-day check).
 - **Last-train countdown (priority 7) was already built.** `nightGapState` gives every line that stops overnight a countdown banner in the hour before its last train ("The last downtown 3 train leaves at 10:24 PM, in 14 min."), on every board: the 2, 3, 4, 5, B, C, M, N, R, W, Z and the shuttle at the hubs that have them. The last express before late nights ("The last A express train leaves at …") and PATH's last direct train count down the same way. Lines that run all night have no last train. Owner told Dec 6; nothing to add unless they want more.
 - **About page (19):** not required. Every board's footer already has the MTA/NJ Transit data notices and "not affiliated"; the Jason Gibbs boarding guides are credited where they're used.
+
+## Dec 7: one official start and end of late nights per line (priority 1)
+
+- **Owner, Dec 5 and 7:** "I want to have a train be the official end to the service on every line"; "I want the morning and the night to follow the same rules".
+- **Rule (build-subway-data.py `night_window`, `RUN = 3`):** the night ends with the first morning train (3 AM or later) after which three gaps in a row are under 15 min; it starts with the first evening train after the last run of three gaps in a row under 15 min. One close pair doesn't start or end it. The 3's usual-route rule (Nov 26) still ends its night at Penn.
+- **Chosen once per line (`official_nights`):** for each line, direction and day the rule runs at the hub station most of the line's trips pass; every other station takes the same trips as late-night trips (`trips`), and its `from`/`to` are that station's times for the official first and first-daytime trains. A trip that doesn't pass the reference station (a branch, a short run) goes by that station's own rule. Nothing changed in subway.js: `lateNightTrain` already goes by trip.
+- **Result:** before, a trip passing two stations was night at one and day at the other in 21 evening and 31 morning line/direction/day combinations; now none (test "One official start and end of late nights per line"). Overnight audit (scratchpad dawn.js, Fri-Sun nights, every board): every row switches on once and off once; the only rows with no switch are stops served only at night (the 2 at 59 St, the 4 at Canal St, the N at Canal St and Cortlandt St).
+- **What moved:** Sunday mornings end later where trains stay 15+ min apart with only the odd closer pair (Sunday downtown F 9:42-9:45 AM everywhere, was 5:41 at 23 St but 8:42 at 14 St; Sunday uptown 2 about 8:48-9:09 AM; Sunday uptown 4 about 8:02-8:23 AM), as the owner asked (no 6:30 cap). Evenings now start together (Sunday downtown F about 11:00 PM at every station, was 12:07 AM at 23 St).
+
+## Dec 7: delayed-train layout E (priority 2)
+
+- Every rail board (Penn, Grand Central, Port Authority, Atlantic Terminal, Flushing, WTC), departures and arrivals, and Port Authority's buses: `rowHtml` in core.js.
+- From 2 min late (`isDelayed`, owner: "2 minutes should be the rule at this point for consistency and clarity"): the left column keeps the scheduled time, struck through (`<del>`, digits only), then "Delayed" and "Now 9:08" in amber, then the countdown. On time or 1 min late: nothing.
+- "Delayed" without a new time: a train past its time and not gone ("due"), an NJ Transit arrival not yet in, or a train its railroad calls delayed or late.
+- Struck through for any other change too: held (service suspended), cancelled (red).
+- Gone: the "N min late" pill (`rowAlertHtml`, hidden delays) and the "N min late, scheduled …" text under the status. The board's own status "7 min late" reads "Delayed"; railroads' own text stays as sent (NJ Transit "STAND BY"). An early arrival still says "scheduled …". NJ Transit's "Possible delays" notice pill is unchanged.
+- Flip-board mode: the struck time is dimmed, not lined (lines don't read across the tiles).
+- Test: logic "Delayed trains (layout E)".
+
+## Dec 7: crowding (priority 8): what the data allows
+
+Checked at Monday rush hour (9 AM, `?debug=crowd` and TrainTime's `/locations` directly):
+- **MTA buses:** live on every board; about 85% of arrivals carry a level, a third a count ("Few seats left · 30 of 80 riders").
+- **NJ Transit buses (Port Authority):** live (`passload`).
+- **LIRR and Metro-North starting at Penn, Grand Central or Atlantic Terminal: not possible.** A train waiting at the platform it starts from is either missing from TrainTime's list or listed with "NO_DATA" (829 and 1323 berthed at Penn, 423 at Grand Central). Loads appear only once it has left. So no pill there before boarding; the rule stays in case that changes.
+- **LIRR through Flushing: built.** Port Washington trains carry their load on the way in (425: few seats). At a station trains run through (`HUB.lirrThrough`) the pill now needs no track, only that the train is within 10 min and hasn't left Flushing yet.
+- **NJ Transit trains:** `CAPACITY` still empty on all 15 trains checked. Nothing to show.
+- **Subway, PATH, ferries:** no public crowding data.
+- `CROWD_ALL` (testing mode, every reading incl. seats) is unchanged; set it to false for warnings only.
+
+## Dec 7: ferries at World Trade Center (priority 5)
+
+- A "Ferries" section on the WTC board, between PATH and Buses (`HUB.ferries`, `renderFerries` in rail-help.js). Phone tab: "PATH, ferries & buses".
+- **NYC Ferry**, stop 136 "Battery Park City/Vesey St." (St. George route): toward Midtown West 39th St–Pier 79, and toward Wall St/Pier 11 via St. George, Bay Ridge and Pier 6. About 21 boats each way on weekdays.
+  - Timetable: its GTFS (`http://nycferry.connexionz.net/rtt/public/resource/gtfs.zip`).
+  - Live: relay `/nycferry` (trip updates) and `/nycferry-alerts`, passed through as protobuf; the site sends no CORS header. Deployed Dec 7, keeping the secret and storage bindings (`keep_bindings: ["secret_text","kv_namespace"]`).
+  - The feed lists only a boat's next stop or two. A time at Vesey St is used as is. A time at an earlier stop carries its delay forward, using `pre` (the trip's scheduled times before Vesey). A boat listed only at stops past Vesey has left.
+  - Alerts for route SG or stop 136 show above the times.
+  - Terms (ferry.nyc/developer-tools, read Dec 7): a non-exclusive, revocable right to use the feeds. No logos are used.
+- **NY Waterway**, "Brookfield Place/Battery Park City": Hoboken NJ Transit Terminal, Hoboken 14th St, Paulus Hook, Port Imperial, and the South Amboy boats (Pier 11, Midtown, South Amboy).
+  - Its GTFS comes from Trillium (`http://data.trilliumtransit.com/gtfs/nywaterway-nj-us/nywaterway-nj-us.zip`; valid to Apr 1, 2027). Its own site has no GTFS (403).
+  - There's no live feed, so these are scheduled times only. Buses in the same file (Edgewater) are left out.
+- `scripts/build-ferries.py nycferry.zip nywaterway.zip` writes `docs/ferry-data.json` (about 60 KB): 28 days of departures by destination. It's in the weekly rebuild (continue-on-error) and the health check (needs 7+ days ahead).
+- Rows: destination, operator (and via), "next in N min", "live" / "live, N min late" / "scheduled", then the next three times within 90 min. When nothing is due, it says when the next boat is.
+- Test: logic "Ferries at WTC".
+
+## Dec 7: starter script for new subway boards (priority 6)
+
+`scripts/new-subway-board.py ID "Name" --code ABC --ll lat,lon --station 'A41=A,C,F:platform name' [--station ...] [--kicker "Brooklyn · Downtown"] [--walk 4] [--dry-run]`
+
+What it does:
+- Copies `docs/can.html` to `docs/ID.html`, with the new name, kicker and a plain look.
+- Adds a hub.js entry at the end. The live feeds, notice filter, tab line list and directions links are worked out from the lines.
+- Adds a theme stub to style.css (colours, masthead, flip tiles).
+- Puts the board in tests/smoke.test.js (board list, side-by-side list, frame regex), tests/airport.test.js, docs/board/README.md, and the cache-stamp command above.
+
+It doesn't guess anything else. These are marked TODO in hub.js and printed at the end:
+- each direction's words (`dirs`)
+- nearby bus stops
+- the elevator feed name
+- tab colours
+- the theme design
+
+It then prints the data rebuilds to run (scripts/hubs.py reads hub.js, so the builds pick the board up). It's tried on a scratch copy with Jay St–MetroTech (A41 A C F, R29 R): the page loads in the smoke test and hubs.py reads it. Nothing was added to the real board.
+

@@ -111,6 +111,13 @@ jobs:
         continue-on-error: true
         run: python3 scripts/build-path-schedule.py
 
+      - name: Ferries at World Trade Center (NYC Ferry and NY Waterway timetables)
+        continue-on-error: true
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/nycferry.zip" http://nycferry.connexionz.net/rtt/public/resource/gtfs.zip
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/nywaterway.zip" http://data.trilliumtransit.com/gtfs/nywaterway-nj-us/nywaterway-nj-us.zip
+          python3 scripts/build-ferries.py "$RUNNER_TEMP/nycferry.zip" "$RUNNER_TEMP/nywaterway.zip"
+
       - name: Commit if anything changed
         run: |
           git add docs/*.json

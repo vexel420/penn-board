@@ -490,6 +490,7 @@
       dirs: { E01: { N: 'Midtown and Queens', S: 'World Trade Center' }, 138: { N: 'Uptown and the Bronx', S: 'South Ferry' }, R25: { N: 'Midtown and Queens', S: 'Downtown and Brooklyn' }, A38: { N: 'Uptown', S: 'Brooklyn and Queens' }, 229: { N: 'Uptown and the Bronx', S: 'Brooklyn' }, 418: { N: 'Uptown and the Bronx', S: 'Downtown and Brooklyn' }, M22: { N: 'Brooklyn and Queens', S: 'Broad St' } },
       subwayFeeds: ['gtfs', 'gtfs-ace', 'gtfs-nqrw', 'gtfs-jz'], subwayAlerts: 'subway-lines?lines=1,2,3,4,5,A,C,E,J,Z,R,W&stops=E01,138,R25,A38,229,418,M22',
       rails: [], path: true, pathStation: 'WTC', pathName: 'World Trade Center, under the Oculus', buses: true,
+      ferries: true, // NYC Ferry (live) and NY Waterway (timetable): docs/ferry-data.json, rail-help.js renderFerries
       // (The MTA's names: "Cortlandt St" is both WTC Cortlandt's 1 and the
       // R W/E side; "Fulton St" is also the G in Brooklyn: the lines tell them apart.)
       elevatorStations: ['World Trade Center', 'Cortlandt St|1', 'Cortlandt St|A/C/E/R/W/2/3', 'Fulton St|A/C/J/2/3/4/5/Z', 'Fulton St|A/C/E/J/R/W/2/3/4/5/Z'],

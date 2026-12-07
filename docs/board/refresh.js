@@ -115,7 +115,7 @@ document.addEventListener('click', (e) => {
     // iPhone Safari jumped to the top of the page (owner, Nov 28).
     const y = window.scrollY;
     const rowKey = d.closest('[data-k]') && d.closest('[data-k]').dataset.k;
-    renderRail(); slideStarted = -Infinity; renderSubway(); renderPath(); renderHubBuses();
+    renderRail(); slideStarted = -Infinity; renderSubway(); renderPath(); renderFerries(); renderHubBuses();
     // Opening or closing a notice changes nothing above its row, so the page
     // simply goes back to exactly where it was (owner's debug log, Nov 29:
     // lining up on the pill moved the page 727 px when it found another copy).
@@ -183,7 +183,7 @@ document.querySelector('.seg').addEventListener('click', (e) => {
 });
 
 // The masthead names the view: Penn Station departures, arrivals, or subway and PATH.
-const HEADINGS = { departures: HUB.mainLabel || 'departures', arrivals: 'arrivals', subway: HUB.subwayTab, alerts: 'service alerts', buses: HUB.layout === 'subway' && HUB.path ? 'PATH and buses' : 'buses' };
+const HEADINGS = { departures: HUB.mainLabel || 'departures', arrivals: 'arrivals', subway: HUB.subwayTab, alerts: 'service alerts', buses: HUB.layout === 'subway' && HUB.path ? (HUB.ferries ? 'PATH, ferries and buses' : 'PATH and buses') : 'buses' };
 // No airport routes from this hub yet (Port Authority, Times Square): no button.
 if (HUB.airport === false) { const b = document.getElementById('to-airport'); if (b) { b.hidden = true; b.style.display = 'none'; } }
 // A subway hub (Times Square): the subway is the main view and the side panel holds only buses.

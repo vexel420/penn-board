@@ -110,6 +110,19 @@ function parseTripUpdates(buf) {
   return trips;
 }
 
+// GTFS-realtime service alerts (protobuf; NYC Ferry): -> [{ routes, stops,
+// header, text, from, to }]. (The MTA's alerts come as JSON: parseAlerts.)
+function parseRtAlerts(buf) {
+  const tr = (b) => { if (!b) return ''; const t = all(readFields(b), 1).map((x) => readFields(x)); const en = t.find((x) => !str(first(x, 2)) || /^en/i.test(str(first(x, 2)))) || t[0]; return en ? str(first(en, 1)).trim() : ''; };
+  return all(readFields(buf), 2).map((e) => first(readFields(e), 5)).filter(Boolean).map((a) => {
+    const f = readFields(a);
+    const ents = all(f, 5).map((x) => readFields(x));
+    const per = all(f, 1).map((x) => readFields(x)).map((x) => [first(x, 1) || 0, first(x, 2) || 0]);
+    return { routes: ents.map((x) => str(first(x, 2))).filter(Boolean), stops: ents.map((x) => str(first(x, 5))).filter(Boolean),
+      header: tr(first(f, 10)), text: tr(first(f, 11)), periods: per };
+  });
+}
+
 // ---------- subway ----------
 
 // The B/D/F/M feed is read too: those lines are the ones usually sent along
@@ -981,5 +994,5 @@ async function upcomingNotices(feed) {
 
 return { board, njtActiveNow, upcomingNotices, weekendNotices, parsePathAlerts, relayPathAlerts, parseNjt, njtNotices, reachableFromPenn, source, get, now, nyToEpoch, parsePath, relayPath,
   // Shared with the Grand Central page (docs/gct.js).
-  parseTripUpdates, parseAlerts, alertUrl, subwayRules: () => subwayRules, serviceAt, trackKind, patternOf, diamondTrain, expressAfter, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
+  parseTripUpdates, parseRtAlerts, parseAlerts, alertUrl, subwayRules: () => subwayRules, serviceAt, trackKind, patternOf, diamondTrain, expressAfter, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
 });

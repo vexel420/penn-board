@@ -28,7 +28,7 @@ document.querySelectorAll('.style-seg button').forEach((b) => b.setAttribute('ar
 renderMastFlip();
 tick(); everySecond();
 refresh(true); setInterval(() => refresh(), REFRESH_MS); everyMinute();
-setInterval(() => { renderRail(); renderSubway(); renderPath(); }, 10000);
+setInterval(() => { renderRail(); renderSubway(); renderPath(); renderFerries(); }, 10000);
 // Rows taking turns between ends of the line move on every few seconds.
 // (Timed to the turn itself, so each end shows for the same few seconds.)
 (function nextTurn() {

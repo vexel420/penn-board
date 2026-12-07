@@ -363,10 +363,9 @@ function rowAlertHtml(r) {
   const boarding = r.carrier === 'lirr' ? ((board && board.notices && board.notices.rail) || []).filter((n) => n.carrier === 'lirr' && happeningNow(n) && /boarding change/i.test(n.type)
     && stops.some((st) => st && normName2(n.text).includes(st))) : [];
   const board2 = boarding.length ? dropPill(`${r.id}|boarding`, 'Boarding change', 'info', boarding) : '';
-  // Running late with no notice to explain it, and a status that doesn't say so.
-  const hid = ns.length ? null : hiddenDelayMin(r);
-  const late = hid === null ? '' : warnPill(hid ? `${hid} min late` : 'Running late');
-  return pills(late, delay, board2);
+  // (A train running late with no notice to explain it says so in the time
+  // column now: "Delayed", "Now 9:08". No pill, owner Dec 7.)
+  return pills(delay, board2);
 }
 document.addEventListener('toggle', (e) => {
   const d = e.target;
@@ -786,5 +785,99 @@ function renderPathSchedule() {
     return `<div class="sline"><span class="pdots" aria-hidden="true">${dots}</span><span class="sdest">${esc(dest)}${pills(pill, pathTrouble(dest))}${every}</span><span class="smins"><b>${first}</b>${rest.length ? ', ' + rest.join(', ') : ''}</span></div>`;
   }).join('');
   setHTML($('path'), renderPathPattern() + (lines || '<p class="empty">No PATH trains are scheduled from 33 St in the next hour.</p>') + note);
+}
+
+// ---------- Ferries (World Trade Center; owner, Dec 5: priority 5) ----------
+// docs/ferry-data.json (scripts/build-ferries.py): NYC Ferry from Battery Park
+// City/Vesey St (St. George route) and NY Waterway from Brookfield Place, by
+// destination, for the next 28 days. NYC Ferry's live times come through the
+// relay (/nycferry): its feed lists each boat's next stop or two, so a time
+// reported at an earlier stop carries its delay forward to Vesey St. NY
+// Waterway publishes no live feed: its times are the timetable.
+const FERRY_AHEAD_MIN = 90;
+let ferryData, ferryLoading = null, ferryLive = null, ferryAlerts = [], ferryLiveAt = 0;
+function loadFerries() {
+  if (ferryData !== undefined || ferryLoading) return;
+  ferryLoading = fetch(`ferry-data.json?v=${BOARD_V}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    .then((d) => { ferryData = d; ferryLoading = null; renderFerries(); });
+}
+function loadFerryLive() {
+  const base = window.PENN_RELAY && String(window.PENN_RELAY).replace(/\/$/, '');
+  if (!base || Date.now() - ferryLiveAt < 25000) return;
+  ferryLiveAt = Date.now();
+  const buf = (u) => fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(15000) }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((b) => new Uint8Array(b));
+  buf(`${base}/nycferry`).then((b) => {
+    const m = new Map();
+    for (const t of PennFeeds.parseTripUpdates(b)) m.set(t.trip, t.stops);
+    ferryLive = { at: Date.now(), trips: m };
+  }).catch(() => { ferryLive = null; }).then(renderFerries);
+  buf(`${base}/nycferry-alerts`).then((b) => { ferryAlerts = PennFeeds.parseRtAlerts(b); }).catch(() => {}).then(renderFerries);
+}
+// A NYC Ferry boat's live time at Vesey St (epoch s), from the feed: its own
+// stop if listed; else an earlier stop's delay carried forward. undefined: no
+// live data for it; null: it has already left here.
+function ferryLiveTime(trip, schedS, midnight) {
+  if (!ferryLive || Date.now() - ferryLive.at > 3 * 60000 || !ferryLive.trips.has(trip)) return undefined;
+  const ups = ferryLive.trips.get(trip).filter((u) => u.time);
+  const here = ups.find((u) => u.id === '136');
+  if (here) return here.time;
+  const pre = (ferryData.pre || {})[trip] || {};
+  const before = ups.find((u) => u.id in pre);
+  if (before) return schedS + Math.max(0, before.time - (midnight + pre[before.id] * 60));
+  return ups.length ? null : undefined; // only stops past this one: it has left
+}
+// The next departures by destination: [{ route, times: [{ at, live, late }] }].
+function nextFerries(nowS = Date.now() / 1000) {
+  const today = nyNow(), tomorrow = nyNow(1);
+  const midnight = Math.floor((nowS - today.mins * 60) / 60) * 60;
+  const list = [
+    ...(ferryData.days[nyNow(-1).date] || []).filter((d) => d[0] >= 1440).map((d) => [d, midnight - 86400]),
+    ...(ferryData.days[today.date] || []).map((d) => [d, midnight]),
+    ...(ferryData.days[tomorrow.date] || []).map((d) => [d, midnight + 86400]),
+  ];
+  const groups = new Map();
+  for (const [[mins, ri, trip], mid] of list) {
+    const sched = mid + mins * 60;
+    let at = sched, live = false;
+    if (trip) { const l = ferryLiveTime(trip, sched, mid); if (l === null) continue; if (l !== undefined) { at = Math.max(l, sched); live = true; } }
+    if (at < nowS - 30 || at > nowS + FERRY_AHEAD_MIN * 60) continue;
+    if (!groups.has(ri)) groups.set(ri, { route: ferryData.routes[ri], ri, times: [] });
+    groups.get(ri).times.push({ at, sched, live, late: Math.round((at - sched) / 60) });
+  }
+  for (const g of groups.values()) g.times.sort((a, b) => a.at - b.at);
+  return [...groups.values()].sort((a, b) => a.times[0].at - b.times[0].at);
+}
+function ferryAlertsHere() {
+  return ferryAlerts.filter((a) => (a.routes.includes('SG') || a.stops.includes('136'))
+    && (!a.periods.length || a.periods.some(([s, e]) => (!s || s <= Date.now() / 1000) && (!e || e >= Date.now() / 1000))));
+}
+function renderFerries() {
+  if (!HUB.ferries || !$('ferries')) return;
+  if (ferryData === undefined) { loadFerries(); return; }
+  if (!ferryData) { setHTML($('ferries'), '<p class="empty">Ferry times aren’t available right now.</p>'); return; }
+  loadFerryLive();
+  const nowS = Date.now() / 1000;
+  const groups = nextFerries(nowS);
+  const al = ferryAlertsHere().map((a) => `<p class="walk ferry-alert">${WARN_IC}<b>NYC Ferry:</b> ${esc(a.header || a.text)}</p>`).join('');
+  const rows = groups.map((g) => {
+    const r = g.route, op = ferryData.sources[r.o].name;
+    const ts = g.times.slice(0, 3);
+    const t0 = ts[0], mins = Math.max(0, Math.round((t0.at - nowS) / 60));
+    const how = t0.live ? (t0.late >= 2 ? `live, ${t0.late} min late` : 'live') : 'scheduled';
+    const via = r.via.length ? ` via ${r.via.map(esc).join(', ')}` : '';
+    return `<div class="sline ferry" data-k="ferry|${g.ri}"><span class="pdots" aria-hidden="true"><i style="background:#${esc(r.color)}"></i></span>`
+      + `<span class="sdest">${esc(r.to)}<span class="every-sub">${esc(op)}${via} · ${mins ? `next in ${mins} min` : 'leaving now'}, ${how}</span></span>`
+      + `<span class="smins">${ts.map((x, i) => { const c = clock(x.at); return i ? c.hm : `<b>${c.hm}</b>`; }).join(', ')}</span></div>`;
+  }).join('');
+  let empty = '';
+  if (!rows) {
+    // Nothing in the next 90 minutes: say when the next boat is.
+    const later = [0, 1].flatMap((k) => (ferryData.days[nyNow(k).date] || []).map((d) => [d, k])).find(([d, k]) => k * 1440 + d[0] > nyNow().mins);
+    empty = `<p class="empty">No ferries leave in the next ${FERRY_AHEAD_MIN} minutes.${later ? ` Next: ${fmtMins(later[0][0])} ${later[0][0] % 1440 < 720 ? 'AM' : 'PM'}${later[1] ? ' tomorrow' : ''} to ${esc(ferryData.routes[later[0][1]].to)} (${esc(ferryData.sources[ferryData.routes[later[0][1]].o].name)}).` : ''}</p>`;
+  }
+  const outdated = Object.values(ferryData.sources).some((x) => x.validUntil && nyNow().date > x.validUntil);
+  const note = `<p class="sched-note">NYC Ferry: live where its boats report, otherwise scheduled. NY Waterway: scheduled times, not live.${outdated ? ' A timetable has run out, so times may have changed.' : ''}</p>`;
+  setHTML($('ferries'), al + (rows || empty) + note);
+  holdHeights($('ferries'));
 }
 

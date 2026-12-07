@@ -147,6 +147,18 @@ module.exports = [
       t.check(r.untracked === null, 'an untracked (scheduled) bus shows nothing');
       t.check(r.mta.level === 'few' && /31 of 80/.test(r.mta.note || ''), 'MTA bus: few seats, with the count');
       await p.close2();
+      // Flushing (trains run through): the load on the way in, no track needed; none once it has left.
+      const q = await h.open('fl.html', { settle: 1000 });
+      const f = await q.evaluate(() => {
+        const now = Date.now() / 1000;
+        const row = { carrier: 'lirr', train: '425', time: now + 300, leaves: now + 300, status: 'On time', track: '' };
+        trainLoads.set('lirr|425', { occ: 'FEW_SEATS', cars: [], hubStatus: 'EN_ROUTE', at: Date.now() });
+        const coming = (rowCrowd(row) || {}).level || null;
+        trainLoads.set('lirr|425', { occ: 'FEW_SEATS', cars: [], hubStatus: 'DEPARTED', at: Date.now() });
+        return { coming, left: rowCrowd(row) };
+      });
+      t.check(f.coming === 'few' && f.left === null, `Flushing through train: ${JSON.stringify(f)}`);
+      await q.close2();
     },
   },
   {
@@ -179,6 +191,74 @@ module.exports = [
       const ok = (v) => v.length === 1 && v[0].line === 'R' && v[0].from === 'R30' && v[0].to === 'R23';
       t.check(ok(r.between), `"between X and Y" → ${JSON.stringify(r.between)}`);
       t.check(ok(r.fromTo), `"from X to Y" in the details → ${JSON.stringify(r.fromTo)}`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Delayed trains (layout E): scheduled time struck, "Delayed" and "Now" under it, no late pill, from 2 min late',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1000 });
+      const r = await p.evaluate(() => {
+        const at = Math.floor(Date.now() / 1000 / 60) * 60 + 3600;
+        const base = { carrier: 'lirr', train: '9999', place: 'Babylon', line: 'Babylon Branch', sched: at, time: at, leaves: at, lateMin: 0, status: 'On time', tone: 'ok' };
+        const row = (x) => { const d = document.createElement('div'); d.innerHTML = rowHtml({ ...base, id: `t-${Math.random()}`, ...x }); return d.firstElementChild; };
+        const late = row({ time: at + 420, leaves: at + 420, lateMin: 7, status: '7 min late', tone: 'late' });
+        const one = row({ time: at + 60, leaves: at + 60, lateMin: 1 });
+        const cxl = row({ status: 'Cancelled', tone: 'stop' });
+        const njt = row({ carrier: 'njt', time: at + 300, leaves: at + 300, lateMin: 5, status: 'STAND BY', tone: 'late' });
+        const txt = (li, s) => (li.querySelector(s) || { textContent: '' }).textContent.trim();
+        return {
+          late: [txt(late, '.time b del'), txt(late, '.dl-word'), txt(late, '.dl-now'), txt(late, '.status'), late.textContent.includes('min late'), late.textContent.includes('scheduled')],
+          sched: clock(at).hm, now: clock(at + 420).hm,
+          one: [!!one.querySelector('del, .dl-word, .dl-now'), txt(one, '.time b')],
+          cxl: [!!cxl.querySelector('.time b del'), !!cxl.querySelector('.dl-word')],
+          njt: [txt(njt, '.status'), txt(njt, '.dl-word'), txt(njt, '.dl-now')],
+        };
+      });
+      t.check(r.late[0] === r.sched && r.late[1] === 'Delayed' && r.late[2] === `Now ${r.now}`, `7 min late: ${JSON.stringify(r.late)}`);
+      t.check(r.late[3] === 'Delayed' && !r.late[4] && !r.late[5], 'no "7 min late" and no "scheduled …" in the row');
+      t.check(!r.one[0], `1 min late shows nothing: ${JSON.stringify(r.one)}`);
+      t.check(r.cxl[0] && !r.cxl[1], 'cancelled: time struck, no "Delayed"');
+      t.check(r.njt[0] === 'STAND BY' && r.njt[1] === 'Delayed' && /^Now /.test(r.njt[2]), `NJ Transit keeps its own status: ${JSON.stringify(r.njt)}`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Ferries at WTC: timetable, NYC Ferry live times (own stop or a delay carried forward), boats gone, alerts',
+    async run(h, t) {
+      const p = await h.open('wtc.html', { settle: 1500 });
+      const r = await p.evaluate(() => {
+        // (On the minute, so the minutes below come out exact whatever the seconds.)
+        const nowS = Math.floor(Date.now() / 60000) * 60, d = nyNow();
+        const mid = Math.floor((nowS - d.mins * 60) / 60) * 60;
+        const m = d.mins;
+        ferryData = { sources: { nycf: { name: 'NYC Ferry', validUntil: '2099-01-01' }, nyw: { name: 'NY Waterway', validUntil: '2099-01-01' } },
+          routes: [{ o: 'nycf', to: 'Pier 79', via: [], route: 'St. George', color: 'D0006F' }, { o: 'nyw', to: 'Paulus Hook', via: [], route: 'PH', color: '2164AF' }],
+          days: { [d.date]: [[m + 10, 0, 'A'], [m + 20, 0, 'B'], [m + 30, 0, 'C'], [m + 15, 1], [m + 200, 1]] },
+          pre: { A: { 136: m + 10 }, B: { 11: m + 5, 136: m + 20 }, C: { 136: m + 30 } } };
+        ferryLive = { at: Date.now(), trips: new Map([
+          ['A', [{ id: '136', time: mid + (m + 14) * 60 }]],            // its own stop: 4 min late
+          ['B', [{ id: '11', time: mid + (m + 11) * 60 }]],             // upstream 6 min late -> carried forward
+          ['C', [{ id: '138', time: mid + (m + 2) * 60 }]],             // only a stop past Vesey: gone
+        ]) };
+        ferryLiveAt = Date.now();
+        const g = nextFerries(nowS);
+        const nycf = g.find((x) => x.ri === 0), nyw = g.find((x) => x.ri === 1);
+        // An alert for the St. George route (hand-built protobuf).
+        const v = (n) => { const o = []; do { let b = n & 127; n = Math.floor(n / 128); if (n) b |= 128; o.push(b); } while (n); return o; };
+        const f = (k, bytes) => [...v(k * 8 + 2), ...v(bytes.length), ...bytes];
+        const te = (x) => [...new TextEncoder().encode(x)];
+        const alert = [...f(5, f(2, te('SG'))), ...f(10, f(1, f(1, te('Vesey St landing closed'))))];
+        const feed = new Uint8Array([...f(1, f(1, te('2.0'))), ...f(2, [...f(1, te('a1')), ...f(5, alert)])]);
+        ferryAlerts = PennFeeds.parseRtAlerts(feed);
+        renderFerries();
+        return { nycf: nycf.times.map((x) => [Math.round((x.at - nowS) / 60), x.live, x.late]), nyw: nyw.times.map((x) => [Math.round((x.at - nowS) / 60), x.live]),
+          alerts: ferryAlertsHere().map((a) => a.header), html: document.querySelector('#ferries').textContent };
+      });
+      t.check(JSON.stringify(r.nycf) === '[[14,true,4],[26,true,6]]', `NYC Ferry: own stop 4 late, upstream delay carried, gone boat dropped: ${JSON.stringify(r.nycf)}`);
+      t.check(JSON.stringify(r.nyw) === '[[15,false]]', `NY Waterway: timetable only, next 90 min: ${JSON.stringify(r.nyw)}`);
+      t.check(r.alerts[0] === 'Vesey St landing closed' && /NYC Ferry: Vesey St landing closed/.test(r.html), `alert shown: ${JSON.stringify(r.alerts)}`);
+      t.check(/live, 4 min late/.test(r.html) && /scheduled/.test(r.html), 'rows say live or scheduled');
       await p.close2();
     },
   },
@@ -769,6 +849,29 @@ module.exports = [
       t.check(r.aLocal === '-' && r.late4 === '-', `the A running local and the late-night 4 stay local (${r.aLocal}, ${r.late4})`);
       t.check(r.six === '-', `a 6 skipping 51 St and 68 St for planned work isn't express (${r.six})`);
       t.check(r.e === '-', `the E from World Trade Center is local (${r.e})`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'One official start and end of late nights per line: a train is late night at every station it passes, or at none',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && subwayData.night, null, { timeout: 30000 });
+      const r = await p.evaluate(async () => {
+        const times = (await (await fetch('subway-times.json')).json()).penn;
+        const by = {};
+        for (const [stn, lines] of Object.entries(subwayData.night)) for (const [line, dirs] of Object.entries(lines)) for (const [dir, days] of Object.entries(dirs)) for (const [day, w] of Object.entries(days)) {
+          const all = String((((times[stn] || {})[line] || {})[dir] || {})[day] || '').split(',').filter(Boolean).map((x) => x.split(':')[0]);
+          (by[`${line} ${dir} ${day}`] = by[`${line} ${dir} ${day}`] || []).push({ stn, night: new Set(w.trips), all: new Set(all) });
+        }
+        const bad = [];
+        for (const [k, sts] of Object.entries(by)) for (let i = 0; i < sts.length; i++) for (let j = i + 1; j < sts.length; j++) {
+          const c = [...sts[i].all].find((x) => sts[j].all.has(x) && sts[i].night.has(x) !== sts[j].night.has(x));
+          if (c) { bad.push(`${k}: trip ${c} at ${sts[i].stn}/${sts[j].stn}`); break; }
+        }
+        return { n: Object.keys(by).length, bad };
+      });
+      t.check(r.n > 50 && r.bad.length === 0, `every line switches on the same trains at every station (${r.n} line/direction/days; ${r.bad.slice(0, 3).join('; ') || 'none differ'})`);
       await p.close2();
     },
   },

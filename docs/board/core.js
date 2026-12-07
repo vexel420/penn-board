@@ -515,7 +515,13 @@ function rowCrowd(r) {
     const t = trainLoads.get(`${r.carrier}|${trainNo(r.train)}`);
     if (!t || Date.now() - t.at > 3 * 60000) return null;
     // Starting here: only at the platform, about to leave (the 10-minute rule).
-    if (!nearDeparture(r) || !r.track) return null;
+    // TrainTime has no load for a train still waiting at the station it starts
+    // from (checked Dec 7 rush hour: "NO_DATA" at Penn and Grand Central), so
+    // this rarely shows there. A station trains run through (Flushing): the
+    // load on its way in is the trip you'd board, so no track is needed, only
+    // that it hasn't left here yet.
+    if (HUB.lirrThrough) { if (!nearDeparture(r) || t.hubStatus === 'DEPARTED') return null; }
+    else if (!nearDeparture(r) || !r.track) return null;
     const lv = [t.occ, ...t.cars].map(crowdLevel).filter(Boolean).sort((a, b) => CROWD_RANK[b] - CROWD_RANK[a]);
     const overall = crowdLevel(t.occ) || (t.cars.filter((x) => crowdLevel(x)).length > t.cars.length / 2 ? lv[0] : '');
     if (!overall) return null;
@@ -618,8 +624,18 @@ function rowHtml(r) {
   const shown = shownStatus(r, view);
   r = { ...r, status: shown.status, tone: shown.tone };
   const heldBy = shown.held ? pennSuspension(r.carrier) : null;
-  const t = clock(r.time);
   const gone = r.tone === 'departed';
+  // A delayed train (owner, Dec 7, layout E): the left column keeps its
+  // scheduled time, struck through, and says under it "Delayed", "Now 9:08"
+  // and the countdown. From 2 min late (isDelayed), on every rail board; on
+  // time or 1 min late shows nothing. A train past its time and not gone, or
+  // one its railroad calls delayed, says "Delayed" without a new time.
+  const lateBy = !gone && r.tone !== 'stop' && !shown.held && !!r.sched && isDelayed(r);
+  const t = clock(lateBy ? r.sched : r.time);
+  const nowT = lateBy ? clock(r.leaves ?? r.time) : null;
+  // The status column no longer repeats the minutes: the board's own
+  // "7 min late" reads "Delayed" (a railroad's own text stays as sent).
+  if (lateBy && r.status === `${r.lateMin} min late`) r = { ...r, status: 'Delayed' };
   // A late train counts down to when it is now expected to leave.
   const left = gone ? agoText(departedAt(r) ?? r.time) : countdown(r.tone === 'stop' ? r.time : (r.leaves ?? r.time));
   // Past its time but not reported gone (late Amtrak, a delayed or held
@@ -630,8 +646,9 @@ function rowHtml(r) {
   const notes = [];
   if (heldBy) notes.push(`service suspended at ${HUB.short}`);
   if (r.changeStatus && r.changeStatus !== r.status) notes.push(esc(r.changeStatus));
-  if (isDelayed(r) && !/late/i.test(r.status) && !gone && !heldBy) notes.push(`${r.lateMin} min late`);
-  if (r.sched && Math.abs(r.sched - r.time) >= 120) notes.push(`scheduled ${clock(r.sched).hm}`);
+  // (How late and the scheduled time are in the time column now. An early
+  // arrival still says when it was due.)
+  if (r.sched && r.sched - r.time >= 120) notes.push(`scheduled ${clock(r.sched).hm}`);
   if (view === 'arrivals' && r.continuesTo) notes.push(`continues to ${esc(r.continuesTo)}, leaves ${clock(r.departsAt).hm}`);
   if (view === 'departures' && !gone && r.tone !== 'stop') for (const x of [usuallyLate(r), lateRecord(r)]) if (x) notes.push(x);
   const sched = notes.length ? `<small>${notes.join(', ')}</small>` : '';
@@ -642,8 +659,13 @@ function rowHtml(r) {
   const nowS2 = Date.now() / 1000;
   const fading = r.tone === 'stop' ? nowS2 > r.time + CANCELLED_SHOWN_S - 30
     : view === 'arrivals' && left === 'gone' && !gone && !due && !heldBy;
+  const delayedWord = lateBy || shown.waiting || (!gone && r.tone !== 'stop' && !heldBy && (due || (r.tone === 'late' && /delay|\blate\b/i.test(r.status))));
+  // The time is struck through whenever "Delayed" shows, and for any other
+  // change to the train (held, cancelled: cancelled is struck in red).
+  const struck = delayedWord || !!heldBy || shown.held || r.tone === 'stop';
+  const under = `${delayedWord ? '<span class="dl-word">Delayed</span>' : ''}${nowT ? `<span class="dl-now">Now ${flipText(`${r.id}|n`, nowT.hm)}${nowT.ap !== t.ap ? `<small>${nowT.ap}</small>` : ''}</span>` : ''}`;
   return `<li class="row ${r.tone}${fading ? ' gone' : ''}" data-k="rail|${esc(String(r.id))}">
-    <div class="time"><b>${flipText(`${r.id}|t`, t.hm)}<small>${t.ap}</small></b><span>${due ? 'due' : r.tone === 'final' ? finalLeft(r) : left === 'gone' ? '' : left}</span></div>
+    <div class="time"><b>${struck ? `<del>${flipText(`${r.id}|t`, t.hm)}</del>` : flipText(`${r.id}|t`, t.hm)}<small>${t.ap}</small></b>${under}<span>${due ? 'due' : r.tone === 'final' ? finalLeft(r) : left === 'gone' ? '' : left}</span></div>
     <div class="carrier"><span class="plate ${r.plateClass || r.carrier}">${esc(r.plate || CARRIERS[r.carrier])}</span></div>
     <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${gateAccessHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
     <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}</div>

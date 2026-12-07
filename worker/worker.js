@@ -25,6 +25,11 @@
 //   GET /delay-history?hub=nyp|gct|pabt  how late each train or bus usually
 //                       leaves, from the last 4 weeks (recorded every 10 min
 //                       by the scheduled run below; cached 1 h)
+//   GET /nycferry       NYC Ferry's live trip updates (GTFS-realtime, as sent;
+//                       its site has no permission header). Cached 20 s.
+//   GET /nycferry-alerts  NYC Ferry's service alerts (GTFS-realtime). Cached 60 s.
+//                       Terms: ferry.nyc/developer-tools (checked Dec 7: a
+//                       non-exclusive, revocable right to use the feeds).
 //
 // The MTA's subway notice file is about 1 MB; filtered here it is a few tens of KB, so
 // the board can refresh notices as often as trains. Every response is cached
@@ -424,6 +429,12 @@ export default {
     if (request.method !== 'GET') return fail(405, 'Method not allowed');
     const { pathname } = new URL(request.url);
     try {
+      if (pathname === '/nycferry' || pathname === '/nycferry-alerts') {
+        const alerts = pathname === '/nycferry-alerts', secs = alerts ? 60 : 20;
+        const r = await fetch(`https://nycferry.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/${alerts ? 'alert' : 'tripupdate'}`, { cf: { cacheTtl: secs, cacheEverything: true } });
+        if (!r.ok) return fail(502, `NYC Ferry answered ${r.status}`);
+        return new Response(r.body, { headers: { ...CORS, 'content-type': 'application/x-protobuf', 'cache-control': `public, max-age=${secs}` } });
+      }
       if (pathname === '/path') return json(await (await upstream(PATH_FEED, 15)).text(), 15);
       if (pathname === '/path-alerts') return json(await (await upstream(PATH_ALERTS, 20)).text(), 20);
       if (pathname === '/njt-server') {

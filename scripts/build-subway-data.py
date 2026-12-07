@@ -42,6 +42,7 @@ NIGHT_GAP_MIN = 90  # a longer break than this in a line's trains is its night o
 # the weekday rush-hour A to Rockaway Park. (Euclid Av A trips stay separate.)
 SHARE_ROW = {('A', 'S'): ['H15']}
 NIGHT_HEADWAY = 15  # minutes: trains this far apart (or more) are late-night service
+RUN = 3  # gaps in a row that start or end the night (owner, Dec 5 and 7)
 
 
 def minutes(hms):
@@ -288,9 +289,13 @@ def night_window(trips_at_penn):
     # next morning's ramp-up doesn't count.)
     evening = [t for t in times if 12 * 60 <= t < 28 * 60]
     to = 12 * 60
-    for prev, t in zip(morning, morning[1:]):
-        if t >= 3 * 60 and t - prev < NIGHT_HEADWAY:
-            to = t
+    # The night ends with the first morning train after which trains stay
+    # closer than NIGHT_HEADWAY for three gaps in a row (owner, Dec 5: one
+    # close pair doesn't end the night).
+    for i in range(1, len(morning)):
+        gaps = [morning[j] - morning[j - 1] for j in range(i, min(i + RUN, len(morning)))]
+        if morning[i] >= 3 * 60 and gaps and all(g < NIGHT_HEADWAY for g in gaps):
+            to = morning[i]
             break
     # Late nights some lines also run a shorter route (the 3: trips start at
     # Penn, not New Lots Av). The first morning trip on the line's usual daytime
@@ -312,11 +317,16 @@ def night_window(trips_at_penn):
     if not evening:
         return None
     night = evening + [t + 1440 for t in morning if evening[-1] < t + 1440 < to + 1440]
+    # The night starts with the first evening train after the last run of
+    # three gaps in a row closer than NIGHT_HEADWAY (the same rule as the
+    # morning, mirrored; owner, Dec 7: "I want the morning and the night to
+    # follow the same rules"): one close pair later on doesn't undo it.
     frm = None
-    for i in range(len(night) - 1, 0, -1):
-        if night[i] - night[i - 1] < NIGHT_HEADWAY:
-            break
-        frm = night[i] % 1440 if night[i] >= 1440 else night[i]
+    close = [i for i in range(1, len(night)) if night[i] - night[i - 1] < NIGHT_HEADWAY]
+    run_end = next((i for i in reversed(close) if all(j in close for j in range(i - RUN + 1, i + 1)) and i - RUN + 1 >= 1), None)
+    start = (run_end + 1) if run_end is not None else (close[-1] + 1 if close else 1)
+    if start < len(night) and night[start] - night[start - 1] >= NIGHT_HEADWAY:
+        frm = night[start] % 1440 if night[start] >= 1440 else night[start]
     if frm is None or 6 * 60 < frm < 19 * 60 or not morning:
         return None
     # Every scheduled late-night trip, by its live-feed id (the PATH method:
@@ -330,6 +340,48 @@ def night_window(trips_at_penn):
         if night_train and t[3]:
             near.append(t[3])
     return {'from': frm, 'to': to, 'trips': sorted(set(near))}
+
+
+def official_nights(at_penn):
+    """One official first and last late-night train per line, direction and
+    day (owner, Dec 5 and 7: "I want to have a train be the official end to
+    the service on every line"; "the morning and the night to follow the same
+    rules"). The rule runs once, at the line's reference station (the hub
+    station most of its trips pass); every other station takes the same trips
+    as late-night trains, so the pill turns on and off on the same train all
+    along the line. A trip that doesn't pass the reference station (a branch,
+    a short run) goes by that station's own rule."""
+    by_line = defaultdict(dict)
+    for (station, line, d, day), ts in at_penn.items():
+        if not night_gap(ts):
+            by_line[(line, d, day)][station] = ts
+    out = {}
+    ev = lambda m: m if m >= 12 * 60 else m + 1440  # evening-continuous minutes
+    for (line, d, day), st_ts in by_line.items():
+        codes = {s: {t[3] for t in ts if t[3]} for s, ts in st_ts.items()}
+        ref = max(st_ts, key=lambda s: (len(codes[s]), s))
+        w_ref = night_window(st_ts[ref])
+        if not w_ref:
+            for s, ts in st_ts.items():
+                w = night_window(ts)
+                if w:
+                    out[(s, line, d, day)] = w
+            continue
+        night_ref = set(w_ref['trips'])
+        at_ref = {t[3]: t[0] for t in st_ts[ref] if t[3]}
+        first = min((c for c in night_ref if c in at_ref), key=lambda c: ev(at_ref[c]), default=None)
+        dawn = min((c for c, m in at_ref.items() if m == w_ref['to']), default=None)
+        for s, ts in st_ts.items():
+            own = night_window(ts) or {'from': w_ref['from'], 'to': w_ref['to'], 'trips': []}
+            own_night = set(own['trips'])
+            trips = sorted({t[3] for t in ts if t[3] and (t[3] in night_ref if t[3] in at_ref else t[3] in own_night)})
+            if not trips:
+                continue
+            here = {t[3]: t[0] for t in ts if t[3]}
+            frm = here[first] % 1440 if first in here else own['from']
+            to = here[dawn] if dawn in here else own['to']
+            out[(s, line, d, day)] = {'from': frm, 'to': to, 'trips': trips}
+    return out
 
 
 def rows(z, name):
@@ -452,10 +504,9 @@ def main(zip_path):
                 ends[(trip_line[tid], c[2])][names[-1]] += 1
                 at_penn[(c[1], trip_line[tid], c[2], day)].append((minutes(c[3]), minutes(cs[0][3]), express, code.group(1) if code else '', names[0], names[-1]))
     switches, gaps, nights = {}, {}, {}
+    for (station, line, d, day), w in official_nights(at_penn).items():
+        nights.setdefault(station, {}).setdefault(line, {}).setdefault(d, {})[day] = w
     for (station, line, d, day), ts in at_penn.items():
-        w = night_window(ts) if not night_gap(ts) else None
-        if w:
-            nights.setdefault(station, {}).setdefault(line, {}).setdefault(d, {})[day] = w
         sw = switch_times(ts)
         if sw:
             switches.setdefault(station, {}).setdefault(line, {}).setdefault(d, {})[day] = sw

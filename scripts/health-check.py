@@ -98,6 +98,7 @@ def data_checks(today):
     ahead('Metro-North timetable (mnr-timetable.json)', last_key('mnr-timetable.json', 'dates'), 7)
     ahead('NJ Transit timetable (njt-timetable.json)', last_key('njt-timetable.json', 'dates'), 7)
     ahead('Port Authority bus departures (pabt-departures.json)', last_key('pabt-departures.json', 'days'), 5)
+    ahead('Ferries at WTC (ferry-data.json)', (last_key('ferry-data.json', 'days') or '').replace('-', '') or None, 7)
     swf = json.loads((DOCS / 'swf.json').read_text())
     ahead('Stewart trains (swf.json)', sorted(((swf.get('mnr') or {}).get('dates') or {}).keys())[-1:][0] if (swf.get('mnr') or {}).get('dates') else None, 7)
     # Rebuilt by hand (not public): warn a month ahead.

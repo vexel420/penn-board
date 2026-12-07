@@ -668,7 +668,7 @@ try {
   localStorage.removeItem('sideMain'); localStorage.removeItem('panelOff'); // the old shared settings
 } catch {}
 const mainName = () => (HUB.layout === 'subway' ? 'Subway' : (HUB.mainLabel || 'departures').replace(/^./, (c) => c.toUpperCase()));
-const sideName = () => (HUB.layout === 'subway' ? (HUB.path ? 'PATH & buses' : 'Buses') : (side === 'buses' && !HUB.mergeSide) ? 'Buses' : HUB.mergeSide ? 'Subway & buses' : (HUB.path ? 'Subway & PATH' : 'Subway'));
+const sideName = () => (HUB.layout === 'subway' ? (HUB.path ? (HUB.ferries ? 'PATH, ferries & buses' : 'PATH & buses') : 'Buses') : (side === 'buses' && !HUB.mergeSide) ? 'Buses' : HUB.mergeSide ? 'Subway & buses' : (HUB.path ? 'Subway & PATH' : 'Subway'));
 function applyDeskLayout() {
   document.body.classList.toggle('side-main', sideMain);
   document.body.classList.toggle('panel-off', panelOff);
@@ -920,7 +920,7 @@ function keepAnchor(fn) {
     return out;
   };
 }
-function render() { renderRail(); renderSubway(); renderPath(); renderNotices(); renderServiceNotices(); renderStamp(); if (busesShown()) renderBuses(); }
+function render() { renderRail(); renderSubway(); renderPath(); renderFerries(); renderNotices(); renderServiceNotices(); renderStamp(); if (busesShown()) renderBuses(); }
 
 // With server.js running, the server gathers everything. On static hosting
 // (GitHub Pages) there is no server, so the page reads the feeds itself.
