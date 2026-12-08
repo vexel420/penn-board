@@ -411,7 +411,32 @@ function lirrViaPenn(station, nowS) {
   return ttPlans(lirrTT, TT.lirr.change, new Set([id]), null, nowS + (HUB_LIRR ? 3 : HUB_AIR.toPenn + 3) * 60, 3).get(id) || null;
 }
 function genericAirportLoad() { loadLirrTT(); loadLirrData().then(() => { if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport(); }).catch(() => {}); loadNjtPenn(); loadPathFeed(); loadAmtrakEwr(); loadNjtStop(NEWARK_PENN_62_STOP); loadSubwayGuide(); }
+// A New Jersey hub (Secaucus, Newark Penn, Hoboken: hub.js njtStation): to
+// Newark Airport, the NJ Transit trains on this board that stop there (NJ
+// Transit's own time at the airport station), and at Newark Penn the 62 bus.
+// No routes to JFK or LaGuardia from here yet (they'd go through New York).
+function njHubAirportOptions(code, nowS) {
+  const o = [];
+  if (code !== 'EWR') return o;
+  const trains = ((board && board.departures) || []).filter((r) => r.carrier === 'njt' && r.tone !== 'stop' && !r.departed && (r.viaCodes || []).includes('NA') && (r.leaves ?? r.time) >= nowS + 60)
+    .sort((a, b) => (a.leaves ?? a.time) - (b.leaves ?? b.time)).slice(0, 2);
+  for (const r of trains) {
+    const dep = r.leaves ?? r.time, arr = r.airportAt && r.airportAt > dep ? r.airportAt : null;
+    if (!arr) continue;
+    const air = arr + AIR_MIN.change * 60;
+    o.push({ at: air + (AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60, live: true,
+      fare: HUB.njtStation === 'NP' ? FARES.njtNewarkEwr : null, fareText: HUB.njtStation === 'NP' ? undefined : 'NJ Transit fare to Newark Airport (the AirTrain is included)',
+      legs: [[dep, `${airPl('NJ Transit', 'p-njt')} train ${esc(r.train)} to Newark Airport${r.track ? `, track ${esc(r.track)}` : ''}`], [air, `${airPl('AirTrain', 'p-air')} to your terminal (included)`]] });
+  }
+  if (HUB.njtStation === 'NP') {
+    const b62 = njtStopBuses(NEWARK_PENN_62_STOP).find((x) => x.route === '62' && /AIRPORT/i.test(x.sign) && x.at >= nowS + AIR_MIN.change * 60);
+    if (b62) o.push({ at: b62.at + AIR_MIN.bus62Ride * 60, fare: FARES.njtBus1, live: !!b62.live, fareText: `${money(FARES.njtBus1)} one way (one-zone bus fare)`,
+      legs: [[b62.at, `${airPl('62 bus', 'p-njt')} (Raymond Blvd${b62.gate ? `, gate ${esc(b62.gate)}` : ''}) to your terminal${b62.live ? ' · <span class="sb-live">live</span>' : ' (scheduled)'}`]] });
+  }
+  return o;
+}
 function genericAirportOptions(code, nowS) {
+  if (HUB.njtStation) return njHubAirportOptions(code, nowS);
   const o = [];
   const toPennLeg = (dep) => [dep - (HUB_AIR.toPenn + 3) * 60, HUB_AIR.toPennText];
   // A subway line from this hub straight to a station (live first train), then the rest.
@@ -434,13 +459,27 @@ function genericAirportOptions(code, nowS) {
     const pk = peakOut(p.leave);
     return { leave: p.leave, arrive: p.arrive || p.leave + fallbackMin * 60, train: p.first.train, fare: pk ? FARES.cityPeak : FARES.cityOff, pk };
   };
-  if (code === 'JFK') {
+  if (code === 'JFK' && HUB.airtrainJfk) {
+    // Jamaica: AirTrain JFK leaves from here (no live times are published).
+    const go = nowS + AIR_MIN.change * 60;
+    o.push({ at: go + (AIR_MIN.airtrainJfkWait + AIR_MIN.airtrainJfkRide) * 60, fare: FARES.airtrainJfk, live: false,
+      legs: [[go, `${airPl('AirTrain', 'p-air')} to your terminal from ${esc(HUB.short)}`]] });
+  } else if (code === 'JFK') {
     const l = lirr('Jamaica', 20);
     if (l) {
       const air = l.arrive + AIR_MIN.change * 60;
       o.push({ at: air + (AIR_MIN.airtrainJfkWait + AIR_MIN.airtrainJfkRide) * 60, fare: lirrFare(l) + FARES.airtrainJfk, live: false, tag: 'Scheduled',
         fareText: `${lirrFareText(l, FARES.airtrainJfk)}, AirTrain)`,
         legs: [...lirrLegs(l, 'Jamaica'), [air, `${airPl('AirTrain', 'p-air')} to your terminal`]] });
+    }
+    // A hub on the 6 with no E (Harlem-125 St): the 6 to 51 St, through to the E at
+    // Lexington Av/53 St, as from Grand Central (the same transfer allowance).
+    const six = !hubStationFor('E') && ride('6', '630', 15);
+    if (six) {
+      const e = six.t.time + (six.mins + 5) * 60;
+      const air = e + (subRide('E|F11|G06', 23) + AIR_MIN.change) * 60;
+      o.push({ at: air + (AIR_MIN.airtrainJfkWait + AIR_MIN.airtrainJfkRide) * 60, fare: FARES.subway + FARES.airtrainJfk,
+        legs: [[six.t.time, `${lineName('6')} to 51 St, then walk through to the ${lineName('E')} at Lexington Av/53 St`], [e, `${lineName('E')} to Sutphin Blvd-Archer Av-JFK`], [air, `${airPl('AirTrain', 'p-air')} to your terminal`]] });
     }
     for (const [route, to, name, fb] of [['E', 'G06', 'Sutphin Blvd-Archer Av-JFK', 34], ['A', 'H03', 'Howard Beach-JFK', 48]]) {
       const r = ride(route, to, fb);
@@ -449,13 +488,14 @@ function genericAirportOptions(code, nowS) {
       o.push({ at: air + (AIR_MIN.airtrainJfkWait + AIR_MIN.airtrainJfkRide) * 60, fare: FARES.subway + FARES.airtrainJfk, legs: [[r.t.time, `${lineName(route)} to ${name}`], [air, `${airPl('AirTrain', 'p-air')} to your terminal`]] });
     }
   } else if (code === 'LGA') {
-    // (Not from Atlantic Terminal: its trains go to Jamaica, past Woodside the wrong way.)
-    const l = HUB_LIRR ? null : lirr('Woodside', 11);
+    // (Not from Atlantic Terminal: its trains go to Jamaica, past Woodside the
+    // wrong way. From Jamaica, a through station, the trains to Penn call there.)
+    const l = HUB_LIRR && !HUB.through ? null : lirr('Woodside', 11);
     if (l) {
       const bus = l.arrive + (AIR_MIN.change + AIR_MIN.q70Wait) * 60;
-      o.push({ at: bus + AIR_MIN.q70FromWoodside * 60, fare: FARES.subway + l.fare, live: false, tag: 'Scheduled',
-        fareText: `${money(FARES.subway + l.fare)} one way (subway and LIRR CityTicket${l.pk ? ' peak' : ''}; the Q70 is free)`,
-        legs: [toPennLeg(l.leave), [l.leave, `${airPl('LIRR', 'p-lirr')} train ${esc(l.train)} to Woodside from Penn Station (timetable)`], [bus, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free), about every 10 min`]] });
+      o.push({ at: bus + AIR_MIN.q70FromWoodside * 60, fare: lirrFare(l), live: false, tag: 'Scheduled',
+        fareText: `${lirrFareText(l)}; the Q70 is free)`,
+        legs: [...lirrLegs(l, 'Woodside'), [bus, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free), about every 10 min`]] });
     }
     // The 7 to 74 St-Broadway, then the Q70 (the bus plans file has the E/R to Jackson Hts).
     const r = ride('7', '710', 22);

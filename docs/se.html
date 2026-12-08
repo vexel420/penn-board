@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#155054">
+<!-- Installable as an app (home screen, full screen). -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Secaucus Board">
+<title>Secaucus Junction departures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=202612080347">
+</head>
+<!-- Secaucus Junction (owner, Dec 8): the board engine with Secaucus's settings (hub.js) in the "Meadowlands" theme (HANDOFF, hub designs: a dawn sky, reeds, deep teal). NJ Transit's live board through the relay; the trains of both levels, to New York and elsewhere. -->
+<body class="hub-se" data-view="departures">
+
+<header class="mast">
+  <div class="motif" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 1000 200" preserveAspectRatio="none"><g fill="none"><path d="M-10 210 Q -14 170 -23 144" stroke="rgba(4,26,27,0.65)" stroke-width="1.6"/><path d="M-1 210 Q -2 160 -6 127" stroke="rgba(4,26,27,0.47)" stroke-width="2.4"/><path d="M8 210 Q 7 184 6 167" stroke="rgba(4,26,27,0.47)" stroke-width="1.7"/><path d="M17 210 Q 21 166 29 136" stroke="rgba(4,26,27,0.49)" stroke-width="1.9"/><path d="M26 210 Q 31 156 42 120" stroke="rgba(4,26,27,0.62)" stroke-width="2.2"/><path d="M35 210 Q 30 139 19 92" stroke="rgba(4,26,27,0.71)" stroke-width="2.0"/><path d="M44 210 Q 40 179 30 158" stroke="rgba(4,26,27,0.54)" stroke-width="2.9"/><path d="M53 210 Q 54 177 56 156" stroke="rgba(4,26,27,0.64)" stroke-width="2.1"/><path d="M62 210 Q 57 160 46 126" stroke="rgba(4,26,27,0.47)" stroke-width="1.9"/><path d="M71 210 Q 70 153 68 116" stroke="rgba(4,26,27,0.54)" stroke-width="2.5"/><path d="M80 210 Q 78 164 73 134" stroke="rgba(4,26,27,0.69)" stroke-width="2.7"/><path d="M89 210 Q 90 174 92 150" stroke="rgba(4,26,27,0.61)" stroke-width="3.0"/><path d="M98 210 Q 96 151 90 112" stroke="rgba(4,26,27,0.74)" stroke-width="1.7"/><path d="M107 210 Q 110 166 116 137" stroke="rgba(4,26,27,0.50)" stroke-width="2.3"/><path d="M116 210 Q 118 184 122 167" stroke="rgba(4,26,27,0.68)" stroke-width="2.5"/><path d="M125 210 Q 123 144 118 100" stroke="rgba(4,26,27,0.66)" stroke-width="2.5"/><path d="M134 210 Q 134 158 132 124" stroke="rgba(4,26,27,0.70)" stroke-width="3.1"/><path d="M143 210 Q 145 163 149 132" stroke="rgba(4,26,27,0.47)" stroke-width="2.7"/><path d="M152 210 Q 157 155 170 118" stroke="rgba(4,26,27,0.70)" stroke-width="2.0"/><path d="M161 210 Q 163 167 167 139" stroke="rgba(4,26,27,0.46)" stroke-width="2.3"/><path d="M170 210 Q 166 178 156 157" stroke="rgba(4,26,27,0.47)" stroke-width="2.8"/><path d="M179 210 Q 176 180 170 160" stroke="rgba(4,26,27,0.57)" stroke-width="3.0"/><path d="M188 210 Q 187 182 186 164" stroke="rgba(4,26,27,0.61)" stroke-width="3.0"/><path d="M197 210 Q 201 147 210 104" stroke="rgba(4,26,27,0.53)" stroke-width="2.2"/><path d="M206 210 Q 210 169 220 141" stroke="rgba(4,26,27,0.74)" stroke-width="1.8"/><path d="M215 210 Q 212 178 205 156" stroke="rgba(4,26,27,0.52)" stroke-width="2.3"/><path d="M224 210 Q 221 158 215 123" stroke="rgba(4,26,27,0.45)" stroke-width="2.2"/><path d="M233 210 Q 234 168 235 140" stroke="rgba(4,26,27,0.74)" stroke-width="2.7"/><path d="M242 210 Q 243 161 246 129" stroke="rgba(4,26,27,0.65)" stroke-width="1.6"/><path d="M251 210 Q 254 143 261 98" stroke="rgba(4,26,27,0.71)" stroke-width="2.9"/><path d="M260 210 Q 259 167 256 139" stroke="rgba(4,26,27,0.48)" stroke-width="2.6"/><path d="M269 210 Q 264 183 253 165" stroke="rgba(4,26,27,0.51)" stroke-width="1.8"/><path d="M278 210 Q 273 170 262 143" stroke="rgba(4,26,27,0.45)" stroke-width="1.8"/><path d="M287 210 Q 286 181 282 162" stroke="rgba(4,26,27,0.46)" stroke-width="3.0"/><path d="M296 210 Q 292 157 283 121" stroke="rgba(4,26,27,0.53)" stroke-width="2.1"/><path d="M305 210 Q 301 169 291 141" stroke="rgba(4,26,27,0.70)" stroke-width="3.2"/><path d="M314 210 Q 314 164 313 133" stroke="rgba(4,26,27,0.48)" stroke-width="1.7"/><path d="M323 210 Q 320 170 315 143" stroke="rgba(4,26,27,0.70)" stroke-width="1.8"/><path d="M332 210 Q 337 185 348 168" stroke="rgba(4,26,27,0.61)" stroke-width="1.7"/><path d="M341 210 Q 336 160 324 127" stroke="rgba(4,26,27,0.61)" stroke-width="3.2"/><path d="M350 210 Q 352 145 357 101" stroke="rgba(4,26,27,0.53)" stroke-width="2.1"/><path d="M359 210 Q 362 178 369 157" stroke="rgba(4,26,27,0.61)" stroke-width="2.8"/><path d="M368 210 Q 365 170 358 144" stroke="rgba(4,26,27,0.69)" stroke-width="3.2"/><path d="M377 210 Q 380 145 388 102" stroke="rgba(4,26,27,0.70)" stroke-width="2.8"/><path d="M386 210 Q 386 175 387 152" stroke="rgba(4,26,27,0.56)" stroke-width="1.5"/><path d="M395 210 Q 393 185 387 168" stroke="rgba(4,26,27,0.53)" stroke-width="2.7"/><path d="M404 210 Q 403 140 402 93" stroke="rgba(4,26,27,0.73)" stroke-width="3.2"/><path d="M413 210 Q 412 140 408 94" stroke="rgba(4,26,27,0.52)" stroke-width="1.9"/><path d="M422 210 Q 419 177 411 154" stroke="rgba(4,26,27,0.64)" stroke-width="3.0"/><path d="M431 210 Q 431 146 430 103" stroke="rgba(4,26,27,0.65)" stroke-width="2.9"/><path d="M440 210 Q 442 182 446 163" stroke="rgba(4,26,27,0.72)" stroke-width="2.8"/><path d="M449 210 Q 449 150 448 110" stroke="rgba(4,26,27,0.50)" stroke-width="2.8"/><path d="M458 210 Q 461 170 469 143" stroke="rgba(4,26,27,0.74)" stroke-width="2.2"/><path d="M467 210 Q 472 167 483 138" stroke="rgba(4,26,27,0.67)" stroke-width="1.8"/><path d="M476 210 Q 472 180 463 160" stroke="rgba(4,26,27,0.72)" stroke-width="2.9"/><path d="M485 210 Q 489 179 497 158" stroke="rgba(4,26,27,0.74)" stroke-width="2.6"/><path d="M494 210 Q 495 169 496 142" stroke="rgba(4,26,27,0.49)" stroke-width="1.5"/><path d="M503 210 Q 505 139 508 92" stroke="rgba(4,26,27,0.61)" stroke-width="3.1"/><path d="M512 210 Q 516 165 525 135" stroke="rgba(4,26,27,0.70)" stroke-width="1.9"/><path d="M521 210 Q 519 174 514 150" stroke="rgba(4,26,27,0.52)" stroke-width="2.5"/><path d="M530 210 Q 529 174 527 149" stroke="rgba(4,26,27,0.49)" stroke-width="3.0"/><path d="M539 210 Q 539 169 537 142" stroke="rgba(4,26,27,0.63)" stroke-width="3.0"/><path d="M548 210 Q 553 166 563 136" stroke="rgba(4,26,27,0.60)" stroke-width="2.4"/><path d="M557 210 Q 552 161 540 128" stroke="rgba(4,26,27,0.58)" stroke-width="1.8"/><path d="M566 210 Q 569 186 577 170" stroke="rgba(4,26,27,0.50)" stroke-width="2.3"/><path d="M575 210 Q 576 151 577 112" stroke="rgba(4,26,27,0.55)" stroke-width="2.4"/><path d="M584 210 Q 587 159 594 126" stroke="rgba(4,26,27,0.48)" stroke-width="2.5"/><path d="M593 210 Q 591 174 585 150" stroke="rgba(4,26,27,0.68)" stroke-width="2.4"/><path d="M602 210 Q 605 159 611 125" stroke="rgba(4,26,27,0.72)" stroke-width="2.3"/><path d="M611 210 Q 611 157 611 121" stroke="rgba(4,26,27,0.60)" stroke-width="2.7"/><path d="M620 210 Q 620 164 621 134" stroke="rgba(4,26,27,0.59)" stroke-width="3.1"/><path d="M629 210 Q 633 152 643 114" stroke="rgba(4,26,27,0.73)" stroke-width="1.9"/><path d="M638 210 Q 643 159 654 125" stroke="rgba(4,26,27,0.70)" stroke-width="1.7"/><path d="M647 210 Q 646 180 645 160" stroke="rgba(4,26,27,0.47)" stroke-width="1.9"/><path d="M656 210 Q 658 182 662 164" stroke="rgba(4,26,27,0.69)" stroke-width="3.0"/><path d="M665 210 Q 667 179 673 158" stroke="rgba(4,26,27,0.65)" stroke-width="1.7"/><path d="M674 210 Q 679 144 691 99" stroke="rgba(4,26,27,0.52)" stroke-width="3.1"/><path d="M683 210 Q 683 167 683 138" stroke="rgba(4,26,27,0.75)" stroke-width="2.9"/><path d="M692 210 Q 691 178 690 157" stroke="rgba(4,26,27,0.60)" stroke-width="2.1"/><path d="M701 210 Q 699 177 694 154" stroke="rgba(4,26,27,0.67)" stroke-width="1.5"/><path d="M710 210 Q 709 159 708 126" stroke="rgba(4,26,27,0.46)" stroke-width="2.1"/><path d="M719 210 Q 719 156 719 120" stroke="rgba(4,26,27,0.47)" stroke-width="3.2"/><path d="M728 210 Q 733 148 745 107" stroke="rgba(4,26,27,0.48)" stroke-width="2.0"/><path d="M737 210 Q 740 184 747 167" stroke="rgba(4,26,27,0.53)" stroke-width="1.7"/><path d="M746 210 Q 750 166 761 136" stroke="rgba(4,26,27,0.70)" stroke-width="1.9"/><path d="M755 210 Q 760 179 770 158" stroke="rgba(4,26,27,0.62)" stroke-width="2.7"/><path d="M764 210 Q 759 182 748 163" stroke="rgba(4,26,27,0.66)" stroke-width="2.2"/><path d="M773 210 Q 778 183 789 164" stroke="rgba(4,26,27,0.64)" stroke-width="2.9"/><path d="M782 210 Q 786 182 795 163" stroke="rgba(4,26,27,0.47)" stroke-width="3.0"/><path d="M791 210 Q 789 164 785 134" stroke="rgba(4,26,27,0.62)" stroke-width="3.1"/><path d="M800 210 Q 796 173 787 149" stroke="rgba(4,26,27,0.61)" stroke-width="1.9"/><path d="M809 210 Q 805 181 797 161" stroke="rgba(4,26,27,0.47)" stroke-width="1.8"/><path d="M818 210 Q 816 171 811 145" stroke="rgba(4,26,27,0.68)" stroke-width="2.0"/><path d="M827 210 Q 824 162 815 130" stroke="rgba(4,26,27,0.55)" stroke-width="1.5"/><path d="M836 210 Q 831 174 819 150" stroke="rgba(4,26,27,0.67)" stroke-width="2.4"/><path d="M845 210 Q 845 177 844 155" stroke="rgba(4,26,27,0.73)" stroke-width="1.7"/><path d="M854 210 Q 853 147 852 104" stroke="rgba(4,26,27,0.60)" stroke-width="2.9"/><path d="M863 210 Q 863 167 863 139" stroke="rgba(4,26,27,0.66)" stroke-width="3.2"/><path d="M872 210 Q 876 170 884 143" stroke="rgba(4,26,27,0.66)" stroke-width="2.6"/><path d="M881 210 Q 879 167 876 138" stroke="rgba(4,26,27,0.47)" stroke-width="1.7"/><path d="M890 210 Q 893 183 899 164" stroke="rgba(4,26,27,0.53)" stroke-width="1.8"/><path d="M899 210 Q 903 182 911 163" stroke="rgba(4,26,27,0.71)" stroke-width="2.6"/><path d="M908 210 Q 905 172 899 147" stroke="rgba(4,26,27,0.54)" stroke-width="2.3"/><path d="M917 210 Q 916 178 915 157" stroke="rgba(4,26,27,0.53)" stroke-width="3.1"/><path d="M926 210 Q 927 139 928 92" stroke="rgba(4,26,27,0.52)" stroke-width="3.1"/><path d="M935 210 Q 933 171 930 145" stroke="rgba(4,26,27,0.45)" stroke-width="2.1"/><path d="M944 210 Q 944 163 944 132" stroke="rgba(4,26,27,0.51)" stroke-width="2.4"/><path d="M953 210 Q 950 186 945 170" stroke="rgba(4,26,27,0.48)" stroke-width="2.2"/><path d="M962 210 Q 957 184 945 167" stroke="rgba(4,26,27,0.54)" stroke-width="1.9"/><path d="M971 210 Q 971 158 972 123" stroke="rgba(4,26,27,0.68)" stroke-width="2.6"/><path d="M980 210 Q 984 152 994 113" stroke="rgba(4,26,27,0.57)" stroke-width="2.1"/><path d="M989 210 Q 985 139 976 91" stroke="rgba(4,26,27,0.67)" stroke-width="2.6"/><path d="M998 210 Q 1002 184 1010 166" stroke="rgba(4,26,27,0.72)" stroke-width="2.6"/><path d="M1007 210 Q 1010 151 1018 111" stroke="rgba(4,26,27,0.49)" stroke-width="2.4"/></g></svg></div>
+  <div class="mast-in">
+    <h1><span class="mast-kicker">New Jersey · the Meadowlands</span>Secaucus Junction<span class="h1-sub" id="h1-sub">departures</span></h1>
+    <p class="clock" aria-live="off"><span id="clock">--:--</span><span id="clock-s" class="secs"></span><span id="clock-ap" class="ap"></span></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="controls" aria-label="Board controls">
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-view="departures" aria-pressed="true">Departures</button>
+      <!-- (No Arrivals: NJ Transit publishes this station's departures only. No subway.) -->
+      <button type="button" data-view="buses" aria-pressed="false" class="only-narrow">Buses</button>
+      <button type="button" data-view="alerts" aria-pressed="false" class="only-narrow">Alerts<span class="tab-count" id="alerts-count"></span></button>
+    </div>
+    <div class="chips" role="group" aria-label="Direction"><button type="button" data-carrier="all" aria-pressed="true">All</button><button type="button" data-carrier="W" aria-pressed="false">To New York</button><button type="button" data-carrier="E" aria-pressed="false">Elsewhere</button></div>
+    <div class="trip-bar"><button type="button" id="to-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" fill="currentColor"/></svg>To the airport</button><a class="split-btn" href="split.html" title="Stations side by side">Side by side</a></div>
+  </nav>
+
+  <div class="layout">
+    <section class="rail" aria-labelledby="rail-h">
+      <h2 id="rail-h" class="sr">Trains</h2>
+      <!-- Notices sit in the train column, so the subway panel starts at the top beside them. -->
+      <div id="notices" class="notices"></div>
+      <div id="njt-alt"></div>
+      <div id="events-note"></div>
+      <div id="rail-notices"></div>
+      <div class="cols" aria-hidden="true">
+        <span>Time</span><span></span><span id="col-place">To</span><span>Status</span><span class="col-track">Track</span>
+      </div>
+      <ol id="rows" class="rows"><li class="empty">Loading the board…</li></ol>
+    </section>
+
+    <aside class="subway" aria-labelledby="bus-h">
+      <div class="sub-part" hidden><div id="subway-notices"></div><div id="elevators"></div><div id="subway"></div><div id="sub-toggles"></div><h2 id="path-h" class="path-h">PATH</h2><div id="path-notices"></div><div id="path"></div></div>
+      <div class="bus-part" id="bus-panel">
+        <h2 class="path-h bus-h" id="bus-h">NJ Transit buses <span>at the Secaucus Junction bus plaza, live from NJ Transit</span></h2>
+        <div id="hub-buses"><p class="empty">Loading buses…</p></div>
+        <p class="walk">Trains to New York leave from the upper level, the Hoboken lines from the lower level.</p>
+      </div>
+    </aside>
+  </div>
+
+  <section id="alerts" class="alerts-tab" aria-label="Service alerts"></section>
+
+  <div class="style-bar">
+    <span>Board style</span>
+    <div class="style-seg" role="group" aria-label="Board style">
+      <button type="button" data-style="standard" aria-pressed="true"><span class="ic-lines" aria-hidden="true"><i></i><i></i><i></i></span>Standard</button>
+      <button type="button" data-style="flip" aria-pressed="false"><span class="ic-tiles" aria-hidden="true"><i></i><i></i><i></i></span>Flip board</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p id="njt-note" class="njt-note"></p>
+    <p id="updated">Connecting…</p>
+    <p>NJ Transit data was obtained from NJ Transit. It may not be real-time data, and may be late, incomplete or wrong. Confirm on the station screens.</p>
+    <p>An independent project, not affiliated with or licensed by NJ Transit.</p>
+  </footer>
+</main>
+
+<dialog id="reroute" aria-labelledby="reroute-h">
+  <div class="rr-head">
+    <h2 id="reroute-h">Temporary route</h2>
+    <button type="button" class="rr-close" id="reroute-close">Close</button>
+  </div>
+  <p id="reroute-note" class="rr-note"></p>
+  <div id="reroute-map" class="rr-map" role="img" aria-label="Map of the train’s temporary route"></div>
+  <p class="rr-small">The line joins the stations in order; it doesn’t trace the exact tracks. Check MTA service notices before you travel.</p>
+  <h3 class="rr-list-h">Stops from Grand Central</h3>
+  <ol id="reroute-stops" class="rr-stops"></ol>
+</dialog>
+
+<dialog id="change" aria-labelledby="chg-h">
+  <div class="cm-body">
+    <div class="cm-head">
+      <div><p class="cm-kind" id="chg-kind"></p><h2 id="chg-h"></h2></div>
+      <button type="button" class="rr-close" id="chg-close">Close</button>
+    </div>
+    <div id="chg-top" class="cm-top"></div>
+    <div id="chg-map" class="cm-map" role="img" aria-label="Map of the line and the service change"></div>
+    <div id="chg-below" class="cm-below"></div>
+  </div>
+</dialog>
+
+<script src="config.js?v=202612080347"></script>
+<script>window.HUB_ID = 'se';</script>
+<script src="hub.js?v=202612080347"></script>
+<script src="feeds.js?v=202612080347"></script>
+<script src="flip.js?v=202612080347"></script>
+<!-- The board engine, in parts that load in order (docs/board/README.md). -->
+<script src="board/core.js?v=202612080347"></script>
+<script src="board/subway.js?v=202612080347"></script>
+<script src="board/maps.js?v=202612080347"></script>
+<script src="board/rail-help.js?v=202612080347"></script>
+<script src="board/notices.js?v=202612080347"></script>
+<script src="board/refresh.js?v=202612080347"></script>
+<script src="board/scroll.js?v=202612080347"></script>
+<script src="board/buses.js?v=202612080347"></script>
+<script src="board/airport-hubs.js?v=202612080347"></script>
+<script src="board/bus-finder.js?v=202612080347"></script>
+<script src="board/boot.js?v=202612080347"></script>
+<script src="airport.js?v=202612080347"></script>
+</body>
+</html>

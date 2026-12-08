@@ -452,7 +452,7 @@ const ttOf = (c) => (c === 'lirr' ? lirrTT : c === 'mnr' ? mnrTT : njtTT);
 const loadTT = (c) => ttLoading[c] || (ttLoading[c] = fetch(TT[c].file).then((x) => (x.ok ? x.json() : null)).catch(() => null).then((d) => { if (c === 'lirr') { lirrTT = d; lastLirrCache.clear(); } else if (c === 'mnr') mnrTT = d; else njtTT = d; }));
 // Where trips start in a timetable: the hub's own station (the LIRR file's "penn" is Penn;
 // at Grand Central the LIRR leaves from Grand Central Madison, HUB.lirrStop).
-const ttFrom = (tt) => (tt && tt === lirrTT ? HUB.lirrStop || tt.penn : tt && tt.penn);
+const ttFrom = (tt) => (tt && tt === lirrTT ? HUB.lirrStop || tt.penn : tt && tt === mnrTT ? HUB.mnrStop || tt.penn : tt && tt.penn);
 const loadLirrTT = () => loadTT('lirr');
 setTimeout(loadLirrTT, 3000); // for last trains of the night (final call)
 const trainNo = (x) => String(x || '').replace(/^0+(?=\d)/, '');
@@ -515,6 +515,8 @@ const ttChip = (c, route) => (c === 'lirr'
 // The options cards for a delayed train; null while its timetable loads.
 function ttPlansHtml(r, mineNames) {
   const c = r.carrier;
+  // (NJ Transit's timetable file runs from New York; a New Jersey hub has no plans from it yet.)
+  if (c === 'njt' && HUB.njtStation) return '';
   const tt = ttOf(c);
   if (tt === undefined) return null;
   if (!tt || (c === 'lirr' && !lirrData)) return '';
@@ -578,7 +580,7 @@ function openOptions(r) {
   const lirrDone = TT[r.carrier] && ttOf(r.carrier);
   $('chg-below').innerHTML = `${lirrDone ? (timetable || `<p class="cm-live">No other train from ${HUB.short} reaches these stations in the next few hours.</p>`)
     : `${items ? `<h3 class="cm-h">Other trains from ${HUB.short} to the same stations</h3><ul class="cm-stns">${items}</ul>` : '<p class="cm-live">No other train on the board right now stops at the same stations.</p>'}${timetable}`}
-    ${r.carrier === 'njt' ? '<h3 class="cm-h">Or by PATH or bus</h3><p class="lchips"><button type="button" class="cm-back" data-guide="newark">To Newark Penn by PATH</button> <button type="button" class="cm-back" data-guide="hoboken">To Hoboken by PATH</button> <button type="button" class="cm-back" data-guide="bus">By bus from Port Authority</button></p>' : ''}
+    ${r.carrier === 'njt' && IS_PENN ? '<h3 class="cm-h">Or by PATH or bus</h3><p class="lchips"><button type="button" class="cm-back" data-guide="newark">To Newark Penn by PATH</button> <button type="button" class="cm-back" data-guide="hoboken">To Hoboken by PATH</button> <button type="button" class="cm-back" data-guide="bus">By bus from Port Authority</button></p>' : ''}
     <p class="cm-live">${TT[r.carrier] ? `Live: time and track from the live board. Scheduled: from the ${CARRIERS[r.carrier]} timetable until the train is on the board. ` : 'Times and tracks from the live board. '}Fares and tickets differ by line; check before you board.</p>`;
   openSheet();
 }
@@ -652,7 +654,7 @@ document.addEventListener('click', (e) => {
   const no = e.target.closest('[data-nopt]');
   if (no) { e.preventDefault(); e.stopPropagation(); openNoticeOptions(no.dataset.nopt); }
 }, true);
-$('path-notices').addEventListener('click', (e) => {
+$('path-notices')?.addEventListener('click', (e) => {
   const b = e.target.closest('[data-change]');
   if (b) openChange(b.dataset.change);
 });

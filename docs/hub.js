@@ -886,6 +886,123 @@
           to: { B20: 'To Ridgewood', B25: 'To Downtown Brooklyn via Fulton St', Q24: 'To Bushwick and Bed-Stuy via Broadway' } },
       ],
     },
+    // Jamaica (owner, Dec 8: "Let's build 8-12", the rail hubs). The LIRR's
+    // hub: nearly every branch stops here and trains run through both ways, so
+    // every train is a departure unless it ends here (`through`, feeds.js), with
+    // chips for each way. The E J Z at Sutphin Blvd–Archer Av–JFK Airport, in
+    // the same complex; AirTrain JFK leaves from here (no live times published).
+    jam: {
+      tab: { code: 'JAM', serves: 'LIRR, AirTrain JFK, subway E J Z', label: 'Jamaica', bg: '#1c2050', ink: '#ffc56a', stripe: '#ffb547' },
+      id: 'jam', page: 'jam.html', name: 'Jamaica', short: 'Jamaica', kicker: 'Queens · Sutphin Blvd and Archer Av', title: 'Jamaica', subwayTab: 'subway',
+      ll: [40.6996, -73.8086],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Jamaica+Station+Queens+NY&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Jamaica+Station+Queens+NY&dirflg=r' },
+      stations: [{ id: 'G06', lines: ['E', 'J', 'Z'], platform: 'Archer Av line' }],
+      subwayName: 'Sutphin Blvd–Archer Av–JFK Airport', subwayWalk: 4,
+      dirs: { G06: { N: 'Jamaica Center', S: 'Manhattan (E) and Brooklyn (J Z)' } },
+      subwayFeeds: ['gtfs-ace', 'gtfs-jz'], subwayAlerts: 'subway-lines?lines=E,J,Z&stops=G06',
+      rails: ['lirr'], lirrStop: '102', lirrCode: 'JAM', lirrWhere: '', through: true, airtrainJfk: true,
+      path: false, buses: true,
+      elevatorStations: ['Sutphin Blvd-Archer Av-JFK Airport'],
+      eventVenues: /^$/,
+      busStops: [
+        { stop: '504980', ll: [40.700654, -73.807565], dir: '0', lines: ['Q20', 'Q44-SBS'], label: 'North to Flushing and beyond', where: 'Archer Av at Sutphin Blvd', to: { Q20: 'To College Point', 'Q44-SBS': 'To the Bronx Zoo via Main St, Flushing' } },
+        { stop: '504480', ll: [40.700514, -73.807829], dir: '0', lines: ['Q30', 'Q31', 'Q75'], label: 'East on Archer Av (rush hours)', where: 'Archer Av at Sutphin Blvd', to: { Q30: 'To Little Neck', Q31: 'To Bay Terrace', Q75: 'To Queensborough Community College' } },
+        { stop: '504481', ll: [40.700505, -73.807825], dir: '0', lines: ['Q43'], label: 'To Floral Park via Hillside Av (rush hours)', where: 'Archer Av at Sutphin Blvd' },
+        { stop: '504559', ll: [40.700637, -73.807238], dir: '0', lines: ['Q24'], label: 'To Jamaica, Parsons Blvd–Hillside Av', where: 'Archer Av at Sutphin Blvd' },
+        { stop: '550039', ll: [40.699916, -73.807458], dir: '1', lines: ['Q24', 'Q41', 'Q8'], label: 'South on Sutphin Blvd', where: 'Sutphin Blvd at Archer Av', to: { Q24: 'To Bushwick and Bed-Stuy via Atlantic Av', Q41: 'To Howard Beach', Q8: 'To Spring Creek via 101 Av' } },
+        { stop: '550031', ll: [40.700523, -73.807598], dir: '1', lines: ['Q60'], label: 'To Midtown East via Queens Blvd', where: 'Sutphin Blvd at Archer Av' },
+        { stop: '550184', ll: [40.700766, -73.807887], dir: '1', lines: ['Q6'], label: 'To the JFK cargo area via Rockaway Blvd', where: 'Sutphin Blvd at 91 Av' },
+        { stop: '553139', ll: [40.69914, -73.807077], dir: '0', lines: ['Q25', 'Q65'], label: 'North to Flushing and College Point', where: 'Sutphin Blvd at 94 Av', to: { Q25: 'To College Point via Kissena Blvd', Q65: 'To Flushing via 164 St' } },
+        { stop: '502030', ll: [40.701989, -73.807903], dir: '0', lines: ['Q1'], label: 'To Bellerose via Hillside Av', where: 'Sutphin Blvd at Jamaica Av' },
+        { stop: '503727', ll: [40.701715, -73.807033], dir: '0', lines: ['Q54', 'Q56'], label: 'East on Jamaica Av, to 170 St', where: 'Jamaica Av at 147 Pl' },
+        { stop: '503184', ll: [40.701836, -73.808716], dir: '1', lines: ['Q56'], label: 'West on Jamaica Av, to Broadway Junction', where: 'Jamaica Av at 146 St' },
+        { stop: '804206', ll: [40.701847, -73.808733], dir: '1', lines: ['Q54'], label: 'West on Jamaica Av, to Williamsburg', where: 'Jamaica Av at 146 St' },
+      ],
+    },
+    // Harlem-125 St (owner, Dec 8: "Let's build 8-12"). Every Metro-North
+    // Hudson, Harlem and New Haven Line train stops here both ways on the Park
+    // Av viaduct, so it is a through station (`through`, feeds.js): trains to
+    // Grand Central are departures too, with a chip of their own; the line chips
+    // show the trains leaving north. The 4 5 6 at 125 St (Lexington Av), and the
+    // M60 Select Bus to LaGuardia from 125 St.
+    hlm: {
+      tab: { code: 'HLM', serves: 'Metro-North, subway 4 5 6, M60 to LaGuardia', label: 'Harlem–125 St', bg: '#3a1f2b', ink: '#f4d9b0', stripe: '#c2410c' },
+      id: 'hlm', page: 'hlm.html', name: 'Harlem–125 St', short: 'Harlem–125 St', kicker: 'Manhattan · Park Av and E 125 St', title: 'Harlem–125 St', subwayTab: 'subway',
+      ll: [40.8052, -73.9391],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Harlem-125+St+Station+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Harlem-125+St+Station+New+York&dirflg=r' },
+      stations: [{ id: '621', lines: ['4', '5', '6'], platform: 'Lexington Av line' }],
+      subwayName: '125 St', subwayWalk: 3,
+      dirs: { 621: { N: 'The Bronx', S: 'Downtown and Brooklyn' } },
+      subwayFeeds: ['gtfs'], subwayAlerts: 'subway-lines?lines=4,5,6&stops=621',
+      rails: ['mnr'], mnrStop: '4', mnrCode: '0HL', through: true,
+      path: false, buses: true,
+      elevatorStations: ['125 St|4/5/6'],
+      eventVenues: /Yankee Stadium/i,
+      busStops: [
+        { stop: '405422', ll: [40.805531, -73.940279], dir: '0', lines: ['M60-SBS'], label: 'To LaGuardia Airport', where: 'E 125 St at Madison Av' },
+        { stop: '405473', ll: [40.805301, -73.939442], dir: '1', lines: ['M60-SBS'], label: 'West on 125 St, to Broadway–106 St', where: 'E 125 St at Park Av' },
+        { stop: '402662', ll: [40.804825, -73.938662], dir: '0', lines: ['M125'], label: 'To the Hub, 3 Av–149 St (the Bronx)', where: 'E 125 St at Park Av' },
+        { stop: '402504', ll: [40.805301, -73.939475], dir: '', lines: ['M125', 'M101'], label: 'West on 125 St', where: 'E 125 St at Park Av', to: { M125: 'To Manhattanville, 12 Av', M101: 'To Fort George via Amsterdam Av' } },
+        { stop: '903375', ll: [40.805129, -73.939387], dir: '1', lines: ['M101'], label: 'Downtown on Lexington Av, to the East Village', where: 'E 125 St at Park Av' },
+        { stop: '404255', ll: [40.803886, -73.937851], dir: '1', lines: ['M103'], label: 'Downtown on Lexington Av, to City Hall', where: 'Lexington Av at E 124 St' },
+        { stop: '403415', ll: [40.804807, -73.939454], dir: '1', lines: ['M98'], label: 'Limited, to Lexington Av–68 St (rush hours)', where: 'Park Av at E 125 St' },
+        { stop: '400054', ll: [40.806015, -73.940348], dir: '0', lines: ['M1'], label: 'Up Madison Av, to Harlem–147 St', where: 'Madison Av at E 125 St' },
+        { stop: '402458', ll: [40.804729, -73.937179], dir: '0', lines: ['M35'], label: 'To Randalls and Wards Islands', where: 'Lexington Av at E 126 St' },
+        { stop: '400053', ll: [40.804757, -73.941344], express: true, dir: '0', lines: ['BxM2', 'BxM3', 'BxM4'], label: 'Express to the Bronx and Yonkers', where: 'Madison Av at E 123 St',
+          to: { BxM2: 'Riverdale (263 St) via the Henry Hudson Pkwy', BxM3: 'Yonkers (Getty Sq) via Sedgwick Av', BxM4: 'Woodlawn (242 St) via the Grand Concourse' } },
+      ],
+    },
+    // The New Jersey hubs (owner, Dec 8: "Let's build 8-12"). NJ Transit's own
+    // board for each station through the relay (`njtStation`: /njt?station=,
+    // departures with tracks and NJ Transit's status as sent), PATH from the
+    // Port Authority, NJ Transit buses from NJ Transit's departure screens at
+    // the stops outside (`njtBusStops`, stop numbers from NJ Transit's bus
+    // timetable). No subway. Trains to New York are departures too, with a
+    // chip each way (`bound`, feeds.js parseNjt).
+    se: {
+      tab: { code: 'SEC', serves: 'NJ Transit, buses', label: 'Secaucus Junction', bg: '#155054', ink: '#f6efdc', stripe: '#f0b36a' },
+      id: 'se', page: 'se.html', name: 'Secaucus Junction', short: 'Secaucus', kicker: 'New Jersey · the Meadowlands', title: 'Secaucus Junction', subwayTab: 'subway',
+      ll: [40.7612, -74.0758],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Secaucus+Junction+NJ&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Secaucus+Junction+NJ&dirflg=r' },
+      stations: [], dirs: {}, subwayFeeds: [], subwayName: '', noSubway: true,
+      rails: ['njt'], njtStation: 'SE', through: true,
+      // Two levels: the upper for the lines to and from New York Penn, the
+      // lower for the Hoboken lines (Main, Bergen County, Pascack Valley, Port
+      // Jervis) and the Meadowlands trains. [NJ Transit line code or name, level]
+      njtLevels: [[/^(NE|NC|ME|GS|MC|BO|RV)\b|Northeast|Jersey Coast|Morris|Morristown|Gladstone|Montclair|Raritan/i, 'Upper level'], [/^(MA|BC|PV|SL|MS|ML)\b|Main|Bergen|Pascack|Port Jervis|Meadowlands/i, 'Lower level']],
+      path: false, buses: true, busStops: [],
+      njtBusStops: ['32472', '32471', '32470', '32469', '32468'], njtBusHere: /^Secaucus Junction$/i, njtBusGate: 'Lane',
+      elevatorStations: [],
+      eventVenues: /MetLife/i,
+    },
+    np: {
+      tab: { code: 'NWK', serves: 'NJ Transit, Amtrak, PATH, buses', label: 'Newark Penn', bg: '#1f4d3a', ink: '#f4eedc', stripe: '#c9a24a' },
+      id: 'np', page: 'np.html', name: 'Newark Penn Station', short: 'Newark Penn', kicker: 'New Jersey · Raymond Plaza', title: 'Newark Penn', subwayTab: 'subway',
+      ll: [40.7347, -74.1644],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Newark+Penn+Station+NJ&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Newark+Penn+Station+NJ&dirflg=r' },
+      stations: [], dirs: {}, subwayFeeds: [], subwayName: '', noSubway: true,
+      rails: ['njt'], njtStation: 'NP', through: true,
+      path: true, pathStation: 'NWK', pathName: 'Newark Penn Station',
+      buses: true, busStops: [],
+      // The bus lanes on the Raymond Blvd side (gates 1A-4B), Market St both ways.
+      njtBusStops: ['18835', '18741', '18733'], njtBusHere: /^(Newark Penn( Station)?|Nwk Penn Station)$/i, njtBusGate: 'Gate',
+      njtBusGateNames: { MKT_W: 'Market St bus lane, Raymond Plaza West', MKT_E: 'Eastbound Market St, under the bridge' }, // (NJ Transit's names for these stops)
+      elevatorStations: [],
+      eventVenues: /Prudential Center/i,
+    },
+    hb: {
+      tab: { code: 'HOB', serves: 'NJ Transit, PATH, buses', label: 'Hoboken', bg: '#1d5e57', ink: '#f2e6cf', stripe: '#b87333' },
+      id: 'hb', page: 'hb.html', name: 'Hoboken Terminal', short: 'Hoboken', kicker: 'New Jersey · Hudson Pl', title: 'Hoboken', subwayTab: 'subway',
+      ll: [40.7349, -74.0275],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Hoboken+Terminal+NJ&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Hoboken+Terminal+NJ&dirflg=r' },
+      stations: [], dirs: {}, subwayFeeds: [], subwayName: '', noSubway: true,
+      rails: ['njt'], njtStation: 'HB',
+      path: true, pathStation: 'HOB', pathName: 'Hoboken Terminal',
+      buses: true, busStops: [],
+      njtBusStops: ['20496'], njtBusHere: /^Hoboken( Terminal)?$/i, njtBusGate: 'Lane',
+      elevatorStations: [],
+      eventVenues: /^$/,
+    },
   };
   const id = (typeof window !== 'undefined' && window.HUB_ID) || 'nyp';
   const root = typeof window !== 'undefined' ? window : globalThis;

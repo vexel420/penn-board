@@ -848,7 +848,11 @@ function emptyMessage() {
     if (s.njt.error) return `NJ Transit data didn’t load${plainError(s.njt.error)}. Trying again shortly.`;
   }
   if (carrier !== 'all' && s[carrier] && s[carrier].error) return `${CARRIERS[carrier]} data didn’t load${plainError(s[carrier].error)}. Trying again shortly.`;
-  return `No ${carrier === 'all' ? '' : CARRIERS[carrier] + ' '}${view} in the next few hours.`;
+  // A chip that isn't a railroad: a direction at a through station ("To Grand
+  // Central") or a Metro-North line ("Hudson").
+  const chip = carrier === 'all' || CARRIERS[carrier] ? '' : (document.querySelector(`.chips [data-carrier="${carrier}"]`) || {}).textContent || '';
+  if (chip && HUB.through && /^(W|E)$/.test(carrier)) return `No ${view} ${chip.charAt(0).toLowerCase()}${chip.slice(1)} in the next few hours.`;
+  return `No ${carrier === 'all' ? '' : chip ? `${chip} Line ` : CARRIERS[carrier] + ' '}${view} in the next few hours.`;
 }
 
 // The final call starts on the second (owner, Nov 24: it waited for the next
@@ -870,7 +874,7 @@ function scheduleFinalCall(rows) {
 function renderRail() {
   if (!board || view === 'subway' || view === 'alerts' || view === 'buses' || view === 'path') return;
   // The chips filter by railroad, or (Grand Central) by Metro-North line.
-  const rows = visibleRows(board[view], view).filter((r) => carrier === 'all' || r.carrier === carrier || r.group === carrier);
+  const rows = visibleRows(board[view], view).filter((r) => carrier === 'all' || r.carrier === carrier || (r.group === carrier && !(HUB.through && r.bound === 'W')) || (HUB.through && r.bound === carrier));
   scheduleFinalCall(rows);
   $('col-place').textContent = view === 'arrivals' ? 'From' : 'To';
   if (flipMode && rows.length) patchRows(rows);

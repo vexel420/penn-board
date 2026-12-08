@@ -9,6 +9,11 @@ const BOARDS = [
   { page: 'usq.html', name: 'Union Square', main: '#subway' },
   { page: 'jh.html', name: 'Jackson Heights', main: '#subway' },
   { page: 'atl.html', name: 'Atlantic Terminal', main: '#rows' },
+  { page: 'jam.html', name: 'Jamaica', main: '#rows' },
+  { page: 'hlm.html', name: 'Harlem', main: '#rows' },
+  { page: 'se.html', name: 'Secaucus', main: '#rows' },
+  { page: 'np.html', name: 'Newark Penn', main: '#rows' },
+  { page: 'hb.html', name: 'Hoboken', main: '#rows' },
   { page: 'can.html', name: 'Canal St', main: '#subway' },
   { page: 'w4.html', name: 'W 4 St', main: '#subway' },
   { page: 'av8.html', name: '14 St–8 Av', main: '#subway' },
@@ -45,7 +50,7 @@ module.exports = [
   {
     name: 'Penn and the subway boards load on a computer',
     async run(h, t) {
-      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html']) {
+      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'se.html', 'np.html', 'hb.html']) {
         const p = await h.open(page, { desktop: true, settle: 5000 });
         t.check(!p.errors.length, `${page}: no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
         await p.close2();
@@ -107,7 +112,7 @@ module.exports = [
       const p = await h.open('index.html', { settle: 500, desktop: true });
       await p.goto(p.url().replace('index.html', 'split.html?from=tsq'));
       await p.waitForTimeout(8000);
-      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc|rock|lex53|lex59|e86|jay|bwj)\.html/.test(f.url()));
+      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc|rock|lex53|lex59|e86|jay|bwj|jam|hlm|se|np|hb)\.html/.test(f.url()));
       t.check(frames.length >= 2, `${frames.length} boards in frames`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
       await p.close2();

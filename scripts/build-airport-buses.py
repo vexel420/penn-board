@@ -25,7 +25,7 @@ OUT = DOCS / 'airport-buses.json'
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hubs import hubs as _hubs  # noqa: E402
 HUBS = {hid: ({st: tuple(ls) for st, ls in h['stations'].items()}, DOCS / ('airport-buses.json' if hid == 'nyp' else f'airport-buses-{hid}.json'))
-        for hid, h in _hubs().items()}
+        for hid, h in _hubs().items() if h['stations']}  # (a hub with no subway, the New Jersey ones: no bus plans)
 PENN, OUT = HUBS['nyp']
 WALK_PENN = 8            # minutes between the two Penn subway stations
 NEAR_M = 250             # a bus stop this close to a subway station

@@ -645,7 +645,7 @@ function renderStamp() {
 // busses"); Buses is a tap away and isn't remembered between visits.
 let side = 'subway';
 try { localStorage.removeItem('sidePanel'); } catch {}
-if (HUB.layout === 'subway') side = 'buses';
+if (HUB.layout === 'subway' || (HUB.noSubway && !HUB.path)) side = 'buses'; // (Secaucus: buses only)
 document.body.dataset.side = side;
 const WIDE = matchMedia('(min-width: 961px)');
 const busesShown = () => view === 'buses' || (WIDE.matches && side === 'buses') || (WIDE.matches && HUB.layout === 'subway') || (WIDE.matches && HUB.mergeSide && document.body.classList.contains('side-main'));
@@ -671,7 +671,7 @@ try {
   localStorage.removeItem('sideMain'); localStorage.removeItem('panelOff'); // the old shared settings
 } catch {}
 const mainName = () => (HUB.layout === 'subway' ? 'Subway' : (HUB.mainLabel || 'departures').replace(/^./, (c) => c.toUpperCase()));
-const sideName = () => (HUB.layout === 'subway' ? (HUB.path ? (HUB.ferries ? 'PATH, ferries & buses' : 'PATH & buses') : 'Buses') : (side === 'buses' && !HUB.mergeSide) ? 'Buses' : HUB.mergeSide ? 'Subway & buses' : (HUB.path ? 'Subway & PATH' : 'Subway'));
+const sideName = () => (HUB.noSubway ? (HUB.path && side !== 'buses' ? 'PATH' : 'Buses') : HUB.layout === 'subway' ? (HUB.path ? (HUB.ferries ? 'PATH, ferries & buses' : 'PATH & buses') : 'Buses') : (side === 'buses' && !HUB.mergeSide) ? 'Buses' : HUB.mergeSide ? 'Subway & buses' : (HUB.path ? 'Subway & PATH' : 'Subway'));
 function applyDeskLayout() {
   document.body.classList.toggle('side-main', sideMain);
   document.body.classList.toggle('panel-off', panelOff);

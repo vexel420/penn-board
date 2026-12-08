@@ -861,7 +861,7 @@ a.bus-pl:hover, a.bus-pl:focus-visible { outline: 2px solid var(--gold); outline
   /* (Phones: ferry advisories are on the Alerts tab.) */
   .ferry-alert { display: none; }
   /* (The rule above a heading separates sections; at the top of a tab there's nothing to separate.) */
-  body.layout-subway[data-view="buses"] .bus-part > .path-h:first-child,
+  body[data-view="buses"] .bus-part > .path-h:first-child,
   body.layout-subway[data-view="path"] aside.subway > .path-part:not(.ferry-part) > .path-h:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
 }
 
@@ -955,6 +955,53 @@ body.hub-atl { --enamel: #16100d; --enamel-2: #201713; --enamel-3: #2a1f19; --li
 .hub-atl .mast-kicker { color: #f6c9a5; font-weight: 700; font-stretch: 100%; }
 .hub-atl .mast .clock { color: #fbe9d3; }
 .hub-atl .clock .secs, .hub-atl .clock .ap { color: #f6c9a5; }
+/* Harlem-125 St (Dec 8): "Viaduct", after the riveted iron arches of the
+   Park Av viaduct over 125 St and the brownstone around it. */
+body.hub-hlm { --enamel: #150e11; --enamel-2: #1e1418; --enamel-3: #281b20; --line: #3e2a31; --gold: #f4b860; --dim: #c9b5ad; }
+.hub-hlm .mast { background: radial-gradient(110% 150% at 15% 0%, #5c3242 0%, #3a1f2b 50%, #231218 100%); border-bottom: 0; overflow: hidden; }
+.hub-hlm .mast::after { bottom: 0; height: 6px; background: #c2410c; }
+.hub-hlm .mast h1 { font-family: "Archivo", sans-serif; font-weight: 900; font-stretch: 105%; color: #f8ead6; letter-spacing: -.01em; }
+.hub-hlm .mast-kicker { color: #f4b860; font-weight: 700; font-stretch: 100%; }
+.hub-hlm .mast .clock { color: #f8ead6; }
+.hub-hlm .clock .secs, .hub-hlm .clock .ap { color: #f4b860; }
+/* Jamaica (Dec 8): "Runway" (the Dec 3 mockup): night indigo, the approach
+   lights of a runway, amber type, a dashed centreline. */
+body.hub-jam { --enamel: #0d0f22; --enamel-2: #13162e; --enamel-3: #1b1f3d; --line: #2a2f55; --gold: #ffb547; --dim: #b4b8d6; }
+.hub-jam .mast { background: radial-gradient(60% 90% at 72% 0%, rgba(255, 181, 71, .14), rgba(255, 181, 71, 0) 70%), linear-gradient(180deg, #1c2050 0%, #12153a 60%, #0b0d26 100%); border-bottom: 0; overflow: hidden; }
+.hub-jam .mast::after { bottom: 0; height: 6px; background: repeating-linear-gradient(90deg, #ffb547 0 38px, transparent 38px 64px), #0b0d26; }
+.hub-jam .mast h1 { font-family: "Archivo", sans-serif; font-weight: 800; font-stretch: 112%; color: #ffd08a; letter-spacing: -.005em; }
+.hub-jam .mast-kicker { color: #ffb547; font-weight: 700; font-stretch: 100%; }
+.hub-jam .mast .clock { color: #ffe2b0; }
+.hub-jam .clock .secs, .hub-jam .clock .ap { color: #ffb547; }
+/* Secaucus Junction (Dec 8): "Meadowlands" (the Dec 3 mockup): a dawn sky
+   over the marsh, reeds, deep teal. */
+body.hub-se { --enamel: #0a1517; --enamel-2: #0f1d20; --enamel-3: #15282b; --line: #23403f; --gold: #f0b36a; --dim: #a9c2c0; }
+.hub-se .mast { background: radial-gradient(75% 95% at 84% 118%, rgba(240, 164, 95, .8), rgba(240, 164, 95, 0) 62%), linear-gradient(180deg, #0f3b40 0%, #155054 62%, #1c6060 100%); border-bottom: 0; overflow: hidden; }
+.hub-se .mast::after { bottom: 0; height: 6px; background: #c9b26a; }
+.hub-se .mast h1 { font-family: "Archivo", sans-serif; font-weight: 800; font-stretch: 110%; color: #f6efdc; letter-spacing: -.005em; }
+.hub-se .mast-kicker { color: #f0b36a; font-weight: 700; font-stretch: 100%; }
+.hub-se .mast .clock { color: #f6efdc; }
+.hub-se .clock .secs, .hub-se .clock .ap { color: #f0b36a; }
+/* Newark Penn (Dec 8): "Station Clock", the owner's pick (Dec 4): an ivory
+   masthead, the name in deep green Libre Baskerville, a large station clock
+   face behind the time, a green and gold double rule; a deep green board. */
+body.hub-np { --enamel: #0c1a14; --enamel-2: #11231b; --enamel-3: #183026; --line: #26463a; --gold: #d9b45a; --dim: #b3c4ba; }
+.hub-np .mast { background: #f4eedc; border-bottom: 0; overflow: hidden; }
+.hub-np .mast::after { bottom: 0; height: 9px; background: linear-gradient(#1f4d3a 0 4px, transparent 4px 6px, #c9a24a 6px 9px); }
+.hub-np .mast-in { position: relative; z-index: 1; }
+.hub-np .mast h1 { font-family: "Libre Baskerville", Georgia, serif; font-weight: 700; color: #1f4d3a; letter-spacing: -.01em; text-shadow: none; }
+.hub-np .mast-kicker { font-family: "Archivo", sans-serif; color: #8a6a2a; font-weight: 700; font-stretch: 100%; }
+.hub-np .mast .clock { color: #1f4d3a; text-shadow: none; }
+.hub-np .clock .secs, .hub-np .clock .ap { color: #8a6a2a; }
+/* Hoboken Terminal (Dec 8): "Copper Clock Tower" (the Dec 3 mockup):
+   verdigris, the terminal's clock tower, Zilla Slab, copper rules. */
+body.hub-hb { --enamel: #0c1514; --enamel-2: #111d1c; --enamel-3: #172726; --line: #26403d; --gold: #e2a36b; --dim: #b2c6c1; }
+.hub-hb .mast { background: linear-gradient(170deg, #2b7a71 0%, #1d5e57 50%, #113b37 100%); border-bottom: 0; overflow: hidden; }
+.hub-hb .mast::after { bottom: 0; height: 8px; background: linear-gradient(#b87333 0 3px, transparent 3px 5px, #b87333 5px 8px); }
+.hub-hb .mast h1 { font-family: "Zilla Slab", Georgia, serif; font-weight: 700; color: #f2e6cf; letter-spacing: 0; }
+.hub-hb .mast-kicker { font-family: "Archivo", sans-serif; color: #e2a36b; font-weight: 700; font-stretch: 100%; }
+.hub-hb .mast .clock { color: #f2e6cf; }
+.hub-hb .clock .secs, .hub-hb .clock .ap { color: #e2a36b; }
 /* Canal St, "Lantern" (owner, Dec 4): Chinatown. Lantern red with a gold
    lattice fading in from the right, gold serif type, a gold tassel edge. */
 body.hub-can { --enamel: #170d0d; --enamel-2: #211313; --enamel-3: #2c1919; --line: #422424; --gold: #ffd76a; --dim: #d2b9b0; }
@@ -1035,7 +1082,12 @@ body.hub-wtc { --enamel: #0c131b; --enamel-2: #121b25; --enamel-3: #192430; --li
 .hub-usq .mast-flip .f, .hub-usq.flipboard .clock .f { --tile: #202428; --tile-top: #2a2e33; --seam: #000; color: #ff8c1a; }
 .hub-jh .mast-flip .f, .hub-jh.flipboard .clock .f { --tile: #2a1a08; --tile-top: #3a250e; --seam: #120a02; color: #ffc84a; }
 .hub-atl .mast-flip .f, .hub-atl.flipboard .clock .f { --tile: #5a2914; --tile-top: #6e3419; --seam: #2b140a; color: #fbe9d3; }
-.hub-usq .mast-flip, .hub-jh .mast-flip, .hub-atl .mast-flip { font-family: "Archivo", sans-serif; }
+.hub-jam .mast-flip .f, .hub-jam.flipboard .clock .f { --tile: #1c2050; --tile-top: #262b63; --seam: #0b0d26; color: #ffd08a; }
+.hub-hlm .mast-flip .f, .hub-hlm.flipboard .clock .f { --tile: #3a1f2b; --tile-top: #4b2a37; --seam: #1a0c12; color: #f8ead6; }
+.hub-se .mast-flip .f, .hub-se.flipboard .clock .f { --tile: #155054; --tile-top: #1c6060; --seam: #0a2a2c; color: #f6efdc; }
+.hub-np .mast-flip .f, .hub-np.flipboard .clock .f { --tile: #1f4d3a; --tile-top: #285e48; --seam: #0f2a1f; color: #f4eedc; }
+.hub-hb .mast-flip .f, .hub-hb.flipboard .clock .f { --tile: #1d5e57; --tile-top: #26716a; --seam: #0d2f2c; color: #f2e6cf; }
+.hub-usq .mast-flip, .hub-jh .mast-flip, .hub-atl .mast-flip, .hub-jam .mast-flip, .hub-hlm .mast-flip, .hub-se .mast-flip, .hub-np .mast-flip, .hub-hb .mast-flip { font-family: "Archivo", sans-serif; }
 .hub-can .mast-flip .f, .hub-can.flipboard .clock .f { --tile: #6e0a12; --tile-top: #850e18; --seam: #3a0509; color: #ffd76a; }
 .hub-w4 .mast-flip .f, .hub-w4.flipboard .clock .f { --tile: #1d2a44; --tile-top: #263554; --seam: #0b1120; color: #f4efe5; }
 .hub-av8 .mast-flip .f, .hub-av8.flipboard .clock .f { --tile: #222a26; --tile-top: #2c3631; --seam: #0f1311; color: #cfe6b8; }
@@ -1566,3 +1618,9 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .bus-card-lab small { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .bus-card .bus-pl { flex: none; align-self: start; margin-top: .1rem; }
 .bus-card .exp-buses .bus-pl { font-size: .8rem; padding-inline: .2rem; }
+/* NJ Transit buses at the New Jersey hubs (Dec 8): NJ Transit's purple, a status tag when late or cancelled. */
+.bus-pl.njt-pl { background: #8a3db5; }
+.tagx.tag-late { background: rgba(255, 176, 32, .18); color: #ffb020; margin-left: .35rem; }
+.tagx.tag-stop { background: rgba(255, 90, 80, .18); color: #ff6a5e; margin-left: .35rem; }
+/* (No subway above PATH at Newark Penn and Hoboken: no rule over its heading.) */
+.hub-np aside.subway .sub-part > #path-h, .hub-hb aside.subway .sub-part > #path-h { border-top: 0; padding-top: 0; margin-top: .2rem; }

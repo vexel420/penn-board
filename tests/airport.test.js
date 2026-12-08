@@ -1,5 +1,5 @@
 // "To the airport" on every board (owner, Nov 30: built in for every hub).
-const BOARDS = ['index.html', 'gct.html', 'pabt.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html'];
+const BOARDS = ['index.html', 'gct.html', 'pabt.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'se.html', 'np.html', 'hb.html'];
 
 module.exports = [
   ...BOARDS.map((page) => ({
@@ -12,8 +12,16 @@ module.exports = [
         await p.waitForTimeout(code === 'JFK' ? 5000 : 2500);
         const n = await p.evaluate(() => document.querySelectorAll('#chg-below .opt-card').length);
         // Islip and Stewart can have nothing in the next day; the big three always have something.
-        if (['JFK', 'LGA', 'EWR'].includes(code)) t.check(n >= 1, `${code}: ${n} option(s)`);
-        else console.log(`  (${code}: ${n} option(s))`);
+        // (Dec 8: the New Jersey boards only route to Newark, by the NJ Transit
+        // trains that stop at the airport station; Hoboken has none of those,
+        // and the others say so rather than send people through Manhattan.)
+        const nj = /^(se|np|hb)\.html$/.test(page);
+        const want = nj ? (code === 'EWR' && page !== 'hb.html') : ['JFK', 'LGA', 'EWR'].includes(code);
+        if (want) t.check(n >= 1, `${code}: ${n} option(s)`);
+        else if (nj && ['JFK', 'LGA', 'EWR'].includes(code)) {
+          const msg = await p.evaluate(() => document.querySelector('#chg-below')?.innerText || '');
+          t.check(n >= 1 || /No routes to/.test(msg), `${code}: ${n ? `${n} option(s)` : 'says there are no routes'}`);
+        } else console.log(`  (${code}: ${n} option(s))`);
       }
       // Every subway bullet in the cards is in its line's colour (Dec 1: grey 1 2 3).
       const grey = await p.evaluate(() => [...document.querySelectorAll('#chg-below .bullet')].filter((b) => /107, 122, 112/.test(b.style.background)).map((b) => b.textContent));

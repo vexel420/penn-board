@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4eedc">
+<!-- Installable as an app (home screen, full screen). -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Newark Penn Board">
+<title>Newark Penn departures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=202612080347">
+</head>
+<!-- Newark Penn Station (owner, Dec 8): the board engine with Newark Penn's settings (hub.js) in the "Station Clock" theme, the owner's pick (Dec 4): an ivory masthead, the name in deep green Libre Baskerville, a station clock face behind the time. NJ Transit's live board (with Amtrak's trains and tracks) through the relay, PATH, NJ Transit buses. -->
+<body class="hub-np" data-view="departures">
+
+<header class="mast">
+  <div class="motif" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 420 200" preserveAspectRatio="xMaxYMid meet"><g fill="none"><circle cx="300" cy="100" r="92" stroke="rgba(31,77,58,.16)" stroke-width="6"/><circle cx="300" cy="100" r="78" stroke="rgba(201,162,74,.28)" stroke-width="2"/><path d="M300.0 28.0 L300.0 38.0" stroke="rgba(31,77,58,0.22)" stroke-width="4"/><path d="M307.8 25.4 L307.4 29.4" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M315.6 26.6 L314.8 30.6" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M323.2 28.7 L321.9 32.5" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M330.5 31.5 L328.9 35.1" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M336.0 37.6 L331.0 46.3" stroke="rgba(31,77,58,0.22)" stroke-width="4"/><path d="M344.1 39.3 L341.7 42.6" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M350.2 44.3 L347.5 47.2" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M355.7 49.8 L352.8 52.5" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M360.7 55.9 L357.4 58.3" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M362.4 64.0 L353.7 69.0" stroke="rgba(31,77,58,0.22)" stroke-width="4"/><path d="M368.5 69.5 L364.9 71.1" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M371.3 76.8 L367.5 78.1" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M373.4 84.4 L369.4 85.2" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M374.6 92.2 L370.6 92.6" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M372.0 100.0 L362.0 100.0" stroke="rgba(31,77,58,0.22)" stroke-width="4"/><path d="M374.6 107.8 L370.6 107.4" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M373.4 115.6 L369.4 114.8" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M371.3 123.2 L367.5 121.9" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M368.5 130.5 L364.9 128.9" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M362.4 136.0 L353.7 131.0" stroke="rgba(31,77,58,0.22)" stroke-width="4"/><path d="M360.7 144.1 L357.4 141.7" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M355.7 150.2 L352.8 147.5" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M350.2 155.7 L347.5 152.8" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M344.1 160.7 L341.7 157.4" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M336.0 162.4 L331.0 153.7" stroke="rgba(31,77,58,0.22)" stroke-width="4"/><path d="M330.5 168.5 L328.9 164.9" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M323.2 171.3 L321.9 167.5" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M315.6 173.4 L314.8 169.4" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M307.8 174.6 L307.4 170.6" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M300.0 172.0 L300.0 162.0" stroke="rgba(31,77,58,0.22)" stroke-width="4"/><path d="M292.2 174.6 L292.6 170.6" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M284.4 173.4 L285.2 169.4" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M276.8 171.3 L278.1 167.5" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M269.5 168.5 L271.1 164.9" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M264.0 162.4 L269.0 153.7" stroke="rgba(31,77,58,0.22)" stroke-width="4"/><path d="M255.9 160.7 L258.3 157.4" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M249.8 155.7 L252.5 152.8" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M244.3 150.2 L247.2 147.5" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M239.3 144.1 L242.6 141.7" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M237.6 136.0 L246.3 131.0" stroke="rgba(31,77,58,0.22)" stroke-width="4"/><path d="M231.5 130.5 L235.1 128.9" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M228.7 123.2 L232.5 121.9" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M226.6 115.6 L230.6 114.8" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M225.4 107.8 L229.4 107.4" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M228.0 100.0 L238.0 100.0" stroke="rgba(31,77,58,0.22)" stroke-width="4"/><path d="M225.4 92.2 L229.4 92.6" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M226.6 84.4 L230.6 85.2" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M228.7 76.8 L232.5 78.1" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M231.5 69.5 L235.1 71.1" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M237.6 64.0 L246.3 69.0" stroke="rgba(31,77,58,0.22)" stroke-width="4"/><path d="M239.3 55.9 L242.6 58.3" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M244.3 49.8 L247.2 52.5" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M249.8 44.3 L252.5 47.2" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M255.9 39.3 L258.3 42.6" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M264.0 37.6 L269.0 46.3" stroke="rgba(31,77,58,0.22)" stroke-width="4"/><path d="M269.5 31.5 L271.1 35.1" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M276.8 28.7 L278.1 32.5" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M284.4 26.6 L285.2 30.6" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M292.2 25.4 L292.6 29.4" stroke="rgba(31,77,58,0.12)" stroke-width="1.5"/><path d="M300 100 L338 78 M300 100 L286 38" stroke="rgba(31,77,58,.2)" stroke-width="5" stroke-linecap="round"/></g></svg></div>
+  <div class="mast-in">
+    <h1><span class="mast-kicker">New Jersey · Raymond Plaza</span>Newark Penn<span class="h1-sub" id="h1-sub">departures</span></h1>
+    <p class="clock" aria-live="off"><span id="clock">--:--</span><span id="clock-s" class="secs"></span><span id="clock-ap" class="ap"></span></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="controls" aria-label="Board controls">
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-view="departures" aria-pressed="true">Departures</button>
+      <!-- (No Arrivals: NJ Transit publishes this station's departures only. No subway.) -->
+      <button type="button" data-view="subway" aria-pressed="false" class="only-narrow">PATH</button>
+      <button type="button" data-view="buses" aria-pressed="false" class="only-narrow">Buses</button>
+      <button type="button" data-view="alerts" aria-pressed="false" class="only-narrow">Alerts<span class="tab-count" id="alerts-count"></span></button>
+    </div>
+    <div class="chips" role="group" aria-label="Direction"><button type="button" data-carrier="all" aria-pressed="true">All</button><button type="button" data-carrier="W" aria-pressed="false">To New York</button><button type="button" data-carrier="E" aria-pressed="false">Elsewhere</button><button type="button" data-carrier="amtrak" aria-pressed="false">Amtrak</button></div>
+    <div class="trip-bar"><button type="button" id="to-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" fill="currentColor"/></svg>To the airport</button><a class="split-btn" href="split.html" title="Stations side by side">Side by side</a></div>
+  </nav>
+
+  <div class="layout">
+    <section class="rail" aria-labelledby="rail-h">
+      <h2 id="rail-h" class="sr">Trains</h2>
+      <!-- Notices sit in the train column, so the subway panel starts at the top beside them. -->
+      <div id="notices" class="notices"></div>
+      <div id="njt-alt"></div>
+      <div id="events-note"></div>
+      <div id="rail-notices"></div>
+      <div class="cols" aria-hidden="true">
+        <span>Time</span><span></span><span id="col-place">To</span><span>Status</span><span class="col-track">Track</span>
+      </div>
+      <ol id="rows" class="rows"><li class="empty">Loading the board…</li></ol>
+    </section>
+
+    <aside class="subway" aria-labelledby="path-h">
+      <div class="side-switch" role="group" aria-label="Show in this panel"><button type="button" data-side="subway" aria-pressed="true">PATH</button><button type="button" data-side="buses" aria-pressed="false">Buses</button></div>
+      <div class="sub-part">
+      <div id="subway-notices" hidden></div><div id="elevators" hidden></div><div id="subway" hidden></div>
+      <h2 id="path-h" class="path-h">PATH <span>Newark Penn Station</span></h2>
+      <div id="path-notices"></div>
+      <div id="path"><p class="empty">Loading PATH times…</p></div>
+      <div id="sub-toggles"></div>
+      </div>
+      <div class="bus-part" id="bus-panel">
+        <h2 class="path-h bus-h">NJ Transit buses <span>at Newark Penn Station, live from NJ Transit</span></h2>
+        <div id="hub-buses"><p class="empty">Loading buses…</p></div>
+      </div>
+    </aside>
+  </div>
+
+  <section id="alerts" class="alerts-tab" aria-label="Service alerts"></section>
+
+  <div class="style-bar">
+    <span>Board style</span>
+    <div class="style-seg" role="group" aria-label="Board style">
+      <button type="button" data-style="standard" aria-pressed="true"><span class="ic-lines" aria-hidden="true"><i></i><i></i><i></i></span>Standard</button>
+      <button type="button" data-style="flip" aria-pressed="false"><span class="ic-tiles" aria-hidden="true"><i></i><i></i><i></i></span>Flip board</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p id="njt-note" class="njt-note"></p>
+    <p id="updated">Connecting…</p>
+    <p>NJ Transit and Amtrak data was obtained from NJ Transit, PATH data from the Port Authority. It may not be real-time data, and may be late, incomplete or wrong. Confirm on the station screens.</p>
+    <p>An independent project, not affiliated with or licensed by NJ Transit, the Port Authority or Amtrak.</p>
+  </footer>
+</main>
+
+<dialog id="reroute" aria-labelledby="reroute-h">
+  <div class="rr-head">
+    <h2 id="reroute-h">Temporary route</h2>
+    <button type="button" class="rr-close" id="reroute-close">Close</button>
+  </div>
+  <p id="reroute-note" class="rr-note"></p>
+  <div id="reroute-map" class="rr-map" role="img" aria-label="Map of the train’s temporary route"></div>
+  <p class="rr-small">The line joins the stations in order; it doesn’t trace the exact tracks. Check MTA service notices before you travel.</p>
+  <h3 class="rr-list-h">Stops from Grand Central</h3>
+  <ol id="reroute-stops" class="rr-stops"></ol>
+</dialog>
+
+<dialog id="change" aria-labelledby="chg-h">
+  <div class="cm-body">
+    <div class="cm-head">
+      <div><p class="cm-kind" id="chg-kind"></p><h2 id="chg-h"></h2></div>
+      <button type="button" class="rr-close" id="chg-close">Close</button>
+    </div>
+    <div id="chg-top" class="cm-top"></div>
+    <div id="chg-map" class="cm-map" role="img" aria-label="Map of the line and the service change"></div>
+    <div id="chg-below" class="cm-below"></div>
+  </div>
+</dialog>
+
+<script src="config.js?v=202612080347"></script>
+<script>window.HUB_ID = 'np';</script>
+<script src="hub.js?v=202612080347"></script>
+<script src="feeds.js?v=202612080347"></script>
+<script src="flip.js?v=202612080347"></script>
+<!-- The board engine, in parts that load in order (docs/board/README.md). -->
+<script src="board/core.js?v=202612080347"></script>
+<script src="board/subway.js?v=202612080347"></script>
+<script src="board/maps.js?v=202612080347"></script>
+<script src="board/rail-help.js?v=202612080347"></script>
+<script src="board/notices.js?v=202612080347"></script>
+<script src="board/refresh.js?v=202612080347"></script>
+<script src="board/scroll.js?v=202612080347"></script>
+<script src="board/buses.js?v=202612080347"></script>
+<script src="board/airport-hubs.js?v=202612080347"></script>
+<script src="board/bus-finder.js?v=202612080347"></script>
+<script src="board/boot.js?v=202612080347"></script>
+<script src="airport.js?v=202612080347"></script>
+</body>
+</html>

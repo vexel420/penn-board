@@ -217,7 +217,7 @@ module.exports = [
           amtk: [txt(amtk, '.status'), txt(amtk, '.dl-word')],
         };
       });
-      t.check(r.late[0] === r.sched && r.late[1] === 'Delayed' && r.late[2] === `Now ${r.now}`, `7 min late: ${JSON.stringify(r.late)}`);
+      t.check(r.late[0] === r.sched && r.late[1] === 'Delayed' && r.late[2].replace(/[AP]M$/, '') === `Now ${r.now}`, `7 min late: ${JSON.stringify(r.late)}`);
       t.check(r.late[3] === 'Waiting for track' && !r.late[4] && !r.late[5], `status "Waiting for track", no "7 min late" or "scheduled …": ${r.late[3]}`);
       t.check(!r.one[0], `1 min late shows nothing: ${JSON.stringify(r.one)}`);
       t.check(r.cxl[0] && !r.cxl[1], 'cancelled: time struck, no "Delayed"');
@@ -401,7 +401,8 @@ module.exports = [
           opens: !!card && !!card.querySelector('[data-change="wk-test-1"]') && changeModels().some((m) => m.n.id === 'wk-test-1'),
           // (Only the test notice: a real F change can be on this weekend, as on Dec 5-6.)
           offRows: typeof changeFor === 'function' && (changeFor('F', 'S') || { n: {} }).n.id !== 'wk-test-1',
-          last: strip.length > 0 && strip[strip.length - 1].dataset.nid === 'wk-test-2' && strip[strip.length - 1].classList.contains('wk-weekday'),
+          // (In the dimmed group at the end: real weekday-only notices can follow it, as on Dec 8.)
+          last: (() => { const i = strip.findIndex((e) => e.dataset.nid === 'wk-test-2'); return i >= 0 && strip.slice(i).every((e) => e.classList.contains('wk-weekday')); })(),
         };
       });
       t.check(r.before, 'the card is at the top of the subway section');

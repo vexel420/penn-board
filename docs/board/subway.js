@@ -1080,8 +1080,10 @@ function livePathFirstVia(schedMins) {
 }
 
 // Tags beside the PATH heading, and what goes above the train rows.
+// (The late-night Journal Square pattern is the 33 St line's: not at Newark or Hoboken.)
+const PATH_ON_33_LINE = new Set(['33S', '23S', '14S', '09S', 'CHR']);
 function renderPathPattern() {
-  const st = pathState();
+  const st = PATH_ON_33_LINE.has(HUB.pathStation || '33S') ? pathState() : null;
   const tags = [];
   const day = nyNow().day;
   // Late night or weekend, not both (owner: keep the two patterns distinct).

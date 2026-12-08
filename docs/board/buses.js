@@ -10,6 +10,7 @@ const HUB_BUS_STOPS = HUB.busStops; // docs/hub.js
 const hubBuses = new Map();
 function loadHubBuses() {
   if (!window.PENN_RELAY) return;
+  if (NJT_HUB_STOPS.length) { loadNjtHubBuses(); return; }
   // (Once per stop: an express pickup can share a pole with local buses.)
   Promise.all([...new Set(HUB_BUS_STOPS.map((b) => b.stop))].map((stop) => fetch(`${window.PENN_RELAY}/mta-bus-stop?stop=${stop}`, { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) hubBuses.set(stop, d.buses || []); }).catch(() => {}))).then(() => renderHubBuses()); // (called by name: the scroll gate wraps it later, in boot.js)
@@ -60,9 +61,56 @@ function busUntilText(at, nowMins) {
 const busRouteUrl = (ln) => `https://www.mta.info/schedules/bus/${encodeURIComponent(String(ln).toLowerCase())}`;
 const EXPRESS_BUS = /^(SIM|BXM|QM|BM|X)\d/i;
 const busBadge = (ln) => `<a class="bus-pl${EXPRESS_BUS.test(ln) ? ' exp' : ''}" href="${busRouteUrl(ln)}" target="_blank" rel="noopener" title="${esc(ln)} route map and schedule (MTA, opens in a new tab)">${esc(ln.replace('-SBS', ''))}${/SBS/.test(ln) ? '<small>SBS</small>' : ''}</a>`;
+// ---------- NJ Transit buses at a New Jersey hub (owner, Dec 8: Secaucus, Newark Penn, Hoboken) ----------
+// NJ Transit's own departure screens at the hub's stops (relay /njt-bus-stop:
+// getBusDV, cached 30 s; hub.js njtBusStops), shown as sent: route,
+// destination, lane or gate, and the time or "in N mins". Buses ending here
+// (hub.js njtBusHere) are arrivals, left out.
+const NJT_HUB_STOPS = HUB.njtBusStops || [];
+let njtHubBus = null; // { rows, at } once loaded
+function loadNjtHubBuses() {
+  Promise.all(NJT_HUB_STOPS.map((st) => fetch(`${window.PENN_RELAY}/njt-bus-stop?stop=${st}`, { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null)).then((d) => (d && Array.isArray(d.DVTrip) ? d.DVTrip : null)).catch(() => null)))
+    .then((lists) => {
+      if (lists.some(Boolean)) {
+        const seen = new Set();
+        const live = lists.flatMap((l) => l || []).filter((x) => !seen.has(x.internal_trip_number) && seen.add(x.internal_trip_number));
+        njtHubBus = { rows: PennFeeds.busTerminalRows(live, null).filter((r) => !(HUB.njtBusHere && HUB.njtBusHere.test(r.place))), at: Date.now() };
+      } else if (!njtHubBus) njtHubBus = { rows: [], error: true };
+      renderHubBuses();
+    });
+}
+function renderNjtHubBuses(el) {
+  if (!njtHubBus) { setHTML(el, '<p class="empty">Loading buses…</p>'); return; }
+  if (njtHubBus.error) { setHTML(el, '<p class="empty">NJ Transit bus times didn’t load. Trying again shortly.</p>'); return; }
+  const nowS = Date.now() / 1000;
+  const groups = new Map();
+  for (const r of njtHubBus.rows) {
+    if (r.time < nowS - 60) continue;
+    const k = `${r.plate}|${r.place}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  }
+  const word = HUB.njtBusGate || 'Lane';
+  const rows = [...groups.values()].map((list) => {
+    list.sort((x, y) => x.time - y.time);
+    const r = list[0], next = list.slice(0, 3);
+    const far = r.time - nowS >= 90 * 60;
+    const when = far ? `<span class="sb-dim">next ${clock(r.time).hm} ${clock(r.time).ap}</span>`
+      : next.map((x, i) => { const m = Math.max(0, Math.round((x.time - nowS) / 60)); return i === 0 ? (m < 1 ? '<b class="now">now</b>' : `<b>${m}</b> min`) : String(m); }).join(', ');
+    // A lane or gate number ("8", "1A"); a stop code instead ("MKT_W") by its name (hub.js njtBusGateNames), if known.
+    const lanes = [...new Set(next.map((x) => x.track).filter(Boolean))];
+    const nums = lanes.filter((x) => /^\d+[A-Z]?$/.test(x)), named = lanes.map((x) => (HUB.njtBusGateNames || {})[x]).filter(Boolean);
+    const where = [nums.length ? `${word} ${nums.join(', ')}` : named.join(', '), r.meta.replace(/^NJ Transit( via )?/, (m0, v) => (v ? 'via ' : ''))].filter(Boolean).join(' · ');
+    const tag = r.tone === 'stop' || r.tone === 'late' ? `<span class="tagx ${r.tone === 'stop' ? 'tag-stop' : 'tag-late'}">${esc(r.status)}</span>` : r.status === 'Scheduled' ? '<small class="sb-dim"> scheduled</small>' : '';
+    return { t: r.time, far, html: `<div class="sline${far ? ' bus-quiet' : ''}"><span class="bus-pl njt-pl" title="NJ Transit route ${esc(r.plate)}">${esc(r.plate)}</span><span class="sdest"><span class="dname">${esc(r.place)}</span> <small>${esc(where)}</small>${tag}</span><span class="smins">${when}</span></div>` };
+  }).sort((a, c) => a.far - c.far || a.t - c.t);
+  setHTML(el, rows.length ? `<section class="stn">${rows.map((x) => x.html).join('')}</section>` : '<p class="empty">No NJ Transit buses listed in the next few hours.</p>');
+}
 function renderHubBuses() {
   const el = $('hub-buses');
   if (!el) return;
+  if (NJT_HUB_STOPS.length) { renderNjtHubBuses(el); return; }
   if (!hubBuses.size) { setHTML(el, `<p class="empty">${window.PENN_RELAY ? 'Loading buses…' : 'Bus times aren’t available here.'}</p>`); return; }
   const t = Date.now();
   const mins = (times) => times.map((x, i) => { const m = Math.max(0, Math.round((x - t / 1000) / 60)); return i === 0 ? (m < 1 ? '<b class="now">now</b>' : `<b>${m}</b> min`) : String(m); }).join(', ');

@@ -363,9 +363,16 @@ function trainTimeRows(json, railroad, here) {
   for (const a of arrivals) {
     // A station trains run through (Flushing, hub.js lirrThrough): every
     // train leaves here, either way, listing the stops still ahead.
-    const leaving = a.direction === 'E' || (!mnr && !!HUBX.lirrThrough);
+    // A through station both ways (Jamaica, Harlem-125 St: hub.js `through`):
+    // every train leaves here unless this is its last stop (those arrive).
+    const last = (a.stops || [])[(a.stops || []).length - 1];
+    const leaving = HUBX.through ? !(a.stops || []).length || last !== here : a.direction === 'E' || (!mnr && !!HUBX.lirrThrough);
+    // Metro-North lists the whole trip, stops already made included (Harlem-125 St):
+    // keep the stops still ahead (leaving) or those before here (arriving).
+    const all = a.stops || [], at = all.indexOf(here);
+    const seq = at < 0 ? all : leaving ? all.slice(at + 1) : all.slice(0, at);
     // Metro-North lists points that aren't passenger stops (0HB): left out once the names are in.
-    const stops = (a.stops || []).filter((c) => c !== here && (!mnr || !mnrNames || !Object.keys(mnrNames).length || c in mnrNames));
+    const stops = seq.filter((c) => c !== here && (!mnr || !mnrNames || !Object.keys(mnrNames).length || c in mnrNames));
     // otp: seconds, negative = late. A Metro-North arrival can also run early.
     const otp = a.status && typeof a.status.otp === 'number' ? a.status.otp : 0;
     const delaySec = otp < 0 ? -otp : 0;
@@ -385,6 +392,7 @@ function trainTimeRows(json, railroad, here) {
     rows[leaving ? 'departures' : 'arrivals'].push({
       id: a.train_id,
       carrier: railroad,
+      bound: a.direction || '', // (E: away from Manhattan; W: toward it. The chips at a through station.)
       runDate: a.run_date || '', // its service day ("2026-11-26"): a holiday's late trains keep its schedule
       // TrainTime lists the scheduled time and reports the delay separately (otp,
       // seconds, negative = late): show and sort by the real expected time.
@@ -675,8 +683,13 @@ function njtTime(s) { // "17-Nov-2026 10:05:00 PM"
 const njtPlace = (d) => String(d || '').replace(/&nbsp;/g, ' ').replace(/&#9992;?/g, '✈').trim();
 // getTrainSchedule ITEMS -> board rows. Its Penn Station list includes Amtrak
 // trains (ids "A2127") with their tracks, which Amtrak doesn't publish.
-function parseNjt(items) {
+function parseNjt(items, here = 'NY') {
   return (items || []).map((it) => {
+    // NJ Transit lists each train's whole trip: the stops after this station
+    // (New York's list starts with New York; Secaucus, Newark Penn and Hoboken
+    // trains can have stops before, hub.js njtStation).
+    const all = it.STOPS || [], at = all.findIndex((x) => x.STATION_2CHAR === here);
+    const ahead = at >= 0 ? all.slice(at + 1) : all.filter((x) => !/^new york penn/i.test(x.STATIONNAME || ''));
     const lateSec = Math.max(0, +it.SEC_LATE || 0);
     let raw = String(it.STATUS || '').trim();
     // NJ Transit sometimes sends "DEPARTED" for a train that hasn't left yet
@@ -708,10 +721,16 @@ function parseNjt(items) {
       track: String(it.TRACK || '').trim(),
       trackLikely: '',
       status, tone,
-      // Its stops after New York (NJ Transit's list starts with New York itself).
-      via: (it.STOPS || []).map((x) => x.STATIONNAME).filter((x) => x && !/^new york penn/i.test(x)).slice(0, -1),
+      // Its stops after this station.
+      via: ahead.map((x) => x.STATIONNAME).filter(Boolean).slice(0, -1),
       // The same stops as NJ Transit's station codes (for its timetable), last stop included.
-      viaCodes: (it.STOPS || []).map((x) => x.STATION_2CHAR).filter((c) => c && c !== 'NY'),
+      viaCodes: ahead.map((x) => x.STATION_2CHAR).filter((c) => c && c !== here),
+      // At a New Jersey hub: toward New York (W) or away (E), for the chips.
+      bound: here === 'NY' ? '' : ahead.some((x) => x.STATION_2CHAR === 'NY') || /^new york/i.test(njtPlace(it.DESTINATION)) ? 'W' : 'E',
+      // When NJ Transit expects it at Newark Airport (NA), for the airport helper at a New Jersey hub.
+      airportAt: (() => { const x = ahead.find((y) => y.STATION_2CHAR === 'NA'); return x ? njtTime(x.TIME) || njtTime(x.DEP_TIME) || null : null; })(),
+      // Secaucus: which level the train leaves from, by its line (hub.js njtLevels).
+      where: HUBX.njtLevels ? (HUBX.njtLevels.find(([re]) => re.test(`${it.LINECODE || ''} ${it.LINE || ''}`)) || [, ''])[1] : '',
       capacity: Array.isArray(it.CAPACITY) && it.CAPACITY.length ? it.CAPACITY : null, // NJ Transit's car loads, when it sends them (owner, Nov 30)
     };
   });
@@ -780,6 +799,13 @@ const relayNjt = source('relay-njt', 20, async () => {
   return { rows: parseNjt(d.ITEMS), arrivals: parseNjtArrivals(d.ARRIVALS), notices: njtNotices(d.MESSAGES), staleSince: d.STALE ? d.STALE.since : 0 };
 });
 
+// A New Jersey hub's own NJ Transit board (Secaucus, Newark Penn, Hoboken:
+// hub.js njtStation), through the relay's ?station=. Departures only.
+const relayNjtHere = source('relay-njt-here', 30, async () => {
+  const d = await (await get(`${relayBase()}/njt?station=${encodeURIComponent(HUBX.njtStation)}`)).json();
+  return { rows: parseNjt(d.ITEMS, HUBX.njtStation), notices: njtNotices(d.MESSAGES), staleSince: d.STALE ? d.STALE.since : 0 };
+});
+
 // Combine the sources into the document the page renders. `njt` and `path`
 // are optional { data, error } results that only the server can supply.
 // A hub without NJ Transit, Amtrak or PATH (Grand Central): Metro-North and the LIRR.
@@ -795,7 +821,7 @@ const busTimetable = source('pabt-timetable', 3600, async () => (await get('pabt
 const nyYmd = (epoch) => { const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(epoch * 1000)).forEach((x) => { p[x.type] = x.value; }); return [+p.year, +p.month, +p.day]; };
 function busTerminalRows(live, tt) {
   const t = now(), until = t + 8 * 3600, rows = [];
-  const tc = (x) => String(x || '').toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bVia\b/g, 'via');
+  const tc = (x) => String(x || '').toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bVia\b/g, 'via').replace(/\bNj\b/g, 'NJ');
   for (const x of live || []) {
     const m = /^(\d+)\/(\d+)\/(\d+) (\d+):(\d+):\d+ (AM|PM)$/.exec(x.sched_dep_time || '');
     if (!m) continue;
@@ -846,17 +872,21 @@ async function hubBoard(force, extra = {}) {
   // PATH: hubs with a PATH station in the complex (Herald Sq: 33 St). The page
   // reads its times and alerts through the relay, as on Penn's board (loadBoard).
   const p = extra.path || { data: null, error: null };
-  const [l, m, s, sa, la, ma, nb, tt] = await Promise.all([has('lirr') ? lirr(force) : none(), has('mnr') ? mnr(force) : none(), subway(force), subwayAlerts(fastAlerts),
+  // (A hub with no subway station, Secaucus, Newark Penn, Hoboken: no subway feeds or notices.)
+  const sub = (HUBX.stations || []).length > 0;
+  const [l, m, s, sa, la, ma, nb, tt, nj] = await Promise.all([has('lirr') ? lirr(force) : none(), has('mnr') ? mnr(force) : none(), sub ? subway(force) : none(), sub ? subwayAlerts(fastAlerts) : none(),
     has('lirr') ? lirrAlerts(fastAlerts) : none(), has('mnr') ? mnrAlerts(fastAlerts) : none(),
-    HUBX.busTerminal && relayBase() ? njtBusLive(force) : none(), HUBX.busTerminal ? busTimetable() : none()]);
+    HUBX.busTerminal && relayBase() ? njtBusLive(force) : none(), HUBX.busTerminal ? busTimetable() : none(),
+    HUBX.njtStation && relayBase() ? relayNjtHere(force) : none()]);
   const t = now();
   const live = (r) => r.time > t - 20 * 60;
   const byTime = (x, y) => (x.leaves ?? x.time) - (y.leaves ?? y.time);
-  const pick = (k) => [...(m.data ? m.data[k] : []), ...(l.data ? l.data[k] : [])];
+  const pick = (k) => [...(m.data ? m.data[k] : []), ...(l.data ? l.data[k] : []), ...(k === 'departures' && nj.data ? nj.data.rows : [])];
   // TrainTime's own notices, then the MTA's, without repeats.
   const seen = new Set();
   const rail = [...pick('alerts'), ...(ma.data || []).map((x) => ({ ...x, carrier: 'mnr' })), ...(la.data || []).map((x) => ({ ...x, carrier: 'lirr' }))]
     .filter((n) => { const k = n.text.toLowerCase().slice(0, 80); if (seen.has(k)) return false; seen.add(k); return true; });
+  if (nj.data) rail.push(...nj.data.notices);
   const off = { ok: true, error: null, hidden: true };
   return {
     at: t,
@@ -870,7 +900,8 @@ async function hubBoard(force, extra = {}) {
       mnr: has('mnr') ? { ok: !!m.data && !m.error, error: m.error } : off,
       subway: { ok: !!s.data && !s.error, error: s.error },
       ...(HUBX.busTerminal ? { njtbus: { ok: !!nb.data && !nb.error, error: nb.error }, buses: { ok: !!tt.data && !tt.error, error: tt.error } } : {}),
-      njt: off, amtrak: off, path: HUBX.path ? { ok: !!p.data && !p.error, error: p.error, needsServer: !extra.server && !extra.path } : off,
+      njt: HUBX.njtStation ? { ok: !!nj.data && !nj.error, error: nj.error, staleSince: nj.data ? nj.data.staleSince : 0, needsServer: !relayBase() } : off,
+      amtrak: off, path: HUBX.path ? { ok: !!p.data && !p.error, error: p.error, needsServer: !extra.server && !extra.path } : off,
     },
   };
 }
@@ -996,7 +1027,7 @@ async function upcomingNotices(feed) {
   return parseAlerts(raw, () => true).map((n) => ({ ...n, id: `preview-${n.id}`, carrier: feed === 'lirr' ? 'lirr' : 'subway', preview: true }));
 }
 
-return { board, njtActiveNow, upcomingNotices, weekendNotices, parsePathAlerts, relayPathAlerts, parseNjt, njtNotices, reachableFromPenn, source, get, now, nyToEpoch, parsePath, relayPath,
+return { board, busTerminalRows, njtActiveNow, upcomingNotices, weekendNotices, parsePathAlerts, relayPathAlerts, parseNjt, njtNotices, reachableFromPenn, source, get, now, nyToEpoch, parsePath, relayPath,
   // Shared with the Grand Central page (docs/gct.js).
   parseTripUpdates, parseRtAlerts, parseAlerts, alertUrl, subwayRules: () => subwayRules, serviceAt, trackKind, patternOf, diamondTrain, expressAfter, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
 });
