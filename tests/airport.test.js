@@ -12,16 +12,13 @@ module.exports = [
         await p.waitForTimeout(code === 'JFK' ? 5000 : 2500);
         const n = await p.evaluate(() => document.querySelectorAll('#chg-below .opt-card').length);
         // Islip and Stewart can have nothing in the next day; the big three always have something.
-        // (Dec 8: the New Jersey boards only route to Newark, by the NJ Transit
-        // trains that stop at the airport station; Hoboken has none of those,
-        // and the others say so rather than send people through Manhattan.)
-        const nj = /^(se|np|hb)\.html$/.test(page);
-        const want = nj ? (code === 'EWR' && page !== 'hb.html') : ['JFK', 'LGA', 'EWR'].includes(code);
-        if (want) t.check(n >= 1, `${code}: ${n} option(s)`);
-        else if (nj && ['JFK', 'LGA', 'EWR'].includes(code)) {
-          const msg = await p.evaluate(() => document.querySelector('#chg-below')?.innerText || '');
-          t.check(n >= 1 || /No routes to/.test(msg), `${code}: ${n ? `${n} option(s)` : 'says there are no routes'}`);
-        } else console.log(`  (${code}: ${n} option(s))`);
+        // (Dec 8, owner: the New Jersey boards too, by NJ Transit or PATH into
+        // New York first. Secaucus has no PATH: in the small hours, with no
+        // NJ Transit train listed yet, it can have none.)
+        const nyHour = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date());
+        const quiet = page === 'se.html' && nyHour >= 1 && nyHour < 5;
+        if (['JFK', 'LGA', 'EWR'].includes(code) && !quiet) t.check(n >= 1, `${code}: ${n} option(s)`);
+        else console.log(`  (${code}: ${n} option(s))`);
       }
       // Every subway bullet in the cards is in its line's colour (Dec 1: grey 1 2 3).
       const grey = await p.evaluate(() => [...document.querySelectorAll('#chg-below .bullet')].filter((b) => /107, 122, 112/.test(b.style.background)).map((b) => b.textContent));

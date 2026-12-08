@@ -729,6 +729,9 @@ function parseNjt(items, here = 'NY') {
       bound: here === 'NY' ? '' : ahead.some((x) => x.STATION_2CHAR === 'NY') || /^new york/i.test(njtPlace(it.DESTINATION)) ? 'W' : 'E',
       // When NJ Transit expects it at Newark Airport (NA), for the airport helper at a New Jersey hub.
       airportAt: (() => { const x = ahead.find((y) => y.STATION_2CHAR === 'NA'); return x ? njtTime(x.TIME) || njtTime(x.DEP_TIME) || null : null; })(),
+      // When NJ Transit expects it at each stop ahead (by station code): New
+      // York Penn and Secaucus, for the airport helper's connections (Dec 8).
+      stopAt: here === 'NY' ? null : Object.fromEntries(ahead.filter((y) => y.STATION_2CHAR).map((y) => [y.STATION_2CHAR, njtTime(y.TIME) || njtTime(y.DEP_TIME) || null])),
       // Secaucus: which level the train leaves from, by its line (hub.js njtLevels).
       where: HUBX.njtLevels ? (HUBX.njtLevels.find(([re]) => re.test(`${it.LINECODE || ''} ${it.LINE || ''}`)) || [, ''])[1] : '',
       capacity: Array.isArray(it.CAPACITY) && it.CAPACITY.length ? it.CAPACITY : null, // NJ Transit's car loads, when it sends them (owner, Nov 30)

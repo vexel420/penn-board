@@ -411,27 +411,168 @@ function lirrViaPenn(station, nowS) {
   return ttPlans(lirrTT, TT.lirr.change, new Set([id]), null, nowS + (HUB_LIRR ? 3 : HUB_AIR.toPenn + 3) * 60, 3).get(id) || null;
 }
 function genericAirportLoad() { loadLirrTT(); loadLirrData().then(() => { if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport(); }).catch(() => {}); loadNjtPenn(); loadPathFeed(); loadAmtrakEwr(); loadNjtStop(NEWARK_PENN_62_STOP); loadSubwayGuide(); }
-// A New Jersey hub (Secaucus, Newark Penn, Hoboken: hub.js njtStation): to
-// Newark Airport, the NJ Transit trains on this board that stop there (NJ
-// Transit's own time at the airport station), and at Newark Penn the 62 bus.
-// No routes to JFK or LaGuardia from here yet (they'd go through New York).
+// ---------- airport helper: the New Jersey hubs (Secaucus, Newark Penn, Hoboken) ----------
+// (Owner, Dec 8: "just because you are in NJ doesn't mean you won't go to a NY
+// airport".) Every airport, as from any other board: into New York first,
+// then on from Penn Station or World Trade Center the same ways the other
+// boards use.
+//   Into New York: the next NJ Transit train on this board to New York Penn
+//   (NJ Transit's own time there), or the next PATH train (live, from this
+//   board) to 33 St or World Trade Center, with PATH's timetable rides below.
+//   On from Penn: the LIRR (timetable) to Jamaica or Woodside, the E; from
+//   World Trade Center, the E. Islip and Stewart start from Penn too.
+//   Newark Airport: the NJ Transit trains on this board that stop there (and
+//   the 62 at Newark Penn); from Hoboken, NJ Transit to Secaucus and a train
+//   to the airport (both live from NJ Transit), or PATH to Newark Penn.
+// PATH's weekday timetable (panynj.gov schedule pages, effective Nov 16,
+// 2026): the usual minutes between stations.
+const PATH_RIDE = { HOB_33S: 15, HOB_WTC: 11, HOB_EXP: 7, HOB_JSQ: 13, EXP_NWK: 21, JSQ_NWK: 14, NWK_WTC: 25 };
+const NJ_SUB_WAIT = 5; // the first subway train after you get to the platform (no live subway times here)
+const SE_CHANGE_MIN = 8; // Secaucus: from a lower-level train to the upper level
+const njNight = () => nyNow().mins < 6 * 60 || nyNow().mins >= 23 * 60;
+const njRows = (nowS) => ((board && board.departures) || []).filter((r) => r.carrier === 'njt' && r.tone !== 'stop' && !r.departed && (r.leaves ?? r.time) >= nowS + 60)
+  .sort((a, b) => (a.leaves ?? a.time) - (b.leaves ?? b.time));
+const njtLeg = (r, to) => [r.leaves ?? r.time, `${airPl('NJ Transit', 'p-njt')} train ${esc(r.train)} to ${to}${r.track ? `, track ${esc(r.track)}` : ''}`];
+// Into New York: { to: 'penn' | 'wtc', at (on the platform or concourse there),
+// legs, fare (null when NJ Transit's isn't known here), paid (what for), live }.
+function njIntoCity(nowS) {
+  const out = [];
+  const r = njRows(nowS).find((x) => x.stopAt && x.stopAt.NY > (x.leaves ?? x.time));
+  if (r) out.push({ to: 'penn', at: r.stopAt.NY + AIR_MIN.change * 60, legs: [njtLeg(r, 'New York Penn Station')], fare: null, paid: 'NJ Transit', words: 'the NJ Transit fare to New York', live: true });
+  const path = ((board && board.path) || []).filter((x) => x.time >= nowS + 60).sort((a, b) => a.time - b.time);
+  const p33 = HUB.pathStation === 'HOB' && path.find((x) => /33/.test(x.dest || ''));
+  if (p33) {
+    const w = walkMin(PATH33_LL, PENN_STN_LL), arr = p33.time + PATH_RIDE.HOB_33S * 60;
+    out.push({ to: 'penn', at: arr + w * 60, legs: [[p33.time, `${airPl('PATH', 'p-path')} to 33 St`], [arr, `Walk to Penn Station, about ${w} min`]], fare: FARES.path, paid: 'PATH', words: `${money(FARES.path)} for PATH`, live: true });
+  }
+  const wtc = path.find((x) => /world trade/i.test(x.dest || ''));
+  const ride = HUB.pathStation === 'HOB' ? PATH_RIDE.HOB_WTC : HUB.pathStation === 'NWK' ? PATH_RIDE.NWK_WTC : null;
+  if (wtc && ride) out.push({ to: 'wtc', at: wtc.time + (ride + AIR_MIN.change) * 60, legs: [[wtc.time, `${airPl('PATH', 'p-path')} to World Trade Center`]], fare: FARES.path, paid: 'PATH', words: `${money(FARES.path)} for PATH`, live: true });
+  return out;
+}
+// The quickest way to Penn Station (null when there's none), then on to
+// Grand Central or Port Authority from there (Islip and Stewart).
+function njLead(nowS, dest = 'penn') {
+  const p = njIntoCity(nowS).filter((x) => x.to === 'penn').sort((a, b) => a.at - b.at)[0];
+  if (!p || dest === 'penn') return p || null;
+  const [min, text] = dest === 'gct' ? [PENN_AIR.toGct, PENN_AIR.toGctText()] : [PENN_AIR.toPabt, PENN_AIR.toPabtText];
+  return { ...p, base: p, extra: [min, text], at: p.at + min * 60, legs: [...p.legs, [p.at, text]], fare: p.fare == null ? null : p.fare + FARES.subway, paid: `${p.paid}, subway`,
+    words: p.fare == null ? `${p.words} and ${money(FARES.subway)} for the subway` : `${money(p.fare + FARES.subway)} for ${p.paid} and the subway` };
+}
+// When the next train on from New York (Islip, Stewart) leaves long after
+// you'd get there: when to be at Penn Station instead of the next train in
+// (the board lists only the next few, so no later train is named).
+function njLeadLegs(lead, needAt) {
+  if (needAt - lead.at <= 45 * 60) return lead.legs;
+  const base = lead.base || lead, extra = lead.extra;
+  const pennBy = needAt - (lead.at - base.at) - 5 * 60, ride = base.at - base.legs[0][0];
+  const how = base.paid === 'PATH' ? `${airPl('PATH', 'p-path')} to 33 St and walk` : airPl('NJ Transit', 'p-njt');
+  return [[pennBy - ride, `${how} to New York Penn Station, to be there by ${hm(pennBy)} (about ${Math.round(ride / 60)} min)`], ...(extra ? [[pennBy, extra[1]]] : [])];
+}
+// Fare and its words for a whole trip: what got you into New York, plus the rest.
+function njFare(lead, more, moreText) {
+  if (lead.fare == null) return { fare: null, fareText: `NJ Transit fare to New York, plus ${money(more)} (${moreText})` };
+  const total = lead.fare + more;
+  return { fare: total, fareText: `${money(total)} one way (${lead.paid}${moreText ? `, ${moreText}` : ''})` };
+}
+// The LIRR from Penn by its timetable, the first train you can reach after fromS.
+function lirrFromPennAt(station, fromS) {
+  if (typeof lirrTT === 'undefined' || !lirrTT || !lirrData) return null;
+  const id = Object.keys(lirrData.stops).find((k) => normName2(lirrData.stops[k][0]) === normName2(station));
+  return id ? ttPlans(lirrTT, TT.lirr.change, new Set([id]), null, fromS, 3).get(id) || null : null;
+}
+// NJ Transit's live departures at Secaucus (relay), for Hoboken's trains to the airport.
+let njtSe = [], njtSeAt = 0;
+function loadNjtSe() {
+  if (!window.PENN_RELAY || Date.now() - njtSeAt < 30000) return;
+  njtSeAt = Date.now();
+  fetch(`${window.PENN_RELAY}/njt?station=SE`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    njtSe = d && d.ITEMS ? PennFeeds.parseNjt(d.ITEMS, 'SE').filter((x) => x.carrier === 'njt' && x.tone !== 'stop') : [];
+    if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport();
+  }).catch(() => {});
+}
+function njHubAirportLoad() {
+  loadLirrTT(); loadLirrData().then(() => { if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport(); }).catch(() => {});
+  loadSubwayGuide(); loadNjtStop(NEWARK_PENN_62_STOP);
+  if (HUB.njtStation === 'HB') loadNjtSe();
+}
 function njHubAirportOptions(code, nowS) {
   const o = [];
+  const air = (t) => [t, `${airPl('AirTrain', 'p-air')} to your terminal`];
+  if (code === 'JFK' || code === 'LGA') {
+    const jfk = code === 'JFK';
+    for (const lead of njIntoCity(nowS)) {
+      // The LIRR from Penn (timetable): Jamaica and the AirTrain, or Woodside and the Q70.
+      const l = lead.to === 'penn' && lirrFromPennAt(jfk ? 'Jamaica' : 'Woodside', lead.at + 3 * 60);
+      if (l) {
+        const pk = peakOut(l.leave), city = pk ? FARES.cityPeak : FARES.cityOff;
+        const arr = l.arrive || l.leave + (jfk ? AIR_MIN.lirrJamaica : AIR_MIN.lirrWoodside) * 60;
+        const legs = [...lead.legs, [l.leave, `${airPl('LIRR', 'p-lirr')} train ${esc(l.first.train)} to ${jfk ? 'Jamaica' : 'Woodside'} (timetable)`]];
+        if (jfk) {
+          const at = arr + AIR_MIN.change * 60;
+          o.push({ at: at + (AIR_MIN.airtrainJfkWait + AIR_MIN.airtrainJfkRide) * 60, live: lead.live, ...njFare(lead, city + FARES.airtrainJfk, `LIRR CityTicket${pk ? ' peak' : ''}, AirTrain`), legs: [...legs, air(at)] });
+        } else {
+          const bus = arr + (AIR_MIN.change + AIR_MIN.q70Wait) * 60;
+          o.push({ at: bus + AIR_MIN.q70FromWoodside * 60, live: lead.live, ...njFare(lead, city, `LIRR CityTicket${pk ? ' peak' : ''}; the Q70 is free`),
+            legs: [...legs, [bus, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free), about every 10 min`]] });
+        }
+      }
+      // The E, from 34 St-Penn Station (8 Av) or World Trade Center.
+      const from = lead.to === 'penn' ? 'A28' : 'E01';
+      const fromName = lead.to === 'penn' ? '34 St-Penn Station (8 Av)' : 'World Trade Center';
+      const dep = lead.at + NJ_SUB_WAIT * 60;
+      if (jfk) {
+        const at = dep + (subRide(`E|${from}|G06`, from === 'A28' ? 35 : 47) + AIR_MIN.change) * 60;
+        o.push({ at: at + (AIR_MIN.airtrainJfkWait + AIR_MIN.airtrainJfkRide) * 60, live: lead.live, ...njFare(lead, FARES.subway + FARES.airtrainJfk, 'subway, AirTrain'),
+          legs: [...lead.legs, [dep, `${lineName('E')} from ${fromName} to Sutphin Blvd-Archer Av-JFK`], air(at)] });
+      } else {
+        const bus = dep + (subRide(`E|${from}|G14`, from === 'A28' ? 19 : 31) + AIR_MIN.change + AIR_MIN.q70Wait) * 60;
+        o.push({ at: bus + AIR_MIN.q70FromJacksonHts * 60, live: lead.live, ...njFare(lead, FARES.subway, 'subway; the Q70 is free'),
+          legs: [...lead.legs, [dep, `${lineName('E')} from ${fromName} to Jackson Hts-Roosevelt Av`], [bus, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free) from Roosevelt Av, about every 10 min`]] });
+      }
+    }
+    return o;
+  }
   if (code !== 'EWR') return o;
-  const trains = ((board && board.departures) || []).filter((r) => r.carrier === 'njt' && r.tone !== 'stop' && !r.departed && (r.viaCodes || []).includes('NA') && (r.leaves ?? r.time) >= nowS + 60)
-    .sort((a, b) => (a.leaves ?? a.time) - (b.leaves ?? b.time)).slice(0, 2);
-  for (const r of trains) {
+  // The NJ Transit trains on this board that stop at Newark Airport.
+  for (const r of njRows(nowS).filter((x) => (x.viaCodes || []).includes('NA')).slice(0, 2)) {
     const dep = r.leaves ?? r.time, arr = r.airportAt && r.airportAt > dep ? r.airportAt : null;
     if (!arr) continue;
-    const air = arr + AIR_MIN.change * 60;
-    o.push({ at: air + (AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60, live: true,
+    const at = arr + AIR_MIN.change * 60;
+    o.push({ at: at + (AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60, live: true,
       fare: HUB.njtStation === 'NP' ? FARES.njtNewarkEwr : null, fareText: HUB.njtStation === 'NP' ? undefined : 'NJ Transit fare to Newark Airport (the AirTrain is included)',
-      legs: [[dep, `${airPl('NJ Transit', 'p-njt')} train ${esc(r.train)} to Newark Airport${r.track ? `, track ${esc(r.track)}` : ''}`], [air, `${airPl('AirTrain', 'p-air')} to your terminal (included)`]] });
+      legs: [njtLeg(r, 'Newark Airport'), [at, `${airPl('AirTrain', 'p-air')} to your terminal (included)`]] });
   }
   if (HUB.njtStation === 'NP') {
     const b62 = njtStopBuses(NEWARK_PENN_62_STOP).find((x) => x.route === '62' && /AIRPORT/i.test(x.sign) && x.at >= nowS + AIR_MIN.change * 60);
     if (b62) o.push({ at: b62.at + AIR_MIN.bus62Ride * 60, fare: FARES.njtBus1, live: !!b62.live, fareText: `${money(FARES.njtBus1)} one way (one-zone bus fare)`,
       legs: [[b62.at, `${airPl('62 bus', 'p-njt')} (Raymond Blvd${b62.gate ? `, gate ${esc(b62.gate)}` : ''}) to your terminal${b62.live ? ' · <span class="sb-live">live</span>' : ' (scheduled)'}`]] });
+  }
+  if (HUB.njtStation === 'HB') {
+    // NJ Transit to Secaucus, then a train to the airport from the upper level
+    // (both NJ Transit's own times: this board's, and Secaucus's).
+    loadNjtSe();
+    for (const r of njRows(nowS).filter((x) => x.stopAt && x.stopAt.SE).slice(0, 3)) {
+      const atSe = r.stopAt.SE;
+      const s = njtSe.filter((x) => !x.departed && (x.leaves ?? x.time) >= atSe + SE_CHANGE_MIN * 60 && x.airportAt > (x.leaves ?? x.time)).sort((a, b) => a.airportAt - b.airportAt)[0];
+      if (!s) continue;
+      const at = s.airportAt + AIR_MIN.change * 60;
+      o.push({ at: at + (AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60, live: true, fare: null, fareText: 'NJ Transit fare to Newark Airport (the AirTrain is included)',
+        legs: [njtLeg(r, 'Secaucus Junction'), [s.leaves ?? s.time, `Change at Secaucus for ${airPl('NJ Transit', 'p-njt')} train ${esc(s.train)} to Newark Airport (upper level)${s.track ? `, track ${esc(s.track)}` : ''}`], [at, `${airPl('AirTrain', 'p-air')} to your terminal (included)`]] });
+      break;
+    }
+    // PATH to Newark Penn: at night and weekends the Hoboken trains to Journal
+    // Square, else a World Trade Center train to Exchange Place; then a Newark
+    // train, and the shared Newark Penn connections.
+    const night = njNight();
+    const path = ((board && board.path) || []).filter((x) => x.time >= nowS + 60).sort((a, b) => a.time - b.time);
+    const jsq = path.find((x) => /journal/i.test(x.dest || ''));
+    const exp = path.find((x) => /world trade/i.test(x.dest || ''));
+    const wait = (night ? AIR_MIN.pathNewarkWaitNight : AIR_MIN.pathNewarkWait);
+    const way = [jsq && { p: jsq, at: jsq.time + (PATH_RIDE.HOB_JSQ + AIR_MIN.change + wait + PATH_RIDE.JSQ_NWK) * 60, text: `${airPl('PATH', 'p-path')} to Journal Square, then change for Newark` },
+      exp && { p: exp, at: exp.time + (PATH_RIDE.HOB_EXP + AIR_MIN.change + wait + PATH_RIDE.EXP_NWK) * 60, text: `${airPl('PATH', 'p-path')} toward World Trade Center to Exchange Place, then change for Newark` }]
+      .filter(Boolean).sort((a, b) => a.at - b.at)[0];
+    if (way) o.push(...newarkPennOptions([[way.p.time, way.text]], way.at, night, FARES.path, 'PATH'));
   }
   return o;
 }
@@ -510,7 +651,10 @@ function genericAirportOptions(code, nowS) {
   return o;
 }
 // This hub's part of the airport helper (airport.js calls these).
-const HUB_AIR = IS_PENN ? PENN_AIR : HUB.id === 'gct' ? GCT_AIR : genericHubAir();
+// (A New Jersey hub: into New York first, njLead; Islip and Stewart use it too.)
+const njHubAir = () => ({ id: HUB.id, from: HUB.short, buses: null, lead: njLead, leadLegs: njLeadLegs,
+  get toPenn() { const l = njLead(Date.now() / 1000); return l ? Math.round((l.at - Date.now() / 1000) / 60) : 60; } });
+const HUB_AIR = IS_PENN ? PENN_AIR : HUB.id === 'gct' ? GCT_AIR : HUB.njtStation ? njHubAir() : genericHubAir();
 const hubAirportOptions = (code, nowS) => (IS_PENN ? pennAirportOptions(code, nowS) : HUB.id === 'gct' ? gctAirportOptions(code, nowS) : genericAirportOptions(code, nowS));
-const hubAirportLoad = () => (IS_PENN ? pennAirportLoad() : HUB.id === 'gct' ? gctAirportLoad() : genericAirportLoad());
+const hubAirportLoad = () => (IS_PENN ? pennAirportLoad() : HUB.id === 'gct' ? gctAirportLoad() : HUB.njtStation ? njHubAirportLoad() : genericAirportLoad());
 

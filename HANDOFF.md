@@ -90,7 +90,7 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
   - Buses: the Jamaica bus terminals from MTA Bus Time.
   - Medium to large.
 - [x] (built Dec 4: `hsq.html`, see "Dec 4" below) **34 St–Herald Sq (B D F M N Q R W + PATH 33 St). #3 busiest.** Subway-only board like Times Square: `D17` (B D F M), `R17` (N Q R W), feeds gtfs-bdfm, gtfs-nqrw. PATH 33 St is the same station Penn's PATH panel already uses. Small. (Replaces the earlier idea of adding it to the Penn board; it can be both: a hub of its own, and it shows up next to Penn in side by side.)
-- [ ] **World Trade Center / Fulton St (PATH + 1 2 3 4 5 A C E J Z R W + ferries). Fulton #5 busiest.**
+- [x] (built: `wtc.html`) **World Trade Center / Fulton St (PATH + 1 2 3 4 5 A C E J Z R W + ferries). Fulton #5 busiest.**
   - PATH from World Trade Center: both NJ lines; the relay's /path already has WTC.
   - Subway, as station cards: `418` 4 5, `229` 2 3, `A38` A C, `M22` J Z (Fulton Center); `E01` E; `138` 1; `R25` R W.
   - The airport helper already knows "4 5 to Fulton, walk to WTC PATH to Newark".
@@ -113,7 +113,7 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
 - [x] (built Dec 4: `usq.html`) **14 St–Union Sq (4 5 6 L N Q R W). #4 busiest.** Subway-only, like Times Square: `635` 4 5 6, `L03` L, `R20` N Q R W; PATH 14 St (6 Av) nearby. Small.
 - [x] (built Dec 8: `hb.html`; light rail and ferries still to do) **Hoboken Terminal (NJ Transit rail terminal + PATH + Hudson-Bergen Light Rail + ferries + buses).** NJ Transit rail `HB` via the relay change above; PATH from Hoboken (relay /path has HOB). Light rail: check NJ Transit for live light-rail data (timetable otherwise). NY Waterway ferry: check for live data. Medium (after Secaucus).
 - [x] (built Dec 8: `np.html`; Newark Light Rail still to do) **Newark Penn Station (NJ Transit rail + Amtrak + PATH + Newark Light Rail + buses).** NJ Transit `NP` via the relay change; Amtrak from the Amtraker feed the Penn board already uses (station NWK); PATH from Newark. Airport: Newark Airport is one NJ Transit or Amtrak stop away (the airport helper's EWR rail leg). Local buses are a must (owner, Dec 4): NJ Transit buses live through the relay's NJ Transit bus API, with Newark Penn's stop codes. Medium (after Secaucus).
-- [ ] **Flushing–Main St (7 + LIRR Port Washington branch + Queens' busiest buses). #9 busiest.** Subway `701`; LIRR `56` (Flushing Main Street) is already in the LIRR data; buses are the main thing here. Small to medium.
+- [x] (built: `fl.html`) **Flushing–Main St (7 + LIRR Port Washington branch + Queens' busiest buses). #9 busiest.** Subway `701`; LIRR `56` (Flushing Main Street) is already in the LIRR data; buses are the main thing here. Small to medium.
 - [x] (built Dec 4: `jh.html`) **74 St–Broadway / Jackson Hts–Roosevelt Av (7 E F M R + the Q70 LaGuardia Link). #10 busiest.** Subway-only board (`710` 7, `G14` E F M R) plus the Q70 to LaGuardia (MTA Bus Time), which makes it the subway's LaGuardia connection for the airport helper. Small.
 
 *Maybe*
@@ -123,16 +123,16 @@ The MTA's 2025 top-10 busiest stations, for reference: Times Sq 61.2M (board), G
 - Any hub with a PATH station a short walk away gets a PATH section like Penn's (live times from the relay's /path, with its station code): Herald Sq (33 St, same corridor), World Trade Center (WTC), Union Sq (14 St at 6 Av, about 7 min west), Hoboken (HOB), Newark Penn (NWK); and 23 St (23S), 14 St / 6 Av (14S), W 4 St (9 St, 09S) below if they're built. No free transfer between PATH and the subway: say so.
 
 *Maybe (owner, Dec 4: weekend- and weekday-heavy stations, all kept as maybes). MTA 2025 averages, weekday / weekend day*
-- [ ] **Canal St (J N Q R W Z 6).** 34,550 / 60,661 (+76% on weekends). Shopping and Chinatown.
-- [ ] **W 4 St–Washington Sq (A B C D E F M).** 34,370 / 58,450 (+70%). PATH 9 St is a block away.
+- [x] (built: `can.html`) **Canal St (J N Q R W Z 6).** 34,550 / 60,661 (+76% on weekends). Shopping and Chinatown.
+- [x] (built: `w4.html`) **W 4 St–Washington Sq (A B C D E F M).** 34,370 / 58,450 (+70%). PATH 9 St is a block away.
 - [ ] **Bedford Av (L).** 26,695 / 55,977 (more than double on weekends). One line, so a small board.
-- [ ] **14 St / 8 Av (A C E L).** 35,558 / 54,835 (+54%).
-- [ ] **14 St / 6 Av (F M 1 2 3 L) + PATH 14 St.** 33,587 / 52,168 (+55%). Directly connected to PATH 14 St.
-- [ ] **23 St (F M) + PATH 23 St.** 20,992 / 18,366. (Owner said "20th St station"; taken as 23 St, the nearest station with PATH. Check.)
-- [ ] **47–50 Sts–Rockefeller Ctr (B D F M).** 44,889 / 37,968: a weekday (office) station, #11.
-- [ ] **Lexington Av–53 St / 51 St (E F 6).** 44,755 / 35,748: weekday, #12.
-- [ ] **Lexington Av / 59 St (N Q R 4 5 6).** 38,657 / 40,720: #14 on weekdays.
-- [ ] **86 St (4 5 6).** 34,903 / 42,910: #16 on weekdays.
+- [x] (built: `av8.html`) **14 St / 8 Av (A C E L).** 35,558 / 54,835 (+54%).
+- [x] (built: `av6.html`) **14 St / 6 Av (F M 1 2 3 L) + PATH 14 St.** 33,587 / 52,168 (+55%). Directly connected to PATH 14 St.
+- [x] (built: `st23.html`) **23 St (F M) + PATH 23 St.** 20,992 / 18,366. (Owner said "20th St station"; taken as 23 St, the nearest station with PATH. Check.)
+- [x] (built: `rock.html`) **47–50 Sts–Rockefeller Ctr (B D F M).** 44,889 / 37,968: a weekday (office) station, #11.
+- [x] (built: `lex53.html`) **Lexington Av–53 St / 51 St (E F 6).** 44,755 / 35,748: weekday, #12.
+- [x] (built: `lex59.html`) **Lexington Av / 59 St (N Q R 4 5 6).** 38,657 / 40,720: #14 on weekdays.
+- [x] (built: `e86.html`) **86 St (4 5 6).** 34,903 / 42,910: #16 on weekdays.
 
 *Not worth a board*
 - **Broadway Junction, Queensboro Plaza.** Subway-to-subway transfer points with nothing else to show; people change trains there rather than plan trips from there, and their lines are on other boards.
@@ -1752,7 +1752,13 @@ Jamaica, Harlem–125 St, Secaucus Junction, Newark Penn and Hoboken, all in the
   - Secaucus shows each train's level, by its line (hub.js `njtLevels`: upper for the New York lines, lower for the Hoboken lines and the Meadowlands), in the row's line ("Upper level, Northeast Corrdr, train 3893").
   - No subway (hub.js `noSubway`): no subway feed or notices are fetched. The side panel is PATH | Buses (Newark: NWK, Hoboken: HOB, relay /path); Secaucus has buses only. The late-night Journal Square note is for the 33 St line only (subway.js `PATH_ON_33_LINE`).
   - NJ Transit buses: NJ Transit's departure screens at the stops outside (relay `/njt-bus-stop`, getBusDV, cached 30 s; hub.js `njtBusStops`, stop numbers from NJ Transit's bus timetable), in buses.js `renderNjtHubBuses`: route, destination, lane or gate, the next three times. Buses ending here are left out (`njtBusHere`). Stops: Secaucus 32468-32472 (the bus plaza), Newark Penn 18835 (Raymond Blvd lanes, gates 1A-4B), 18741 and 18733 (Market St), Hoboken 20496. At most 6 stops more for NJ Transit's bus API, each read at most twice a minute.
-  - Airport helper: Newark Airport by the NJ Transit trains on the board that stop there (NJ Transit's own time at the airport station), and at Newark Penn the live 62. Nothing to JFK, LaGuardia, Islip or Stewart from New Jersey yet ("No routes to JFK from Newark Penn on this board yet."); the shared routes that start in Manhattan are off there.
+  - Airport helper (owner, Dec 8: "The boards need to offer ways to all of the same airports"): every airport, into New York first (board/airport-hubs.js `njIntoCity`, `njLead`).
+    - Into New York: the next NJ Transit train on the board to New York Penn (NJ Transit's own time there: feeds.js `stopAt`), or the next live PATH train to 33 St (Hoboken; then the walk to Penn) or World Trade Center (Hoboken, Newark).
+    - PATH rides are PATH's weekday timetable (panynj.gov, Nov 16, 2026): Hoboken–33 St 15, Hoboken–WTC 11, Hoboken–Exchange Pl 7, Hoboken–Journal Sq 13, Exchange Pl–Newark 21, Journal Sq–Newark 14, Newark–WTC 25 (`PATH_RIDE`).
+    - On from Penn: the LIRR timetable to Jamaica (AirTrain) or Woodside (Q70), the E to Sutphin Blvd or Jackson Hts (Q70). From WTC: the E. No live subway on these boards: the first E is 5 min after you get there (`NJ_SUB_WAIT`).
+    - Islip and Stewart: from Penn (or Grand Central, Port Authority) after the ride in. When the next train on leaves long after, the card says when to be at Penn by (`njLeadLegs`), not tonight's next train.
+    - Newark Airport: the NJ Transit trains on the board that stop there (and the live 62 at Newark Penn). Hoboken: NJ Transit to Secaucus and a train to the airport from the upper level (both NJ Transit's own times; relay `/njt?station=SE`, 8 min to change), or PATH to Newark Penn (Journal Sq at night and weekends, else Exchange Pl) and the shared Newark Penn connections.
+    - Fares: NJ Transit's fares between these stations aren't on the board, so those cards say "NJ Transit fare to New York, plus $X (…)". The airport buses and the Newark Airport Express (they start in Manhattan) aren't offered here.
   - Not yet: Newark Light Rail and Hudson-Bergen Light Rail (no live data known; NJ Transit's bus timetable has their schedules: routes NLR, HBLR), Hoboken ferries (NY Waterway's terms still to check), MetLife event warnings at Secaucus, "Other options" plans for a delayed NJ Transit train (the timetable file runs from New York only).
 - **Phones, every board with buses:** the Buses tab no longer starts with a rule over its heading (the Dec 7 fix covered subway boards only).
 - Data rebuilt with the new stations: subway-data, subway-guide, subway-bus-links, bus-hours, penn-elevators.json; airport-buses-jam.json and airport-buses-hlm.json are new.

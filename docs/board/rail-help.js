@@ -706,6 +706,9 @@ function renderPath() {
   }
   if (!byDest.size) { renderPathSchedule(); return; }
   loadPathSchedule(); // its switch times drive the tags and banner
+  // (At Hoboken, owner Dec 8: "This is Hoboken why are we saying via Hoboken?"
+  // PATH's sign "Journal Square via Hoboken" is for riders at 33 St; here it's just "Journal Square".)
+  const shown = (d) => (HUB.pathStation === 'HOB' ? d.replace(/\s+via Hoboken\s*$/i, '') : d);
   setHTML($('path'), renderPathPattern() + [...byDest].map(([dest, g]) => {
     const mins = g.mins.slice(0, 3);
     const firstMin = mins[0] === 0 ? '<b class="now">now</b>' : `<b>${mins[0]}</b> min`;
@@ -713,7 +716,7 @@ function renderPath() {
     const dots = (g.colors.length ? g.colors : ['']).map((c) => `<i${c ? ` style="background:#${c}"` : ''}></i>`).join('');
     const lateP = pathLateNight(dest, nowS + (mins[0] || 0) * 60);
     const pill = lateP ? LATE_PILL : (holidayOn(nowS + (mins[0] || 0) * 60) ? HOLIDAY_PILL : '');
-    return `<div class="sline" data-k="path|${esc(dest)}"><span class="pdots" aria-hidden="true">${dots}</span><span class="sdest">${esc(dest)}${pills(pill, pathTrouble(dest, g.first))}</span><span class="smins">${firstMin}${rest}</span></div>`;
+    return `<div class="sline" data-k="path|${esc(dest)}"><span class="pdots" aria-hidden="true">${dots}</span><span class="sdest">${esc(shown(dest))}${pills(pill, pathTrouble(dest, g.first))}</span><span class="smins">${firstMin}${rest}</span></div>`;
   }).join('') + '<p class="sched-note live-note">Live times from PATH.</p>');
   holdHeights($('path'));
 }

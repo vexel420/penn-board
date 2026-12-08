@@ -390,8 +390,12 @@ function ispScheduled(nowS) {
   const idOf = (name) => Object.keys(lirrData.stops).find((k) => normName2(lirrData.stops[k][0]) === normName2(name));
   const ids = { Ronkonkoma: idOf('Ronkonkoma'), 'Central Islip': idOf('Central Islip'), Patchogue: idOf('Patchogue') };
   // (A hub without the LIRR: its trains from Penn, after the subway there.)
-  const toPenn = HUB.lirrStop ? 0 : (HUB_AIR.toPenn || 0) + 3;
-  const plans = ttPlans(lirrTT, TT.lirr.change, new Set(Object.values(ids).filter(Boolean)), null, nowS + 60 + toPenn * 60, 30);
+  // (A New Jersey hub: the train or PATH into Penn first, HUB_AIR.lead.)
+  const lead = HUB_AIR.lead ? HUB_AIR.lead(nowS) : null;
+  if (HUB_AIR.lead && !lead) return [];
+  const toPenn = lead ? 0 : HUB.lirrStop ? 0 : (HUB_AIR.toPenn || 0) + 3;
+  const plans = ttPlans(lirrTT, TT.lirr.change, new Set(Object.values(ids).filter(Boolean)), null, lead ? lead.at + 3 * 60 : nowS + 60 + toPenn * 60, 30);
+  const leadText = lead ? `, plus ${lead.words}` : '';
   const today = nyNow().date;
   const out = [];
   for (const [station, id] of Object.entries(ids)) {
@@ -400,18 +404,18 @@ function ispScheduled(nowS) {
     // The first train on the live board, on time: its live time and track.
     const r = ((board && board.departures) || []).find((x) => x.carrier === 'lirr' && trainNo(x.train) === p.first.train && x.tone !== 'stop');
     const onTime = r && Math.abs((r.leaves ?? r.time) - p.leave) < 120;
-    const ride = [...(toPenn ? [[p.leave - toPenn * 60, HUB_AIR.toPennText]] : []), [p.leave, `${airPl('LIRR', 'p-lirr')} train ${esc(p.first.train)} to ${esc(p.change ? ttStopName('lirr', p.change.at) : station)}${HUB_AIR.lirrFrom || ''}${onTime && r.track ? `, track ${esc(r.track)}` : ''}`]];
+    const ride = [...(lead ? HUB_AIR.leadLegs(lead, p.leave) : toPenn ? [[p.leave - toPenn * 60, HUB_AIR.toPennText]] : []), [p.leave, `${airPl('LIRR', 'p-lirr')} train ${esc(p.first.train)} to ${esc(p.change ? ttStopName('lirr', p.change.at) : station)}${HUB_AIR.lirrFrom || ''}${onTime && r.track ? `, track ${esc(r.track)}` : ''}`]];
     if (p.change) ride.push([p.change.time, `Change at ${esc(ttStopName('lirr', p.change.at))} for train ${esc(p.change.second.train)} to ${esc(station)}`]);
     const only = nyDayAt(p.leave).date !== today ? 'Tomorrow' : '';
     const f = railFare(HUB.lirrCode || 'NYK', ISP_CODES[station]), pk = onTime && r.fare ? r.fare === 'peak' : peakOut(p.leave);
     if (station === 'Ronkonkoma') {
-      out.push({ at: p.arrive + 8 * 60, fare: null, fareText: `${railFareText(f, pk, 'LIRR', 'Ronkonkoma')}, plus the taxi`, live: !!onTime, tag: 'Scheduled', only,
+      out.push({ at: p.arrive + 8 * 60, fare: null, fareText: `${railFareText(f, pk, 'LIRR', 'Ronkonkoma')}, plus the taxi${leadText}`, live: !!onTime, tag: 'Scheduled', only,
         legs: [...ride, [p.arrive + 3 * 60, 'Taxi or ride-hail to the terminal, about 5 min']] });
     } else {
       const bus = ispBusAfter(station, p.arrive + 3 * 60);
       if (!bus || bus.leave - p.arrive > 50 * 60) continue;
       const busFare = (ispBus && ispBus.fare) || 2.25;
-      out.push({ at: bus.arrive, fare: f ? railCost(f, pk) + busFare : null, fareText: `${railFareText(f, pk, 'LIRR', station)}, plus ${money(busFare)} for the bus`, live: !!onTime, tag: 'Scheduled', only,
+      out.push({ at: bus.arrive, fare: f && !lead ? railCost(f, pk) + busFare : f && lead.fare != null ? railCost(f, pk) + busFare + lead.fare : null, fareText: `${railFareText(f, pk, 'LIRR', station)}, plus ${money(busFare)} for the bus${leadText}`, live: !!onTime, tag: 'Scheduled', only,
         legs: [...ride, [bus.leave, `${airPl('Suffolk 6', 'p-partner')} bus from ${station} station to the terminal (scheduled)`]] });
     }
   }
@@ -466,7 +470,9 @@ function swfOptions(nowS) {
   if (swfData.mnr) {
     loadMnrLive();
     const live = new Map((mnrLive || []).map((a) => [String(a.train_num), a]));
-    const reach = nowS + ((HUB_AIR.toGct || 0) + (HUB_AIR.toGct ? 2 : 4)) * 60;
+    // (A New Jersey hub: the train or PATH into Penn, then the subway to Grand Central.)
+    const gLead = HUB_AIR.lead ? HUB_AIR.lead(nowS, 'gct') : null;
+    const reach = gLead ? gLead.at + 2 * 60 : HUB_AIR.lead ? Infinity : nowS + ((HUB_AIR.toGct || 0) + (HUB_AIR.toGct ? 2 : 4)) * 60;
     const trains = [];
     for (const d of swfDays(nowS)) {
       const svc = new Set(swfData.mnr.dates[d.ymd] || []);
@@ -485,11 +491,12 @@ function swfOptions(nowS) {
       if (!sh || sh.leave - tr.arr > MAX_WAIT) continue;
       const subAt = tr.dep - ((HUB_AIR.toGct || 0) + 2) * 60; // leave for Grand Central by
       const f = railFare('0NY', '0BC'), lv = live.get(String(tr.num)), pk = lv && lv.peak_code ? lv.peak_code === 'P' : peakOut(tr.dep);
-      const sub = HUB_AIR.toGct ? FARES.subway : 0;
-      out.push({ at: sh.arrive, fare: f ? railCost(f, pk) + sub : null, live: tr.live, tag: 'Scheduled',
-        fareText: `${railFareText(f, pk, 'Metro-North', 'Beacon')}${sub ? `, plus ${money(sub)} for the subway` : ''}; the shuttle is free in 2026`,
+      const sub = gLead ? 0 : HUB_AIR.toGct ? FARES.subway : 0;
+      const gText = gLead ? `, plus ${gLead.words}` : '';
+      out.push({ at: sh.arrive, fare: f && !gLead ? railCost(f, pk) + sub : f && gLead.fare != null ? railCost(f, pk) + gLead.fare : null, live: tr.live, tag: 'Scheduled',
+        fareText: `${railFareText(f, pk, 'Metro-North', 'Beacon')}${sub ? `, plus ${money(sub)} for the subway` : ''}${gText}; the shuttle is free in 2026`,
         note: 'The shuttle stops at the terminal only on some runs; these times are for those. Check Leprechaun Lines’ schedule before you travel, especially on holidays.',
-        legs: [...(HUB_AIR.toGct ? [[subAt, HUB_AIR.toGctText()]] : []),
+        legs: [...(gLead ? HUB_AIR.leadLegs(gLead, tr.dep - 2 * 60) : HUB_AIR.toGct ? [[subAt, HUB_AIR.toGctText()]] : []),
           [tr.dep, `${airPl('Metro-North', 'p-mnr')} Hudson Line to Beacon, train ${esc(tr.num)}${tr.track ? `, track ${esc(tr.track)}` : ''}${tr.live ? ` · <span class="sb-live">live</span>${tr.late >= 2 ? ` <span class="bus-late">${tr.late} min late</span>` : ''}` : ' (scheduled)'}`],
           [sh.leave, `${airPl('Newburgh Beacon Bridge Shuttle', 'p-partner')} (free) from Beacon station to the terminal (scheduled)`]] });
       break;
@@ -497,7 +504,8 @@ function swfOptions(nowS) {
   }
   // Coach USA to Newburgh, then the shuttle from the Park & Ride.
   if (swfData.coach) {
-    const ready = nowS + HUB_AIR.toPabt * 60;
+    const pLead = HUB_AIR.lead ? HUB_AIR.lead(nowS, 'pabt') : null;
+    const ready = pLead ? pLead.at : HUB_AIR.lead ? Infinity : nowS + HUB_AIR.toPabt * 60;
     const buses = [];
     for (const d of swfDays(nowS)) {
       const svc = new Set(swfData.coach.dates[d.ymd] || []);
@@ -507,9 +515,9 @@ function swfOptions(nowS) {
       const sh = swfShuttleAfter(1, b.arr + 5 * 60, nowS);
       if (!sh || sh.leave - b.arr > MAX_WAIT) continue;
       out.push({ at: sh.arrive, fare: null, live: false, tag: 'Scheduled',
-        fareText: 'Coach USA fare to Newburgh (buy at Port Authority or online); the shuttle is free in 2026',
+        fareText: `Coach USA fare to Newburgh (buy at Port Authority or online)${pLead ? `, plus ${pLead.words}` : ''}; the shuttle is free in 2026`,
         note: 'Get off at the Newburgh ShortLine Transportation Center (Route 17K Park & Ride). The shuttle stops at the terminal only on some runs; check Coach USA’s and Leprechaun Lines’ schedules before you travel.',
-        legs: [[b.dep - HUB_AIR.toPabt * 60, HUB_AIR.toPabtText],
+        legs: [...(pLead ? HUB_AIR.leadLegs(pLead, b.dep) : [[b.dep - HUB_AIR.toPabt * 60, HUB_AIR.toPabtText]]),
           [b.dep, `${airPl(`Coach USA ${esc(b.route)}`, 'p-partner')} from Port Authority Bus Terminal to Newburgh (Route 17K Park & Ride)`],
           [sh.leave, `${airPl('Newburgh Beacon Bridge Shuttle', 'p-partner')} (free) from the Park & Ride to the terminal`]] });
       break;
@@ -520,8 +528,13 @@ function swfOptions(nowS) {
 // Every option to an airport from this hub: its own trains, then the shared ones.
 function airportOptions(code, nowS) {
   const o = hubAirportOptions(code, nowS);
-  // (A New Jersey hub: its own trains and buses only; the shared routes start in Manhattan.)
-  if (HUB.njtStation) return o;
+  // (A New Jersey hub: Islip and Stewart after the ride into New York; the
+  // airport buses and the Newark Airport Express start in Manhattan.)
+  if (HUB.njtStation) {
+    if (code === 'ISP') o.push(...ispScheduled(nowS));
+    if (code === 'SWF') o.push(...swfOptions(nowS));
+    return o;
+  }
   if (code === 'EWR') o.push(...ewrExpressOptions(nowS));
   if (code === 'ISP') o.push(...ispOptions(nowS));
   if (code === 'SWF') o.push(...swfOptions(nowS));
@@ -551,7 +564,7 @@ function renderAirport() {
   $('chg-below').innerHTML = (opts.length ? opts.map((x) => `<div class="opt-card"><div class="top"><span>${x === fastest ? '<span class="tagx tag-fast">Fastest</span>' : ''}${x === cheapest ? '<span class="tagx tag-cheap">Cheapest</span>' : ''}${x.live === false ? `<span class="tagx tag-sched">${x.tag || 'Estimated'}</span>` : '<span class="tagx tag-live">Live</span>'}${x.only ? `<span class="am-tag">${esc(x.only)}</span>` : ''}</span><span class="t">${minsText(Math.round((x.at - nowS) / 60))}</span></div>
     <ul class="legs">${x.legs.map(([t, txt]) => `<li><span>${hm(t)}</span><span>${txt}</span></li>`).join('')}<li><span>${hm(x.at)}</span><span>Arrive at ${lgaT || x.term || 'the airport'} (estimated)</span></li></ul>
     <div class="air-fare">${x.fareText || (x.fare != null ? `${money(x.fare)} one way` : '')}</div>${x.note ? `<div class="air-note">${x.note}</div>` : ''}</div>`).join('')
-    : `<p class="cm-live">${airportPick === 'SWF' ? 'No connection to Stewart in the next day: the shuttle to the terminal runs only at certain times.' : (airportPick === 'ISP' && (typeof lirrTT === 'undefined' || lirrTT === undefined) ? 'Looking up the next trains in the LIRR timetable…' : (HUB.njtStation && !(airportPick === 'EWR' && HUB.njtStation !== 'HB') ? `No routes to ${airportPick} from ${HUB_AIR.from} on this board yet.` : `No trains to there are listed from ${HUB_AIR.from} right now.`))}</p>`)
+    : `<p class="cm-live">${airportPick === 'SWF' ? 'No connection to Stewart in the next day: the shuttle to the terminal runs only at certain times.' : (airportPick === 'ISP' && (typeof lirrTT === 'undefined' || lirrTT === undefined) ? 'Looking up the next trains in the LIRR timetable…' : `No trains to there are listed from ${HUB_AIR.from} right now.`)}</p>`)
     + '<p class="cm-live">First train: live times from the board. Buses: live from MTA Bus Time when marked live. Connections use usual times. Fares from the MTA (LIRR and Metro-North from TrainTime), the Port Authority, PATH and NJ Transit; Newark Airport Express and Coach USA times are Coach USA’s schedule; Metro-North is live from TrainTime; the Stewart shuttle is Leprechaun Lines’ schedule; the Islip bus is Suffolk County Transit’s. Check before you travel.</p>';
 }
 function openAirport() {
