@@ -27,6 +27,15 @@ const BOARDS = [
   { page: 'e86.html', name: '86 St', main: '#subway' },
   { page: 'jay.html', name: 'Jay St–MetroTech', main: '#subway' },
   { page: 'bwj.html', name: 'Broadway Junction', main: '#subway' },
+  { page: 'jav.html', name: 'Javits Center', main: '#subway' },
+  { page: 'ci.html', name: 'Coney Island', main: '#subway' },
+  { page: 'yst.html', name: 'Yankee Stadium', main: '#rows' },
+  { page: 'cf.html', name: 'Citi Field', main: '#rows' },
+  { page: 'fhs.html', name: 'Forest Hills', main: '#rows' },
+  { page: 'ubs.html', name: 'UBS Arena', main: '#rows' },
+  { page: 'mls.html', name: 'MetLife Stadium', main: '#rows' },
+  { page: 'pru.html', name: 'Prudential Center', main: '#rows' },
+  { page: 'sis.html', name: 'Harrison', main: '#path' },
 ];
 // Timed redraws must go through the scroll gate (app.js "Hold still"): if a
 // file split or a rename leaves one unwrapped, the page jumps on iPhones again.
@@ -50,7 +59,7 @@ module.exports = [
   {
     name: 'Penn and the subway boards load on a computer',
     async run(h, t) {
-      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'se.html', 'np.html', 'hb.html']) {
+      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'se.html', 'np.html', 'hb.html', 'jav.html', 'ci.html', 'yst.html', 'cf.html', 'fhs.html', 'ubs.html', 'mls.html', 'pru.html', 'sis.html']) {
         const p = await h.open(page, { desktop: true, settle: 5000 });
         t.check(!p.errors.length, `${page}: no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
         await p.close2();
@@ -67,10 +76,17 @@ module.exports = [
       t.check(await p.evaluate(() => document.querySelectorAll('.station-bar a').length === SWITCH_HUBS.length), 'Classic: the bar of every board');
       await go('a');
       const a = await p.evaluate(() => ({ seg: document.querySelectorAll('.sw-a [data-swgroup]').length, on: !!document.querySelector('.sw-a .sw-t.on[data-hub="jay"]') }));
-      t.check(a.seg === 3 && a.on, `A: Rail | Subway | Mine, this board's group showing (${JSON.stringify(a)})`);
+      // (Dec 8: a Venues group, so Rail | Subway | Venues | Mine.)
+      t.check(a.seg === 4 && a.on, `A: Rail | Subway | Venues | Mine, this board's group showing (${JSON.stringify(a)})`);
       await go('b');
       await p.tap('.sw-b-btn'); await p.waitForTimeout(400);
-      t.check(await p.evaluate(() => !document.getElementById('sw-sheet').hidden && document.querySelectorAll('#sw-sheet .sw-list .sw-sec:not([data-top]) .sw-t').length === SWITCH_HUBS.length), 'B: the button opens every board');
+      // (Every board once, plus Penn and Atlantic Terminal again under
+      // Stadiums and arenas as Madison Square Garden and Barclays Center.)
+      const bSheet = await p.evaluate(() => {
+        const tiles = [...document.querySelectorAll('#sw-sheet .sw-list .sw-sec:not([data-top]) .sw-t')];
+        return { open: !document.getElementById('sw-sheet').hidden, boards: new Set(tiles.filter((x) => !x.classList.contains('sw-alias')).map((x) => x.dataset.hub)).size, alias: tiles.filter((x) => x.classList.contains('sw-alias')).length, all: SWITCH_HUBS.length };
+      });
+      t.check(bSheet.open && bSheet.boards === bSheet.all && bSheet.alias === 2, `B: the button opens every board (${JSON.stringify(bSheet)})`);
       await p.fill('#sw-sheet .sw-search', 'L'); await p.waitForTimeout(200);
       const l = await p.evaluate(() => [...document.querySelectorAll('#sw-sheet .sw-t')].filter((x) => x.offsetParent).map((x) => x.dataset.hub).sort().join());
       t.check(l === 'av6,av8,bwj,usq', `searching "L": the boards with the L (${l})`);
@@ -112,7 +128,7 @@ module.exports = [
       const p = await h.open('index.html', { settle: 500, desktop: true });
       await p.goto(p.url().replace('index.html', 'split.html?from=tsq'));
       await p.waitForTimeout(8000);
-      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc|rock|lex53|lex59|e86|jay|bwj|jam|hlm|se|np|hb)\.html/.test(f.url()));
+      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc|rock|lex53|lex59|e86|jay|bwj|jam|hlm|se|np|hb|jav|ci|yst|cf|fhs|ubs|mls|pru|sis)\.html/.test(f.url()));
       t.check(frames.length >= 2, `${frames.length} boards in frames`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
       await p.close2();

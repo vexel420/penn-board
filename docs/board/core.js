@@ -62,8 +62,14 @@ function countdown(epoch) {
 // desktop"). Phones get a bar at the bottom of the screen with every hub; on a
 // computer the bar is hidden by CSS and a ▾ next to the station name opens a
 // menu of the stations instead. Neither inside the side-by-side page's frames.
+// The masthead: the station's name, or on a venue board the venue's (Dec 8: "Yankee Stadium", not "161 St–Yankee Stadium").
+const MAST_NAME = HUB.venue ? HUB.title : HUB.name;
 const SWITCH_GROUPS = (window.HUB_GROUPS || [{ label: 'Stations', hubs: Object.values(window.HUBS || {}) }])
-  .map((g) => ({ ...g, hubs: g.hubs.filter((h) => h.page && h.tab) })).filter((g) => g.hubs.length);
+  .map((g) => ({ ...g, hubs: g.hubs.filter((h) => h.page && h.tab), also: (g.also || []).filter((h) => h.page && h.tab) })).filter((g) => g.hubs.length);
+// A group's boards plus the ones listed there under a venue's name (the
+// Venues group: Penn as Madison Square Garden, Atlantic Terminal as Barclays
+// Center). The station bar shows each board once, in its own group.
+const swAll = (g) => [...g.also.map((h) => ({ h, alias: h.venueAlias })), ...g.hubs.map((h) => ({ h }))];
 const SWITCH_HUBS = SWITCH_GROUPS.flatMap((g) => g.hubs);
 const CAN_SWITCH = SWITCH_HUBS.length > 1 && window.self === window.top;
 const hubTile = (h) => `<i style="background:${h.tab.bg};color:${h.tab.ink}${h.tab.stripe ? `;box-shadow:inset 0 -4px 0 ${h.tab.stripe}` : ''}">${esc(h.tab.code)}</i>`;
@@ -93,14 +99,14 @@ const swDock = () => {
 };
 const swHub = (id) => SWITCH_HUBS.find((h) => h.id === id);
 // The full list: the rail and bus terminals, then the subway by borough.
-const swBoro = (h) => (h.kind === 'rail' ? 'Rail and bus terminals' : `Subway · ${(/Brooklyn|Queens|Bronx|Staten Island/.exec(String(h.kicker || '')) || ['Manhattan'])[0]}`);
+const swBoro = (h) => (h.kind === 'rail' ? 'Rail and bus terminals' : h.kind === 'venue' ? 'Stadiums and arenas' : `Subway · ${(/Brooklyn|Queens|Bronx|Staten Island/.exec(String(h.kicker || '')) || ['Manhattan'])[0]}`);
 const SW_SECTIONS = (() => {
   const m = new Map();
   for (const h of SWITCH_HUBS) { const k = swBoro(h); if (!m.has(k)) m.set(k, []); m.get(k).push(h); }
-  const rank = (k) => (k.startsWith('Rail') ? 0 : k.includes('Manhattan') ? 1 : 2);
+  const rank = (k) => (k.startsWith('Rail') ? 0 : k.includes('Manhattan') ? 1 : k.startsWith('Stadiums') ? 3 : 2);
   return [...m.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]));
 })();
-const swWords = (h) => `${h.name} ${h.tab.label} ${h.tab.code} ${h.short || ''} ${h.kicker || ''} ${h.tab.serves || ''}`;
+const swWords = (h) => `${h.name} ${h.tab.label} ${h.tab.code} ${h.short || ''} ${h.kicker || ''} ${h.tab.serves || ''} ${h.venueAlias || ''} ${(h.venue && h.venue.name) || ''}`;
 function swMatch(h, q) {
   q = q.trim().toLowerCase();
   if (!q) return true;
@@ -109,7 +115,7 @@ function swMatch(h, q) {
   if (q.length <= 4 && tokens.includes(q)) return true;
   return q.length > 1 && swWords(h).toLowerCase().includes(q);
 }
-const swTile = (h, stars) => `<a href="${h.page}" class="sw-t${h.id === HUB.id ? ' on' : ''}" data-hub="${h.id}"${h.id === HUB.id ? ' aria-current="page"' : ''}>${hubTile(h)}<span>${esc(h.tab.label)}</span>${stars ? `<button type="button" class="sw-star${swFavs().includes(h.id) ? ' is' : ''}" data-star="${h.id}" aria-pressed="${swFavs().includes(h.id)}" aria-label="${swFavs().includes(h.id) ? 'Remove' : 'Add'} ${esc(h.tab.label)} ${swFavs().includes(h.id) ? 'from' : 'to'} your boards">${swFavs().includes(h.id) ? '★' : '☆'}</button>` : ''}</a>`;
+const swTile = (h, stars, alias) => `<a href="${h.page}" class="sw-t${h.id === HUB.id ? ' on' : ''}${alias ? ' sw-alias' : ''}" data-hub="${h.id}"${h.id === HUB.id ? ' aria-current="page"' : ''}${alias ? ` title="${esc(alias)}: the ${esc(h.tab.label)} board"` : ''}>${hubTile(h)}<span>${esc(alias || h.tab.label)}${alias ? `<small>${esc(h.tab.label)} board</small>` : ''}</span>${stars ? `<button type="button" class="sw-star${swFavs().includes(h.id) ? ' is' : ''}" data-star="${h.id}" aria-pressed="${swFavs().includes(h.id)}" aria-label="${swFavs().includes(h.id) ? 'Remove' : 'Add'} ${esc(h.tab.label)} ${swFavs().includes(h.id) ? 'from' : 'to'} your boards">${swFavs().includes(h.id) ? '★' : '☆'}</button>` : ''}</a>`;
 const swChooser = () => `<div class="sw-beta" data-sw-chooser><span>Board switcher (beta)</span>${SW_MODES.map(([m, l]) => `<button type="button" data-swmode="${m}" aria-pressed="${m === swMode}">${l}</button>`).join('')}</div>`;
 let swSheetStars = false;
 function swSheetHtml() {
@@ -119,7 +125,7 @@ function swSheetHtml() {
     : swRead('recentBoards').length > 1 ? `<div class="sw-sec" data-top><h3>Recent</h3><div class="sw-grid">${swRead('recentBoards').slice(0, 3).map((id) => swTile(swHub(id), false)).join('')}</div></div>` : '';
   return `<div class="sw-sheet-h"><b id="sw-sheet-t">Change board</b><button type="button" class="sw-done" data-sw-close>Done</button></div>
     <input type="search" class="sw-search" placeholder="Search a station or a line (L, 7, PATH…)" aria-label="Search boards" autocomplete="off">
-    <div class="sw-list">${top}${SW_SECTIONS.map(([k, hs]) => `<div class="sw-sec"><h3>${esc(k)} · ${hs.length}</h3><div class="sw-grid">${hs.map((h) => swTile(h, stars)).join('')}</div></div>`).join('')}
+    <div class="sw-list">${top}${SW_SECTIONS.map(([k, hs]) => { const also = k.startsWith('Stadiums') ? SWITCH_GROUPS.flatMap((g) => g.also) : []; return `<div class="sw-sec"><h3>${esc(k)} · ${hs.length + also.length}</h3><div class="sw-grid">${also.map((h) => swTile(h, false, h.venueAlias)).join('')}${hs.map((h) => swTile(h, stars)).join('')}</div></div>`; }).join('')}
     <p class="sw-none" hidden>No board matches.</p>${swChooser()}</div>`;
 }
 function swOpenSheet(stars) {
@@ -162,9 +168,9 @@ function buildSwitcher() {
     nav.className = 'sw-a';
     if (!swGroup) swGroup = (SWITCH_GROUPS.find((g) => g.hubs.some((h) => h.id === HUB.id)) || SWITCH_GROUPS[0]).label;
     const mine = swFavs();
-    const hubs = swGroup === 'mine' ? mine.map(swHub) : (SWITCH_GROUPS.find((g) => g.label === swGroup) || SWITCH_GROUPS[0]).hubs;
-    nav.innerHTML = `<div class="sw-a-seg" role="group" aria-label="Which boards">${SWITCH_GROUPS.map((g) => `<button type="button" data-swgroup="${esc(g.label)}" aria-pressed="${swGroup === g.label}">${esc(g.short || g.label)} · ${g.hubs.length}</button>`).join('')}<button type="button" data-swgroup="mine" aria-pressed="${swGroup === 'mine'}">★ Mine</button></div>`
-      + `<div class="sw-a-row">${hubs.map((h) => swTile(h, false)).join('')}${swGroup === 'mine' ? `<button type="button" class="sw-t sw-edit" data-sw-open="stars"><i>${mine.length ? '✎' : '☆'}</i><span>${mine.length ? 'Edit' : 'Star boards'}</span></button>` : ''}</div>`;
+    const hubs = swGroup === 'mine' ? mine.map((id) => ({ h: swHub(id) })) : swAll(SWITCH_GROUPS.find((g) => g.label === swGroup) || SWITCH_GROUPS[0]);
+    nav.innerHTML = `<div class="sw-a-seg" role="group" aria-label="Which boards">${SWITCH_GROUPS.map((g) => `<button type="button" data-swgroup="${esc(g.label)}" aria-pressed="${swGroup === g.label}">${esc(g.short || g.label)} · ${g.hubs.length + g.also.length}</button>`).join('')}<button type="button" data-swgroup="mine" aria-pressed="${swGroup === 'mine'}">★ Mine</button></div>`
+      + `<div class="sw-a-row">${hubs.map((x) => swTile(x.h, false, x.alias)).join('')}${swGroup === 'mine' ? `<button type="button" class="sw-t sw-edit" data-sw-open="stars"><i>${mine.length ? '✎' : '☆'}</i><span>${mine.length ? 'Edit' : 'Star boards'}</span></button>` : ''}</div>`;
   } else if (swMode === 'b') {
     nav.className = 'sw-b';
     nav.innerHTML = `<button type="button" class="sw-b-btn" data-sw-open aria-haspopup="dialog">${hubTile(HUB)}<span class="sw-b-t"><b>${esc(HUB.tab.label)}</b><small>${esc(HUB.tab.serves || '')}</small></span><span class="sw-b-go">Change ▴</span></button>`;
@@ -226,8 +232,8 @@ if (CAN_SWITCH) {
   menu.hidden = true;
   menu.setAttribute('role', 'menu');
   menu.setAttribute('aria-label', 'Stations');
-  const menuItem = (h) => `<a role="menuitem" href="${h.page}"${h.id === HUB.id ? ' class="on" aria-current="page"' : ''}>${hubTile(h)}<span><b>${esc(h.name)}</b><small>${esc(h.tab.serves || '')}</small></span>${h.id === HUB.id ? '<em aria-hidden="true">✓</em>' : ''}</a>`;
-  menu.innerHTML = SWITCH_GROUPS.map((g) => `<div class="hub-menu-head">${esc(g.label)}</div>` + g.hubs.map(menuItem).join('')).join('');
+  const menuItem = ({ h, alias }) => `<a role="menuitem" href="${h.page}"${h.id === HUB.id ? ' class="on" aria-current="page"' : ''}>${hubTile(h)}<span><b>${esc(alias || h.name)}</b><small>${esc(alias ? `${h.name} board` : h.tab.serves || '')}</small></span>${h.id === HUB.id ? '<em aria-hidden="true">✓</em>' : ''}</a>`;
+  menu.innerHTML = SWITCH_GROUPS.map((g) => `<div class="hub-menu-head">${esc(g.label)}</div>` + swAll(g).map(menuItem).join('')).join('');
   document.body.appendChild(menu);
   const btn = () => document.querySelector('.hub-dd');
   const close = (focus) => { if (menu.hidden) return; menu.hidden = true; btn()?.setAttribute('aria-expanded', 'false'); if (focus) btn()?.focus(); };
@@ -259,10 +265,10 @@ if (CAN_SWITCH) {
 function renderMastFlip() {
   const h = document.querySelector('.mast h1');
   if (flipMode) {
-    h.innerHTML = `<span class="mast-kicker">${HUB.kicker}</span><span class="mast-flip">${flipText('mast', HUB.name)}</span>${HUB_DD}<span class="h1-sub" id="h1-sub"></span>`;
+    h.innerHTML = `<span class="mast-kicker">${HUB.kicker}</span><span class="mast-flip">${flipText('mast', MAST_NAME)}</span>${HUB_DD}<span class="h1-sub" id="h1-sub"></span>`;
     runFlips(h);
   } else {
-    h.innerHTML = `<span class="mast-kicker">${HUB.kicker}</span>${HUB.name}${HUB_DD}<span class="h1-sub" id="h1-sub"></span>`;
+    h.innerHTML = `<span class="mast-kicker">${HUB.kicker}</span>${MAST_NAME}${HUB_DD}<span class="h1-sub" id="h1-sub"></span>`;
     flipShown.delete('mast');
   }
   setHeading();
@@ -812,7 +818,7 @@ function rowHtml(r) {
     <div class="time"><b>${struck ? `<del>${flipText(`${r.id}|t`, t.hm)}</del>` : flipText(`${r.id}|t`, t.hm)}<small>${t.ap}</small></b>${under}<span>${due ? 'due' : r.tone === 'final' ? finalLeft(r) : left === 'gone' ? '' : left}</span></div>
     <div class="carrier"><span class="plate ${r.plateClass || r.carrier}">${esc(r.plate || CARRIERS[r.carrier])}</span></div>
     <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${gateAccessHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
-    <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}</div>
+    <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}${typeof watchBtnHtml === 'function' ? watchBtnHtml(r) : ''}</div>
     ${trackCell(r, r.tone === 'final' ? ' ring' : '')}
   </li>`;
 }
@@ -842,6 +848,8 @@ function patchRows(rows) {
 
 function emptyMessage() {
   const s = board.sources;
+  // The Meadowlands (Dec 8): trains only for events, so most days there are none.
+  if (HUB.venue && HUB.venue.eventOnly && view === 'departures' && carrier === 'all') return `No trains right now. NJ Transit runs trains here only for events at ${HUB.venue.name}: what’s coming up is listed above.`;
   if (carrier === 'njt') {
     if (view === 'arrivals') return 'NJ Transit publishes departures only, so its arriving trains can’t be listed here.';
     if (s.njt.needsServer || s.njt.needsLogin) return 'NJ Transit data not yet available.';

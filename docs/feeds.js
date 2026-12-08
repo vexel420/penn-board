@@ -805,7 +805,17 @@ const relayNjt = source('relay-njt', 20, async () => {
 // A New Jersey hub's own NJ Transit board (Secaucus, Newark Penn, Hoboken:
 // hub.js njtStation), through the relay's ?station=. Departures only.
 const relayNjtHere = source('relay-njt-here', 30, async () => {
-  const d = await (await get(`${relayBase()}/njt?station=${encodeURIComponent(HUBX.njtStation)}`)).json();
+  const url = `${relayBase()}/njt?station=${encodeURIComponent(HUBX.njtStation)}`;
+  // The Meadowlands (hub.js venue.eventOnly, Dec 8): trains only for events, so
+  // "NJ Transit sent no departures" is the usual answer there, not a failure.
+  if (HUBX.venue && HUBX.venue.eventOnly) {
+    const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!r.ok && /no departures/i.test(await r.clone().text().catch(() => ''))) return { rows: [], notices: [], staleSince: 0 };
+    if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
+    const d = await r.json();
+    return { rows: parseNjt(d.ITEMS, HUBX.njtStation), notices: njtNotices(d.MESSAGES), staleSince: d.STALE ? d.STALE.since : 0 };
+  }
+  const d = await (await get(url)).json();
   return { rows: parseNjt(d.ITEMS, HUBX.njtStation), notices: njtNotices(d.MESSAGES), staleSince: d.STALE ? d.STALE.since : 0 };
 });
 

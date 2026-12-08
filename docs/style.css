@@ -716,6 +716,17 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 .ev-note .ev-sub .bus-pl { font-size: .78rem; padding: .05rem .35rem; vertical-align: .05em; }
 .ev-note .ev-sub .bullet.tiny { display: inline-grid; width: 1.2rem; height: 1.2rem; font-size: .72rem; vertical-align: -.2em; box-shadow: none; }
 .ev-note .al-map { margin: 0 .5rem 0 0; }
+/* A venue board's schedule (Dec 8): what's on in the building next. */
+.venue-sched { margin: 0 0 .9rem; padding: .7rem .9rem .6rem; border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 8px; background: var(--enamel-2); }
+.vs-h { margin: 0 0 .45rem; font: 800 .82rem/1.2 "Archivo", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.vs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.vs-list li { display: grid; grid-template-columns: minmax(8.5rem, auto) 1fr; gap: .2rem .8rem; align-items: baseline; font-size: .98rem; color: var(--ivory); }
+.vs-list li.vs-today .vs-when b { color: var(--gold); }
+.vs-when { color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vs-when b { color: var(--ivory); font-weight: 700; }
+.vs-none { margin: 0; color: var(--dim); }
+.vs-src { margin: .45rem 0 0; font-size: .8rem; color: var(--dim); }
+@media (max-width: 520px) { .vs-list li { grid-template-columns: 1fr; gap: 0; } }
 /* Live MTA bus alerts (bus panel and Alerts tab). */
 .bus-al { margin: 0 0 .55rem; border: 1px solid rgba(230, 183, 81, .55); border-radius: 8px; background: rgba(230, 183, 81, .07); }
 .bus-al summary { display: flex; gap: .6rem; align-items: flex-start; padding: .55rem .7rem; cursor: pointer; list-style: none; }
@@ -1088,6 +1099,89 @@ body.hub-wtc { --enamel: #0c131b; --enamel-2: #121b25; --enamel-3: #192430; --li
 .hub-np .mast-flip .f, .hub-np.flipboard .clock .f { --tile: #1f4d3a; --tile-top: #285e48; --seam: #0f2a1f; color: #f4eedc; }
 .hub-hb .mast-flip .f, .hub-hb.flipboard .clock .f { --tile: #1d5e57; --tile-top: #26716a; --seam: #0d2f2c; color: #f2e6cf; }
 .hub-usq .mast-flip, .hub-jh .mast-flip, .hub-atl .mast-flip, .hub-jam .mast-flip, .hub-hlm .mast-flip, .hub-se .mast-flip, .hub-np .mast-flip, .hub-hb .mast-flip { font-family: "Archivo", sans-serif; }
+/* ---- Venue boards (Dec 8): each its own look. ---- */
+/* Yankee Stadium, "Frieze": the scalloped roof frieze, white on navy. */
+body.hub-yst { --enamel: #07121f; --enamel-2: #0c1a2c; --enamel-3: #122438; --line: #213650; --gold: #c4ced4; --dim: #a9b6c4; }
+.hub-yst .mast { background: linear-gradient(180deg, #13305a 0%, #0c2340 55%, #081a31 100%); border-bottom: 0; overflow: hidden; }
+.hub-yst .mast::after { bottom: 0; height: 5px; background: linear-gradient(#ffffff 0 2px, transparent 2px 3px, #c4ced4 3px 5px); }
+.hub-yst .mast h1 { font-family: "Archivo", sans-serif; font-weight: 900; font-stretch: 118%; color: #ffffff; letter-spacing: .01em; text-transform: uppercase; }
+.hub-yst .mast-kicker { color: #c4ced4; font-weight: 700; font-stretch: 100%; text-transform: none; }
+.hub-yst .mast .clock { color: #ffffff; }
+.hub-yst .clock .secs, .hub-yst .clock .ap { color: #c4ced4; }
+.hub-yst .mast-flip .f, .hub-yst.flipboard .clock .f { --tile: #0c2340; --tile-top: #163259; --seam: #050d18; color: #ffffff; }
+/* Citi Field, "Rotunda": brick, arched windows, blue and orange bands. */
+body.hub-cf { --enamel: #170d0a; --enamel-2: #21130f; --enamel-3: #2c1a14; --line: #47291f; --gold: #f27d24; --dim: #d2b9a8; }
+.hub-cf .mast { background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .10) 0 1px, transparent 1px 9px), linear-gradient(180deg, #8f4636 0%, #7a3b2e 60%, #5c2a20 100%); border-bottom: 0; overflow: hidden; }
+.hub-cf .mast h1 { font-family: "Archivo", sans-serif; font-weight: 900; font-stretch: 106%; color: #f7efe2; }
+.hub-cf .mast-kicker { color: #ffb070; font-weight: 700; font-stretch: 100%; }
+.hub-cf .mast .clock { color: #f7efe2; }
+.hub-cf .clock .secs, .hub-cf .clock .ap { color: #ffb070; }
+.hub-cf .mast-flip .f, .hub-cf.flipboard .clock .f { --tile: #1e4a8c; --tile-top: #2a5ba3; --seam: #0f2a52; color: #fff3e6; }
+/* Forest Hills, "Tudor": half-timbering, cream and dark oak, a green rule. */
+body.hub-fhs { --enamel: #15100b; --enamel-2: #1d1610; --enamel-3: #271e16; --line: #3f3124; --gold: #d9b26a; --dim: #cdbfa6; }
+.hub-fhs .mast { background: linear-gradient(180deg, #efe4cc 0%, #e6d8bb 100%); border-bottom: 0; overflow: hidden; }
+.hub-fhs .mast h1 { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 700; font-size: 2.6rem; color: #3b2a1e; letter-spacing: .005em; }
+.hub-fhs .mast-kicker { font-family: "Archivo", sans-serif; color: #2f5d3a; font-weight: 700; font-stretch: 100%; }
+.hub-fhs .mast .clock { color: #3b2a1e; }
+.hub-fhs .clock .secs, .hub-fhs .clock .ap { color: #2f5d3a; }
+.hub-fhs .mast-flip .f, .hub-fhs.flipboard .clock .f { --tile: #3b2a1e; --tile-top: #4b3727; --seam: #1c140d; color: #f3e8d0; }
+/* UBS Arena, "Paddock": Belmont Park's white rail on racing green, a gold rule. */
+body.hub-ubs { --enamel: #07150f; --enamel-2: #0b1e16; --enamel-3: #10291f; --line: #1d4234; --gold: #d8b23a; --dim: #b5cbbf; }
+.hub-ubs .mast { background: linear-gradient(180deg, #146149 0%, #0f4d3a 55%, #0a3628 100%); border-bottom: 0; overflow: hidden; }
+.hub-ubs .mast h1 { font-family: "Libre Baskerville", Georgia, serif; font-weight: 700; color: #f3efe4; letter-spacing: 0; }
+.hub-ubs .mast-kicker { font-family: "Archivo", sans-serif; color: #d8b23a; font-weight: 700; font-stretch: 100%; }
+.hub-ubs .mast .clock { color: #f3efe4; }
+.hub-ubs .clock .secs, .hub-ubs .clock .ap { color: #d8b23a; }
+.hub-ubs .mast-flip .f, .hub-ubs.flipboard .clock .f { --tile: #0f4d3a; --tile-top: #176149; --seam: #06241b; color: #f3efe4; }
+/* MetLife Stadium, "Night Game": banks of lights over a striped field. */
+body.hub-mls { --enamel: #0e1013; --enamel-2: #15181c; --enamel-3: #1c2025; --line: #2e343b; --gold: #8fd19b; --dim: #b8c0c8; }
+.hub-mls .mast { background: radial-gradient(40% 70% at 75% 0%, rgba(255, 250, 225, .16), transparent 70%), linear-gradient(180deg, #1b1f24 0%, #2b3036 70%, #1d4a2a 100%); border-bottom: 0; overflow: hidden; }
+.hub-mls .mast h1 { font-family: "Archivo", sans-serif; font-weight: 900; font-stretch: 75%; color: #e9edf1; text-transform: uppercase; letter-spacing: .02em; }
+.hub-mls .mast-kicker { color: #8fd19b; font-weight: 700; font-stretch: 100%; }
+.hub-mls .mast .clock { color: #fffbe8; }
+.hub-mls .clock .secs, .hub-mls .clock .ap { color: #8fd19b; }
+.hub-mls .mast-flip .f, .hub-mls.flipboard .clock .f { --tile: #22272d; --tile-top: #2e343b; --seam: #0b0d10; color: #fffbe8; }
+/* Prudential Center, "Brick and Glass": a curtain wall over red brick. */
+body.hub-pru { --enamel: #150908; --enamel-2: #1e0e0c; --enamel-3: #281412; --line: #46221e; --gold: #d6dee6; --dim: #c9b3ab; }
+.hub-pru .mast { background: linear-gradient(90deg, #6b2620 0%, #5a1f1b 55%, rgba(90, 31, 27, .7) 60%), linear-gradient(180deg, #34424f, #1c252e); border-bottom: 0; overflow: hidden; }
+.hub-pru .mast::after { bottom: 0; height: 5px; background: linear-gradient(90deg, #a8b4bf, #d6dee6 60%, #a8b4bf); }
+.hub-pru .mast h1 { font-family: "Archivo", sans-serif; font-weight: 800; font-stretch: 100%; color: #f5e7d6; }
+.hub-pru .mast-kicker { color: #d6dee6; font-weight: 700; font-stretch: 100%; }
+.hub-pru .mast .clock { color: #f5e7d6; }
+.hub-pru .clock .secs, .hub-pru .clock .ap { color: #a8b4bf; }
+.hub-pru .mast-flip .f, .hub-pru.flipboard .clock .f { --tile: #5a1f1b; --tile-top: #6e2924; --seam: #2a0d0b; color: #f5e7d6; }
+/* Harrison, "Riverside": the Passaic, steel blue, a red rule. */
+body.hub-sis { --enamel: #0b0f14; --enamel-2: #10161d; --enamel-3: #161e27; --line: #273342; --gold: #ff5a62; --dim: #b6c2cf; }
+.hub-sis .mast { background: linear-gradient(180deg, #3a4b5e 0%, #2e3b4a 60%, #222d39 100%); border-bottom: 0; overflow: hidden; }
+.hub-sis .mast h1 { font-family: "Archivo", sans-serif; font-weight: 800; font-stretch: 112%; color: #f2f4f6; }
+.hub-sis .mast-kicker { color: #ff7a80; font-weight: 700; font-stretch: 100%; }
+.hub-sis .mast .clock { color: #f2f4f6; }
+.hub-sis .clock .secs, .hub-sis .clock .ap { color: #ff7a80; }
+.hub-sis .mast-flip .f, .hub-sis.flipboard .clock .f { --tile: #2e3b4a; --tile-top: #3b4b5d; --seam: #141b23; color: #f2f4f6; }
+/* Harrison has no railroad: PATH is the main list. */
+.hub-sis .path-main { background: var(--enamel-2); border-radius: 8px; padding: 1rem 1.1rem 1.1rem; }
+.hub-sis .path-main #path-h { margin: 0 0 .6rem; font-size: 1.3rem; font-weight: 750; font-stretch: 112%; }
+.hub-sis .path-main #path-h span { display: block; font-size: .95rem; font-weight: 400; font-stretch: 100%; color: var(--dim); }
+/* Javits Center, "Space Frame": the glass and steel lattice, a 7-purple rule. */
+body.hub-jav { --enamel: #08111a; --enamel-2: #0d1823; --enamel-3: #13212f; --line: #233649; --gold: #9cc8e6; --dim: #aec3d4; }
+.hub-jav .mast { background: linear-gradient(180deg, #1f3a52 0%, #14283a 60%, #0d1c2a 100%); border-bottom: 0; overflow: hidden; }
+.hub-jav .mast::after { bottom: 0; height: 6px; background: #b933ad; }
+.hub-jav .mast h1 { font-family: "Archivo", sans-serif; font-weight: 300; font-stretch: 125%; color: #e4f2fc; letter-spacing: .02em; }
+.hub-jav .mast-kicker { color: #9cc8e6; font-weight: 700; font-stretch: 100%; }
+.hub-jav .mast .clock { color: #e4f2fc; }
+.hub-jav .clock .secs, .hub-jav .clock .ap { color: #9cc8e6; }
+.hub-jav .mast-flip .f, .hub-jav.flipboard .clock .f { --tile: #14283a; --tile-top: #1d3850; --seam: #07101a; color: #e4f2fc; }
+/* Coney Island, "Boardwalk": the wheel over the boardwalk, sea blue and red. */
+body.hub-ci { --enamel: #06131d; --enamel-2: #0a1c2a; --enamel-3: #0f2738; --line: #1c3e57; --gold: #ffcf5c; --dim: #b4cbdb; }
+.hub-ci .mast { background: linear-gradient(180deg, #2a86c2 0%, #0e5a8a 70%, #0a4467 100%); border-bottom: 0; overflow: hidden; }
+.hub-ci .mast h1 { font-family: "Bungee", "Archivo", sans-serif; font-weight: 400; color: #fff4d6; letter-spacing: .01em; text-shadow: 2px 2px 0 #e8483f; }
+.hub-ci .mast-kicker { font-family: "Archivo", sans-serif; color: #ffe6a6; font-weight: 700; font-stretch: 100%; text-shadow: none; }
+.hub-ci .mast .clock { color: #fff4d6; }
+.hub-ci .clock .secs, .hub-ci .clock .ap { color: #ffcf5c; }
+.hub-ci .mast-flip .f, .hub-ci.flipboard .clock .f { --tile: #0e5a8a; --tile-top: #156ea6; --seam: #062f49; color: #fff4d6; }
+/* (Where the motif runs under the clock, it fades out at the top.) */
+.hub-fhs .mast .motif, .hub-pru .mast .motif { -webkit-mask-image: linear-gradient(180deg, transparent 10%, #000 65%); mask-image: linear-gradient(180deg, transparent 10%, #000 65%); }
+.hub-yst .mast-flip, .hub-cf .mast-flip, .hub-fhs .mast-flip, .hub-ubs .mast-flip, .hub-mls .mast-flip, .hub-pru .mast-flip, .hub-sis .mast-flip, .hub-jav .mast-flip, .hub-ci .mast-flip { font-family: "Archivo", sans-serif; }
 .hub-can .mast-flip .f, .hub-can.flipboard .clock .f { --tile: #6e0a12; --tile-top: #850e18; --seam: #3a0509; color: #ffd76a; }
 .hub-w4 .mast-flip .f, .hub-w4.flipboard .clock .f { --tile: #1d2a44; --tile-top: #263554; --seam: #0b1120; color: #f4efe5; }
 .hub-av8 .mast-flip .f, .hub-av8.flipboard .clock .f { --tile: #222a26; --tile-top: #2c3631; --seam: #0f1311; color: #cfe6b8; }
@@ -1238,6 +1332,7 @@ body.has-station-bar { padding-bottom: calc(4.6rem + env(safe-area-inset-bottom)
 .sw-t.on { color: #f2ead8; background: rgba(255, 255, 255, .08); }
 .sw-t.on i { outline: 2px solid #f2ead8; outline-offset: 2px; }
 .sw-t[hidden] { display: none; }
+.sw-t small { display: block; font-size: .78em; font-weight: 500; opacity: .7; } /* (a board listed under a venue's name: "Penn board") */
 /* A: a group at a time, bigger tiles. */
 .sw-a-seg { display: flex; gap: .35rem; margin-bottom: .35rem; }
 .sw-a-seg button { font: 700 .78rem "Archivo", sans-serif; padding: .3rem .75rem; border-radius: 99px; border: 0; background: #222a24; color: #a3b0a4; cursor: pointer; }
@@ -1623,4 +1718,35 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .tagx.tag-late { background: rgba(255, 176, 32, .18); color: #ffb020; margin-left: .35rem; }
 .tagx.tag-stop { background: rgba(255, 90, 80, .18); color: #ff6a5e; margin-left: .35rem; }
 /* (No subway above PATH at Newark Penn and Hoboken: no rule over its heading.) */
-.hub-np aside.subway .sub-part > #path-h, .hub-hb aside.subway .sub-part > #path-h { border-top: 0; padding-top: 0; margin-top: .2rem; }
+.hub-np aside.subway .sub-part > #path-h, .hub-pru aside.subway .sub-part > #path-h, .hub-hb aside.subway .sub-part > #path-h { border-top: 0; padding-top: 0; margin-top: .2rem; }
+
+/* Notifications (owner, Dec 8; board/push.js): the bell on a departure, the
+   "Notify me" button beside To the airport, and their sheet. */
+.watch-b { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; width: 1.75rem; height: 1.75rem; margin-left: .35rem; padding: 0; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--dim); cursor: pointer; }
+.watch-b svg { width: .9rem; height: .9rem; }
+.watch-b.on { color: var(--gold); border-color: var(--gold); }
+.status .watch-b { margin-top: .15rem; }
+.nt-act { margin: .9rem 0 .2rem; }
+.nt-main { padding: .6rem 1.2rem; border: 1px solid var(--gold); border-radius: 99px; background: var(--gold); color: #141414; font-weight: 750; font-size: .95rem; cursor: pointer; }
+.nt-main.nt-off { background: none; color: var(--gold); }
+.nt-msg { margin: .8rem 0 0; padding: .55rem .75rem; border-left: 3px solid var(--gold); color: var(--ivory); font-size: .9rem; }
+.nt-state b { color: var(--gold); }
+.nt-state .cm-back { margin: .35rem .3rem 0 0; }
+.nt-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.nt-chips button { padding: .4rem .75rem; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--ivory); font-size: .86rem; cursor: pointer; }
+.nt-chips button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); font-weight: 700; }
+.nt-chips button:disabled { opacity: .4; cursor: default; }
+.nt-lines { display: flex; flex-wrap: wrap; gap: .3rem; }
+.nt-lines button { padding: .2rem; border: 2px solid transparent; border-radius: 99px; background: none; opacity: .62; cursor: pointer; }
+.nt-lines button[aria-pressed="true"] { opacity: 1; border-color: var(--gold); }
+.nt-check { display: flex; align-items: center; gap: .5rem; margin: .7rem 0 0; font-size: .9rem; color: var(--ivory); }
+.nt-sub { margin: 0 0 .55rem; }
+.nt-sub .cm-back { margin-left: .3rem; }
+.nt-list { list-style: none; margin: 0; padding: 0; }
+.nt-list li { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.nt-list b { display: block; font-size: .95rem; }
+.nt-list small { color: var(--dim); font-size: .8rem; }
+.nt-none { margin-top: 0; }
+.nt-fine { font-size: .8rem; margin-top: 1.2rem; }
+.nt-shuttles { margin-top: .5rem; }
+.nt-lines button:not([aria-pressed="true"]) .bullet { filter: saturate(.55); }

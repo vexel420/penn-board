@@ -30,16 +30,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'docs' / 'events.json'
 EXTRA = ROOT / 'docs' / 'events-extra.json'
-TEAMS = [('NYR', 'Madison Square Garden'), ('NYI', 'UBS Arena')]
-# (MLB team id, its ballpark)
-MLB = [(121, 'Citi Field'), (147, 'Yankee Stadium')]
+TEAMS = [('NYR', 'Madison Square Garden'), ('NYI', 'UBS Arena'), ('NJD', 'Prudential Center')]
+# (MLB team id, its ballpark, the MLB's sport id: 1 the majors, 13 High-A)
+MLB = [(121, 'Citi Field', 1), (147, 'Yankee Stadium', 1), (453, 'Maimonides Park', 13)]
 # (ESPN league path, team, kind, venues counted)
 ESPN = [('basketball/nba', 'ny', 'basketball', {'Madison Square Garden'}),
         ('basketball/nba', 'bkn', 'basketball', {'Barclays Center'}),
         ('basketball/wnba', 'ny', 'basketball', {'Barclays Center'}),
         ('basketball/mens-college-basketball', '2599', 'basketball', {'Madison Square Garden'}),
         ('football/nfl', 'nyg', 'football', {'MetLife Stadium'}),
-        ('football/nfl', 'nyj', 'football', {'MetLife Stadium'})]
+        ('football/nfl', 'nyj', 'football', {'MetLife Stadium'}),
+        # (Dec 8, the venue boards: soccer, the Devils' building's college games)
+        ('soccer/usa.1', '17606', 'soccer', {'Yankee Stadium', 'Citi Field'}),
+        ('soccer/usa.1', '190', 'soccer', {'Sports Illustrated Stadium', 'Red Bull Arena'}),
+        ('soccer/usa.nwsl', '15364', 'soccer', {'Sports Illustrated Stadium', 'Red Bull Arena'}),
+        ('basketball/mens-college-basketball', '2550', 'basketball', {'Prudential Center'})]
 
 
 def get(url):
@@ -56,8 +61,8 @@ def iso(t):
 def mlb_games(now):
     out = []
     a, z = now.date(), (now + datetime.timedelta(days=21)).date()
-    for team, park in MLB:
-        d = get(f'https://statsapi.mlb.com/api/v1/schedule?sportId=1&teamId={team}&startDate={a}&endDate={z}')
+    for team, park, sport in MLB:
+        d = get(f'https://statsapi.mlb.com/api/v1/schedule?sportId={sport}&teamId={team}&startDate={a}&endDate={z}')
         for day in d.get('dates', []):
             for g in day.get('games', []):
                 if g.get('venue', {}).get('name') != park or re.search(r'postpon|cancel|suspend', g.get('status', {}).get('detailedState', ''), re.I):

@@ -9,6 +9,7 @@
   const HUBS = {
     nyp: {
       tab: { code: 'NYP', serves: 'Amtrak, LIRR, NJ Transit, subway, PATH', label: 'Penn', bg: '#7d2f26', ink: '#e6b751' }, // the station bar (phones) and the station menu (computers), owner Nov 26
+      venueAlias: 'Madison Square Garden', // (listed with the stadiums and arenas too)
       id: 'nyp', page: 'index.html', name: 'Penn Station', short: 'Penn', kicker: 'New York', title: 'Penn Station', subwayTab: 'subway and PATH',
       pill: { href: 'gct.html', label: 'Grand Central' },
       ll: [40.7506, -73.9935],
@@ -384,6 +385,7 @@
     // beside them, and buses.
     atl: {
       tab: { code: 'ATL', serves: 'LIRR, subway 2 3 4 5 B D N Q R', label: 'Atlantic Terminal', bg: '#8f4422', ink: '#fbe9d3', stripe: '#2b140a' },
+      venueAlias: 'Barclays Center',
       id: 'atl', page: 'atl.html', name: 'Atlantic Terminal', short: 'Atlantic Terminal', kicker: 'Brooklyn · Barclays Center', title: 'Atlantic Terminal', subwayTab: 'subway',
       ll: [40.6842, -73.9772],
       directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Atlantic+Terminal+Brooklyn&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Atlantic+Terminal+Brooklyn&dirflg=r' },
@@ -1003,6 +1005,200 @@
       elevatorStations: [],
       eventVenues: /^$/,
     },
+    // ---- Stadiums and arenas (owner, Dec 8: "build all of the stadium/ event space
+    // boards and put them in its own tab for now"). `kind: 'venue'` puts them in
+    // the Venues group; `venue` names the building: its games and shows are listed
+    // on the board (notices.js renderVenueSchedule), and crowd warnings speak of
+    // the station itself. Madison Square Garden (Penn) and Barclays Center
+    // (Atlantic Terminal) are listed in the group too (`venueAlias`).
+    yst: {
+      tab: { code: 'YAN', serves: 'Subway 4 B D, Metro-North, Bronx buses', label: 'Yankee Stadium', bg: '#0c2340', ink: '#ffffff', stripe: '#c4ced4' },
+      kind: 'venue', venue: { name: 'Yankee Stadium', here: /Yankee Stadium/i },
+      id: 'yst', page: 'yst.html', name: '161 St–Yankee Stadium', short: 'Yankee Stadium', kicker: 'The Bronx · River Av and E 161 St', title: 'Yankee Stadium', subwayTab: 'subway',
+      ll: [40.8279, -73.9257],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=161+St-Yankee+Stadium+Station+Bronx&travelmode=transit', apple: 'https://maps.apple.com/?saddr=161+St-Yankee+Stadium+Station+Bronx&dirflg=r' },
+      stations: [{ id: '414', lines: ['4'], platform: 'Jerome Av line, on the El' }, { id: 'D11', lines: ['B', 'D'], platform: 'Concourse line, underground' }],
+      subwayName: '161 St–Yankee Stadium', subwayWalk: 4,
+      dirs: { 414: { N: 'Woodlawn', S: 'Manhattan and Brooklyn' }, D11: { N: 'Bedford Park Blvd and Norwood', S: 'Manhattan and Brooklyn' } },
+      subwayFeeds: ['gtfs', 'gtfs-bdfm'], subwayAlerts: 'subway-lines?lines=4,B,D&stops=414,D11',
+      // Metro-North's Yankees-E 153 St, on the Hudson Line: timetable stop 622.
+      rails: ['mnr'], mnrStop: '622', mnrCode: '0YS', through: true,
+      path: false, buses: true,
+      elevatorStations: ['161 St-Yankee Stadium'],
+      eventVenues: /Yankee Stadium/i,
+      busStops: [
+        { stop: '103807', ll: [40.827816, -73.925724], dir: '1', lines: ['Bx6-SBS', 'Bx6'], label: 'West on 161 St, to Washington Hts', where: 'E 161 St at River Av' },
+        { stop: '100363', ll: [40.827792, -73.926096], dir: '0', lines: ['Bx6-SBS', 'Bx6'], label: 'East on 161 St, to Hunts Point', where: 'E 161 St at River Av' },
+        { stop: '102966', ll: [40.82788, -73.926034], dir: '1', lines: ['Bx13'], label: 'To Washington Hts, GW Bridge', where: 'E 161 St at River Av' },
+        { stop: '802117', ll: [40.827665, -73.926283], dir: '0', lines: ['Bx13'], label: 'To River Av–149 St', where: 'E 161 St at River Av' },
+        { stop: '100025', ll: [40.826453, -73.922795], dir: '0', lines: ['Bx1', 'Bx2'], label: 'North on the Grand Concourse', where: 'Grand Concourse at E 161 St', to: { Bx1: 'To Riverdale, 231 St', Bx2: 'To Kingsbridge Hts' } },
+        { stop: '100133', ll: [40.826258, -73.923044], dir: '1', lines: ['Bx1', 'Bx2'], label: 'South on the Grand Concourse, to Mott Haven', where: 'Grand Concourse at E 161 St' },
+        { stop: '100134', ll: [40.825136, -73.923808], express: true, dir: '1', lines: ['BxM4'], label: 'Express to Manhattan', where: 'Grand Concourse at E 158 St',
+          to: { BxM4: 'Midtown, 26 St, via 5 Av' } },
+      ],
+    },
+    cf: {
+      tab: { code: 'CTF', serves: 'Subway 7, LIRR, Q90 to LaGuardia', label: 'Citi Field & US Open', bg: '#7a3b2e', ink: '#f7efe2', stripe: '#f27d24' },
+      kind: 'venue', venue: { name: 'Citi Field', here: /Citi Field|Billie Jean King|USTA|US Open/i },
+      id: 'cf', page: 'cf.html', name: 'Mets–Willets Point', short: 'Citi Field', kicker: 'Queens · Citi Field and the USTA tennis center', title: 'Citi Field', subwayTab: 'subway',
+      ll: [40.7546, -73.8456],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Mets-Willets+Point+Station+Queens&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Mets-Willets+Point+Station+Queens&dirflg=r' },
+      stations: [{ id: '702', lines: ['7'], platform: 'Flushing line, on the El' }],
+      subwayName: 'Mets–Willets Point', subwayWalk: 3,
+      dirs: { 702: { N: 'Flushing', S: 'Manhattan' } },
+      subwayFeeds: ['gtfs'], subwayAlerts: 'subway-lines?lines=7&stops=702',
+      // The LIRR's Mets-Willets Point, on the Port Washington Branch (stop 199).
+      rails: ['lirr'], lirrStop: '199', lirrCode: 'SSM', lirrWhere: '', through: true,
+      path: false, buses: true,
+      elevatorStations: ['Mets-Willets Point'],
+      eventVenues: /Citi Field|Billie Jean King|USTA|US Open/i,
+      busStops: [
+        { stop: '700942', ll: [40.756066, -73.843556], dir: '1', lines: ['Q90'], label: 'To LaGuardia Airport', where: 'Seaver Way at Roosevelt Av' },
+        { stop: '505444', ll: [40.755973, -73.84357], dir: '0', lines: ['Q90'], label: 'To Flushing', where: 'Seaver Way at Roosevelt Av' },
+      ],
+    },
+    fhs: {
+      tab: { code: 'FHS', serves: 'Subway E F M R, LIRR, Queens buses', label: 'Forest Hills Stadium', bg: '#3b2a1e', ink: '#f3e8d0', stripe: '#2f5d3a' },
+      kind: 'venue', venue: { name: 'Forest Hills Stadium', here: /Forest Hills Stadium/i },
+      id: 'fhs', page: 'fhs.html', name: 'Forest Hills–71 Av', short: 'Forest Hills', kicker: 'Queens · Queens Blvd and 71 Av', title: 'Forest Hills', subwayTab: 'subway',
+      ll: [40.7217, -73.8445],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Forest+Hills-71+Av+Station+Queens&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Forest+Hills-71+Av+Station+Queens&dirflg=r' },
+      stations: [{ id: 'G08', lines: ['E', 'F', 'M', 'R'], platform: 'Queens Blvd line' }],
+      subwayName: 'Forest Hills–71 Av', subwayWalk: 3,
+      dirs: { G08: { N: 'Jamaica', S: 'Manhattan' } },
+      subwayFeeds: ['gtfs-ace', 'gtfs-bdfm', 'gtfs-nqrw'], subwayAlerts: 'subway-lines?lines=E,F,M,R&stops=G08',
+      // The LIRR's Forest Hills, on the Main Line (stop 55).
+      rails: ['lirr'], lirrStop: '55', lirrCode: 'FHL', lirrWhere: '', through: true,
+      path: false, buses: true,
+      elevatorStations: ['Forest Hills-71 Av'],
+      eventVenues: /Forest Hills Stadium/i,
+      busStops: [
+        { stop: '551694', ll: [40.721832, -73.844065], dir: '1', lines: ['Q60'], label: 'To Midtown East via Queens Blvd', where: 'Queens Blvd at 108 St' },
+        { stop: '551657', ll: [40.72115, -73.843898], dir: '0', lines: ['Q60'], label: 'To South Jamaica via Queens Blvd', where: 'Queens Blvd at 71 Av' },
+        { stop: '551810', ll: [40.722097, -73.844686], dir: '0', lines: ['Q64'], label: 'To Electchester via Jewel Av', where: 'Queens Blvd at 70 Rd' },
+        { stop: '505559', ll: [40.722286, -73.844022], dir: '0', lines: ['Q23'], label: 'To East Elmhurst', where: '108 St at 70 Rd' },
+        { stop: '701030', ll: [40.722177, -73.844832], dir: '1', lines: ['Q23'], label: 'To Union Tpke', where: '70 Rd at Queens Blvd' },
+        { stop: '701050', ll: [40.722518, -73.845653], dir: '0', lines: ['Q74'], label: 'To Queensborough Community College', where: 'Queens Blvd at 70 Av' },
+        { stop: '551695', ll: [40.72268, -73.846017], express: true, dir: '1', lines: ['QM11', 'QM18'], label: 'Express to Manhattan', where: 'Queens Blvd at 70 Av',
+          to: { QM11: 'Downtown', QM18: 'Midtown, 57 St, via 6 Av' } },
+        { stop: '552678', ll: [40.724338, -73.845425], express: true, dir: '1', lines: ['QM4', 'QM44'], label: 'Express to Manhattan', where: '69 Rd at 108 St',
+          to: { QM4: 'Midtown, 57 St, via 6 Av', QM44: 'East Midtown, 55 St, via 3 Av' } },
+      ],
+    },
+    ubs: {
+      tab: { code: 'UBS', serves: 'LIRR, Q110', label: 'UBS Arena', bg: '#0f4d3a', ink: '#f3efe4', stripe: '#c9a227' },
+      kind: 'venue', venue: { name: 'UBS Arena', here: /UBS Arena|Belmont/i },
+      id: 'ubs', page: 'ubs.html', name: 'Elmont–UBS Arena', short: 'Elmont', kicker: 'Long Island · Belmont Park', title: 'UBS Arena', subwayTab: 'subway',
+      ll: [40.7201, -73.7255],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Elmont-UBS+Arena+Station+NY&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Elmont-UBS+Arena+Station+NY&dirflg=r' },
+      stations: [], dirs: {}, subwayFeeds: [], subwayName: '', noSubway: true,
+      // The LIRR's Elmont-UBS Arena, on the Hempstead Branch (stop 359).
+      rails: ['lirr'], lirrStop: '359', lirrCode: 'EMT', lirrWhere: '', through: true,
+      path: false, buses: true,
+      elevatorStations: [],
+      eventVenues: /UBS Arena|Belmont/i,
+      busStops: [
+        { stop: '501954', ll: [40.723151, -73.728523], dir: '1', lines: ['Q110', 'Q36'], label: 'West on Jamaica Av, to Jamaica', where: 'Jamaica Av at 239 St', to: { Q110: 'To Jamaica, Parsons Blvd', Q36: 'To Jamaica (rush hours)' } },
+        { stop: '501939', ll: [40.723341, -73.727243], dir: '0', lines: ['Q110', 'Q36'], label: 'East on Jamaica Av', where: 'Jamaica Av at 240 St', to: { Q110: 'To Floral Park', Q36: 'To Little Neck LIRR (rush hours)' } },
+      ],
+    },
+    mls: {
+      tab: { code: 'MET', serves: 'NJ Transit (event days)', label: 'MetLife Stadium', bg: '#2b3036', ink: '#e9edf1', stripe: '#5fa36b' },
+      kind: 'venue', venue: { name: 'MetLife Stadium', here: /MetLife/i, eventOnly: true },
+      id: 'mls', page: 'mls.html', name: 'Meadowlands', short: 'Meadowlands', kicker: 'New Jersey · the Meadowlands', title: 'MetLife Stadium', subwayTab: 'subway',
+      ll: [40.8128, -74.0742],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=MetLife+Stadium+NJ&travelmode=transit', apple: 'https://maps.apple.com/?saddr=MetLife+Stadium+NJ&dirflg=r' },
+      stations: [], dirs: {}, subwayFeeds: [], subwayName: '', noSubway: true,
+      // NJ Transit's Meadowlands station (XU): trains only for big events, to and
+      // from Secaucus Junction.
+      rails: ['njt'], njtStation: 'XU', through: true,
+      path: false, buses: true, busStops: [], njtBusStops: [],
+      elevatorStations: [],
+      eventVenues: /MetLife/i,
+    },
+    pru: {
+      tab: { code: 'PRU', serves: 'NJ Transit, Amtrak, PATH, buses', label: 'Prudential Center', bg: '#5a1f1b', ink: '#f5e7d6', stripe: '#a8b4bf' },
+      kind: 'venue', venue: { name: 'Prudential Center', here: /Prudential Center/i },
+      id: 'pru', page: 'pru.html', name: 'Newark Penn Station', short: 'Newark Penn', kicker: 'Newark · from Newark Penn Station', title: 'Prudential Center', subwayTab: 'subway',
+      ll: [40.7347, -74.1644],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Newark+Penn+Station+NJ&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Newark+Penn+Station+NJ&dirflg=r' },
+      stations: [], dirs: {}, subwayFeeds: [], subwayName: '', noSubway: true,
+      // The same station as the Newark Penn board (NJ Transit, Amtrak, PATH, buses).
+      rails: ['njt'], njtStation: 'NP', through: true,
+      path: true, pathStation: 'NWK', pathName: 'Newark Penn Station',
+      buses: true, busStops: [],
+      njtBusStops: ['18835', '18741', '18733'], njtBusHere: /^(Newark Penn( Station)?|Nwk Penn Station)$/i, njtBusGate: 'Gate',
+      njtBusGateNames: { MKT_W: 'Market St bus lane, Raymond Plaza West', MKT_E: 'Eastbound Market St, under the bridge' },
+      elevatorStations: [],
+      eventVenues: /Prudential Center/i,
+    },
+    sis: {
+      tab: { code: 'HAR', serves: 'PATH', label: 'Sports Illustrated Stadium', bg: '#2e3b4a', ink: '#f2f4f6', stripe: '#d8262f' },
+      kind: 'venue', venue: { name: 'Sports Illustrated Stadium', here: /Sports Illustrated Stadium|Red Bull Arena/i },
+      id: 'sis', page: 'sis.html', name: 'Harrison', short: 'Harrison', kicker: 'New Jersey · Sports Illustrated Stadium', title: 'Harrison', subwayTab: 'PATH',
+      ll: [40.7390, -74.1559],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Harrison+PATH+Station+NJ&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Harrison+PATH+Station+NJ&dirflg=r' },
+      stations: [], dirs: {}, subwayFeeds: [], subwayName: '', noSubway: true,
+      // PATH only: the board's main list is PATH (pathMain).
+      rails: [], pathMain: true,
+      path: true, pathStation: 'HAR', pathName: 'Harrison',
+      buses: true, busStops: [], njtBusStops: [],
+      elevatorStations: [],
+      eventVenues: /Sports Illustrated Stadium|Red Bull Arena/i,
+    },
+    // Javits Center (owner, Dec 8: the stadium and event-space boards, in their own
+    // Venues group). The 7's terminal, a block from the Javits Center.
+    jav: {
+      tab: { code: 'JAV', serves: 'Subway 7, M34 SBS, M12', label: 'Javits Center', bg: '#14283a', ink: '#e4f2fc', stripe: '#b933ad' },
+      kind: 'venue', venue: { name: 'Javits Center', here: /Javits/i, src: 'Conventions and shows aren’t listed yet.' },
+      platCols: [['726']],
+      id: 'jav', page: 'jav.html', name: '34 St–Hudson Yards', short: 'Javits Center', kicker: 'Manhattan · 34 St–Hudson Yards', title: 'Javits Center', subwayTab: 'subway',
+      ll: [40.755882, -74.00191],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=34+St-Hudson+Yards+Station+New+York&travelmode=transit', apple: 'https://maps.apple.com/?saddr=34+St-Hudson+Yards+Station+New+York&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: '726', lines: ['7'], platform: 'Flushing line' }],
+      subwayName: '34 St–Hudson Yards', subwayWalk: 2,
+      // The 7 starts here: every train leaves for Times Sq, Grand Central and Queens.
+      dirs: { 726: { N: 'Times Sq, Grand Central and Queens', S: '34 St–Hudson Yards' } },
+      subwayFeeds: ['gtfs'], subwayAlerts: 'subway-lines?lines=7&stops=726',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['34 St-Hudson Yards'],
+      eventVenues: /Javits/i,
+      busStops: [
+        { stop: '405587', ll: [40.755718, -74.001884], dir: '0', lines: ['M34-SBS'], label: 'East on 34 St, to Penn Station and the FDR Dr', where: 'W 34 St at 11 Av' },
+        { stop: '405285', ll: [40.755629, -74.002186], dir: '1', lines: ['M34-SBS', 'M12'], label: 'To the Javits Center and down 11 Av', where: '11 Av at W 34 St', to: { 'M34-SBS': 'To the Javits Center, 12 Av', M12: 'Downtown on 11 Av, to the West Village' } },
+        { stop: '405457', ll: [40.756398, -74.005125], dir: '0', lines: ['M12'], label: 'Uptown on 12 Av, to Columbus Circle', where: '12 Av at W 33 St' },
+        { stop: '401404', ll: [40.754475, -73.999157], dir: '0', lines: ['M11'], label: 'Uptown on 10 Av, to Riverbank', where: '10 Av at W 34 St' },
+      ],
+    },
+    // Coney Island (owner, Dec 8: the venue boards): the boardwalk, Luna Park,
+    // Maimonides Park and the summer crowds. Four lines end here.
+    ci: {
+      tab: { code: 'CNY', serves: 'Subway D F N Q, Brooklyn buses', label: 'Coney Island', bg: '#0e5a8a', ink: '#fff4d6', stripe: '#e8483f' },
+      kind: 'venue', venue: { name: 'Maimonides Park', here: /Maimonides|Coney Island/i },
+      platCols: [['D43']],
+      id: 'ci', page: 'ci.html', name: 'Coney Island–Stillwell Av', short: 'Coney Island', kicker: 'Brooklyn · Stillwell Av and Surf Av', title: 'Coney Island', subwayTab: 'subway',
+      ll: [40.577422, -73.981233],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Coney+Island-Stillwell+Av+Station+Brooklyn&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Coney+Island-Stillwell+Av+Station+Brooklyn&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: 'D43', lines: ['D', 'F', 'N', 'Q'], platform: 'Stillwell Av terminal' }],
+      subwayName: 'Coney Island–Stillwell Av', subwayWalk: 3,
+      // Every line ends here: all trains leave toward Manhattan.
+      dirs: { D43: { N: 'Manhattan', S: 'Coney Island' } },
+      subwayFeeds: ['gtfs-bdfm', 'gtfs-nqrw'], subwayAlerts: 'subway-lines?lines=D,F,N,Q&stops=D43',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['Coney Island-Stillwell Av'],
+      eventVenues: /Maimonides|Coney Island/i,
+      busStops: [
+        { stop: '308478', ll: [40.577042, -73.981163], dir: '0', lines: ['B82'], label: 'To Spring Creek via Kings Hwy', where: 'Stillwell Av bus loop' },
+        { stop: '308479', ll: [40.577015, -73.981308], dir: '0', lines: ['B68'], label: 'To Windsor Terrace via Coney Island Av', where: 'Stillwell Av bus loop' },
+        { stop: '901340', ll: [40.577038, -73.98159], dir: '0', lines: ['B64'], label: 'To Bay Ridge, Shore Rd', where: 'Stillwell Av at Mermaid Av' },
+        { stop: '307952', ll: [40.575529, -73.980963], dir: '0', lines: ['B36'], label: 'East on Surf Av, to Sheepshead Bay', where: 'Surf Av at Stillwell Av' },
+        { stop: '302854', ll: [40.575581, -73.981204], dir: '1', lines: ['B36'], label: 'West on Surf Av, to W 37 St', where: 'Surf Av at Stillwell Av' },
+      ],
+    },
   };
   const id = (typeof window !== 'undefined' && window.HUB_ID) || 'nyp';
   const root = typeof window !== 'undefined' ? window : globalThis;
@@ -1010,9 +1206,13 @@
   // and heavy rail intermodal hubs"): a hub with railroad departures (or its
   // own `kind: 'rail'`, Port Authority) is a rail and bus terminal; the rest
   // are subway stations. Each group keeps the order of this file.
-  const GROUPS = [{ kind: 'rail', label: 'Rail and bus terminals', short: 'Rail' }, { kind: 'subway', label: 'Subway stations', short: 'Subway' }];
+  // A third group (owner, Dec 8): stadiums and arenas, `kind: 'venue'`. Boards
+  // that already serve a venue (Penn: Madison Square Garden; Atlantic Terminal:
+  // Barclays Center) are listed there too, under the venue's name (`also`), but
+  // stay in their own group in the station bar and side by side.
+  const GROUPS = [{ kind: 'rail', label: 'Rail and bus terminals', short: 'Rail' }, { kind: 'subway', label: 'Subway stations', short: 'Subway' }, { kind: 'venue', label: 'Stadiums and arenas', short: 'Venues' }];
   for (const h of Object.values(HUBS)) h.kind = h.kind || ((h.rails || []).length ? 'rail' : 'subway');
-  root.HUB_GROUPS = GROUPS.map((g) => ({ ...g, hubs: Object.values(HUBS).filter((h) => h.kind === g.kind) }));
+  root.HUB_GROUPS = GROUPS.map((g) => ({ ...g, hubs: Object.values(HUBS).filter((h) => h.kind === g.kind), also: g.kind === 'venue' ? Object.values(HUBS).filter((h) => h.venueAlias) : [] }));
   root.HUBS = HUBS;
   root.HUB = HUBS[id] || HUBS.nyp;
 })();

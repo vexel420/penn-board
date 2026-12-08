@@ -25,3 +25,23 @@ self.addEventListener('fetch', (e) => {
     }
   })());
 });
+
+// Notifications (owner, Dec 8; docs/board/push.js and the relay's /push/*):
+// the relay sends {title, body, tag, url}; a later message about the same
+// train (same tag) replaces the last one and alerts again.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'NYP Board', {
+    body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag,
+    icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: d.url || './' },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    const open = cs.find((c) => c.url.split(/[?#]/)[0] === url.split(/[?#]/)[0]);
+    return open ? open.focus() : self.clients.openWindow(url);
+  }));
+});

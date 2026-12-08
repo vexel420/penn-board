@@ -328,7 +328,7 @@ GitHub Pages lets browsers keep files for 10 minutes. The board pages
 (the sixteen listed below) load every script and the
 stylesheet with `?v=<stamp>`; bump the stamp on all of them whenever anything
 changes (this covers `board/*.js` too):
-`V=$(date -u +%Y%m%d%H%M); sed -i -E "s#((board/)?[a-z-]+\.(js|css))\?v=[0-9]+#\1?v=$V#g" docs/index.html docs/gct.html docs/pabt.html docs/tsq.html docs/hsq.html docs/col.html docs/usq.html docs/jh.html docs/atl.html docs/can.html docs/w4.html docs/av8.html docs/av6.html docs/st23.html docs/fl.html docs/wtc.html docs/rock.html docs/lex53.html docs/lex59.html docs/e86.html docs/jay.html docs/bwj.html docs/jam.html docs/hlm.html docs/se.html docs/np.html docs/hb.html`.
+`V=$(date -u +%Y%m%d%H%M); sed -i -E "s#((board/)?[a-z-]+\.(js|css))\?v=[0-9]+#\1?v=$V#g" docs/index.html docs/gct.html docs/pabt.html docs/tsq.html docs/hsq.html docs/col.html docs/usq.html docs/jh.html docs/atl.html docs/can.html docs/w4.html docs/av8.html docs/av6.html docs/st23.html docs/fl.html docs/wtc.html docs/rock.html docs/lex53.html docs/lex59.html docs/e86.html docs/jay.html docs/bwj.html docs/jam.html docs/hlm.html docs/se.html docs/np.html docs/hb.html docs/jav.html docs/ci.html docs/yst.html docs/cf.html docs/fhs.html docs/ubs.html docs/mls.html docs/pru.html docs/sis.html`.
 A new board page goes on this list, in the tests' board lists (tests/smoke.test.js, tests/airport.test.js, the split frame regex) and in docs/board/README.md.
 Run `npm test` (or `QUICK=1 node tests/run.js`) before pushing; GitHub runs it too.
 Worker changes deploy separately (Workers API with the saved token, or the
@@ -1762,3 +1762,57 @@ Jamaica, Harlem–125 St, Secaucus Junction, Newark Penn and Hoboken, all in the
   - Not yet: Newark Light Rail and Hudson-Bergen Light Rail (no live data known; NJ Transit's bus timetable has their schedules: routes NLR, HBLR), Hoboken ferries (NY Waterway's terms still to check), MetLife event warnings at Secaucus, "Other options" plans for a delayed NJ Transit train (the timetable file runs from New York only).
 - **Phones, every board with buses:** the Buses tab no longer starts with a rule over its heading (the Dec 7 fix covered subway boards only).
 - Data rebuilt with the new stations: subway-data, subway-guide, subway-bus-links, bus-hours, penn-elevators.json; airport-buses-jam.json and airport-buses-hlm.json are new.
+
+## Dec 8 (evening): stadium and event-space boards, in their own Venues group
+
+Owner, Dec 8: "Can we build all of the stadium/ event space boards and put them in its own tab for now." Nine boards, `kind: 'venue'` in hub.js, a third group in every list of boards: "Stadiums and arenas" (short "Venues": the A switcher's third tab, the full list's last section, the desktop ▾ menu, side by side). Penn (as Madison Square Garden) and Atlantic Terminal (as Barclays Center) are listed there too (hub.js `venueAlias`, group `also`), but the station bar and side by side show each board once, in its own group. Searching the full list finds a board by its venue's name too.
+
+| Page | Board (masthead) | Station and data | Theme |
+|---|---|---|---|
+| `yst.html` | Yankee Stadium | Metro-North Yankees-E 153 St (`0YS`, timetable stop 622, Hudson Line, both ways); subway 161 St 414 (4) and D11 (B D); Bx6/Bx6 SBS, Bx13, Bx1/Bx2, BxM4 express | "Frieze": the roof's scalloped frieze, white on navy |
+| `cf.html` | Citi Field (and the USTA tennis center) | LIRR Mets-Willets Point (`SSM`, stop 199, Port Washington Branch, both ways); the 7 at 702; Q90 both ways | "Rotunda": brick, arched windows, blue and orange bands |
+| `fhs.html` | Forest Hills (Forest Hills Stadium) | LIRR Forest Hills (`FHL`, stop 55, Main Line); E F M R at G08; Q60, Q64, Q23, Q74; QM4/QM11/QM18/QM44 express | "Tudor": half-timbering, cream and oak, Cormorant Garamond |
+| `ubs.html` | UBS Arena | LIRR Elmont-UBS Arena (`EMT`, stop 359, Hempstead Branch); no subway; Q110 and the rush-hour Q36 on Jamaica Av | "Paddock": Belmont's white rail on racing green, Libre Baskerville |
+| `mls.html` | MetLife Stadium | NJ Transit Meadowlands (`XU`), trains only for events; no buses listed ("Getting here": the Meadowlands trains from Secaucus and the 351 from Port Authority on event days) | "Night Game": banks of lights over a striped field |
+| `pru.html` | Prudential Center | Newark Penn Station, the same data as the Newark Penn board (NJ Transit `NP`, Amtrak, PATH NWK, NJ Transit buses) | "Brick and Glass": a curtain wall over red brick |
+| `sis.html` | Harrison (Sports Illustrated Stadium) | PATH Harrison (`HAR`) only: PATH is the main list (hub.js `pathMain`; the page puts #path in the main column) | "Riverside": the Passaic, a red rule |
+| `jav.html` | Javits Center | 34 St-Hudson Yards (726, where the 7 starts); M34 SBS, M12, M11 | "Space Frame": the glass and steel lattice, a 7-purple rule |
+| `ci.html` | Coney Island (Maimonides Park) | Coney Island-Stillwell Av (D43, D F N Q end here); B82, B68, B64, B36 | "Boardwalk": the wheel over the boardwalk, Bungee |
+
+- **What's on (notices.js `venueScheduleHtml`, `#venue-sched` under the crowd warnings, phones too):** the next six games and shows in the building, three weeks ahead, from the same sources as the crowd warnings. "Today"/"Tomorrow" by New York date. Empty: "Nothing listed at … in the next three weeks."
+- **Crowd warnings on a venue board** speak of the station itself ("… here at Yankee Stadium, 7:05 PM. Expect crowds at 161 St-Yankee Stadium before it starts and when it ends"). Other boards say how to get there (`EVENT_HOW`). **Fixed on the way:** Secaucus's MetLife warning said "the 7 to Mets-Willets Point" (every non-Penn venue fell back to that).
+- **Events (scripts/build-events.py):** the Devils (NHL, Prudential Center), the Brooklyn Cyclones (MLB's High-A schedule, sportId 13, Maimonides Park), NYCFC (Yankee Stadium and Citi Field), the Red Bulls and Gotham FC (Sports Illustrated Stadium), Seton Hall basketball (Prudential Center). `EVENT_MIN.soccer` 120. Nothing yet for Forest Hills Stadium and the Javits Center: those come from Ticketmaster once its key is set; the relay's `TM_VENUES` now lists every venue (matched by name and state; Ticketmaster's city names vary), cache key `events-v5`. **The relay isn't redeployed yet** (no key, so no change until then).
+- **MetLife (hub.js `venue.eventOnly`):** NJ Transit's answer "no departures" there is an empty board, not a failure (feeds.js `relayNjtHere`): "No trains right now. NJ Transit runs trains here only for events at MetLife Stadium: what's coming up is listed above." The airport sheet says the same. On event days the airport helper goes via Secaucus (its upper-level trains to New York, or to Newark Airport), like Hoboken's.
+- **Airport helper:** Harrison is a New Jersey board (airport-hubs.js `NJ_HUB`): PATH to World Trade Center and the E (JFK, LaGuardia; and on to Penn for Islip and Stewart), or PATH one stop to Newark Penn and the Newark Penn connections (Newark Airport). PATH rides from Harrison: the median of PATH's timetable file, to World Trade Center 23 min, to Newark 2 (`PATH_RIDE.HAR_*`).
+- **Masthead:** a venue board shows the venue (hub.js `title`), not the station (`name`), core.js `MAST_NAME`.
+- **Not done / to check:** each board watched on an event day; the elevator names (`161 St-Yankee Stadium`, `Mets-Willets Point`, `Forest Hills-71 Av`, `34 St-Hudson Yards`, `Coney Island-Stillwell Av`) are checked against the feed by the penn-elevators build; NJ Transit buses at MetLife and Harrison (none found in NJ Transit's timetable near either); the Meadowlands board's look on a game day.
+
+## Dec 8 (evening): plan for more hubs in the other boroughs (not built)
+
+Owner, Dec 8: "Can we also plan out any more hubs in other boroughs." Built so far outside Manhattan: Jackson Hts, Flushing, Jamaica, Atlantic Terminal, Jay St-MetroTech, Broadway Junction, and the venue boards (Yankee Stadium, Citi Field, Forest Hills, UBS Arena, Coney Island). Suggested, most useful first (station ids from the MTA timetable; check each with scripts/check-subway-tracks.py):
+
+1. **St. George (Staten Island).** The ferry terminal: the Staten Island Railway's terminal (`S31`, the `gtfs-si` feed), the Staten Island Ferry, and dozens of bus routes from the ramps. New work: the ferry (NYC DOT publishes a timetable; whether it has a live feed is to be checked), SIR as the main list, a bus panel grouped by ramp. Rail-and-ferry hub; the first board on Staten Island.
+2. **Fordham (the Bronx).** Metro-North Fordham (`1FO`, Harlem Line, through both ways like Harlem-125 St), the B D at Fordham Rd (`D05`) a walk away, the Bx12 SBS and the other Fordham Rd buses. Rail group.
+3. **Woodside (Queens).** LIRR Woodside (stop 214, `WDD`: most branches stop), the 7 at 61 St-Woodside (`712`), and the Q70 LaGuardia Link: the airport helper already sends people here. Rail group.
+4. **Court Sq-Long Island City (Queens).** The 7 (`719`), the G (`G22`) and the E M (`F09` Court Sq-23 St) in one complex; offices and new towers. Subway group (`new-subway-board.py`).
+5. **The Hub: 3 Av-149 St and 149 St-Grand Concourse (the Bronx).** The 2 5 at 3 Av-149 St (`221`); 149 St-Grand Concourse (`222` 2 5, `415` 4; the current timetable names it "149 St-Hostos") a few blocks west. Pick one complex or both as two platforms; Bx19, Bx2, Bx4 and others. Subway group.
+6. **Borough Hall/Court St (Brooklyn).** 2 3 4 5 at Borough Hall (`232`, `423`) and the R at Court St (`R28`): the courts and Brooklyn Heights; close to Jay St-MetroTech, so maybe one board with two platforms. Subway group.
+7. **Bedford Av (Brooklyn).** The L only (`L08`); weekend crowds; already on the list as optional (Dec 5). Subway group.
+8. **Flatbush Av-Brooklyn College (Brooklyn).** The 2 5's terminal (`247`), the B41, B44 SBS, Q35 to the Rockaways; Brooklyn College. Subway group.
+9. **Kew Gardens-Union Tpke (Queens).** E F (`F06`), Queens Blvd buses and the Q10 toward JFK; Kew Gardens LIRR (stop 107) a walk away. Subway group, or rail with the LIRR.
+10. **Parkchester (the Bronx).** The 6 and the Pelham express (`608`), the Bx buses. Subway group.
+
+For each: a hub.js entry (the starter script for subway-only ones), its own look, the data rebuilds, and a day of watching. Decide which the owner wants and in what order before building.
+
+## Dec 8 (evening): notifications (push, even with the board closed)
+
+Owner, Dec 8: "Can we implant notifications somehow?" Chosen: push, even when the board is closed; all four kinds: watch my train, my lines' service changes, event crowds, leave-by reminder.
+
+- **Page:** `docs/board/push.js` (loaded on every board after bus-finder.js). A 🔔 on each LIRR, Metro-North and NJ Transit departure (Amtrak trains too, where NJ Transit lists them with tracks at Penn; not the Amtraker rows), and **Notify me** beside To the airport. Both open the shared sheet (`#change`). Choices are kept on the phone (`localStorage` `pb-push`) and sent to the relay with the phone's push address; turning off deletes them there. Watches older than 3 hours are dropped on the next save. The bell is part of the row markup (`watchBtnHtml` in core.js `rowHtml`), so the flip board updates it.
+- **Service worker** (`docs/sw.js`): `push` shows the notification (same tag = a later message about the same train replaces the earlier one and alerts again); `notificationclick` focuses or opens the board it came from.
+- **Relay** (`worker/worker.js`, deployed Dec 8): `/push/key|save|delete|test`, standard Web Push (RFC 8291 encryption and RFC 8292 VAPID signing, in WebCrypto). Secret `VAPID_JWK` (generated straight into the secret, never shown); cron `* * * * *` added beside `*/10 * * * *`. What is sent and when:
+  - watched train, every minute: track posted, track changed, 5+ min late (again when it moves by 5 more), back on time, cancelled, final call (2½ min or less before it leaves), leave-by (N min before its live time, so a late train's reminder comes later). Everything new about one train in a minute goes in one notification. Kept 5 min by the push service, so a late delivery isn't shown.
+  - lines, every 5 min: new MTA subway notices touching a followed line (header text as the MTA sends it), unplanned only unless "Planned work too" is ticked. The first run only records what's already up.
+  - venues, every 5 min: 2 hours before an event at a followed venue (events.json plus Ticketmaster through `/events`), with when crowds come and go (the board's own EVENT_MIN lengths).
+- **Not done / to check on a real phone:** delivery hasn't been seen end to end. The container's Chromium has no push service (`AbortError: Registration failed`), so `tests/push.test.js` checks the encryption with an independent decoder and the train checks with made-up feeds, and the live relay was checked only up to serving its key. **iPhone/iPad:** works only from the Home Screen app (iOS 16.4+); the sheet says so. Subscriptions per phone are capped at 300 in all; abuse protection is light (push-service hosts only, sizes capped).
+- **Free-plan budget:** each minute 1 + phones + 1 KV reads (fine up to a few dozen phones), writes only when something changed; one TrainTime or NJ Transit call per station with a watched train (NJ Transit: at most 1,440 a day per station, inside its 40,000).

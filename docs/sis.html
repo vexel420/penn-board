@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2e3b4a">
+<!-- Installable as an app (home screen, full screen). -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Harrison Board">
+<title>Harrison departures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Zilla+Slab:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=202612082117">
+</head>
+<!-- Sports Illustrated Stadium (owner, Dec 8: the venue boards): Harrison PATH (hub.js pathMain: PATH is the main list; no railroad here) in the "Riverside" theme: the Passaic and a red rule. With what's on at the stadium. -->
+<body class="hub-sis" data-view="departures">
+
+<header class="mast">
+  <div class="motif" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 1000 200" preserveAspectRatio="none"><g fill="none"><path d="M0 150 Q 62 141 125 150 T 250 150 T 375 150 T 500 150 T 625 150 T 750 150 T 875 150 T 1000 150" stroke="rgba(190,210,230,0.18)" stroke-width="2.5"/><path d="M0 166 Q 62 157 125 166 T 250 166 T 375 166 T 500 166 T 625 166 T 750 166 T 875 166 T 1000 166" stroke="rgba(190,210,230,0.26)" stroke-width="2.5"/><path d="M0 182 Q 62 173 125 182 T 250 182 T 375 182 T 500 182 T 625 182 T 750 182 T 875 182 T 1000 182" stroke="rgba(190,210,230,0.34)" stroke-width="2.5"/><path d="M0 197 L1000 197" stroke="rgba(216,38,47,.8)" stroke-width="6"/></g></svg></div>
+  <div class="mast-in">
+    <h1><span class="mast-kicker">New Jersey · Sports Illustrated Stadium</span>Harrison<span class="h1-sub" id="h1-sub">departures</span></h1>
+    <p class="clock" aria-live="off"><span id="clock">--:--</span><span id="clock-s" class="secs"></span><span id="clock-ap" class="ap"></span></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="controls" aria-label="Board controls">
+    <div class="seg" role="group" aria-label="Show">
+      <!-- PATH only (hub.js pathMain): the PATH list is the main view. -->
+      <button type="button" data-view="departures" aria-pressed="true">PATH</button>
+      <button type="button" data-view="alerts" aria-pressed="false" class="only-narrow">Alerts<span class="tab-count" id="alerts-count"></span></button>
+    </div>
+    <div class="chips" role="group" aria-label="Direction" hidden><button type="button" data-carrier="all" aria-pressed="true">All</button></div>
+    <div class="trip-bar"><button type="button" id="to-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" fill="currentColor"/></svg>To the airport</button><a class="split-btn" href="split.html" title="Stations side by side">Side by side</a></div>
+  </nav>
+
+  <div class="layout">
+    <section class="rail" aria-labelledby="rail-h">
+      <h2 id="rail-h" class="sr">Trains</h2>
+      <!-- Notices sit in the train column, so the subway panel starts at the top beside them. -->
+      <div id="notices" class="notices"></div>
+      <div id="njt-alt"></div>
+      <div id="events-note"></div>
+      <div id="venue-sched"></div>
+      <div id="rail-notices"></div>
+      <div class="path-main">
+      <h2 id="path-h" class="path-h">PATH <span>Harrison</span></h2>
+      <div id="path-notices"></div>
+      <div id="path"><p class="empty">Loading PATH times…</p></div>
+      <div id="sub-toggles"></div>
+      </div>
+      <div hidden><div class="cols"><span id="col-place"></span></div><ol id="rows" class="rows"></ol></div>
+    </section>
+
+    <aside class="subway" aria-labelledby="bus-h">
+      <div class="sub-part" hidden><div id="subway-notices"></div><div id="elevators"></div><div id="subway"></div></div>
+      <div class="bus-part" id="bus-panel">
+        <h2 class="path-h bus-h" id="bus-h">Getting here</h2>
+        <div id="hub-buses" hidden></div>
+        <p class="walk">Harrison is one stop from Newark Penn Station on PATH’s Newark–World Trade Center line.</p>
+      </div>
+    </aside>
+  </div>
+
+  <section id="alerts" class="alerts-tab" aria-label="Service alerts"></section>
+
+  <div class="style-bar">
+    <span>Board style</span>
+    <div class="style-seg" role="group" aria-label="Board style">
+      <button type="button" data-style="standard" aria-pressed="true"><span class="ic-lines" aria-hidden="true"><i></i><i></i><i></i></span>Standard</button>
+      <button type="button" data-style="flip" aria-pressed="false"><span class="ic-tiles" aria-hidden="true"><i></i><i></i><i></i></span>Flip board</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p id="njt-note" class="njt-note"></p>
+    <p id="updated">Connecting…</p>
+    <p>PATH data was obtained from the Port Authority. It may not be real-time data, and may be late, incomplete or wrong. Confirm on the station screens.</p>
+    <p>An independent project, not affiliated with or licensed by the Port Authority.</p>
+  </footer>
+</main>
+
+<dialog id="reroute" aria-labelledby="reroute-h">
+  <div class="rr-head">
+    <h2 id="reroute-h">Temporary route</h2>
+    <button type="button" class="rr-close" id="reroute-close">Close</button>
+  </div>
+  <p id="reroute-note" class="rr-note"></p>
+  <div id="reroute-map" class="rr-map" role="img" aria-label="Map of the train’s temporary route"></div>
+  <p class="rr-small">The line joins the stations in order; it doesn’t trace the exact tracks. Check MTA service notices before you travel.</p>
+  <h3 class="rr-list-h">Stops from Grand Central</h3>
+  <ol id="reroute-stops" class="rr-stops"></ol>
+</dialog>
+
+<dialog id="change" aria-labelledby="chg-h">
+  <div class="cm-body">
+    <div class="cm-head">
+      <div><p class="cm-kind" id="chg-kind"></p><h2 id="chg-h"></h2></div>
+      <button type="button" class="rr-close" id="chg-close">Close</button>
+    </div>
+    <div id="chg-top" class="cm-top"></div>
+    <div id="chg-map" class="cm-map" role="img" aria-label="Map of the line and the service change"></div>
+    <div id="chg-below" class="cm-below"></div>
+  </div>
+</dialog>
+
+<script src="config.js?v=202612082117"></script>
+<script>window.HUB_ID = 'sis';</script>
+<script src="hub.js?v=202612082117"></script>
+<script src="feeds.js?v=202612082117"></script>
+<script src="flip.js?v=202612082117"></script>
+<!-- The board engine, in parts that load in order (docs/board/README.md). -->
+<script src="board/core.js?v=202612082117"></script>
+<script src="board/subway.js?v=202612082117"></script>
+<script src="board/maps.js?v=202612082117"></script>
+<script src="board/rail-help.js?v=202612082117"></script>
+<script src="board/notices.js?v=202612082117"></script>
+<script src="board/refresh.js?v=202612082117"></script>
+<script src="board/scroll.js?v=202612082117"></script>
+<script src="board/buses.js?v=202612082117"></script>
+<script src="board/airport-hubs.js?v=202612082117"></script>
+<script src="board/bus-finder.js?v=202612082117"></script>
+<script src="board/push.js?v=202612082117"></script>
+<script src="board/boot.js?v=202612082117"></script>
+<script src="airport.js?v=202612082117"></script>
+</body>
+</html>

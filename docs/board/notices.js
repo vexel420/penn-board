@@ -333,7 +333,7 @@ setInterval(loadElevators, 60000);
 // Shown from 2 hours before the start until an hour after the usual end.
 let stationEvents = [];
 let eventsAt = 0;
-const EVENT_MIN = { hockey: 160, basketball: 150, baseball: 190, football: 200, sports: 180, show: 180 };
+const EVENT_MIN = { hockey: 160, basketball: 150, baseball: 190, football: 200, soccer: 120, sports: 180, show: 180 };
 function loadEvents() {
   if (Date.now() - eventsAt < 30 * 60000) return;
   eventsAt = Date.now();
@@ -358,8 +358,18 @@ function eventsNow(nowS) {
     return { ...e, startS: start, endS: end };
   }).filter((e) => nowS >= e.startS - 2 * 3600 && nowS <= e.endS + 3600);
 }
+// How people get from this board to a venue it warns about (Dec 8: Secaucus's
+// MetLife warning had said "the 7 to Mets-Willets Point").
+const EVENT_HOW = [[/Yankee/i, 'Hudson and Harlem Line trains to Yankees-E 153 St'], [/Citi Field|Billie Jean King|USTA|US Open/i, 'the 7 to Mets-Willets Point'], [/MetLife/i, 'Meadowlands trains from Secaucus Junction'], [/Prudential/i, 'trains and PATH to Newark Penn Station'], [/Sports Illustrated Stadium|Red Bull Arena/i, 'PATH to Harrison'], [/Maimonides|Coney Island/i, 'the D F N Q to Coney Island']];
 function eventText(e, nowS) {
   const at = (t) => hm(t).replace(':00 ', ' ');
+  // A venue board (Dec 8): the crowds are at this station.
+  if (HUB.venue && HUB.venue.here.test(e.venue)) {
+    const stn = HUB.name;
+    if (nowS < e.startS) return `<b>${esc(e.title)}</b> here at ${esc(e.venue)}, ${at(e.startS)}. Expect crowds at ${esc(stn)} before it starts and when it ends, around ${at(e.endS)}.`;
+    if (nowS < e.endS) return `<b>${esc(e.title)}</b> at ${esc(e.venue)} ends around ${at(e.endS)}. Expect crowds at ${esc(stn)} from then.`;
+    return `<b>${esc(e.title)}</b> just ended at ${esc(e.venue)}. Expect crowds at ${esc(stn)} for the next hour.`;
+  }
   // Barclays Center, right above Atlantic Terminal: crowds in the station itself.
   if (/Barclays/i.test(e.venue)) {
     if (nowS < e.startS) return `<b>${esc(e.title)}</b> at Barclays Center, ${at(e.startS)}. Expect crowds at Atlantic Av–Barclays Ctr before it starts and when it ends, around ${at(e.endS)}.`;
@@ -368,7 +378,7 @@ function eventText(e, nowS) {
   }
   // Venues reached from another hub (Grand Central): Yankee Stadium by Metro-North, Citi Field by the 7.
   if (!IS_PENN && !/UBS/i.test(e.venue)) {
-    const how = /Yankee/i.test(e.venue) ? 'Hudson and Harlem Line trains to Yankees-E 153 St' : 'the 7 to Mets-Willets Point';
+    const how = (EVENT_HOW.find(([re]) => re.test(e.venue)) || [null, `the trains to ${e.venue}`])[1];
     if (nowS < e.startS) return `<b>${esc(e.title)}</b> at ${esc(e.venue)}, ${at(e.startS)}. Expect crowds on ${how}.`;
     if (nowS < e.endS) return `<b>${esc(e.title)}</b> at ${esc(e.venue)} ends around ${at(e.endS)}. Expect crowded trains back after that.`;
     return `<b>${esc(e.title)}</b> just ended at ${esc(e.venue)}. Trains back toward Manhattan will be crowded.`;
@@ -579,9 +589,28 @@ function setKeepOpen(el, html) {
   if (!setHTML(el, html)) return; // (unchanged: nothing touched, open sections stay open)
   if (open.size) el.querySelectorAll('details[data-k]').forEach((d) => { if (open.has(d.dataset.k)) d.open = true; });
 }
+// A venue board's own schedule (Dec 8): the games and shows coming up in the
+// building, from the same sources as the crowd warnings (the leagues' schedules,
+// the owner's list, Ticketmaster once its key is set). Three weeks ahead at most.
+function venueScheduleHtml(nowS = Date.now() / 1000) {
+  if (!HUB.venue) return '';
+  const v = HUB.venue;
+  const list = stationEvents.filter((e) => v.here.test(e.venue || '')).map((e) => ({ ...e, startS: Date.parse(e.start) / 1000 }))
+    .filter((e) => e.startS + (EVENT_MIN[e.kind] || 180) * 60 > nowS).slice(0, 6);
+  const day = (t) => new Date(t * 1000).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
+  const today = day(nowS), tomorrow = day(nowS + 86400);
+  const when = (t) => { const d = day(t); return d === today ? 'Today' : d === tomorrow ? 'Tomorrow' : d; };
+  const rows = list.map((e) => `<li${when(e.startS) === 'Today' ? ' class="vs-today"' : ''}><span class="vs-when"><b>${esc(when(e.startS))}</b> ${esc(hm(e.startS).replace(':00 ', ' '))}</span><span class="vs-what">${esc(e.title)}</span></li>`).join('');
+  const none = v.eventOnly
+    ? `Nothing listed at ${esc(v.name)} in the next three weeks. Trains here run only for events.`
+    : `Nothing listed at ${esc(v.name)} in the next three weeks.`;
+  return `<section class="venue-sched" aria-label="Coming up at ${esc(v.name)}"><h2 class="vs-h">Coming up at ${esc(v.name)}</h2>${rows ? `<ol class="vs-list">${rows}</ol>` : `<p class="vs-none">${none}</p>`}<p class="vs-src">${esc(v.src || 'Games from the leagues’ own schedules; concerts and shows aren’t all listed yet.')}</p></section>`;
+}
 function renderEvents() {
   const el = $('events-note');
   if (el) setKeepOpen(el, eventsHtml());
+  const vs = $('venue-sched');
+  if (vs) setKeepOpen(vs, venueScheduleHtml());
   if (board && board.notices) renderAlertsTab();
 }
 loadEvents();
@@ -645,7 +674,7 @@ function renderStamp() {
 // busses"); Buses is a tap away and isn't remembered between visits.
 let side = 'subway';
 try { localStorage.removeItem('sidePanel'); } catch {}
-if (HUB.layout === 'subway' || (HUB.noSubway && !HUB.path)) side = 'buses'; // (Secaucus: buses only)
+if (HUB.layout === 'subway' || (HUB.noSubway && !HUB.path) || HUB.pathMain) side = 'buses'; // (Secaucus: buses only; Harrison: PATH is the main list)
 document.body.dataset.side = side;
 const WIDE = matchMedia('(min-width: 961px)');
 const busesShown = () => view === 'buses' || (WIDE.matches && side === 'buses') || (WIDE.matches && HUB.layout === 'subway') || (WIDE.matches && HUB.mergeSide && document.body.classList.contains('side-main'));

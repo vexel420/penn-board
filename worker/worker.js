@@ -49,7 +49,7 @@ const GCT_LINES = new Set(['4', '5', '6', '6X', '7', '7X', 'GS', 'S']);
 const GCT_STOP = /^(631|723|901)[NS]?$/;
 const PENN_LINES = new Set(['1', '2', '3', 'A', 'C', 'E']);
 const PENN_STOP = /^(128|A28)[NS]?$/;
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, OPTIONS' };
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' };
 
 const json = (body, seconds) => new Response(body, {
   headers: { ...CORS, 'content-type': 'application/json', 'cache-control': `public, max-age=${seconds}` },
@@ -421,13 +421,312 @@ async function delayHistory(env, hub) {
 }
 
 // Venues for Ticketmaster's Discovery API (looked up by name and city).
-const TM_VENUES = [['Madison Square Garden', 'New York'], ['UBS Arena', 'Elmont']];
+// [the venue as the boards name it, Ticketmaster's state]. (Dec 8: every
+// venue board; Ticketmaster's city names vary, Bronx / Queens / Flushing, so
+// the venue is matched by name and state.)
+const TM_VENUES = [['Madison Square Garden', 'NY'], ['UBS Arena', 'NY'], ['Barclays Center', 'NY'], ['Yankee Stadium', 'NY'], ['Citi Field', 'NY'],
+  ['Forest Hills Stadium', 'NY'], ['MetLife Stadium', 'NJ'], ['Prudential Center', 'NJ'], ['Sports Illustrated Stadium', 'NJ']];
+
+// /events, and the push alerts' event crowds (owner, Dec 8).
+// Big events that crowd the stations (owner, Nov 25): games and shows
+// at Madison Square Garden (right above Penn) and UBS Arena (LIRR to
+// Elmont-UBS Arena), from Ticketmaster once its key is set. Hockey is
+// in docs/events.json (the NHL's schedule, rebuilt daily). Cached 3 hours.
+async function relayEvents(env) {
+  const cache = caches.default, key = new Request('https://relay.local/events-v5', { method: 'GET' });
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const out = [], errors = [];
+  const now = Date.now();
+  // Knicks games and concerts: the NBA blocks automated access to its
+  // files, so these come from Ticketmaster's official Discovery API once
+  // the TICKETMASTER_KEY secret is set. Owner-listed events: docs/events-extra.json.
+  if (env.TICKETMASTER_KEY) {
+    const tm = (path) => fetch(`https://app.ticketmaster.com/discovery/v2/${path}&apikey=${env.TICKETMASTER_KEY}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
+    const iso = (t) => new Date(t).toISOString().slice(0, 19) + 'Z';
+    for (const [name, state] of TM_VENUES) {
+      try {
+        const v = await tm(`venues.json?keyword=${encodeURIComponent(name)}&stateCode=${state}&size=20`);
+        const venue = ((v._embedded && v._embedded.venues) || []).find((x) => x.name === name);
+        if (!venue) { errors.push(`Ticketmaster: no venue ${name}`); continue; }
+        const d = await tm(`events.json?venueId=${venue.id}&size=50&sort=date,asc&startDateTime=${iso(now - 6 * 3600e3)}&endDateTime=${iso(now + 8 * 86400e3)}`);
+        for (const e of (d._embedded && d._embedded.events) || []) {
+          const start = e.dates && e.dates.start && e.dates.start.dateTime;
+          if (!start || /cancel|postpon/i.test((e.dates.status && e.dates.status.code) || '')) continue;
+          if (/parking|suite|premium|hospitality|tour package/i.test(e.name)) continue;
+          const cls = JSON.stringify(e.classifications || []);
+          if (/hockey/i.test(cls)) continue; // hockey comes from the NHL
+          out.push({ id: `tm-${e.id}`, kind: /basketball/i.test(cls) ? 'basketball' : /sports/i.test(cls) ? 'sports' : 'show', venue: name, start, title: e.name, source: 'Ticketmaster' });
+        }
+      } catch (err) { errors.push(`Ticketmaster ${name}`); }
+    }
+  }
+  out.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  const res = json(JSON.stringify({ events: out, errors, at: new Date().toISOString() }), errors.length ? 600 : 3 * 3600);
+  await cache.put(key, res.clone());
+  return res;
+}
+
+// ---------- Push notifications (owner, Dec 8) ----------
+// Standard Web Push (RFC 8030/8291/8292), so it works with the phone's own
+// notification service even when the board is closed. Nothing about the
+// rider is kept but what the page sends: its push address (a random URL from
+// the browser's push service), the lines and venues it follows, and the
+// trains it watches. The signing key is the Worker secret VAPID_JWK (a P-256
+// private key as JSON); its public half is served at /push/key.
+//
+//   GET  /push/key      the public key the page subscribes with
+//   POST /push/save     {sub, lines, planned, venues, watches} for one phone
+//   POST /push/delete   {endpoint} forget that phone
+//   POST /push/test     {endpoint} send it a test notification now
+//
+// Kept in NJT_KV: push:index (the phones' ids), push:s:<id> (one phone's
+// choices, written only by the page) and push:state (what the scheduled run
+// has seen and sent, written only by it), so the two never overwrite each
+// other. Workers KV allows 1,000 writes a day on the free plan: the
+// scheduled run writes push:state only when something changed.
+// Every minute ("* * * * *"): watched trains (track posted or changed,
+// running late, cancelled, final call 2 min before, leave-by). Every 5 min:
+// new subway notices for followed lines, and crowds 2 hours before an event
+// at a followed venue.
+const PUSH_SUB = 'https://vexel420.github.io/penn-board/';
+const PUSH_HOST = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/;
+const PUSH_MAX = 300; // phones
+const te = new TextEncoder();
+const enc64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (s) => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(s).length + 3) % 4)), (c) => c.charCodeAt(0));
+const cat = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let i = 0; for (const p of parts) { out.set(p, i); i += p.length; } return out; };
+let vapidSign = null, vapidFor = '';
+function vapidPublic(env) {
+  const j = JSON.parse(env.VAPID_JWK);
+  return enc64u(cat(new Uint8Array([4]), unb64u(j.x), unb64u(j.y)));
+}
+async function vapidHeader(env, endpoint) {
+  if (vapidFor !== env.VAPID_JWK) {
+    const { kty, crv, d, x, y } = JSON.parse(env.VAPID_JWK);
+    vapidSign = await crypto.subtle.importKey('jwk', { kty, crv, d, x, y }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    vapidFor = env.VAPID_JWK;
+  }
+  const part = (o) => enc64u(te.encode(JSON.stringify(o)));
+  const unsigned = `${part({ typ: 'JWT', alg: 'ES256' })}.${part({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: PUSH_SUB })}`;
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, vapidSign, te.encode(unsigned));
+  return `vapid t=${unsigned}.${enc64u(sig)}, k=${vapidPublic(env)}`;
+}
+// RFC 8291 (aes128gcm): the message is readable only by that browser.
+async function pushBody(keys, text) {
+  const uaPub = unb64u(keys.p256dh), auth = unb64u(keys.auth);
+  const mine = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', mine.publicKey));
+  const theirs = await crypto.subtle.importKey('raw', uaPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: theirs }, mine.privateKey, 256);
+  const hkdf = async (salt, ikm, info, bits) => crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info },
+    await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']), bits);
+  const ikm = await hkdf(auth, shared, cat(te.encode('WebPush: info\0'), uaPub, asPub), 256);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await crypto.subtle.importKey('raw', await hkdf(salt, ikm, te.encode('Content-Encoding: aes128gcm\0'), 128), 'AES-GCM', false, ['encrypt']);
+  const iv = await hkdf(salt, ikm, te.encode('Content-Encoding: nonce\0'), 96);
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cek, cat(te.encode(text), new Uint8Array([2]))));
+  const head = new Uint8Array(21);
+  head.set(salt); new DataView(head.buffer).setUint32(16, 4096); head[20] = 65;
+  return cat(head, asPub, sealed);
+}
+// -> the push service's status: 201 sent; 404 or 410, the phone has unsubscribed.
+async function sendPush(env, sub, msg, ttl = 1800) {
+  const res = await fetch(sub.endpoint, {
+    method: 'POST',
+    headers: { authorization: await vapidHeader(env, sub.endpoint), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: String(ttl), urgency: 'high' },
+    body: await pushBody(sub.keys, JSON.stringify(msg)),
+  });
+  return res.status;
+}
+async function pushId(endpoint) {
+  return enc64u(await crypto.subtle.digest('SHA-256', te.encode(endpoint))).slice(0, 22);
+}
+function pushSubOk(sub) {
+  try {
+    const u = new URL(sub.endpoint);
+    return u.protocol === 'https:' && PUSH_HOST.test(u.hostname) && sub.endpoint.length < 1000
+      && unb64u(sub.keys.p256dh).length === 65 && unb64u(sub.keys.auth).length === 16;
+  } catch { return false; }
+}
+const clean = (s, n = 60) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').slice(0, n);
+async function pushRequest(request, env, pathname) {
+  if (!env.NJT_KV || !env.VAPID_JWK) return fail(503, 'Notifications aren’t set up on the relay');
+  if (pathname === '/push/key') return new Response(JSON.stringify({ key: vapidPublic(env) }), { headers: { ...CORS, 'content-type': 'application/json' } });
+  if (request.method !== 'POST') return fail(405, 'Method not allowed');
+  const text = await request.text();
+  if (text.length > 20000) return fail(413, 'Too much');
+  let b; try { b = JSON.parse(text); } catch { return fail(400, 'Not JSON'); }
+  const endpoint = String((b.sub && b.sub.endpoint) || b.endpoint || '');
+  const id = await pushId(endpoint);
+  const ok = (o) => new Response(JSON.stringify({ ok: true, ...o }), { headers: { ...CORS, 'content-type': 'application/json' } });
+  const index = (await env.NJT_KV.get('push:index', 'json')) || [];
+  if (pathname === '/push/delete') {
+    if (index.includes(id)) await env.NJT_KV.put('push:index', JSON.stringify(index.filter((x) => x !== id)));
+    await env.NJT_KV.delete(`push:s:${id}`);
+    return ok({});
+  }
+  if (pathname === '/push/test') {
+    const rec = await env.NJT_KV.get(`push:s:${id}`, 'json');
+    if (!rec) return fail(404, 'This phone isn’t signed up');
+    const st = await sendPush(env, rec.sub, { title: 'Notifications are on', body: 'This is how alerts from the board will look.', tag: 'test', url: rec.page || './' }, 300);
+    return st < 300 ? ok({ status: st }) : fail(502, `The push service answered ${st}`);
+  }
+  if (pathname !== '/push/save') return fail(404, 'Not found');
+  if (!pushSubOk(b.sub)) return fail(400, 'Not a push address this relay accepts');
+  if (!index.includes(id) && index.length >= PUSH_MAX) return fail(507, 'Too many phones signed up');
+  const nowS = Date.now() / 1000;
+  const rec = {
+    sub: { endpoint, keys: { p256dh: clean(b.sub.keys.p256dh, 100), auth: clean(b.sub.keys.auth, 40) } },
+    page: clean(b.page, 40) || './',
+    lines: [...new Set((b.lines || []).map((x) => clean(x, 3).toUpperCase()).filter((x) => /^[A-Z0-9]{1,2}$/.test(x)))].slice(0, 30),
+    planned: !!b.planned,
+    venues: (b.venues || []).slice(0, 12).map((v) => [clean(v[0], 40), clean(v[1], 30)]).filter((v) => v[0]),
+    watches: (b.watches || []).filter((w) => w && /^(lirr|mnr|njt)$/.test(w.rr) && +w.dep > nowS - 3 * 3600).slice(0, 8).map((w) => ({
+      k: clean(w.k, 40), rr: w.rr, st: clean(w.st, 4), train: clean(w.train, 10), dep: Math.round(+w.dep), place: clean(w.place, 50),
+      who: clean(w.who, 20), leave: Math.max(0, Math.min(90, Math.round(+w.leave || 0))), page: clean(w.page, 30), hub: clean(w.hub, 40),
+    })),
+    at: Math.round(nowS),
+  };
+  await env.NJT_KV.put(`push:s:${id}`, JSON.stringify(rec));
+  if (!index.includes(id)) await env.NJT_KV.put('push:index', JSON.stringify([...index, id]));
+  return ok({ id });
+}
+
+const nyClock = (s) => new Date(s * 1000).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }).replace(' AM', ' am').replace(' PM', ' pm');
+// One watched train, as its railroad reports it now (null: not listed).
+async function watchedNow(env, rr, st, cache) {
+  const key = `${rr}|${st}`;
+  if (!(key in cache)) {
+    cache[key] = (async () => {
+      if (rr === 'njt') {
+        const s = await njtCall(env, 'getTrainSchedule', { station: st });
+        return ((s && s.ITEMS) || []).map((it) => {
+          const sched = njtWhen(it.SCHED_DEP_DATE) / 1000, late = Math.max(0, +it.SEC_LATE || 0);
+          return { train: String(it.TRAIN_ID || ''), sched, leaves: sched + late, late: Math.round(late / 60), track: String(it.TRACK || '').trim(), cx: /cancel/i.test(it.STATUS || ''), gone: false };
+        });
+      }
+      const r = await fetch(`https://backend-unified.mylirr.org/arrivals/${st}`, { headers: { 'accept-version': '3.0', 'user-agent': 'Mozilla/5.0 (Penn Station board relay)' } });
+      if (!r.ok) throw new Error(`TrainTime ${r.status}`);
+      return ((await r.json()).arrivals || []).map((a) => {
+        const otp = a.status && typeof a.status.otp === 'number' ? a.status.otp : 0, late = otp < 0 ? -otp : 0;
+        return { train: String(a.train_num || ''), sched: a.time, leaves: a.time + late, late: Math.round(late / 60), track: a.track || '', cx: !!(a.status && a.status.canceled), gone: a.stop_status === 'DEPARTED' };
+      });
+    })().catch(() => null);
+  }
+  return cache[key];
+}
+async function pushTick(env, when) {
+  if (!env.NJT_KV || !env.VAPID_JWK) return;
+  const ids = (await env.NJT_KV.get('push:index', 'json')) || [];
+  if (!ids.length) return;
+  const recs = (await Promise.all(ids.map((id) => env.NJT_KV.get(`push:s:${id}`, 'json')))).map((r, i) => r && { ...r, id: ids[i] }).filter(Boolean);
+  const state = (await env.NJT_KV.get('push:state', 'json')) || { w: {}, seen: {}, ev: {} };
+  const before = JSON.stringify(state);
+  const nowS = Date.now() / 1000;
+  const out = []; // [rec, message]
+  // Watched trains.
+  const feeds = {}, live = {};
+  for (const r of recs) for (const w of r.watches || []) {
+    const sk = `${r.id}|${w.k}`;
+    const p = state.w[sk] || {};
+    if (p.done || nowS > w.dep + 3 * 3600) { live[sk] = 1; if (!p.done) state.w[sk] = { ...p, done: 1 }; continue; }
+    const list = await watchedNow(env, w.rr, w.st, feeds);
+    const t = list && list.find((x) => x.train === w.train && Math.abs(x.sched - w.dep) < 3 * 3600);
+    live[sk] = 1;
+    const s = { ...p };
+    // Everything new about this train this minute goes in one notification,
+    // which replaces its last one on the phone (same tag). Kept 5 min by the
+    // push service: a late "final call" is worse than none.
+    const said = [], msg = (body) => said.push(body);
+    const leaves = t ? t.leaves : w.dep;
+    if (t) {
+      if (t.cx && !p.cx) msg(`Cancelled at ${w.hub || 'this station'}.`);
+      if (!t.cx && t.track && p.seen && t.track !== p.track) msg(p.track ? `Track changed to ${t.track} (was ${p.track}).` : `Track ${t.track}.${t.late >= 2 ? ` Running ${t.late} min late.` : ''}`);
+      if (!t.cx && p.seen && t.late >= 5 && (!p.late || Math.abs(t.late - p.late) >= 5)) msg(`Running ${t.late} min late, now about ${nyClock(t.leaves)}${t.track && t.track === p.track ? `, track ${t.track}` : ''}.`);
+      if (!t.cx && p.seen && p.late >= 5 && t.late <= 1) msg('Back on time.');
+      Object.assign(s, { seen: 1, track: t.track, late: t.late, cx: t.cx });
+      if (t.gone) s.done = 1;
+    } else if (p.seen && nowS > leaves) s.done = 1; // left the list after leaving
+    if (!s.cx && !s.done && w.leave && !p.leave && nowS >= leaves - w.leave * 60 && nowS < leaves) {
+      s.leave = 1; msg(`Time to go: leaves in ${Math.max(1, Math.round((leaves - nowS) / 60))} min${s.track ? ` from track ${s.track}` : ''}.`);
+    }
+    if (!s.cx && !s.done && t && !p.final && leaves - nowS <= 150 && leaves - nowS > -30) {
+      s.final = 1; msg(`Final call: leaves in about ${Math.max(1, Math.round((leaves - nowS) / 60))} min${t.track && !said.length ? ` from track ${t.track}` : ''}.`);
+    }
+    if (said.length) out.push([r, { title: `${nyClock(w.dep)} ${w.who} to ${w.place}`.trim(), body: said.join(' '), tag: w.k, url: w.page || r.page }, 300]);
+    state.w[sk] = s;
+  }
+  for (const k of Object.keys(state.w)) if (!live[k]) delete state.w[k];
+  const every5 = new Date(when).getUTCMinutes() % 5 === 0;
+  // Subway notices for followed lines (the MTA's text, as sent).
+  const lines = new Set(recs.flatMap((r) => r.lines || []));
+  if (every5 && lines.size) {
+    try {
+      const { entity } = JSON.parse(await alerts('subway-lines', 0.1, { lines, stops: new Set() }));
+      const first = !state.seenInit;
+      for (const e of entity) {
+        const id = String(e.id);
+        const fresh = !state.seen[id];
+        state.seen[id] = Math.round(nowS);
+        if (!fresh || first) continue;
+        const a = e.alert || {}, meta = a['transit_realtime.mercury_alert'] || {};
+        const type = String(meta.alert_type || 'Service change');
+        const routes = [...new Set((a.informed_entity || []).map((x) => String(x.route_id || '').replace(/X$/, '')).filter((x) => lines.has(x)))];
+        const head = (((a.header_text || {}).translation || [])[0] || {}).text || '';
+        if (!head || !routes.length) continue;
+        for (const r of recs) {
+          if (!routes.some((x) => (r.lines || []).includes(x)) || (/^planned/i.test(type) && !r.planned)) continue;
+          out.push([r, { title: `${routes.filter((x) => r.lines.includes(x)).join(' ')} · ${type}`, body: head.replace(/\[([A-Z0-9]+)\]/g, '$1').slice(0, 240), tag: `mta-${id}`.slice(0, 60), url: r.page }]);
+        }
+      }
+      state.seenInit = 1;
+      for (const [id, t] of Object.entries(state.seen)) if (nowS - t > 3 * 86400) delete state.seen[id];
+    } catch {}
+  }
+  // Event crowds, 2 hours before the start.
+  const venues = new Set(recs.flatMap((r) => (r.venues || []).map((v) => v[0])));
+  if (every5 && venues.size) {
+    try {
+      const [a, b] = await Promise.all([
+        fetch(`${PUSH_SUB}events.json`, { cf: { cacheTtl: 1800, cacheEverything: true } }).then((x) => (x.ok ? x.json() : { events: [] })).catch(() => ({ events: [] })),
+        relayEvents(env).then((x) => x.json()).catch(() => ({ events: [] })),
+      ]);
+      const MIN = { hockey: 160, basketball: 150, baseball: 190, football: 200, soccer: 120, sports: 180, show: 180 };
+      for (const e of [...(a.events || []), ...(b.events || [])]) {
+        const start = Date.parse(e.start) / 1000;
+        if (!venues.has(e.venue) || !(start - nowS <= 2 * 3600 && start - nowS > 3600) || state.ev[e.id]) continue;
+        state.ev[e.id] = Math.round(nowS);
+        const end = start + (MIN[e.kind] || 180) * 60;
+        for (const r of recs) {
+          const v = (r.venues || []).find((x) => x[0] === e.venue);
+          if (!v) continue;
+          out.push([r, { title: `${e.title} · ${nyClock(start)}`, body: `${e.venue}: expect crowds on the way in from about ${nyClock(start - 3600)}, and again when it lets out (around ${nyClock(end)}).`, tag: `ev-${e.id}`.slice(0, 60), url: v[1] || r.page }]);
+        }
+      }
+      for (const [id, t] of Object.entries(state.ev)) if (nowS - t > 2 * 86400) delete state.ev[id];
+    } catch {}
+  }
+  // Send (at most 40 a minute: the free plan allows 50 outside requests per run).
+  const gone = new Set();
+  for (const [r, m, ttl] of out.slice(0, 40)) {
+    if (gone.has(r.id)) continue;
+    const st = await sendPush(env, r.sub, m, ttl || 1800).catch(() => 0);
+    if (st === 404 || st === 410) gone.add(r.id);
+  }
+  if (gone.size) {
+    await env.NJT_KV.put('push:index', JSON.stringify(ids.filter((x) => !gone.has(x))));
+    for (const id of gone) await env.NJT_KV.delete(`push:s:${id}`);
+  }
+  if (JSON.stringify(state) !== before) await env.NJT_KV.put('push:state', JSON.stringify(state));
+}
 
 export default {
   async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-    if (request.method !== 'GET') return fail(405, 'Method not allowed');
     const { pathname } = new URL(request.url);
+    if (pathname.startsWith('/push/')) return pushRequest(request, env, pathname).catch((e) => fail(500, String(e.message || e)));
+    if (request.method !== 'GET') return fail(405, 'Method not allowed');
     try {
       if (pathname === '/nycferry' || pathname === '/nycferry-alerts') {
         const alerts = pathname === '/nycferry-alerts', secs = alerts ? 60 : 20;
@@ -512,44 +811,7 @@ export default {
         ctx.waitUntil(cache.put(key, res.clone()));
         return res;
       }
-      if (pathname === '/events') {
-        // Big events that crowd the stations (owner, Nov 25): games and shows
-        // at Madison Square Garden (right above Penn) and UBS Arena (LIRR to
-        // Elmont-UBS Arena), from Ticketmaster once its key is set. Hockey is
-        // in docs/events.json (the NHL's schedule, rebuilt daily). Cached 3 hours.
-        const cache = caches.default, key = new Request('https://relay.local/events-v4', { method: 'GET' });
-        const hit = await cache.match(key);
-        if (hit) return hit;
-        const out = [], errors = [];
-        const now = Date.now();
-        // Knicks games and concerts: the NBA blocks automated access to its
-        // files, so these come from Ticketmaster's official Discovery API once
-        // the TICKETMASTER_KEY secret is set. Owner-listed events: docs/events-extra.json.
-        if (env.TICKETMASTER_KEY) {
-          const tm = (path) => fetch(`https://app.ticketmaster.com/discovery/v2/${path}&apikey=${env.TICKETMASTER_KEY}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
-          const iso = (t) => new Date(t).toISOString().slice(0, 19) + 'Z';
-          for (const [name, city] of TM_VENUES) {
-            try {
-              const v = await tm(`venues.json?keyword=${encodeURIComponent(name)}&stateCode=NY&size=20`);
-              const venue = ((v._embedded && v._embedded.venues) || []).find((x) => x.name === name && x.city && x.city.name === city);
-              if (!venue) { errors.push(`Ticketmaster: no venue ${name}`); continue; }
-              const d = await tm(`events.json?venueId=${venue.id}&size=50&sort=date,asc&startDateTime=${iso(now - 6 * 3600e3)}&endDateTime=${iso(now + 8 * 86400e3)}`);
-              for (const e of (d._embedded && d._embedded.events) || []) {
-                const start = e.dates && e.dates.start && e.dates.start.dateTime;
-                if (!start || /cancel|postpon/i.test((e.dates.status && e.dates.status.code) || '')) continue;
-                if (/parking|suite|premium|hospitality|tour package/i.test(e.name)) continue;
-                const cls = JSON.stringify(e.classifications || []);
-                if (/hockey/i.test(cls)) continue; // hockey comes from the NHL
-                out.push({ id: `tm-${e.id}`, kind: /basketball/i.test(cls) ? 'basketball' : /sports/i.test(cls) ? 'sports' : 'show', venue: name, start, title: e.name, source: 'Ticketmaster' });
-              }
-            } catch (err) { errors.push(`Ticketmaster ${name}`); }
-          }
-        }
-        out.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
-        const res = json(JSON.stringify({ events: out, errors, at: new Date().toISOString() }), errors.length ? 600 : 3 * 3600);
-        ctx.waitUntil(cache.put(key, res.clone()));
-        return res;
-      }
+      if (pathname === '/events') return await relayEvents(env);
       if (pathname === '/njt-bus-stop') {
         // Live NJ Transit bus departures at one stop (a stop number, digits
         // only), cached 30 s. For the 62 at Newark Penn in the airport helper.
@@ -638,8 +900,10 @@ export default {
       return fail(502, String(e.message || e));
     }
   },
-  // Every 10 minutes (cron trigger "*/10 * * * *"): note how late departures left.
+  // Every 10 minutes (cron trigger "*/10 * * * *"): note how late departures
+  // left. Every minute ("* * * * *"): push notifications (above).
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(recordDelays(env));
+    if (event.cron === '*/10 * * * *') ctx.waitUntil(recordDelays(env));
+    else ctx.waitUntil(pushTick(env, event.scheduledTime));
   },
 };

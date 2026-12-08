@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c2340">
+<!-- Installable as an app (home screen, full screen). -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Yankee Stadium Board">
+<title>Yankee Stadium departures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=202612082117">
+</head>
+<!-- Yankee Stadium (owner, Dec 8: the stadium and event-space boards, in their own Venues group): the board engine with the stadium's settings (hub.js) in the "Frieze" theme: the scalloped frieze along the stadium's roof, white on navy. Metro-North (Yankees-E 153 St, Hudson Line) both ways, the 4 B D at 161 St, Bronx buses and what's on at the stadium. -->
+<body class="hub-yst" data-view="departures">
+
+<header class="mast">
+  <div class="motif" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 1000 200" preserveAspectRatio="none"><g fill="none"><path d="M0 3 L1000 3" stroke="rgba(255,255,255,.7)" stroke-width="5"/><path d="M0 0 L0 12 Q 25 36 50 12 L50 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M50 0 L50 12 Q 75 36 100 12 L100 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M100 0 L100 12 Q 125 36 150 12 L150 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M150 0 L150 12 Q 175 36 200 12 L200 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M200 0 L200 12 Q 225 36 250 12 L250 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M250 0 L250 12 Q 275 36 300 12 L300 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M300 0 L300 12 Q 325 36 350 12 L350 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M350 0 L350 12 Q 375 36 400 12 L400 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M400 0 L400 12 Q 425 36 450 12 L450 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M450 0 L450 12 Q 475 36 500 12 L500 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M500 0 L500 12 Q 525 36 550 12 L550 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M550 0 L550 12 Q 575 36 600 12 L600 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M600 0 L600 12 Q 625 36 650 12 L650 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M650 0 L650 12 Q 675 36 700 12 L700 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M700 0 L700 12 Q 725 36 750 12 L750 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M750 0 L750 12 Q 775 36 800 12 L800 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M800 0 L800 12 Q 825 36 850 12 L850 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M850 0 L850 12 Q 875 36 900 12 L900 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M900 0 L900 12 Q 925 36 950 12 L950 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M950 0 L950 12 Q 975 36 1000 12 L1000 0" stroke="rgba(255,255,255,.62)" stroke-width="3"/><path d="M0 14 L0 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M50 14 L50 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M100 14 L100 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M150 14 L150 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M200 14 L200 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M250 14 L250 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M300 14 L300 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M350 14 L350 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M400 14 L400 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M450 14 L450 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M500 14 L500 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M550 14 L550 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M600 14 L600 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M650 14 L650 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M700 14 L700 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M750 14 L750 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M800 14 L800 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M850 14 L850 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M900 14 L900 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M950 14 L950 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/><path d="M1000 14 L1000 200" stroke="rgba(196,206,212,.10)" stroke-width="2"/></g></svg></div>
+  <div class="mast-in">
+    <h1><span class="mast-kicker">The Bronx · River Av and E 161 St</span>Yankee Stadium<span class="h1-sub" id="h1-sub">departures</span></h1>
+    <p class="clock" aria-live="off"><span id="clock">--:--</span><span id="clock-s" class="secs"></span><span id="clock-ap" class="ap"></span></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="controls" aria-label="Board controls">
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-view="departures" aria-pressed="true">Departures</button>
+      <!-- (No Arrivals: every train runs through Yankees-E 153 St.) -->
+      <button type="button" data-view="subway" aria-pressed="false" class="only-narrow">Subway</button>
+      <button type="button" data-view="buses" aria-pressed="false" class="only-narrow">Buses</button>
+      <button type="button" data-view="alerts" aria-pressed="false" class="only-narrow">Alerts<span class="tab-count" id="alerts-count"></span></button>
+    </div>
+        <div class="chips" role="group" aria-label="Direction"><button type="button" data-carrier="all" aria-pressed="true">All</button><button type="button" data-carrier="W" aria-pressed="false">To Grand Central</button><button type="button" data-carrier="E" aria-pressed="false">Up the Hudson</button></div>
+    <div class="trip-bar"><button type="button" id="to-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" fill="currentColor"/></svg>To the airport</button><a class="split-btn" href="split.html" title="Stations side by side">Side by side</a></div>
+  </nav>
+
+  <div class="layout">
+    <section class="rail" aria-labelledby="rail-h">
+      <h2 id="rail-h" class="sr">Trains</h2>
+      <!-- Notices sit in the train column, so the subway panel starts at the top beside them. -->
+      <div id="notices" class="notices"></div>
+      <div id="njt-alt"></div>
+      <div id="events-note"></div>
+      <div id="venue-sched"></div>
+      <div id="rail-notices"></div>
+      <div class="cols" aria-hidden="true">
+        <span>Time</span><span></span><span id="col-place">To</span><span>Status</span><span class="col-track">Track</span>
+      </div>
+      <ol id="rows" class="rows"><li class="empty">Loading the board…</li></ol>
+    </section>
+
+    <aside class="subway" aria-labelledby="sub-h">
+      <!-- Computers: the panel shows the subway or the buses (owner, Nov 26); phones have a tab for each. -->
+      <div class="side-switch" role="group" aria-label="Show in this panel"><button type="button" data-side="subway" aria-pressed="true">Subway</button><button type="button" data-side="buses" aria-pressed="false">Buses</button></div>
+      <div class="sub-part">
+      <h2 id="sub-h">Subway <span>125 St (Lexington Av)</span></h2>
+      <div id="subway-notices"></div>
+      <div id="elevators"></div>
+      <div id="subway"><p class="empty">Loading subway times…</p></div>
+
+      <div hidden><h2 id="path-h" class="path-h">PATH</h2>
+            <div id="path-notices"></div>
+      <div id="path"></div></div>
+      <p class="walk">Metro-North trains here are on the Hudson Line: toward Manhattan they run to Grand Central.</p>
+      <!-- Display choices for the subway and PATH lists. -->
+      <div id="sub-toggles"></div>
+      </div>
+      <div class="bus-part" id="bus-panel">
+        <h2 class="path-h bus-h">Buses <span>at E 161 St and the Grand Concourse, live from MTA Bus Time</span></h2>
+        <div id="hub-buses"><p class="empty">Loading buses…</p></div>
+      </div>
+    </aside>
+  </div>
+
+  <section id="alerts" class="alerts-tab" aria-label="Service alerts"></section>
+
+  <div class="style-bar">
+    <span>Board style</span>
+    <div class="style-seg" role="group" aria-label="Board style">
+      <button type="button" data-style="standard" aria-pressed="true"><span class="ic-lines" aria-hidden="true"><i></i><i></i><i></i></span>Standard</button>
+      <button type="button" data-style="flip" aria-pressed="false"><span class="ic-tiles" aria-hidden="true"><i></i><i></i><i></i></span>Flip board</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p id="njt-note" class="njt-note"></p>
+    <p id="updated">Connecting…</p>
+    <p>Metro-North, subway and bus data was obtained from the MTA. It may not be real-time data, and may be late, incomplete or wrong. Confirm on the station screens.</p>
+    <p>An independent project, not affiliated with or licensed by the MTA.</p>
+  </footer>
+</main>
+
+<dialog id="reroute" aria-labelledby="reroute-h">
+  <div class="rr-head">
+    <h2 id="reroute-h">Temporary route</h2>
+    <button type="button" class="rr-close" id="reroute-close">Close</button>
+  </div>
+  <p id="reroute-note" class="rr-note"></p>
+  <div id="reroute-map" class="rr-map" role="img" aria-label="Map of the train’s temporary route"></div>
+  <p class="rr-small">The line joins the stations in order; it doesn’t trace the exact tracks. Check MTA service notices before you travel.</p>
+  <h3 class="rr-list-h">Stops from Grand Central</h3>
+  <ol id="reroute-stops" class="rr-stops"></ol>
+</dialog>
+
+<dialog id="change" aria-labelledby="chg-h">
+  <div class="cm-body">
+    <div class="cm-head">
+      <div><p class="cm-kind" id="chg-kind"></p><h2 id="chg-h"></h2></div>
+      <button type="button" class="rr-close" id="chg-close">Close</button>
+    </div>
+    <div id="chg-top" class="cm-top"></div>
+    <div id="chg-map" class="cm-map" role="img" aria-label="Map of the line and the service change"></div>
+    <div id="chg-below" class="cm-below"></div>
+  </div>
+</dialog>
+
+<script src="config.js?v=202612082117"></script>
+<script>window.HUB_ID = 'yst';</script>
+<script src="hub.js?v=202612082117"></script>
+<script src="feeds.js?v=202612082117"></script>
+<script src="flip.js?v=202612082117"></script>
+<!-- The board engine, in parts that load in order (docs/board/README.md). -->
+<script src="board/core.js?v=202612082117"></script>
+<script src="board/subway.js?v=202612082117"></script>
+<script src="board/maps.js?v=202612082117"></script>
+<script src="board/rail-help.js?v=202612082117"></script>
+<script src="board/notices.js?v=202612082117"></script>
+<script src="board/refresh.js?v=202612082117"></script>
+<script src="board/scroll.js?v=202612082117"></script>
+<script src="board/buses.js?v=202612082117"></script>
+<script src="board/airport-hubs.js?v=202612082117"></script>
+<script src="board/bus-finder.js?v=202612082117"></script>
+<script src="board/push.js?v=202612082117"></script>
+<script src="board/boot.js?v=202612082117"></script>
+<script src="airport.js?v=202612082117"></script>
+</body>
+</html>

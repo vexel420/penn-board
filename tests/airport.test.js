@@ -1,5 +1,5 @@
 // "To the airport" on every board (owner, Nov 30: built in for every hub).
-const BOARDS = ['index.html', 'gct.html', 'pabt.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'se.html', 'np.html', 'hb.html'];
+const BOARDS = ['index.html', 'gct.html', 'pabt.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'se.html', 'np.html', 'hb.html', 'jav.html', 'ci.html', 'yst.html', 'cf.html', 'fhs.html', 'ubs.html', 'mls.html', 'pru.html', 'sis.html'];
 
 module.exports = [
   ...BOARDS.map((page) => ({
@@ -14,9 +14,10 @@ module.exports = [
         // Islip and Stewart can have nothing in the next day; the big three always have something.
         // (Dec 8, owner: the New Jersey boards too, by NJ Transit or PATH into
         // New York first. Secaucus has no PATH: in the small hours, with no
-        // NJ Transit train listed yet, it can have none.)
+        // NJ Transit train listed yet, it can have none. MetLife Stadium has
+        // trains only for events, so it usually has none.)
         const nyHour = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date());
-        const quiet = page === 'se.html' && nyHour >= 1 && nyHour < 5;
+        const quiet = (page === 'se.html' && nyHour >= 1 && nyHour < 5) || page === 'mls.html';
         if (['JFK', 'LGA', 'EWR'].includes(code) && !quiet) t.check(n >= 1, `${code}: ${n} option(s)`);
         else console.log(`  (${code}: ${n} option(s))`);
       }

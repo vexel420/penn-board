@@ -530,7 +530,7 @@ function airportOptions(code, nowS) {
   const o = hubAirportOptions(code, nowS);
   // (A New Jersey hub: Islip and Stewart after the ride into New York; the
   // airport buses and the Newark Airport Express start in Manhattan.)
-  if (HUB.njtStation) {
+  if (NJ_HUB) {
     if (code === 'ISP') o.push(...ispScheduled(nowS));
     if (code === 'SWF') o.push(...swfOptions(nowS));
     return o;
@@ -564,7 +564,7 @@ function renderAirport() {
   $('chg-below').innerHTML = (opts.length ? opts.map((x) => `<div class="opt-card"><div class="top"><span>${x === fastest ? '<span class="tagx tag-fast">Fastest</span>' : ''}${x === cheapest ? '<span class="tagx tag-cheap">Cheapest</span>' : ''}${x.live === false ? `<span class="tagx tag-sched">${x.tag || 'Estimated'}</span>` : '<span class="tagx tag-live">Live</span>'}${x.only ? `<span class="am-tag">${esc(x.only)}</span>` : ''}</span><span class="t">${minsText(Math.round((x.at - nowS) / 60))}</span></div>
     <ul class="legs">${x.legs.map(([t, txt]) => `<li><span>${hm(t)}</span><span>${txt}</span></li>`).join('')}<li><span>${hm(x.at)}</span><span>Arrive at ${lgaT || x.term || 'the airport'} (estimated)</span></li></ul>
     <div class="air-fare">${x.fareText || (x.fare != null ? `${money(x.fare)} one way` : '')}</div>${x.note ? `<div class="air-note">${x.note}</div>` : ''}</div>`).join('')
-    : `<p class="cm-live">${airportPick === 'SWF' ? 'No connection to Stewart in the next day: the shuttle to the terminal runs only at certain times.' : (airportPick === 'ISP' && (typeof lirrTT === 'undefined' || lirrTT === undefined) ? 'Looking up the next trains in the LIRR timetable…' : `No trains to there are listed from ${HUB_AIR.from} right now.`)}</p>`)
+    : `<p class="cm-live">${airportPick === 'SWF' ? 'No connection to Stewart in the next day: the shuttle to the terminal runs only at certain times.' : (airportPick === 'ISP' && (typeof lirrTT === 'undefined' || lirrTT === undefined) ? 'Looking up the next trains in the LIRR timetable…' : (HUB.venue && HUB.venue.eventOnly ? `No trains from ${esc(HUB_AIR.from)} right now: NJ Transit runs trains here only for events.` : `No trains to there are listed from ${HUB_AIR.from} right now.`))}</p>`)
     + '<p class="cm-live">First train: live times from the board. Buses: live from MTA Bus Time when marked live. Connections use usual times. Fares from the MTA (LIRR and Metro-North from TrainTime), the Port Authority, PATH and NJ Transit; Newark Airport Express and Coach USA times are Coach USA’s schedule; Metro-North is live from TrainTime; the Stewart shuttle is Leprechaun Lines’ schedule; the Islip bus is Suffolk County Transit’s. Check before you travel.</p>';
 }
 function openAirport() {

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e5a8a">
+<!-- Installable as an app (home screen, full screen). -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Coney Island Board">
+<title>Coney Island subway</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Bungee&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=202612082117">
+</head>
+<!-- Coney Island (owner, Dec 8: the venue boards): Coney Island–Stillwell Av, where the D F N Q end, in the "Boardwalk" theme: the wheel over the boardwalk, sea blue and red. Brooklyn buses and what's on at Maimonides Park. -->
+<body class="hub-ci" data-view="departures">
+
+<header class="mast">
+  <div class="motif" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 1000 200" preserveAspectRatio="none"><g fill="none"><circle cx="830" cy="112" r="82" stroke="rgba(255,244,214,.4)" stroke-width="4"/><circle cx="830" cy="112" r="45" stroke="rgba(255,244,214,.2)" stroke-width="2"/><path d="M830 112 L912.0 112.0" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L905.8 143.4" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L888.0 170.0" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L861.4 187.8" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L830.0 194.0" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L798.6 187.8" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L772.0 170.0" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L754.2 143.4" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L748.0 112.0" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L754.2 80.6" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L772.0 54.0" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L798.6 36.2" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L830.0 30.0" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L861.4 36.2" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L888.0 54.0" stroke="rgba(255,244,214,.22)" stroke-width="2"/><path d="M830 112 L905.8 80.6" stroke="rgba(255,244,214,.22)" stroke-width="2"/><circle cx="912.0" cy="112.0" r="5" fill="rgba(232,72,63,.6)"/><circle cx="905.8" cy="143.4" r="5" fill="rgba(232,72,63,.6)"/><circle cx="888.0" cy="170.0" r="5" fill="rgba(232,72,63,.6)"/><circle cx="861.4" cy="187.8" r="5" fill="rgba(232,72,63,.6)"/><circle cx="830.0" cy="194.0" r="5" fill="rgba(232,72,63,.6)"/><circle cx="798.6" cy="187.8" r="5" fill="rgba(232,72,63,.6)"/><circle cx="772.0" cy="170.0" r="5" fill="rgba(232,72,63,.6)"/><circle cx="754.2" cy="143.4" r="5" fill="rgba(232,72,63,.6)"/><circle cx="748.0" cy="112.0" r="5" fill="rgba(232,72,63,.6)"/><circle cx="754.2" cy="80.6" r="5" fill="rgba(232,72,63,.6)"/><circle cx="772.0" cy="54.0" r="5" fill="rgba(232,72,63,.6)"/><circle cx="798.6" cy="36.2" r="5" fill="rgba(232,72,63,.6)"/><circle cx="830.0" cy="30.0" r="5" fill="rgba(232,72,63,.6)"/><circle cx="861.4" cy="36.2" r="5" fill="rgba(232,72,63,.6)"/><circle cx="888.0" cy="54.0" r="5" fill="rgba(232,72,63,.6)"/><circle cx="905.8" cy="80.6" r="5" fill="rgba(232,72,63,.6)"/><path d="M790 200 L830 112 L870 200" stroke="rgba(255,244,214,.35)" stroke-width="4"/><path d="M0 186 L1000 186" stroke="rgba(214,170,120,.55)" stroke-width="12"/><path d="M0 186 L0 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M14 186 L14 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M28 186 L28 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M42 186 L42 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M56 186 L56 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M70 186 L70 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M84 186 L84 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M98 186 L98 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M112 186 L112 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M126 186 L126 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M140 186 L140 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M154 186 L154 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M168 186 L168 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M182 186 L182 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M196 186 L196 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M210 186 L210 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M224 186 L224 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M238 186 L238 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M252 186 L252 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M266 186 L266 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M280 186 L280 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M294 186 L294 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M308 186 L308 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M322 186 L322 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M336 186 L336 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M350 186 L350 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M364 186 L364 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M378 186 L378 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M392 186 L392 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M406 186 L406 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M420 186 L420 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M434 186 L434 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M448 186 L448 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M462 186 L462 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M476 186 L476 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M490 186 L490 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M504 186 L504 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M518 186 L518 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M532 186 L532 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M546 186 L546 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M560 186 L560 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M574 186 L574 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M588 186 L588 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M602 186 L602 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M616 186 L616 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M630 186 L630 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M644 186 L644 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M658 186 L658 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M672 186 L672 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M686 186 L686 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M700 186 L700 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M714 186 L714 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M728 186 L728 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M742 186 L742 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M756 186 L756 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M770 186 L770 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M784 186 L784 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M798 186 L798 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M812 186 L812 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M826 186 L826 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M840 186 L840 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M854 186 L854 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M868 186 L868 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M882 186 L882 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M896 186 L896 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M910 186 L910 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M924 186 L924 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M938 186 L938 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M952 186 L952 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M966 186 L966 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M980 186 L980 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/><path d="M994 186 L994 200" stroke="rgba(120,74,40,.65)" stroke-width="2"/></g></svg></div>
+    <div class="mast-in">
+    <h1><span class="mast-kicker">Brooklyn · Stillwell Av and Surf Av</span>Coney Island<span class="h1-sub" id="h1-sub">departures</span></h1>
+    <p class="clock" aria-live="off"><span id="clock">--:--</span><span id="clock-s" class="secs"></span><span id="clock-ap" class="ap"></span></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="controls" aria-label="Board controls">
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-view="departures" aria-pressed="true">Subway</button>
+      <button type="button" data-view="buses" aria-pressed="false" class="only-narrow">Buses</button>
+      <button type="button" data-view="alerts" aria-pressed="false" class="only-narrow">Alerts<span class="tab-count" id="alerts-count"></span></button>
+    </div>
+    <div class="chips" role="group" aria-label="Line" hidden><button type="button" data-carrier="all" aria-pressed="true">All</button></div>
+    <div class="trip-bar"><button type="button" id="to-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" fill="currentColor"/></svg>To the airport</button><a class="split-btn" href="split.html" title="Stations side by side">Side by side</a></div>
+  </nav>
+
+  <div class="layout">
+    <section class="rail" aria-labelledby="rail-h">
+      <h2 id="rail-h" class="sr">Trains</h2>
+      <!-- Notices sit in the train column, so the subway panel starts at the top beside them. -->
+      <div id="notices" class="notices"></div>
+      <div id="njt-alt"></div>
+      <div id="events-note"></div>
+      <div id="venue-sched"></div>
+      <div id="rail-notices"></div>
+      <div class="main-sub">
+      <h2 id="sub-h" class="main-sub-h">Subway <span>Coney Island–Stillwell Av, by platform</span></h2>
+      <div id="subway-notices"></div>
+      <div id="elevators"></div>
+      <div id="subway"><p class="empty">Loading subway times…</p></div>
+      <!-- Display choices for the subway and PATH lists. -->
+      <div id="sub-toggles"></div>
+      </div>
+      <div class="cols" aria-hidden="true">
+        <span>Time</span><span></span><span id="col-place">To</span><span>Status</span><span class="col-track">Track</span>
+      </div>
+      <ol id="rows" class="rows"><li class="empty">Loading the board…</li></ol>
+    </section>
+
+    <aside class="subway" aria-label="Buses">
+      <div class="bus-part" id="bus-panel">
+        <h2 class="path-h bus-h">Buses <span>at Coney Island–Stillwell Av, live from MTA Bus Time</span></h2>
+        <div id="hub-buses"><p class="empty">Loading buses…</p></div>
+      </div>
+      <div hidden><h2 id="path-h" class="path-h">PATH</h2><div id="path-notices"></div><div id="path"></div></div>
+    </aside>
+  </div>
+
+  <section id="alerts" class="alerts-tab" aria-label="Service alerts"></section>
+
+  <div class="style-bar">
+    <span>Board style</span>
+    <div class="style-seg" role="group" aria-label="Board style">
+      <button type="button" data-style="standard" aria-pressed="true"><span class="ic-lines" aria-hidden="true"><i></i><i></i><i></i></span>Standard</button>
+      <button type="button" data-style="flip" aria-pressed="false"><span class="ic-tiles" aria-hidden="true"><i></i><i></i><i></i></span>Flip board</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p id="njt-note" class="njt-note"></p>
+    <p id="updated">Connecting…</p>
+    <p>Subway and bus data was obtained from the MTA. It may not be real-time data, and may be late, incomplete or wrong. Confirm on the station screens.</p>
+    <p>An independent project, not affiliated with or licensed by the MTA.</p>
+  </footer>
+</main>
+
+<dialog id="reroute" aria-labelledby="reroute-h">
+  <div class="rr-head">
+    <h2 id="reroute-h">Temporary route</h2>
+    <button type="button" class="rr-close" id="reroute-close">Close</button>
+  </div>
+  <p id="reroute-note" class="rr-note"></p>
+  <div id="reroute-map" class="rr-map" role="img" aria-label="Map of the train’s temporary route"></div>
+  <p class="rr-small">The line joins the stations in order; it doesn’t trace the exact tracks. Check MTA service notices before you travel.</p>
+  <h3 class="rr-list-h">Stops from Grand Central</h3>
+  <ol id="reroute-stops" class="rr-stops"></ol>
+</dialog>
+
+<dialog id="change" aria-labelledby="chg-h">
+  <div class="cm-body">
+    <div class="cm-head">
+      <div><p class="cm-kind" id="chg-kind"></p><h2 id="chg-h"></h2></div>
+      <button type="button" class="rr-close" id="chg-close">Close</button>
+    </div>
+    <div id="chg-top" class="cm-top"></div>
+    <div id="chg-map" class="cm-map" role="img" aria-label="Map of the line and the service change"></div>
+    <div id="chg-below" class="cm-below"></div>
+  </div>
+</dialog>
+
+<script src="config.js?v=202612082117"></script>
+<script>window.HUB_ID = 'ci';</script>
+<script src="hub.js?v=202612082117"></script>
+<script src="feeds.js?v=202612082117"></script>
+<script src="flip.js?v=202612082117"></script>
+<!-- The board engine, in parts that load in order (docs/board/README.md). -->
+<script src="board/core.js?v=202612082117"></script>
+<script src="board/subway.js?v=202612082117"></script>
+<script src="board/maps.js?v=202612082117"></script>
+<script src="board/rail-help.js?v=202612082117"></script>
+<script src="board/notices.js?v=202612082117"></script>
+<script src="board/refresh.js?v=202612082117"></script>
+<script src="board/scroll.js?v=202612082117"></script>
+<script src="board/buses.js?v=202612082117"></script>
+<script src="board/airport-hubs.js?v=202612082117"></script>
+<script src="board/bus-finder.js?v=202612082117"></script>
+<script src="board/push.js?v=202612082117"></script>
+<script src="board/boot.js?v=202612082117"></script>
+<script src="airport.js?v=202612082117"></script>
+</body>
+</html>

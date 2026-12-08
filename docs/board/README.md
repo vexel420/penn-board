@@ -1,7 +1,7 @@
 # The board engine, in parts
 
 `docs/app.js` was split into these files on Dec 1, 2026, without changing what
-they do. Every board page (index, gct, pabt, tsq, hsq, col, usq, jh, atl, can, w4, av8, av6, st23, fl, wtc, rock, lex53, lex59, e86, jay, bwj, jam, hlm, se, np, hb) loads them in this order,
+they do. Every board page (index, gct, pabt, tsq, hsq, col, usq, jh, atl, can, w4, av8, av6, st23, fl, wtc, rock, lex53, lex59, e86, jay, bwj, jam, hlm, se, np, hb, jav, ci, yst, cf, fhs, ubs, mls, pru, sis) loads them in this order,
 after `config.js`, `hub.js`, `feeds.js` and `flip.js` and before `airport.js`:
 
 | File | What's in it |
@@ -16,6 +16,7 @@ after `config.js`, `hub.js`, `feeds.js` and `flip.js` and before `airport.js`:
 | `buses.js` | buses near the hub (live first; the timetable's hours from bus-hours.json when nothing is live), the bus map, crowding polls, `?debug=crowd` |
 | `airport-hubs.js` | each hub's part of the airport helper (the shared part is `docs/airport.js`) |
 | `bus-finder.js` | the Buses tab (NJ Transit bus finder) |
+| `push.js` | notifications: the 🔔 on departures, "Notify me" and its sheet, the phone's push sign-up (the relay's `/push/*`) |
 | `boot.js` | start-up, last: wraps the timed redraws in the scroll gate, then the page setup and the first refresh |
 
 ## Rules (they share one global scope)

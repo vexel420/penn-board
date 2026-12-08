@@ -39,3 +39,25 @@ rather than in the public page. `/njt` is New York Penn's board; add
 another station's departures, each cached on its own for 60 seconds so the
 relay stays well inside NJ Transit's 40,000 data calls a day. Every route is
 listed at the top of `worker.js`.
+
+## Notifications (Dec 8)
+
+`/push/key`, `/push/save`, `/push/delete` and `/push/test` sign phones up for
+Web Push (see the top of `worker.js`). Needs:
+
+- the Worker secret `VAPID_JWK`: a P-256 private key as JSON
+  (`{"kty":"EC","crv":"P-256","d":…,"x":…,"y":…}`). It was generated and stored
+  straight into the secret, never shown. To replace it, generate a new one the
+  same way; phones already signed up then need to turn notifications off and
+  on again (their sign-up is tied to the old public key).
+- the KV binding `NJT_KV` (the same one the delay history uses): `push:index`,
+  `push:s:<id>` (one per phone, written by the page) and `push:state` (written
+  by the scheduled run only when something changed, to stay inside the free
+  plan's 1,000 writes a day).
+- a second cron trigger, `* * * * *`, beside `*/10 * * * *`; `scheduled()`
+  tells them apart by `event.cron`.
+
+Each minute the relay asks TrainTime or NJ Transit about the stations that have
+a watched train (one request per station, not per phone) and sends at most 40
+notifications a run (the free plan allows 50 outside requests).
+
