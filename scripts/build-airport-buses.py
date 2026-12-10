@@ -181,11 +181,15 @@ def main(subway_zip, bus_zips):
                 })
     # One plan per route and airport: the boarding stop with the quickest trip,
     # and the ride from it to each airport stop it serves (Terminal B and C).
+    # (Dec 10, Woodside: the Q70 starts outside; riding the 7 one stop to catch
+    # the same bus 3 min later looked a minute quicker and cost a fare. A bus
+    # from the hub's own stop wins unless the subway way is 10 min quicker.)
     byroute = {}
+    rank = lambda p: p['total'] - (0 if p['subway'] else 10)
     for (airport, route, place), v in out.items():
         for p in v:
             k = (airport, route)
-            if k not in byroute or p['total'] < byroute[k]['total']:
+            if k not in byroute or rank(p) < rank(byroute[k]):
                 byroute[k] = dict(p)
     for k, p in byroute.items():
         p['to'] = {}

@@ -11,6 +11,9 @@ const BOARDS = [
   { page: 'atl.html', name: 'Atlantic Terminal', main: '#rows' },
   { page: 'jam.html', name: 'Jamaica', main: '#rows' },
   { page: 'hlm.html', name: 'Harlem', main: '#rows' },
+  { page: 'fdm.html', name: 'Fordham', main: '#rows' },
+  { page: 'wds.html', name: 'Woodside', main: '#rows' },
+  { page: 'stg.html', name: 'St. George', main: '#subway' },
   { page: 'se.html', name: 'Secaucus', main: '#rows' },
   { page: 'np.html', name: 'Newark Penn', main: '#rows' },
   { page: 'hb.html', name: 'Hoboken', main: '#rows' },
@@ -59,7 +62,7 @@ module.exports = [
   {
     name: 'Penn and the subway boards load on a computer',
     async run(h, t) {
-      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'se.html', 'np.html', 'hb.html', 'jav.html', 'ci.html', 'yst.html', 'cf.html', 'fhs.html', 'ubs.html', 'mls.html', 'pru.html', 'sis.html']) {
+      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'fdm.html', 'wds.html', 'stg.html', 'se.html', 'np.html', 'hb.html', 'jav.html', 'ci.html', 'yst.html', 'cf.html', 'fhs.html', 'ubs.html', 'mls.html', 'pru.html', 'sis.html']) {
         const p = await h.open(page, { desktop: true, settle: 5000 });
         t.check(!p.errors.length, `${page}: no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
         await p.close2();
@@ -128,7 +131,7 @@ module.exports = [
       const p = await h.open('index.html', { settle: 500, desktop: true });
       await p.goto(p.url().replace('index.html', 'split.html?from=tsq'));
       await p.waitForTimeout(8000);
-      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc|rock|lex53|lex59|e86|jay|bwj|jam|hlm|se|np|hb|jav|ci|yst|cf|fhs|ubs|mls|pru|sis)\.html/.test(f.url()));
+      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc|rock|lex53|lex59|e86|jay|bwj|jam|hlm|fdm|wds|stg|se|np|hb|jav|ci|yst|cf|fhs|ubs|mls|pru|sis)\.html/.test(f.url()));
       t.check(frames.length >= 2, `${frames.length} boards in frames`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
       await p.close2();

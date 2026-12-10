@@ -954,6 +954,103 @@
           to: { BxM2: 'Riverdale (263 St) via the Henry Hudson Pkwy', BxM3: 'Yonkers (Getty Sq) via Sedgwick Av', BxM4: 'Woodlawn (242 St) via the Grand Concourse' } },
       ],
     },
+    // ---- The borough hubs (owner, Dec 10: "Build 1-3", the plan in HANDOFF). ----
+    // Fordham: Metro-North's Fordham on the Harlem and New Haven Lines, a
+    // through station both ways like Harlem-125 St (`through`, feeds.js); the
+    // B D at Fordham Rd under the Grand Concourse, about 620 m west along
+    // Fordham Rd (no elevators there: the MTA lists none); the Bx12 Select Bus
+    // and the other Fordham Rd buses at Fordham Plaza.
+    fdm: {
+      tab: { code: 'FOR', serves: 'Metro-North, subway B D, Bx12 SBS', label: 'Fordham', bg: '#23303b', ink: '#f3e6c8', stripe: '#d4a24c' },
+      id: 'fdm', page: 'fdm.html', name: 'Fordham', short: 'Fordham', kicker: 'The Bronx · Fordham Plaza', title: 'Fordham', subwayTab: 'subway',
+      ll: [40.86146, -73.89035],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Fordham+Metro-North+Station+Bronx&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Fordham+Metro-North+Station+Bronx&dirflg=r' },
+      stations: [{ id: 'D05', lines: ['B', 'D'], platform: 'Concourse line, under the Grand Concourse' }],
+      // (The walk from the Metro-North station along Fordham Rd: walkMin, airport-hubs.js.)
+      subwayName: 'Fordham Rd', subwayWalk: 10,
+      dirs: { D05: { N: 'Bedford Park Blvd and Norwood', S: 'Manhattan and Brooklyn' } },
+      subwayFeeds: ['gtfs-bdfm'], subwayAlerts: 'subway-lines?lines=B,D&stops=D05',
+      // Metro-North's Fordham: timetable stop 56, TrainTime 1FO.
+      rails: ['mnr'], mnrStop: '56', mnrCode: '1FO', through: true,
+      path: false, buses: true,
+      elevatorStations: [],
+      eventVenues: /Yankee Stadium/i, // (the D to 161 St)
+      busStops: [
+        { stop: '104015', ll: [40.861137, -73.890431], dir: '0', lines: ['Bx12-SBS', 'Bx12'], label: 'East on Fordham Rd and Pelham Pkwy', where: 'E Fordham Rd at 3 Av', to: { 'Bx12-SBS': 'To Bay Plaza and Co-op City', Bx12: 'To Pelham Bay' } },
+        { stop: '103999', ll: [40.861596, -73.891066], dir: '1', lines: ['Bx12-SBS', 'Bx12'], label: 'West on Fordham Rd, to Inwood (Manhattan)', where: 'E Fordham Rd at Webster Av', to: { 'Bx12-SBS': 'To Inwood, Broadway', Bx12: 'To Inwood or Sedgwick Av' } },
+        { stop: '104090', ll: [40.861077, -73.890088], dir: '0', lines: ['Bx9', 'Bx22'], label: 'West and north', where: 'E Fordham Rd at 3 Av', to: { Bx9: 'To Riverdale, 262 St', Bx22: 'To Bedford Park' } },
+        { stop: '104102', ll: [40.860827, -73.889882], dir: '1', lines: ['Bx9', 'Bx22'], label: 'South and east', where: 'E Fordham Rd at 3 Av', to: { Bx9: 'To West Farms', Bx22: 'To Castle Hill, Zerega Av' } },
+        { stop: '104557', ll: [40.862256, -73.890512], dir: '0', lines: ['Bx41-SBS'], label: 'North on Webster Av, to Gun Hill Rd', where: 'Webster Av at E Fordham Rd' },
+        { stop: '104096', ll: [40.861901, -73.890985], dir: '0', lines: ['Bx41'], label: 'North on Webster Av, to Gun Hill Rd', where: 'Webster Av at E Fordham Rd' },
+        { stop: '102806', ll: [40.861287, -73.891854], dir: '1', lines: ['Bx41-SBS'], label: 'South on Webster Av, to the Hub (3 Av–149 St)', where: 'Webster Av at E Fordham Rd' },
+        { stop: '104561', ll: [40.861522, -73.891617], dir: '1', lines: ['Bx41'], label: 'South on Webster Av, to the Hub (150 St)', where: 'Webster Av at E Fordham Rd' },
+        { stop: '104223', ll: [40.860483, -73.890837], dir: '1', lines: ['Bx15'], label: 'South on 3 Av, to the Hub (149 St)', where: '3 Av at E 189 St' },
+        { stop: '104017', ll: [40.860236, -73.890885], dir: '1', lines: ['Bx17'], label: 'To Port Morris, 135 St', where: 'Fordham Plaza bus terminal' },
+      ],
+    },
+    // Woodside: the LIRR's Woodside (stop 214, TrainTime WDD), where the Main
+    // Line and Port Washington trains run through both ways (`through`); the 7
+    // at 61 St–Woodside on the El above, one station; the Q70 LaGuardia Link
+    // starts here (`q70Here`: the airport helper sends you straight to it).
+    wds: {
+      tab: { code: 'WDS', serves: 'LIRR, subway 7, Q70 to LaGuardia', label: 'Woodside', bg: '#1f3d33', ink: '#eaf2e4', stripe: '#e0a43a' },
+      id: 'wds', page: 'wds.html', name: 'Woodside', short: 'Woodside', kicker: 'Queens · Roosevelt Av and 61 St', title: 'Woodside', subwayTab: 'subway',
+      ll: [40.74585, -73.90298],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Woodside+Station+Queens+NY&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Woodside+Station+Queens+NY&dirflg=r' },
+      stations: [{ id: '712', lines: ['7'], platform: 'Flushing line, on the El' }],
+      subwayName: '61 St–Woodside', subwayWalk: 3,
+      dirs: { 712: { N: 'Flushing', S: 'Manhattan' } },
+      subwayFeeds: ['gtfs'], subwayAlerts: 'subway-lines?lines=7&stops=712',
+      rails: ['lirr'], lirrStop: '214', lirrCode: 'WDD', lirrWhere: '', through: true, q70Here: true,
+      path: false, buses: true,
+      elevatorStations: ['61 St-Woodside'],
+      eventVenues: /Citi Field|Billie Jean King|USTA|US Open/i, // (the 7 and the Port Washington trains to Mets-Willets Point)
+      busStops: [
+        { stop: '553332', ll: [40.745673, -73.90211], dir: '', lines: ['Q70-SBS', 'Q53-SBS'], label: 'From Roosevelt Av at 61 St', where: 'Roosevelt Av at 61 St',
+          to: { 'Q70-SBS': 'LaGuardia Link to Terminals B and C (free)', 'Q53-SBS': 'To Rockaway Park, Beach 116 St' } },
+        { stop: '503324', ll: [40.7457, -73.90329], dir: '1', lines: ['Q32'], label: 'To Manhattan (Penn Station)', where: 'Roosevelt Av at 61 St' },
+        { stop: '505335', ll: [40.745551, -73.903164], dir: '0', lines: ['Q32'], label: 'To Jackson Heights', where: 'Roosevelt Av at 61 St' },
+        { stop: '550592', ll: [40.745114, -73.904027], dir: '1', lines: ['Q18'], label: 'To Astoria', where: 'Woodside Av at 61 St' },
+        { stop: '982256', ll: [40.744962, -73.90399], dir: '0', lines: ['Q18'], label: 'To Maspeth', where: 'Woodside Av at 60 St' },
+      ],
+    },
+    // St. George: Staten Island's front door. The Staten Island Railway starts
+    // here (S31; every train leaves for Tottenville), the Staten Island Ferry to
+    // Whitehall in Manhattan (free; its timetable isn't on the board yet, so the
+    // board says how to get it and gives no times), and the buses from the
+    // terminal's ramps A to D. A rail and ferry terminal (`kind: 'rail'`) laid
+    // out like a subway board (`layout: 'subway'`).
+    stg: {
+      tab: { code: 'STG', serves: 'Staten Island Railway, ferry, buses', label: 'St. George', bg: '#12324a', ink: '#fff1e0', stripe: '#f37021' },
+      kind: 'rail', ferryFirst: true,
+      platCols: [['S31']],
+      id: 'stg', page: 'stg.html', name: 'St. George', short: 'St. George', kicker: 'Staten Island · St. George Ferry Terminal', title: 'St. George', subwayTab: 'trains',
+      ll: [40.643748, -74.073643],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=St.+George+Ferry+Terminal+Staten+Island&travelmode=transit', apple: 'https://maps.apple.com/?saddr=St.+George+Ferry+Terminal+Staten+Island&dirflg=r' },
+      layout: 'subway', mainLabel: 'trains',
+      stations: [{ id: 'S31', lines: ['SI'], platform: 'Staten Island Railway' }],
+      subwayName: 'St. George', subwayHeading: 'Staten Island Railway', subwayWalk: 3,
+      // The railway starts here: every train leaves for Tottenville.
+      dirs: { S31: { S: 'Tottenville', N: 'St. George' } },
+      subwayFeeds: ['gtfs-si'], subwayAlerts: 'subway-lines?lines=SI,SIR&stops=S31',
+      rails: [], path: false, buses: true,
+      elevatorStations: [],
+      eventVenues: /^$/,
+      busStops: [
+        { stop: '202592', ll: [40.643005, -74.073996], dir: '1', lines: ['S62', 'S92'], label: 'To Travis via Victory Blvd', where: 'Ramp A' },
+        { stop: '203006', ll: [40.642963, -74.074089], dir: '1', lines: ['S61', 'S91'], label: 'To the Staten Island Mall', where: 'Ramp A' },
+        { stop: '203540', ll: [40.643096, -74.073716], dir: '1', lines: ['S66'], label: 'To Port Richmond via Grymes Hill', where: 'Ramp A' },
+        { stop: '805163', ll: [40.643368, -74.073326], dir: '1', lines: ['S76', 'S86'], label: 'To Oakwood', where: 'Ramp B' },
+        { stop: '202864', ll: [40.64323, -74.073714], dir: '1', lines: ['S74', 'S84'], label: 'To Bricktown Mall via Arthur Kill Rd', where: 'Ramp B' },
+        { stop: '203637', ll: [40.643133, -74.074001], dir: '1', lines: ['S51', 'S81'], label: 'To Grant City via Bay St', where: 'Ramp B' },
+        { stop: '202881', ll: [40.643471, -74.073406], dir: '1', lines: ['S48', 'S98'], label: 'West along the North Shore', where: 'Ramp C', to: { S48: 'To Arlington via Forest Av', S98: 'Limited, to Mariners Harbor' } },
+        { stop: '202538', ll: [40.643352, -74.073774], dir: '1', lines: ['S46', 'S96'], label: 'To West Shore Plaza via Castleton Av', where: 'Ramp C' },
+        { stop: '805164', ll: [40.643261, -74.074069], dir: '1', lines: ['S78'], label: 'To Bricktown Mall via Hylan Blvd', where: 'Ramp C' },
+        { stop: '202577', ll: [40.643379, -74.074135], dir: '1', lines: ['S40', 'S90'], label: 'Along Richmond Terrace', where: 'Ramp D', to: { S40: 'To Matrix Park', S90: 'Limited, to Matrix Park' } },
+        { stop: '202579', ll: [40.643334, -74.07421], dir: '1', lines: ['S42', 'S52'], label: 'Short trips from the ferry', where: 'Ramp D', to: { S42: 'To Clyde Pl and Arnold St', S52: 'To Staten Island Hospital, Seaview' } },
+        { stop: '202569', ll: [40.643321, -74.074269], dir: '1', lines: ['S44', 'S94'], label: 'To the Staten Island Mall via Yukon Av', where: 'Ramp D' },
+      ],
+    },
     // The New Jersey hubs (owner, Dec 8: "Let's build 8-12"). NJ Transit's own
     // board for each station through the relay (`njtStation`: /njt?station=,
     // departures with tracks and NJ Transit's status as sent), PATH from the

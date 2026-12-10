@@ -553,6 +553,8 @@ button.late-pill { border: 0; font: inherit; font-size: .72rem; font-weight: 700
 .opt-card .air-fare { color: var(--dim); font-size: .8rem; margin-top: .25rem; }
 .opt-card .air-note { margin-top: .3rem; padding: .3rem .5rem; border-left: 3px solid var(--gold); background: #2a2614; font-size: .8rem; }
 .p-path { background: #d93a30; }
+.p-ferry { background: #c4540f; } /* (the Staten Island Ferry's orange, darkened for white type) */
+.guide-card .legs li { grid-template-columns: 1.6rem 1fr; }
 
 /* ---------- Buses (owner, Nov 26): the hub's MTA buses and NJ Transit buses from Port Authority ----------
    Computers: a switch at the top of the side panel shows the subway or the buses.
@@ -984,6 +986,39 @@ body.hub-jam { --enamel: #0d0f22; --enamel-2: #13162e; --enamel-3: #1b1f3d; --li
 .hub-jam .mast-kicker { color: #ffb547; font-weight: 700; font-stretch: 100%; }
 .hub-jam .mast .clock { color: #ffe2b0; }
 .hub-jam .clock .secs, .hub-jam .clock .ap { color: #ffb547; }
+/* ---- Borough hubs (Dec 10: "Build 1-3"), each its own look. ---- */
+/* Fordham, "Concourse Deco": the Art Deco of the Grand Concourse, a gold
+   sunburst and stepped chevrons on slate, a Deco display face. */
+body.hub-fdm { --enamel: #0e1318; --enamel-2: #141b22; --enamel-3: #1b242d; --line: #2c3a46; --gold: #d4a24c; --dim: #b9bfc4; }
+.hub-fdm .mast { background: radial-gradient(70% 120% at 85% 100%, rgba(212, 162, 76, .2), rgba(212, 162, 76, 0) 65%), linear-gradient(180deg, #2c3b48 0%, #23303b 55%, #182129 100%); border-bottom: 0; overflow: hidden; }
+.hub-fdm .mast::after { bottom: 0; height: 6px; background: linear-gradient(90deg, #d4a24c 0 60%, #f3e6c8 60% 62%, #d4a24c 62%); }
+.hub-fdm .mast h1 { font-family: "Limelight", "Archivo", sans-serif; font-weight: 400; color: #f3e6c8; letter-spacing: .02em; }
+.hub-fdm .mast h1 .h1-sub { font-family: "Archivo", sans-serif; }
+.hub-fdm .mast-kicker { font-family: "Archivo", sans-serif; color: #d4a24c; font-weight: 700; font-stretch: 100%; letter-spacing: .08em; text-transform: uppercase; }
+.hub-fdm .mast .clock { color: #f3e6c8; }
+.hub-fdm .clock .secs, .hub-fdm .clock .ap { color: #d4a24c; }
+/* Woodside, "El": the 7's steel lattice girder over Roosevelt Av, amber on
+   deep green, condensed heavy type; the 7's purple along the bottom. */
+body.hub-wds { --enamel: #0a1511; --enamel-2: #0f1d18; --enamel-3: #15281f; --line: #24402f; --gold: #e0a43a; --dim: #b3c4b8; }
+.hub-wds .mast { background: linear-gradient(180deg, #27493d 0%, #1f3d33 55%, #142a22 100%); border-bottom: 0; overflow: hidden; }
+.hub-wds .mast::after { bottom: 0; height: 6px; background: #e0a43a; }
+.hub-wds .mast h1 { font-family: "Archivo", sans-serif; font-weight: 900; font-stretch: 75%; color: #eaf2e4; letter-spacing: .005em; text-transform: uppercase; }
+.hub-wds .mast-kicker { color: #e0a43a; font-weight: 700; font-stretch: 100%; }
+.hub-wds .mast .clock { color: #eaf2e4; }
+.hub-wds .clock .secs, .hub-wds .clock .ap { color: #e0a43a; }
+/* St. George, "Harbor": the orange ferry crossing the harbor, navy and orange. */
+body.hub-stg { --enamel: #071420; --enamel-2: #0b1c2c; --enamel-3: #102638; --line: #1d3a52; --gold: #f39a5c; --dim: #b2c4d3; }
+.hub-stg .mast { background: radial-gradient(80% 120% at 20% 0%, rgba(243, 112, 33, .18), rgba(243, 112, 33, 0) 60%), linear-gradient(180deg, #1b4766 0%, #12324a 60%, #0b2234 100%); border-bottom: 0; overflow: hidden; }
+.hub-stg .mast::after { bottom: 0; height: 6px; background: #f37021; }
+.hub-stg .mast h1 { font-family: "Archivo", sans-serif; font-weight: 800; font-stretch: 118%; color: #fff1e0; letter-spacing: -.005em; }
+.hub-stg .mast-kicker { color: #f39a5c; font-weight: 700; font-stretch: 100%; }
+.hub-stg .mast .clock { color: #fff1e0; }
+.hub-stg .clock .secs, .hub-stg .clock .ap { color: #f39a5c; }
+/* The Staten Island Ferry card over the trains: what it is and where its times are. */
+.ferry-card { margin: 0 0 1rem; padding: .7rem .9rem .2rem; border: 1px solid var(--line); border-left: 6px solid #f37021; border-radius: 10px; background: var(--enamel-2); }
+.ferry-card h2 { margin: 0 0 .35rem; font-size: 1.15rem; font-weight: 750; font-stretch: 112%; }
+.ferry-card h2 span { display: block; font-size: .9rem; font-weight: 400; font-stretch: 100%; color: var(--dim); }
+.ferry-card .walk a { color: var(--gold); }
 /* Secaucus Junction (Dec 8): "Meadowlands" (the Dec 3 mockup): a dawn sky
    over the marsh, reeds, deep teal. */
 body.hub-se { --enamel: #0a1517; --enamel-2: #0f1d20; --enamel-3: #15282b; --line: #23403f; --gold: #f0b36a; --dim: #a9c2c0; }
@@ -1098,7 +1133,10 @@ body.hub-wtc { --enamel: #0c131b; --enamel-2: #121b25; --enamel-3: #192430; --li
 .hub-se .mast-flip .f, .hub-se.flipboard .clock .f { --tile: #155054; --tile-top: #1c6060; --seam: #0a2a2c; color: #f6efdc; }
 .hub-np .mast-flip .f, .hub-np.flipboard .clock .f { --tile: #1f4d3a; --tile-top: #285e48; --seam: #0f2a1f; color: #f4eedc; }
 .hub-hb .mast-flip .f, .hub-hb.flipboard .clock .f { --tile: #1d5e57; --tile-top: #26716a; --seam: #0d2f2c; color: #f2e6cf; }
-.hub-usq .mast-flip, .hub-jh .mast-flip, .hub-atl .mast-flip, .hub-jam .mast-flip, .hub-hlm .mast-flip, .hub-se .mast-flip, .hub-np .mast-flip, .hub-hb .mast-flip { font-family: "Archivo", sans-serif; }
+.hub-fdm .mast-flip .f, .hub-fdm.flipboard .clock .f { --tile: #23303b; --tile-top: #2c3b48; --seam: #0e1318; color: #f3e6c8; }
+.hub-wds .mast-flip .f, .hub-wds.flipboard .clock .f { --tile: #1f3d33; --tile-top: #27493d; --seam: #0a1511; color: #eaf2e4; }
+.hub-stg .mast-flip .f, .hub-stg.flipboard .clock .f { --tile: #12324a; --tile-top: #1b4766; --seam: #071420; color: #fff1e0; }
+.hub-usq .mast-flip, .hub-jh .mast-flip, .hub-atl .mast-flip, .hub-jam .mast-flip, .hub-hlm .mast-flip, .hub-se .mast-flip, .hub-np .mast-flip, .hub-hb .mast-flip, .hub-fdm .mast-flip, .hub-wds .mast-flip, .hub-stg .mast-flip { font-family: "Archivo", sans-serif; }
 /* ---- Venue boards (Dec 8): each its own look. ---- */
 /* Yankee Stadium, "Frieze": the scalloped roof frieze, white on navy. */
 body.hub-yst { --enamel: #07121f; --enamel-2: #0c1a2c; --enamel-3: #122438; --line: #213650; --gold: #c4ced4; --dim: #a9b6c4; }

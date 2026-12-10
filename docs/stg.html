@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12324a">
+<!-- Installable as an app (home screen, full screen). -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="St. George Board">
+<title>St. George departures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=202612100150">
+</head>
+<!-- St. George (owner, Dec 10: "Build 1-3", the borough hubs): Staten Island's
+     front door, in the "Harbor" theme: the orange ferry on the harbor, navy and
+     orange. The Staten Island Railway starts here (every train leaves for
+     Tottenville), the Staten Island Ferry to Manhattan (no times yet: see the
+     ferry card), and the buses from the terminal's ramps. -->
+<body class="hub-stg" data-view="departures">
+
+<header class="mast">
+  <div class="motif" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 1000 200" preserveAspectRatio="none"><g fill="none"><path d="M-20 164 Q 5 155 30 164 T 80 164 Q 105 155 130 164 T 180 164 Q 205 155 230 164 T 280 164 Q 305 155 330 164 T 380 164 Q 405 155 430 164 T 480 164 Q 505 155 530 164 T 580 164 Q 605 155 630 164 T 680 164 Q 705 155 730 164 T 780 164 Q 805 155 830 164 T 880 164 Q 905 155 930 164 T 980 164 Q 1005 155 1030 164 T 1080 164" stroke="rgba(255,241,224,0.3)" stroke-width="3"/><path d="M-20 182 Q 5 173 30 182 T 80 182 Q 105 173 130 182 T 180 182 Q 205 173 230 182 T 280 182 Q 305 173 330 182 T 380 182 Q 405 173 430 182 T 480 182 Q 505 173 530 182 T 580 182 Q 605 173 630 182 T 680 182 Q 705 173 730 182 T 780 182 Q 805 173 830 182 T 880 182 Q 905 173 930 182 T 980 182 Q 1005 173 1030 182 T 1080 182" stroke="rgba(255,241,224,0.18)" stroke-width="2"/><path d="M-20 198 Q 5 189 30 198 T 80 198 Q 105 189 130 198 T 180 198 Q 205 189 230 198 T 280 198 Q 305 189 330 198 T 380 198 Q 405 189 430 198 T 480 198 Q 505 189 530 198 T 580 198 Q 605 189 630 198 T 680 198 Q 705 189 730 198 T 780 198 Q 805 189 830 198 T 880 198 Q 905 189 930 198 T 980 198 Q 1005 189 1030 198 T 1080 198" stroke="rgba(255,241,224,0.12)" stroke-width="2"/><path d="M660 150 L940 150 L920 170 L682 170 Z" fill="rgba(243,112,33,.78)"/><path d="M700 150 L700 126 L900 126 L900 150 M720 126 L720 108 L880 108 L880 126" stroke="rgba(243,112,33,.7)" stroke-width="5"/><path d="M712 133 L724 133" stroke="rgba(255,241,224,.55)" stroke-width="5"/><path d="M734 133 L746 133" stroke="rgba(255,241,224,.55)" stroke-width="5"/><path d="M756 133 L768 133" stroke="rgba(255,241,224,.55)" stroke-width="5"/><path d="M778 133 L790 133" stroke="rgba(255,241,224,.55)" stroke-width="5"/><path d="M800 133 L812 133" stroke="rgba(255,241,224,.55)" stroke-width="5"/><path d="M822 133 L834 133" stroke="rgba(255,241,224,.55)" stroke-width="5"/><path d="M844 133 L856 133" stroke="rgba(255,241,224,.55)" stroke-width="5"/><path d="M866 133 L878 133" stroke="rgba(255,241,224,.55)" stroke-width="5"/><path d="M888 133 L900 133" stroke="rgba(255,241,224,.55)" stroke-width="5"/><path d="M790 108 L790 92 L812 92 L812 108" stroke="rgba(255,241,224,.6)" stroke-width="4"/></g></svg></div>
+    <div class="mast-in">
+    <h1><span class="mast-kicker">Staten Island · St. George Ferry Terminal</span>St. George<span class="h1-sub" id="h1-sub">departures</span></h1>
+    <p class="clock" aria-live="off"><span id="clock">--:--</span><span id="clock-s" class="secs"></span><span id="clock-ap" class="ap"></span></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="controls" aria-label="Board controls">
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-view="departures" aria-pressed="true">Trains</button>
+      <button type="button" data-view="buses" aria-pressed="false" class="only-narrow">Buses</button>
+      <button type="button" data-view="alerts" aria-pressed="false" class="only-narrow">Alerts<span class="tab-count" id="alerts-count"></span></button>
+    </div>
+    <div class="chips" role="group" aria-label="Line" hidden><button type="button" data-carrier="all" aria-pressed="true">All</button></div>
+    <div class="trip-bar"><button type="button" id="to-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" fill="currentColor"/></svg>To the airport</button><a class="split-btn" href="split.html" title="Stations side by side">Side by side</a></div>
+  </nav>
+
+  <div class="layout">
+    <section class="rail" aria-labelledby="rail-h">
+      <h2 id="rail-h" class="sr">Trains</h2>
+      <!-- Notices sit in the train column, so the subway panel starts at the top beside them. -->
+      <div id="notices" class="notices"></div>
+      <div id="njt-alt"></div>
+      <div id="events-note"></div>
+      <div id="rail-notices"></div>
+      <!-- The Staten Island Ferry (NYC DOT: free, every day, about 25 min each way;
+           siferry.com: 24 hours a day). No times: its timetable isn't on the board yet. -->
+      <section class="ferry-card" aria-labelledby="ferry-h">
+        <h2 id="ferry-h">Staten Island Ferry <span>to Whitehall Terminal, Manhattan</span></h2>
+        <p class="walk">Free, every day, around the clock, from the St. George Ferry Terminal. About 25 min across. Ferry times aren’t on this board yet: <a href="https://www.nyc.gov/html/dot/html/ferrybus/siferryschedule.shtml" rel="noopener">the ferry’s schedule (NYC DOT) →</a></p>
+      </section>
+      <div class="main-sub">
+      <h2 id="sub-h" class="main-sub-h">Staten Island Railway <span>St. George</span></h2>
+      <div id="subway-notices"></div>
+      <div id="elevators"></div>
+      <div id="subway"><p class="empty">Loading subway times…</p></div>
+      <!-- Display choices for the subway and PATH lists. -->
+      <div id="sub-toggles"></div>
+      </div>
+      <div class="cols" aria-hidden="true">
+        <span>Time</span><span></span><span id="col-place">To</span><span>Status</span><span class="col-track">Track</span>
+      </div>
+      <ol id="rows" class="rows"><li class="empty">Loading the board…</li></ol>
+    </section>
+
+    <aside class="subway" aria-label="Buses">
+      <div class="bus-part" id="bus-panel">
+        <h2 class="path-h bus-h">Buses <span>from the ferry terminal ramps, live from MTA Bus Time</span></h2>
+        <div id="hub-buses"><p class="empty">Loading buses…</p></div>
+      </div>
+      <div hidden><h2 id="path-h" class="path-h">PATH</h2><div id="path-notices"></div><div id="path"></div></div>
+    </aside>
+  </div>
+
+  <section id="alerts" class="alerts-tab" aria-label="Service alerts"></section>
+
+  <div class="style-bar">
+    <span>Board style</span>
+    <div class="style-seg" role="group" aria-label="Board style">
+      <button type="button" data-style="standard" aria-pressed="true"><span class="ic-lines" aria-hidden="true"><i></i><i></i><i></i></span>Standard</button>
+      <button type="button" data-style="flip" aria-pressed="false"><span class="ic-tiles" aria-hidden="true"><i></i><i></i><i></i></span>Flip board</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p id="njt-note" class="njt-note"></p>
+    <p id="updated">Connecting…</p>
+    <p>Staten Island Railway and bus data was obtained from the MTA. It may not be real-time data, and may be late, incomplete or wrong. Confirm on the station screens.</p>
+    <p>An independent project, not affiliated with or licensed by the MTA.</p>
+  </footer>
+</main>
+
+<dialog id="reroute" aria-labelledby="reroute-h">
+  <div class="rr-head">
+    <h2 id="reroute-h">Temporary route</h2>
+    <button type="button" class="rr-close" id="reroute-close">Close</button>
+  </div>
+  <p id="reroute-note" class="rr-note"></p>
+  <div id="reroute-map" class="rr-map" role="img" aria-label="Map of the train’s temporary route"></div>
+  <p class="rr-small">The line joins the stations in order; it doesn’t trace the exact tracks. Check MTA service notices before you travel.</p>
+  <h3 class="rr-list-h">Stops from Grand Central</h3>
+  <ol id="reroute-stops" class="rr-stops"></ol>
+</dialog>
+
+<dialog id="change" aria-labelledby="chg-h">
+  <div class="cm-body">
+    <div class="cm-head">
+      <div><p class="cm-kind" id="chg-kind"></p><h2 id="chg-h"></h2></div>
+      <button type="button" class="rr-close" id="chg-close">Close</button>
+    </div>
+    <div id="chg-top" class="cm-top"></div>
+    <div id="chg-map" class="cm-map" role="img" aria-label="Map of the line and the service change"></div>
+    <div id="chg-below" class="cm-below"></div>
+  </div>
+</dialog>
+
+<script src="config.js?v=202612100150"></script>
+<script>window.HUB_ID = 'stg';</script>
+<script src="hub.js?v=202612100150"></script>
+<script src="feeds.js?v=202612100150"></script>
+<script src="flip.js?v=202612100150"></script>
+<!-- The board engine, in parts that load in order (docs/board/README.md). -->
+<script src="board/core.js?v=202612100150"></script>
+<script src="board/subway.js?v=202612100150"></script>
+<script src="board/maps.js?v=202612100150"></script>
+<script src="board/rail-help.js?v=202612100150"></script>
+<script src="board/notices.js?v=202612100150"></script>
+<script src="board/refresh.js?v=202612100150"></script>
+<script src="board/scroll.js?v=202612100150"></script>
+<script src="board/buses.js?v=202612100150"></script>
+<script src="board/airport-hubs.js?v=202612100150"></script>
+<script src="board/bus-finder.js?v=202612100150"></script>
+<script src="board/push.js?v=202612100150"></script>
+<script src="board/boot.js?v=202612100150"></script>
+<script src="airport.js?v=202612100150"></script>
+</body>
+</html>

@@ -105,15 +105,15 @@ function njtStopBuses(stop) {
 function newarkPennOptions(before, atNewark, night, paid, paidText, live) {
   const out = [];
   const tr = atNewark + (AIR_MIN.change + (night ? AIR_MIN.njtNewarkWaitNight : AIR_MIN.njtNewarkWait)) * 60;
-  out.push({ at: tr + (AIR_MIN.njtNewarkEwr + AIR_MIN.change + AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60, fare: paid + FARES.njtNewarkEwr, live,
-    fareText: paidText === 'PATH' ? undefined : `${money(paid + FARES.njtNewarkEwr)} one way (${paidText} + NJ Transit with the AirTrain)`,
+  out.push({ at: tr + (AIR_MIN.njtNewarkEwr + AIR_MIN.change + AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60, fare: paid == null ? null : paid + FARES.njtNewarkEwr, live,
+    fareText: paidText === 'PATH' ? undefined : paid == null ? `${paidText} fares, plus ${money(FARES.njtNewarkEwr)} NJ Transit with the AirTrain` : `${money(paid + FARES.njtNewarkEwr)} one way (${paidText} + NJ Transit with the AirTrain)`,
     legs: [...before, [tr, `${airPl('NJ Transit', 'p-njt')} at Newark Penn, one stop to Newark Airport`], [tr + (AIR_MIN.njtNewarkEwr + AIR_MIN.change) * 60, `${airPl('AirTrain', 'p-air')} to your terminal (included)`]] });
   // The 62: NJ Transit's own departures at Newark Penn (stop 18835) when in.
   const ready62 = atNewark + AIR_MIN.change * 60;
   const b62 = njtStopBuses(NEWARK_PENN_62_STOP).find((x) => x.route === '62' && /AIRPORT/i.test(x.sign) && x.at >= ready62);
   const bus = b62 ? b62.at : ready62 + AIR_MIN.bus62Wait * 60;
   const gate = b62 && b62.gate ? b62.gate : night ? '2A' : '3A';
-  out.push({ at: bus + AIR_MIN.bus62Ride * 60, fare: paid + FARES.njtBus1, live, fareText: `${money(paid + FARES.njtBus1)} one way (${paidText} + one-zone bus fare)`,
+  out.push({ at: bus + AIR_MIN.bus62Ride * 60, fare: paid == null ? null : paid + FARES.njtBus1, live, fareText: paid == null ? `${paidText} fares, plus ${money(FARES.njtBus1)} for the bus (one zone)` : `${money(paid + FARES.njtBus1)} one way (${paidText} + one-zone bus fare)`,
     legs: [...before, [bus, `${airPl('62 bus', 'p-njt')} at Newark Penn (Raymond Blvd, gate ${esc(gate)}) to your terminal${b62 ? (b62.live ? ` · <span class="sb-live">live</span>${b62.late >= 2 ? ` <span class="bus-late">${b62.late} min late</span>` : ''}` : ' (scheduled)') : ', about every 20 min'}`]] });
   return out;
 }
@@ -492,8 +492,10 @@ function swfOptions(nowS) {
       const subAt = tr.dep - ((HUB_AIR.toGct || 0) + 2) * 60; // leave for Grand Central by
       const f = railFare('0NY', '0BC'), lv = live.get(String(tr.num)), pk = lv && lv.peak_code ? lv.peak_code === 'P' : peakOut(tr.dep);
       const sub = gLead ? 0 : HUB_AIR.toGct ? FARES.subway : 0;
-      const gText = gLead ? `, plus ${gLead.words}` : '';
-      out.push({ at: sh.arrive, fare: f && !gLead ? railCost(f, pk) + sub : f && gLead.fare != null ? railCost(f, pk) + gLead.fare : null, live: tr.live, tag: 'Scheduled',
+      // (UBS Arena: the LIRR to Penn before the subway; its fare null until it loads.)
+      const gp = !gLead && HUB_AIR.toGct ? HUB_AIR.toGctPaid : null, pre = gp ? gp.fare : 0;
+      const gText = gLead ? `, plus ${gLead.words}` : gp ? `, plus ${gp.fare == null ? `the ${gp.paid} fare to Penn Station` : `${money(gp.fare)} ${gp.paid}`}` : '';
+      out.push({ at: sh.arrive, fare: f && !gLead ? (pre == null ? null : railCost(f, pk) + sub + pre) : f && gLead.fare != null ? railCost(f, pk) + gLead.fare : null, live: tr.live, tag: 'Scheduled',
         fareText: `${railFareText(f, pk, 'Metro-North', 'Beacon')}${sub ? `, plus ${money(sub)} for the subway` : ''}${gText}; the shuttle is free in 2026`,
         note: 'The shuttle stops at the terminal only on some runs; these times are for those. Check Leprechaun Lines’ schedule before you travel, especially on holidays.',
         legs: [...(gLead ? HUB_AIR.leadLegs(gLead, tr.dep - 2 * 60) : HUB_AIR.toGct ? [[subAt, HUB_AIR.toGctText()]] : []),
@@ -527,6 +529,7 @@ function swfOptions(nowS) {
 }
 // Every option to an airport from this hub: its own trains, then the shared ones.
 function airportOptions(code, nowS) {
+  if (HUB_AIR.guide) return []; // (St. George: the way, with no times, renderAirport)
   const o = hubAirportOptions(code, nowS);
   // (A New Jersey hub: Islip and Stewart after the ride into New York; the
   // airport buses and the Newark Airport Express start in Manhattan.)
@@ -560,6 +563,16 @@ function renderAirport() {
   const priced = opts.filter((x) => x.fare != null);
   const cheapest = priced.length ? priced.reduce((a, b) => (b.fare < a.fare || (b.fare === a.fare && b.at < a.at) ? b : a)) : null;
   $('chg-top').innerHTML = `<div class="sheet-air five">${AIRPORTS.map(([c, s]) => `<button type="button" data-airport="${c}" aria-pressed="${c === airportPick}">${c}<small>${s}</small></button>`).join('')}</div>${airportPick === 'LGA' ? lgaPickerHtml() : ''}<div class="air-sort" role="group" aria-label="Sort"><span>Sort by</span><button type="button" data-airsort="fast" aria-pressed="${airportSort === 'fast'}">Fastest</button><button type="button" data-airsort="cheap" aria-pressed="${airportSort === 'cheap'}">Cheapest</button></div>`;
+  // St. George (Dec 10): the ferry has no times on the board yet, so the way, step by step.
+  const guide = HUB_AIR.guide && HUB_AIR.guide(airportPick);
+  if (guide) {
+    $('chg-top').querySelector('.air-sort').hidden = true;
+    $('chg-below').innerHTML = `<div class="opt-card guide-card"><div class="top"><span><span class="tagx tag-sched">The way to go</span></span></div>
+    <ul class="legs">${guide.steps.map((txt, i) => `<li><span>${i + 1}</span><span>${txt}</span></li>`).join('')}<li><span>✓</span><span>Arrive at ${airportPick === 'LGA' && lgaTerminal !== 'any' ? `Terminal ${lgaTerminal}` : 'the airport'}</span></li></ul>
+    <div class="air-fare">${guide.fare}</div></div>`
+      + `<p class="cm-live">No times yet: the Staten Island Ferry’s timetable isn’t on this board, so there’s no way to say which boat makes which train. <a href="https://www.nyc.gov/html/dot/html/ferrybus/siferryschedule.shtml" rel="noopener">The ferry’s schedule (NYC DOT) →</a> Subway lines from the MTA’s subway data; fares from the MTA. Check before you travel.</p>`;
+    return;
+  }
   const lgaT = airportPick === 'LGA' && lgaTerminal !== 'any' ? `Terminal ${lgaTerminal}` : '';
   $('chg-below').innerHTML = (opts.length ? opts.map((x) => `<div class="opt-card"><div class="top"><span>${x === fastest ? '<span class="tagx tag-fast">Fastest</span>' : ''}${x === cheapest ? '<span class="tagx tag-cheap">Cheapest</span>' : ''}${x.live === false ? `<span class="tagx tag-sched">${x.tag || 'Estimated'}</span>` : '<span class="tagx tag-live">Live</span>'}${x.only ? `<span class="am-tag">${esc(x.only)}</span>` : ''}</span><span class="t">${minsText(Math.round((x.at - nowS) / 60))}</span></div>
     <ul class="legs">${x.legs.map(([t, txt]) => `<li><span>${hm(t)}</span><span>${txt}</span></li>`).join('')}<li><span>${hm(x.at)}</span><span>Arrive at ${lgaT || x.term || 'the airport'} (estimated)</span></li></ul>

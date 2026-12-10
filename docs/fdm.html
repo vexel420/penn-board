@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#23303b">
+<!-- Installable as an app (home screen, full screen). -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fordham Board">
+<title>Fordham departures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Limelight&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=202612100150">
+</head>
+<!-- Fordham (owner, Dec 10: "Build 1-3", the borough hubs): the board engine with
+     Fordham's settings (hub.js) in the "Concourse Deco" theme, after the Art Deco
+     of the Grand Concourse: a gold sunburst and stepped chevrons on slate. A
+     through station: Metro-North trains leave both ways (Harlem and New Haven
+     Lines), so departures show both directions. The B D at Fordham Rd and the
+     Fordham Rd buses. -->
+<body class="hub-fdm" data-view="departures">
+
+<header class="mast">
+  <div class="motif" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 1000 200" preserveAspectRatio="none"><g fill="none"><path d="M850 200 L1106.1 154.9" stroke="rgba(212,162,76,0.16)" stroke-width="2"/><path d="M850 200 L1097.3 119.7" stroke="rgba(212,162,76,0.3)" stroke-width="3"/><path d="M850 200 L1083.7 86.0" stroke="rgba(212,162,76,0.16)" stroke-width="2"/><path d="M850 200 L1065.5 54.6" stroke="rgba(212,162,76,0.3)" stroke-width="3"/><path d="M850 200 L1043.2 26.0" stroke="rgba(212,162,76,0.16)" stroke-width="2"/><path d="M850 200 L1017.1 0.8" stroke="rgba(212,162,76,0.3)" stroke-width="3"/><path d="M850 200 L987.8 -20.5" stroke="rgba(212,162,76,0.16)" stroke-width="2"/><path d="M850 200 L955.8 -37.5" stroke="rgba(212,162,76,0.3)" stroke-width="3"/><path d="M850 200 L921.7 -49.9" stroke="rgba(212,162,76,0.16)" stroke-width="2"/><path d="M850 200 L886.2 -57.5" stroke="rgba(212,162,76,0.3)" stroke-width="3"/><path d="M850 200 L850.0 -60.0" stroke="rgba(212,162,76,0.16)" stroke-width="2"/><path d="M850 200 L813.8 -57.5" stroke="rgba(212,162,76,0.3)" stroke-width="3"/><path d="M850 200 L778.3 -49.9" stroke="rgba(212,162,76,0.16)" stroke-width="2"/><path d="M850 200 L744.2 -37.5" stroke="rgba(212,162,76,0.3)" stroke-width="3"/><path d="M850 200 L712.2 -20.5" stroke="rgba(212,162,76,0.16)" stroke-width="2"/><path d="M850 200 L682.9 0.8" stroke="rgba(212,162,76,0.3)" stroke-width="3"/><path d="M850 200 L656.8 26.0" stroke="rgba(212,162,76,0.16)" stroke-width="2"/><path d="M850 200 L634.5 54.6" stroke="rgba(212,162,76,0.3)" stroke-width="3"/><path d="M850 200 L616.3 86.0" stroke="rgba(212,162,76,0.16)" stroke-width="2"/><path d="M850 200 L602.7 119.7" stroke="rgba(212,162,76,0.3)" stroke-width="3"/><path d="M850 200 L593.9 154.9" stroke="rgba(212,162,76,0.16)" stroke-width="2"/><path d="M780 200 A 70 70 0 0 1 920 200" stroke="rgba(243,230,200,0.5)" stroke-width="4"/><path d="M754 200 A 96 96 0 0 1 946 200" stroke="rgba(243,230,200,0.22)" stroke-width="2"/><path d="M700 200 A 150 150 0 0 1 1000 200" stroke="rgba(243,230,200,0.14)" stroke-width="2"/><path d="M0 200 L0 186 L14 186 L14 172 L28 172 L28 158 L42 158 L42 172 L56 172 L56 186 L70 186 L70 200" stroke="rgba(212,162,76,.32)" stroke-width="2"/><path d="M84 200 L84 186 L98 186 L98 172 L112 172 L112 158 L126 158 L126 172 L140 172 L140 186 L154 186 L154 200" stroke="rgba(212,162,76,.32)" stroke-width="2"/><path d="M168 200 L168 186 L182 186 L182 172 L196 172 L196 158 L210 158 L210 172 L224 172 L224 186 L238 186 L238 200" stroke="rgba(212,162,76,.32)" stroke-width="2"/><path d="M252 200 L252 186 L266 186 L266 172 L280 172 L280 158 L294 158 L294 172 L308 172 L308 186 L322 186 L322 200" stroke="rgba(212,162,76,.32)" stroke-width="2"/><path d="M336 200 L336 186 L350 186 L350 172 L364 172 L364 158 L378 158 L378 172 L392 172 L392 186 L406 186 L406 200" stroke="rgba(212,162,76,.32)" stroke-width="2"/><path d="M420 200 L420 186 L434 186 L434 172 L448 172 L448 158 L462 158 L462 172 L476 172 L476 186 L490 186 L490 200" stroke="rgba(212,162,76,.32)" stroke-width="2"/><path d="M504 200 L504 186 L518 186 L518 172 L532 172 L532 158 L546 158 L546 172 L560 172 L560 186 L574 186 L574 200" stroke="rgba(212,162,76,.32)" stroke-width="2"/><path d="M0 6 L1000 6" stroke="rgba(212,162,76,.45)" stroke-width="2"/><path d="M0 12 L1000 12" stroke="rgba(212,162,76,.22)" stroke-width="1"/></g></svg></div>
+  <div class="mast-in">
+    <h1><span class="mast-kicker">The Bronx · Fordham Plaza</span>Fordham<span class="h1-sub" id="h1-sub">departures</span></h1>
+    <p class="clock" aria-live="off"><span id="clock">--:--</span><span id="clock-s" class="secs"></span><span id="clock-ap" class="ap"></span></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="controls" aria-label="Board controls">
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-view="departures" aria-pressed="true">Departures</button>
+      <!-- (No Arrivals: every train runs through Harlem-125 St; none ends here.) -->
+      <button type="button" data-view="subway" aria-pressed="false" class="only-narrow">Subway</button>
+      <button type="button" data-view="buses" aria-pressed="false" class="only-narrow">Buses</button>
+      <button type="button" data-view="alerts" aria-pressed="false" class="only-narrow">Alerts<span class="tab-count" id="alerts-count"></span></button>
+    </div>
+    <div class="chips" role="group" aria-label="Direction and line"><button type="button" data-carrier="all" aria-pressed="true">All</button><button type="button" data-carrier="W" aria-pressed="false">To Grand Central</button><button type="button" data-carrier="HA" aria-pressed="false">Harlem</button><button type="button" data-carrier="NH" aria-pressed="false">New Haven</button></div>
+    <div class="trip-bar"><button type="button" id="to-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" fill="currentColor"/></svg>To the airport</button><a class="split-btn" href="split.html" title="Stations side by side">Side by side</a></div>
+  </nav>
+
+  <div class="layout">
+    <section class="rail" aria-labelledby="rail-h">
+      <h2 id="rail-h" class="sr">Trains</h2>
+      <!-- Notices sit in the train column, so the subway panel starts at the top beside them. -->
+      <div id="notices" class="notices"></div>
+      <div id="njt-alt"></div>
+      <div id="events-note"></div>
+      <div id="rail-notices"></div>
+      <div class="cols" aria-hidden="true">
+        <span>Time</span><span></span><span id="col-place">To</span><span>Status</span><span class="col-track">Track</span>
+      </div>
+      <ol id="rows" class="rows"><li class="empty">Loading the board…</li></ol>
+    </section>
+
+    <aside class="subway" aria-labelledby="sub-h">
+      <!-- Computers: the panel shows the subway or the buses (owner, Nov 26); phones have a tab for each. -->
+      <div class="side-switch" role="group" aria-label="Show in this panel"><button type="button" data-side="subway" aria-pressed="true">Subway</button><button type="button" data-side="buses" aria-pressed="false">Buses</button></div>
+      <div class="sub-part">
+      <h2 id="sub-h">Subway <span>Fordham Rd</span></h2>
+      <div id="subway-notices"></div>
+      <div id="elevators"></div>
+      <div id="subway"><p class="empty">Loading subway times…</p></div>
+
+      <div hidden><h2 id="path-h" class="path-h">PATH</h2>
+            <div id="path-notices"></div>
+      <div id="path"></div></div>
+      <p class="walk">Every Metro-North train toward Manhattan runs to Grand Central. The B and D are at Fordham Rd on the Grand Concourse, about 620 m west along Fordham Rd.</p>
+      <!-- Display choices for the subway and PATH lists. -->
+      <div id="sub-toggles"></div>
+      </div>
+      <div class="bus-part" id="bus-panel">
+        <h2 class="path-h bus-h">Buses <span>at Fordham Plaza, live from MTA Bus Time</span></h2>
+        <div id="hub-buses"><p class="empty">Loading buses…</p></div>
+      </div>
+    </aside>
+  </div>
+
+  <section id="alerts" class="alerts-tab" aria-label="Service alerts"></section>
+
+  <div class="style-bar">
+    <span>Board style</span>
+    <div class="style-seg" role="group" aria-label="Board style">
+      <button type="button" data-style="standard" aria-pressed="true"><span class="ic-lines" aria-hidden="true"><i></i><i></i><i></i></span>Standard</button>
+      <button type="button" data-style="flip" aria-pressed="false"><span class="ic-tiles" aria-hidden="true"><i></i><i></i><i></i></span>Flip board</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p id="njt-note" class="njt-note"></p>
+    <p id="updated">Connecting…</p>
+    <p>Metro-North, subway and bus data was obtained from the MTA. It may not be real-time data, and may be late, incomplete or wrong. Confirm on the station screens.</p>
+    <p>An independent project, not affiliated with or licensed by the MTA.</p>
+  </footer>
+</main>
+
+<dialog id="reroute" aria-labelledby="reroute-h">
+  <div class="rr-head">
+    <h2 id="reroute-h">Temporary route</h2>
+    <button type="button" class="rr-close" id="reroute-close">Close</button>
+  </div>
+  <p id="reroute-note" class="rr-note"></p>
+  <div id="reroute-map" class="rr-map" role="img" aria-label="Map of the train’s temporary route"></div>
+  <p class="rr-small">The line joins the stations in order; it doesn’t trace the exact tracks. Check MTA service notices before you travel.</p>
+  <h3 class="rr-list-h">Stops from Grand Central</h3>
+  <ol id="reroute-stops" class="rr-stops"></ol>
+</dialog>
+
+<dialog id="change" aria-labelledby="chg-h">
+  <div class="cm-body">
+    <div class="cm-head">
+      <div><p class="cm-kind" id="chg-kind"></p><h2 id="chg-h"></h2></div>
+      <button type="button" class="rr-close" id="chg-close">Close</button>
+    </div>
+    <div id="chg-top" class="cm-top"></div>
+    <div id="chg-map" class="cm-map" role="img" aria-label="Map of the line and the service change"></div>
+    <div id="chg-below" class="cm-below"></div>
+  </div>
+</dialog>
+
+<script src="config.js?v=202612100150"></script>
+<script>window.HUB_ID = 'fdm';</script>
+<script src="hub.js?v=202612100150"></script>
+<script src="feeds.js?v=202612100150"></script>
+<script src="flip.js?v=202612100150"></script>
+<!-- The board engine, in parts that load in order (docs/board/README.md). -->
+<script src="board/core.js?v=202612100150"></script>
+<script src="board/subway.js?v=202612100150"></script>
+<script src="board/maps.js?v=202612100150"></script>
+<script src="board/rail-help.js?v=202612100150"></script>
+<script src="board/notices.js?v=202612100150"></script>
+<script src="board/refresh.js?v=202612100150"></script>
+<script src="board/scroll.js?v=202612100150"></script>
+<script src="board/buses.js?v=202612100150"></script>
+<script src="board/airport-hubs.js?v=202612100150"></script>
+<script src="board/bus-finder.js?v=202612100150"></script>
+<script src="board/push.js?v=202612100150"></script>
+<script src="board/boot.js?v=202612100150"></script>
+<script src="airport.js?v=202612100150"></script>
+</body>
+</html>

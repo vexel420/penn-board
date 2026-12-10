@@ -186,6 +186,10 @@ function switchState(stationId, line, dir) {
   const m = today.mins;
   const key = `${today.date}|${stationId}|${line}|${dir}`;
   let phase, lastExpress, until;
+  // (Dec 10, St. George: an express that stops in the evening, the SIR's or the
+  // 6's, runs only at rush hours; before midnight the board doesn't call that
+  // "late nights". After midnight it is late nights for every line.)
+  const evening = m >= 12 * 60 && (T.nightStart ?? 1440) < 21 * 60;
   if (m >= 12 * 60) {
     phase = m < T.nightStart ? 'day' : m < T.lastExpress ? 'started' : 'night';
     lastExpress = T.lastExpress;
@@ -201,7 +205,7 @@ function switchState(stationId, line, dir) {
     else if (!morningReached.has(key) && m < T.firstExpressPenn + 30) phase = 'morning';
     else phase = 'day';
   }
-  return { phase, lastExpress, until, key };
+  return { phase, lastExpress, until, key, evening };
 }
 
 // Lines with no trains from Penn late at night (the C; the 3 downtown, which
@@ -241,6 +245,10 @@ function lateNightTrain(stationId, route, dir, epoch, code) {
   if (!w) return nightOnlyStop(stationId, route, dir, epoch);
   const at = nyDayAt(epoch), m = at.mins, day = at;
   const sched = (x) => w[subSched(x)];
+  // (Dec 10, St. George: the SIR's "night" in the timetable starts when its
+  // rush-hour express ends, at 7:51 PM. Before midnight that's the evening, not
+  // late nights: no pill, as with the heading's tag, renderSubwayTags.)
+  if (m >= 12 * 60 && sched(day) && sched(day).from < 21 * 60) return false;
   // By the clock: inside the line's late-night hours here, at least `slack`
   // minutes from either end of them.
   const clock = (slack, slackFrom = slack) => {
@@ -322,7 +330,9 @@ const localNight = (stationId, g, dir, epoch) => {
   const at = nyDayAt(t), mins = at.mins;
   const T = sw[subSched(at)];
   if (!T) return false;
-  return mins >= 12 * 60 ? mins >= T.nightStart : mins < T.firstExpressPenn;
+  // (Dec 10: an express that stops in the evening, the SIR's or the 6's: its
+  // locals before midnight aren't late-night trains; switchState `evening`.)
+  return mins >= 12 * 60 ? T.nightStart >= 21 * 60 && mins >= T.nightStart : mins < T.firstExpressPenn;
 };
 
 // The 3 stops running downtown from Penn late at night (it only runs Penn
@@ -1413,6 +1423,7 @@ function renderSubway() {
           // (After midnight the last express can be yesterday's evening schedule.)
           const base = st.lastExpress >= 1440 && nyNow().mins < 720 ? -1440 : 0;
           const t = liveLast(here, line, dir, 'express', minsToEpoch(st.lastExpress + base), nowS);
+          if (st.evening) return `<p class="svc-line night">${ICON.moon}<span><b>${label} express service is ending for the day.</b> The last express train leaves at ${clockText(t)}, ${inText(t, nowS)}.</span></p>`;
           return `<p class="svc-line night">${ICON.moon}<span><b>Late-night service has started on the ${label}.</b> The last express train leaves at ${clockText(t)}, ${inText(t, nowS)}.</span></p>`;
         }
         if (st.phase === 'morning') {
@@ -1432,7 +1443,8 @@ function renderSubway() {
           return `<p class="svc-line dawn">${ICON.sun}<span><b>Express ${label} service starts at ${fmtClock(st.until)}, in ${st.until - nyNow().mins} min.</b> Until then, ${label} trains run local.</span></p>`;
         }
         if (st.phase === 'night' && !expressDue) {
-          const say = otherExpress(line) ? `${label} trains run local late nights, until ${fmtClock(st.until)}.` : `No express trains late nights. ${label} trains run local until ${fmtClock(st.until)}.`;
+          const say = st.evening ? (otherExpress(line) ? `${label} trains run local until ${fmtClock(st.until)}.` : `No express trains until ${fmtClock(st.until)}. ${label} trains run local until then.`)
+            : otherExpress(line) ? `${label} trains run local late nights, until ${fmtClock(st.until)}.` : `No express trains late nights. ${label} trains run local until ${fmtClock(st.until)}.`;
           return `<div class="none-row">${bulletHtml(line)}<span>${say}</span></div>`;
         }
         return '';
@@ -1612,6 +1624,7 @@ function subNoteShort(span) {
   if (how) how.remove();
   let h = c.innerHTML;
   h = h.replace(/No express trains late nights\.\s*/, '');
+  h = h.replace(/No express trains until ([^.<]+)\.\s*(<span class="bullet[^>]*>[^<]*<\/span>)\s*trains run local until then\./, '$2 local until <b>$1</b>'); // (an evening express: St. George)
   h = h.replace(/(<span class="bullet[^>]*>[^<]*<\/span>)\s*trains run local( late nights)?,?\s*until ([^.<]+)\.?/g, '$1 local until <b>$3</b>');
   h = h.replace(/No ((?:uptown |downtown )?<span class="bullet[^>]*>[^<]*<\/span>) trains( downtown| uptown)? until ([^.<]+)\.?/g, 'No $1 until <b>$3</b>');
   h = h.replace(/(<span class="bullet[^>]*>[^<]*<\/span>) trains /g, '$1 ').replace(/\.\s*$/, '');
@@ -1665,7 +1678,7 @@ function renderSubwayTags(states) {
   // (23 St's F, Flushing's 7) goes by its trains' own late-night pills
   // instead (owner, Dec 5: 23 St never showed "Late-night service").
   if (!states.length) states = nightByTrains();
-  const isNight = (st) => st.phase === 'night' || st.phase === 'morning';
+  const isNight = (st) => !st.evening && (st.phase === 'night' || st.phase === 'morning'); // (an evening express: not late nights yet)
   const allNight = states.length > 0 && states.every(isNight);
   const someNight = states.some(isNight);
   // A holiday's schedule is daytime service: late-night service runs as usual
@@ -1692,6 +1705,6 @@ function renderSubwayTags(states) {
   if (holiday) tags.push(`<span class="tag hol">${ICON.star}Holiday service</span>`);
   else if (weekend) tags.push(`<span class="tag wknd">${ICON.cal}Weekend service</span>`);
   if (weatherNotice()) tags.push(`<span class="tag wx">${ICON.snow}Severe weather service</span>`);
-  setHTML($('sub-h'), `Subway${tags.join('')}<span>${esc(HUB.subwayName || HUB.name)}</span>`);
+  setHTML($('sub-h'), `${esc(HUB.subwayHeading || 'Subway')}${tags.join('')}<span>${esc(HUB.subwayName || HUB.name)}</span>`); // (St. George: "Staten Island Railway")
 }
 
