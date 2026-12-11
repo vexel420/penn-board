@@ -1316,6 +1316,9 @@ body.hub-rock { --enamel: #121110; --enamel-2: #1a1816; --enamel-3: #23201c; --l
 .late-pill.hol-pill { background: #332a17; color: var(--gold); }
 .late-pill.wx-pill { background: #3a1f1a; color: var(--late); }
 .late-pill.wknd-pill { background: #2a2333; color: #e3c6f0; }
+/* Special express (Dec 11): the extra expresses after a game, loud on purpose. */
+.late-pill.spx-pill { background: #ff8a1f; color: #1d0f00; }
+.subway h2 .tag.game, .main-sub h2 .tag.game { background: #10302a; color: #8fe6c9; }
 
 /* ---------- stations: the bar at the bottom (owner, Nov 26: "bottom bar for now") ---------- */
 /* (Six stations from Dec 4: names wrap to two lines, and with more than fit

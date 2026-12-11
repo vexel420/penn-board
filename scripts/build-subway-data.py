@@ -33,8 +33,10 @@ SIMPLIFY = 0.00004  # degrees, about 4 m: drops points that don't change the dra
 # Every hub's subway stations (docs/hub.js, via scripts/hubs.py): Penn, Grand
 # Central, and any hub added later get the same timetables and rules.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hubs import hub_stations  # noqa: E402
+from hubs import hub_stations, venue_stations  # noqa: E402
 HUB_STATIONS = set(hub_stations())
+VENUE_STATIONS = set(venue_stations())
+RUN_STOPS = 10  # regularRuns: the next stops kept for each run (the 7's local reaches 61 St-Woodside in 8)
 # Every line is checked for a break in service late at night (the C, the 3
 # downtown from Penn, the 5 in Manhattan): a break longer than NIGHT_GAP_MIN.
 NIGHT_GAP_MIN = 90  # a longer break than this in a line's trains is its night off
@@ -91,6 +93,40 @@ def night_gap(trips_at_penn):
     # board says "Daytime service has started" from then until it reaches Penn.
     first = min((t for t in trips_at_penn if t[0] % 1440 == until), key=lambda t: t[1])
     return {'after': after, 'until': until, 'firstStart': first[1] % 1440}
+
+
+def regular_runs(calls, trips, trip_line, day_of):
+    """regularRuns["<station>|<N or S>|<line>"]: at the venue boards' stations
+    (owner, Dec 11: "a pill to specify which trains are special express trains"
+    after games), every run of stops the line's timetable trains make from
+    there (their next RUN_STOPS stations, comma-joined), with the hours each
+    runs by day type: {run: {"weekday": [[from, to], ...], ...}}, minutes after
+    midnight of the service day (past 1440 after midnight), merged when within
+    60 min. A live train on a run that isn't here at that hour, skipping a stop
+    the timetable's trains make, is a special (feeds.js specialRun)."""
+    times = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+    for tid, cs in calls.items():
+        day = day_of.get(trips[tid]['service_id'])
+        if not day:
+            continue
+        names = [c[1] for c in cs]
+        for i, c in enumerate(cs):
+            if c[1] in VENUE_STATIONS and i + 1 < len(cs):
+                times[f'{c[1]}|{c[2]}|{trip_line[tid]}'][','.join(names[i + 1:i + 1 + RUN_STOPS])][day].append(minutes(c[3]))
+    out = {}
+    for key, runs in sorted(times.items()):
+        out[key] = {}
+        for run, days in sorted(runs.items()):
+            out[key][run] = {}
+            for day, ms in sorted(days.items()):
+                merged = []
+                for m in sorted(ms):
+                    if merged and m <= merged[-1][1] + 60:
+                        merged[-1][1] = m
+                    else:
+                        merged.append([m, m])
+                out[key][run][day] = merged
+    return out
 
 
 def service_rules(calls, trips, trip_line, day_of):
@@ -482,6 +518,7 @@ def main(zip_path):
     for cs in calls.values():
         cs.sort()
     rules = service_rules(calls, trips, trip_line, day_of)
+    rules['regularRuns'] = regular_runs(calls, trips, trip_line, day_of)
     local_next = {k: set(v) for k, v in rules['localNext'].items()}
     # Late-night switches at Penn, per station, line, direction and day.
     at_penn = defaultdict(list)  # (station, line, dir, day) -> [(penn min, start min, express?)]

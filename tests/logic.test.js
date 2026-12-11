@@ -888,6 +888,58 @@ module.exports = [
     },
   },
   {
+    name: 'Game day at Citi Field: each train\'s track, and the "Special express" pill on expresses the timetable doesn\'t run then',
+    async run(h, t) {
+      const p = await h.open('cf.html', { settle: 1500 });
+      await p.waitForFunction(() => PennFeeds.subwayRules() && PennFeeds.subwayRules().regularRuns && typeof subwayData !== 'undefined' && subwayData && subwayData.terminals, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const sat10pm = Date.UTC(2026, 11, 13, 3, 0) / 1000; // Sat Dec 12, 10 PM
+        const wk7am = Date.UTC(2026, 11, 10, 12, 0) / 1000; // Thu Dec 10, 7 AM
+        const game = (at) => ({ id: `t${at}`, venue: 'Citi Field', kind: 'baseball', title: 'Mets vs. Test', start: new Date((at - 3 * 3600) * 1000).toISOString() });
+        const superX = ['702', '712', '718', '719', '720', '721', '723'];
+        const local = ['702', '705', '706', '707', '708', '709', '710', '711', '712', '713', '714'];
+        const x7 = ['702', '707', '710', '711', '712', '713', '714', '715', '716', '718', '719'];
+        const sp = PennFeeds.specialRun, out = {};
+        const real = stationEvents;
+        stationEvents = [game(sat10pm), game(wk7am)];
+        out.superSat = sp('7', 'S', superX, sat10pm);
+        out.localSat = sp('7', 'S', local, sat10pm);
+        out.x7Rush = sp('7', 'S', x7, wk7am);
+        out.x7Sat = sp('7', 'S', x7, sat10pm);
+        out.toFlushing = sp('7', 'N', ['702', '701'], sat10pm);
+        stationEvents = [];
+        out.noGame = sp('7', 'S', superX, sat10pm);
+        out.tagNoGame = trackTag('702', '7', 'S', { track: '1' });
+        out.tagSpecial = trackTag('702', '7', 'S', { track: 'M', special: true });
+        stationEvents = [game(Date.now() / 1000)];
+        out.gameNow = gameOnHere();
+        out.tagGame = trackTag('702', '7', 'S', { track: '1', trackPlanned: true });
+        const t0 = Date.now() / 1000;
+        window.__realSub = board.subway;
+        board.subway = [...board.subway.filter((g) => !g.special), { route: '7', dir: 'S', svc: 'express', dest: '726', special: true,
+          trains: [{ time: t0 + 240, stops: superX.concat(['724', '725', '726']), code: '', track: 'M', special: true }] }];
+        renderSubway();
+        window.__realEvents = real;
+        return out;
+      });
+      await p.waitForTimeout(1500);
+      const row = await p.evaluate(() => {
+        const el = [...document.querySelectorAll('#subway .sline')].find((x) => x.querySelector('.spx-pill'));
+        const out = { row: el ? el.innerText.replace(/\s+/g, ' ') : '', heading: document.getElementById('sub-h').innerText, express: el ? el.closest('.svc').querySelector('h4').textContent : '' };
+        board.subway = window.__realSub; stationEvents = window.__realEvents;
+        return out;
+      });
+      t.check(r.superSat && r.x7Sat, `after a Saturday night game, the 7 to 61 St-Woodside and the 7X's stops (not run then) are special (${r.superSat}, ${r.x7Sat})`);
+      t.check(!r.localSat && !r.x7Rush && !r.toFlushing, `the local, the weekday-morning 7X and the 7 to Flushing are not (${r.localSat}, ${r.x7Rush}, ${r.toFlushing})`);
+      t.check(!r.noGame, 'no game, no special');
+      t.check(!r.tagNoGame && /Middle track/.test(r.tagSpecial), 'no track at a through station without a game; a special always shows its track');
+      t.check(r.gameNow && /Track 1/.test(r.tagGame) && /planned/.test(r.tagGame), `during a game every train shows its track (${r.tagGame.replace(/<[^>]+>/g, '')})`);
+      t.check(/Special express/.test(row.row) && /next stop 61 St-Woodside/.test(row.row) && /Middle track/.test(row.row) && row.express === 'Express', `the row: ${row.row} (${row.express})`);
+      t.check(/Event today: tracks shown/.test(row.heading), `the heading says so (${row.heading})`);
+      await p.close2();
+    },
+  },
+  {
     name: 'Late-night pills: weekend trips the timetable lacks, lines that stop here only at night, and the heading tag where no line switches',
     async run(h, t) {
       const p = await h.open('st23.html', { settle: 1500 });

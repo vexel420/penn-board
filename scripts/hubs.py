@@ -29,10 +29,17 @@ def hubs():
         for m in re.finditer(r"\{ stop: '(\d+)',[^{}]*?lines: \[([^\]]*)\]", block):
             ls = bus.setdefault(m.group(1), [])
             ls += [x for x in re.findall(r"'([^']+)'", m.group(2)) if x not in ls]
-        out[hid] = {'stations': stations, 'walk': int(walk.group(1)) if walk else 5,
+        kind = re.search(r"\bkind: '(\w+)'", block)
+        out[hid] = {'stations': stations, 'walk': int(walk.group(1)) if walk else 5, 'kind': kind.group(1) if kind else '',
                     'elevatorStations': re.findall(r"'([^']+)'", elev.group(1)) if elev else [],
                     'busStops': bus}
     return out
+
+
+def venue_stations():
+    """The subway stations of the venue boards (kind 'venue': Yankee Stadium,
+    Citi Field, ...) -> their lines."""
+    return {s: ls for h in hubs().values() if h['kind'] == 'venue' for s, ls in h['stations'].items()}
 
 
 def hub_stations():

@@ -61,22 +61,37 @@ const patternNote = (t) => {
   if (!name) return '';
   return `<small class="dnote">${p.at ? `stops at ${esc(name)}` : `${p.kind} after ${esc(name)}`}</small>`;
 };
-const diamondNote = (g, t) => (isDiamond(g, t) ? `<small class="dnote">${DIAMOND_NOTE[g.route] || 'express part of the way'}</small>` : patternNote(t));
+const diamondNote = (g, t) => (t && t.special ? specialNote(t) : isDiamond(g, t) ? `<small class="dnote">${DIAMOND_NOTE[g.route] || 'express part of the way'}</small>` : patternNote(t));
 // The track the next train leaves from, where trains start their trip (owner,
 // Dec 5: "yes build the option one"): Flushing–Main St, World Trade Center,
 // 8 Av. The MTA's own track numbers ("M": Flushing's middle track), marked
 // "planned" until the MTA confirms the track, a few minutes before it leaves
 // (planned tracks do change). Which side of the platform each track is isn't
 // in the data, so it isn't said.
+// At a venue board during a game (owner, Dec 11: "at sports games we
+// incorporate which platform the next subway train will leave from"), every
+// row's next train, and a special express always (feeds.js specialRun): the
+// trains after the game don't all leave from the usual track (the Mets' site:
+// the expresses come in on the middle track). The MTA gives the track, not the
+// platform, so the track is what's said.
 function trackTag(stnId, route, dir, t) {
   if (!t || !t.track) return '';
   const ends = subwayData && subwayData.terminals && subwayData.terminals[route];
-  if (!ends || !(ends[dir === 'N' ? 'S' : 'N'] || []).includes(stnId)) return '';
+  const startsHere = !!ends && (ends[dir === 'N' ? 'S' : 'N'] || []).includes(stnId);
+  if (!startsHere && !t.special && !gameTracks()) return '';
   const m = /^[A-Z]?([1-9])$/.exec(t.track);
   const name = t.track === 'M' ? 'Middle track' : m ? `Track ${m[1]}` : '';
   if (!name) return '';
   return ` <span class="trk-tag${t.trackPlanned ? ' planned' : ''}" title="${t.trackPlanned ? 'The track the MTA plans; it can change before the train leaves' : 'The track the MTA says this train is on'}">${name}${t.trackPlanned ? ' <small>planned</small>' : ''}</span>`;
 }
+const gameTracks = () => !!HUB.venue && typeof gameOnHere === 'function' && gameOnHere();
+// The special express pill (feeds.js specialRun) and, under the name, its next
+// stop: the stops it skips to get there are the point of it.
+const SPECIAL_PILL = `<span class="late-pill spx-pill" title="An extra express train for the crowd: not in the regular timetable">${'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>'}Special express</span>`;
+const specialNote = (t) => {
+  const next = t && t.special && t.stops && stationName(t.stops[1]);
+  return next ? `<small class="dnote">next stop ${esc(next)}</small>` : '';
+};
 // How many platform columns the last draw used, to redraw when a resize changes it.
 let platColsShown = 0, platColsTimer = 0;
 addEventListener('resize', () => {
@@ -1183,7 +1198,7 @@ function optionBRow(g, stn, dir, upcoming, ends, arriving, nowS) {
       const first = ts[0] === 0 ? '<b class="now">now</b>' : `<b>${ts[0]}</b> min`;
       // Late-night pill by this destination's next train.
       const lateB = !!(lateNightTrain(stn.id, g.route, dir, mine[0].time, mine[0].code) || localNight(stn.id, g, dir, mine[0].time) || cutbackNight(stn.id, g.route, dir, mine[0].time));
-      const p = (lateB ? SUB_LATE_PILL : '') + (subHolidayTrip(mine[0]) ? HOLIDAY_PILL : specialPills(mine[0].time, lateB));
+      const p = (mine[0].special ? SPECIAL_PILL : '') + (lateB ? SUB_LATE_PILL : '') + (subHolidayTrip(mine[0]) ? HOLIDAY_PILL : specialPills(mine[0].time, lateB));
       // A row with diamond trains marks each end with its own small bullet.
       const mark = anyDiamond ? bulletHtml(g.route, `tiny${isDiamond(g, mine[0]) ? ' diamond' : ''}`) + ' ' : '';
       return `<span class="b-row"><span>${mark}${esc(name(e.split('|')[0]))}${diamondNote(g, mine[0])}${trackTag(stn.id, g.route, dir, mine[0])}${pills(p, subwayPills(g.route, dir, g.svc, stn.id, mine[0]))}</span><span class="smins">${first}${ts.length > 1 ? `, ${ts.slice(1).join(', ')}` : ''}</span></span>`;
@@ -1505,7 +1520,7 @@ function renderSubway() {
       if (!trains.length) return '';
       // Late-night pill by the next train's own time and line (stays until it leaves).
       const lateT = !!(lateNightTrain(stn.id, g.route, dir, trains[0].time, trains[0].code) || localNight(stn.id, g, dir, trains[0].time) || cutbackNight(stn.id, g.route, dir, trains[0].time));
-      const pill = (lateT ? SUB_LATE_PILL : '')
+      const pill = (trains[0].special ? SPECIAL_PILL : '') + (lateT ? SUB_LATE_PILL : '')
         + (subHolidayTrip(trains[0]) ? HOLIDAY_PILL : specialPills(trains[0].time, lateT));
       const mins = trains.map((x) => Math.max(0, Math.round((x.time - nowS) / 60)));
       const first = trains[0];
@@ -1705,6 +1720,8 @@ function renderSubwayTags(states) {
   if (holiday) tags.push(`<span class="tag hol">${ICON.star}Holiday service</span>`);
   else if (weekend) tags.push(`<span class="tag wknd">${ICON.cal}Weekend service</span>`);
   if (weatherNotice()) tags.push(`<span class="tag wx">${ICON.snow}Severe weather service</span>`);
+  // A game or event here (Dec 11): the rows show each train's track (trackTag).
+  if (gameTracks()) tags.push(`<span class="tag game" title="Each train shows the track it leaves from, from the MTA's live feed; dashed until the MTA confirms it">${typeof EVENT_ICON === 'string' ? EVENT_ICON : ''}Event today: tracks shown</span>`);
   setHTML($('sub-h'), `${esc(HUB.subwayHeading || 'Subway')}${tags.join('')}<span>${esc(HUB.subwayName || HUB.name)}</span>`); // (St. George: "Staten Island Railway")
 }
 

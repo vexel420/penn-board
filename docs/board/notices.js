@@ -349,6 +349,8 @@ function loadEvents() {
       return true;
     }).sort((x, y) => Date.parse(x.start) - Date.parse(y.start));
     renderEvents();
+    // (A venue board: the game window turns the subway rows' tracks on, trackTag.)
+    if (HUB.venue && board && typeof renderSubway === 'function') renderSubway();
   });
 }
 function eventsNow(nowS) {
@@ -357,6 +359,20 @@ function eventsNow(nowS) {
     const end = start + (EVENT_MIN[e.kind] || 180) * 60;
     return { ...e, startS: start, endS: end };
   }).filter((e) => nowS >= e.startS - 2 * 3600 && nowS <= e.endS + 3600);
+}
+// A game or event at this venue board's own venue (owner, Dec 11: "at sports
+// games … which platform the next subway train will leave from"): from 2 hours
+// before it starts until 2 hours after its usual end (EVENT_MIN), when the
+// subway rows show each train's track and special expresses get their pill
+// (feeds.js specialRun). Other boards: never.
+const GAME_AFTER_S = 2 * 3600;
+function gameOnHere(t = Date.now() / 1000) {
+  if (!HUB.venue || !HUB.venue.here) return false;
+  return stationEvents.some((e) => {
+    if (!HUB.venue.here.test(e.venue || '')) return false;
+    const start = Date.parse(e.start) / 1000;
+    return t >= start - 2 * 3600 && t <= start + (EVENT_MIN[e.kind] || 180) * 60 + GAME_AFTER_S;
+  });
 }
 // How people get from this board to a venue it warns about (Dec 8: Secaucus's
 // MetLife warning had said "the 7 to Mets-Willets Point").

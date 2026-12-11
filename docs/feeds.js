@@ -165,12 +165,36 @@ const DAY_TYPE = { Sat: 'saturday', Sun: 'sunday' };
 function diamondHour(route, t) {
   const hrs = subwayRules.diamondHours && subwayRules.diamondHours[route];
   if (!hrs) return true; // (an older rules file: the stops alone decide)
+  return hoursHave(hrs, t, 20);
+}
+// Whether the timetable's hours ({ weekday: [[from, to], ...], saturday, sunday },
+// minutes of the service day) take in time t, within `slack` minutes.
+function hoursHave(hrs, t, slack) {
   const p = NY_DAY.formatToParts(new Date(t * 1000)).reduce((a, x) => (a[x.type] = x.value, a), {});
   const m = +p.hour * 60 + +p.minute;
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const yday = days[(days.indexOf(p.weekday) + 6) % 7];
   // Today's service, or last night's (its times run past 24:00).
-  return [[p.weekday, m], [yday, m + 1440]].some(([d, mm]) => (hrs[DAY_TYPE[d] || 'weekday'] || []).some(([a, z]) => mm >= a - 20 && mm <= z + 20));
+  return [[p.weekday, m], [yday, m + 1440]].some(([d, mm]) => (hrs[DAY_TYPE[d] || 'weekday'] || []).some(([a, z]) => mm >= a - slack && mm <= z + slack));
+}
+// A special express (owner, Dec 11: "make a pill to specify which trains are
+// special express trains", the express trains after games at Citi Field): at a
+// venue board's station while a game or event is on there (gameOnHere,
+// board/notices.js), a train on a run of stops the line's timetable doesn't
+// have from here at this hour (subway-rules.json regularRuns: the 7 to
+// Manhattan has the all-day local and the weekday-morning express only), that
+// skips a stop the timetable's trains make. Its next stop is the one past them.
+// (Not a timetable trip, so not the diamond: the MTA runs these on the day.)
+function specialRun(route, dir, stops, t) {
+  const runs = subwayRules.regularRuns && subwayRules.regularRuns[`${stops[0]}|${dir}|${route}`];
+  if (!runs || stops.length < 2 || typeof gameOnHere !== 'function' || !gameOnHere(t)) return false;
+  const live = stops.slice(1, 11);
+  const regular = Object.entries(runs).map(([run, hrs]) => ({ stops: run.split(','), hrs }));
+  // Matching a run of the timetable's, as far as both go, at this hour: not special.
+  const same = (r) => { const n = Math.min(r.stops.length, live.length); return r.stops.slice(0, n).join() === live.slice(0, n).join(); };
+  if (regular.some((r) => same(r) && hoursHave(r.hrs, t, 30))) return false;
+  // Skips: one of its next stops comes later in a timetable run than it does in its own.
+  return regular.some((r) => live.slice(0, 3).some((x, k) => r.stops.indexOf(x) > k));
 }
 function diamondTrain(route, stops, t) {
   const pairs = subwayRules.diamond[route];
@@ -267,6 +291,9 @@ const subway = source('subway', 20, async () => {
   for (const { trip, stop, dir, route, stops, kind, where, trunk, byStops } of rows) {
     const byTrack = kind && kinds.get(trunk).size === 2;
     let svc = byTrack ? kind : byStops;
+    // (A special express is express, whatever track it's on: see specialRun.)
+    const special = specialRun(route, dir, stops, stop.time);
+    if (special) svc = 'express';
     let pattern = svc !== byStops && patternOf(svc, byStops, stops, dir,
       rows.filter((r) => r.where === where && r.byStops === 'local').map((r) => r.stops.slice(1)));
     // Where every train makes the same stops for a while, a train that soon runs
@@ -282,12 +309,13 @@ const subway = source('subway', 20, async () => {
     // line can end at different places (A to Far Rockaway, A to Chambers St),
     // and each needs its own row rather than one row that flips between them.
     const last = stops[stops.length - 1];
-    const key = `${route}|${dir}|${svc}|${last}`;
-    if (!groups.has(key)) groups.set(key, { route, dir, svc, dest: last, trains: [] });
+    // (Special expresses get a row of their own, with the pill: owner, Dec 11.)
+    const key = `${route}|${dir}|${svc}|${last}${special ? '|special' : ''}`;
+    if (!groups.has(key)) groups.set(key, { route, dir, svc, dest: last, ...(special ? { special: true } : {}), trains: [] });
     // `code`: the trip's scheduled start ("033750" of "033750_1..N03R"), which
     // says which timetable trip this is (the late-night pill uses it).
     const code = (/^(\d{6})_/.exec(trip.trip || '') || [])[1] || '';
-    groups.get(key).trains.push({ time: stop.time, stops, code, ...(stop.track ? { track: stop.track } : {}), ...(stop.trackPlanned ? { trackPlanned: true } : {}), ...(pattern ? { pattern } : {}), ...(diamondTrain(route, stops, stop.time) ? { diamond: true } : {}) });
+    groups.get(key).trains.push({ time: stop.time, stops, code, ...(stop.track ? { track: stop.track } : {}), ...(stop.trackPlanned ? { trackPlanned: true } : {}), ...(pattern && !special ? { pattern } : {}), ...(special ? { special: true } : !special && diamondTrain(route, stops, stop.time) ? { diamond: true } : {}) });
   }
   return [...groups.values()].map((g) => {
     g.trains.sort((a, b) => a.time - b.time);
@@ -1042,5 +1070,5 @@ async function upcomingNotices(feed) {
 
 return { board, busTerminalRows, njtActiveNow, upcomingNotices, weekendNotices, parsePathAlerts, relayPathAlerts, parseNjt, njtNotices, reachableFromPenn, source, get, now, nyToEpoch, parsePath, relayPath,
   // Shared with the Grand Central page (docs/gct.js).
-  parseTripUpdates, parseRtAlerts, parseAlerts, alertUrl, subwayRules: () => subwayRules, serviceAt, trackKind, patternOf, diamondTrain, expressAfter, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
+  parseTripUpdates, parseRtAlerts, parseAlerts, alertUrl, subwayRules: () => subwayRules, serviceAt, trackKind, patternOf, diamondTrain, expressAfter, specialRun, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
 });

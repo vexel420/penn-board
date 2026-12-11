@@ -58,7 +58,7 @@ wait for next week. Add to this list instead of building them now.
   holidays, which is close but not exact (Thanksgiving's direct Journal Square
   trains started 9:40 AM, the weekend's 10:10 AM).
 - [x] Owner's feedback on the delayed-train layout (mockup E): chosen and built Dec 7.
-- [ ] Ticketmaster key in the relay (event warnings beyond the NHL schedule).
+- ~~Ticketmaster key in the relay (event warnings beyond the NHL schedule).~~ (Dec 11, owner: "I cannot make a ticket master API it requires a business email": no key coming. The relay's `/events` code stays, unused. Games come from the leagues' own schedules; concerts and shows need another way, see "Dec 11: no Ticketmaster key".)
 - [ ] Licensing: check the FlixBus/Greyhound GTFS terms and NY Waterway's (its GTFS is published through Trillium; its website terms reserve the site's own content); MTA data email (mention
   Grand Central/Metro-North); a Port Authority MyTerminal data request (offered).
 - [ ] A name for the app.
@@ -1589,7 +1589,7 @@ Owner at Jackson Hts, 6:45 AM: "Is the F supposed to be local?", then "I want to
 Owner: "I also have a lot of sports data with diamond weather ... can we use that until I get a Ticketmaster key". Diamond Weather has no server of its own: it reads the MLB's schedule and ESPN's public scoreboard in the browser. scripts/build-events.py (daily, events.yml) now reads the same sources: the MLB (statsapi.mlb.com) for the Mets at Citi Field and the Yankees at Yankee Stadium; ESPN (site.api.espn.com, unofficial, no key) for the Knicks and St. John's at Madison Square Garden, the Nets and Liberty at Barclays Center, the Giants and Jets at MetLife Stadium. Only games at those venues; a source that fails keeps its last copy.
 - Atlantic Terminal now warns of Barclays Center games (crowds in the station itself). MetLife games are in the data but on no board yet (for Secaucus or PABT's 351 later).
 - Concerts and shows still need Ticketmaster (relay `/events`, `TICKETMASTER_KEY`); the board drops a second listing of the same venue and start, so ESPN and Ticketmaster can run together.
-- [ ] Ticketmaster key: concerts at MSG, Barclays Center, UBS Arena.
+- ~~Ticketmaster key: concerts at MSG, Barclays Center, UBS Arena.~~ (Dec 11, owner: "I cannot make a ticket master API it requires a business email": no key coming. The relay's `/events` code stays, unused. Games come from the leagues' own schedules; concerts and shows need another way, see "Dec 11: no Ticketmaster key".)
 
 ## Dec 5 (evening): skipped-stop maps, express further on
 
@@ -1834,3 +1834,20 @@ The first three of the Dec 8 borough plan, each its own look, in the rail group.
 - Data rebuilt: subway-data, subway-guide, airport buses (every hub), subway-bus-links, bus-hours, elevators.
 - Tests: smoke and airport lists include the three; airport test "Borough hubs: Woodside, Fordham and St. George".
 - Still to check by eye on a weekday: Fordham's Metro-North chips through a rush hour (Harlem and New Haven both stop), Woodside's track numbers at rush hour, the SIR express in the rush hours.
+
+## Dec 11: game-day tracks and the "Special express" pill (owner: "at sports games we incorporate which platform the next subway train will leave from … I want to make a pill to specify which trains are special express trains")
+- **Game window** (board/notices.js `gameOnHere`): a venue board only (hub.js `venue`), from 2 hours before an event at its own venue starts until 2 hours after its usual end (`EVENT_MIN`, baseball 190 min). Events from events.json (MLB's own schedule for the Mets and Yankees, build-events.py). When events load, a venue board redraws its subway.
+- **Tracks:** during the window every subway row's next train shows its track (`trackTag`, the MTA's own track from the live feed: "Track 1", "Middle track", dashed and "planned" until the MTA confirms it), with "Event today: tracks shown" by the subway heading. Outside the window, as before: only where trains start their trips.
+- **Platform, not said:** the MTA's data gives the track, not which platform reaches it. The Mets' own site says the post-game expresses "arrive on the middle track every six minutes" (search result; www.mlb.com isn't reachable from the build sessions), so the board says the track. If the owner confirms each stadium station's platforms, a platform name could be added per track.
+- **Special express** (feeds.js `specialRun`): at a venue board's station during the window, a train on a run of stops the line's timetable doesn't have from there at that hour, skipping a stop the timetable's trains make. `regularRuns` in subway-rules.json (build-subway-data.py `regular_runs`, the venue stations from scripts/hubs.py `venue_stations`): every run of the next 10 stops the timetable's trains make from each venue station, by line and direction, with its hours by day type. At Mets-Willets Point toward Manhattan: the all-day local and the weekday-morning express (6:17-9:52 AM) only, so a 7 going straight to 61 St-Woodside after a game, or one on the 7X's stops on a Saturday night, is special; the weekday-morning 7X isn't.
+  - It gets its own row (in the Express section), the orange "Special express" pill, "next stop …" under its name, and its track always.
+  - Not on the other boards (Woodside, Jackson Hts) the trains pass through; not Metro-North's Yankees specials (rail rows).
+  - The Mets' site (2026 season): construction at 61 St-Woodside may stop 7 express service, the Super Express included, between Queensboro Plaza and 74 St-Broadway; then the extra trains run local and get no pill (they aren't expresses).
+- **Checked:** a mocked game now on all five venue boards with live trains (Dec 11, 5 AM): no train wrongly special; tracks shown where the MTA sends them. No real post-game special until the spring: on the first game day, check the pill and the track on Citi Field's subway tab.
+- Test: logic.test.js "Game day at Citi Field".
+
+## Dec 11: no Ticketmaster key
+Owner: "I cannot make a ticket master API it requires a business email." So no `TICKETMASTER_KEY`; the relay's `/events` route returns nothing, as now.
+- **Still covered:** games, from the leagues' own schedules (build-events.py: MLB, NHL; ESPN's public schedules for the NBA, WNBA, NFL, MLS, NWSL and college games).
+- **Not covered:** concerts and shows (Madison Square Garden, Barclays Center, UBS Arena, Forest Hills Stadium, MetLife and Citi Field concerts, Javits).
+- **Options put to the owner:** a daily scheduled Claude task that reads the StubHub connector on the owner's account and writes docs/events-extra.json (checked Dec 11: it lists Andrea Bocelli at Madison Square Garden Dec 16 and 17, 8 PM; StubHub is a resale marketplace, not the venue); or the owner lists big shows by hand in docs/events-extra.json.
