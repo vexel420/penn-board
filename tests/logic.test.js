@@ -916,10 +916,15 @@ module.exports = [
         out.tagGame = trackTag('702', '7', 'S', { track: '1', trackPlanned: true });
         const t0 = Date.now() / 1000;
         window.__realSub = board.subway;
-        const mock = [...board.subway.filter((g) => !g.special), { route: '7', dir: 'S', svc: 'express', dest: '726', special: true,
+        // The real 7 expresses toward Manhattan are left out: the board puts
+        // every train of a line, way and service in one row, and the pill
+        // follows the row's next train, so a real express due before the
+        // special hid it (Dec 12, Saturday: real 7 expresses ran all day,
+        // stops skipped for work; CI found no row twice).
+        const mock = [...board.subway.filter((g) => !g.special && !(g.route === '7' && g.dir === 'S' && g.svc === 'express')), { route: '7', dir: 'S', svc: 'express', dest: '726', special: true,
           trains: [{ time: t0 + 240, stops: superX.concat(['724', '725', '726']), code: '', track: 'M', special: true }] }];
-        // (A live refresh mid-test would put the real trains back: CI, Dec 12,
-        // found no row. The mock stays until the row is read.)
+        // (Pinned too, so a live refresh mid-test can't put the real trains
+        // back before the row is read.)
         Object.defineProperty(board, 'subway', { get: () => mock, set: () => {}, configurable: true });
         renderSubway();
         window.__realEvents = real;

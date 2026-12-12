@@ -107,10 +107,17 @@ module.exports = [
       const r = await p.evaluate(() => {
         const now = Date.now() / 1000, saved = board.path;
         const run = (path) => { board.path = path; return airportOptions('EWR', now).map((x) => x.legs.map((l) => l[1].replace(/<[^>]+>/g, '')).join(' / ')); };
+        // The other way too (CI, 10:33 AM Saturday: a Newark train listed but
+        // none to World Trade Center, and JFK and LaGuardia were empty).
+        const ny = (code, path) => { board.path = path; return airportOptions(code, now).map((x) => x.legs.map((l) => l[1].replace(/<[^>]+>/g, '')).join(' / ')); };
         const out = {
           live: run([{ dest: 'World Trade Center', time: now + 300 }, { dest: 'Newark', time: now + 420 }]),
           noNewark: run([{ dest: 'World Trade Center', time: now + 300 }]),
           none: run([]),
+          jfkLive: ny('JFK', [{ dest: 'World Trade Center', time: now + 300 }]),
+          jfkNoWtc: ny('JFK', [{ dest: 'Newark', time: now + 420 }]),
+          lgaNoWtc: ny('LGA', [{ dest: 'Newark', time: now + 420 }]),
+          jfkNone: ny('JFK', []),
         };
         board.path = saved;
         return out;
@@ -118,6 +125,10 @@ module.exports = [
       t.check(r.live.length === 2 && r.live.every((x) => /^PATH to Newark Penn Station \//.test(x)), `a live Newark train: NJ Transit or the 62 after it (${r.live.join(' | ').slice(0, 160)})`);
       t.check(r.noNewark.length === 2 && r.noNewark.every((x) => /^PATH to Newark Penn Station \(no live time yet: the usual wait\) \//.test(x)), `none to Newark listed yet: the same ways, the usual wait (${(r.noNewark[0] || '').slice(0, 120)})`);
       t.check(r.none.length === 0, `no PATH trains listed at all: none offered (${r.none.length})`);
+      t.check(r.jfkLive.length >= 1 && r.jfkLive.every((x) => /^PATH to World Trade Center \//.test(x)), `JFK with a live World Trade Center train: by it (${(r.jfkLive[0] || '').slice(0, 120)})`);
+      t.check(r.jfkNoWtc.length >= 1 && r.lgaNoWtc.length >= 1 && [...r.jfkNoWtc, ...r.lgaNoWtc].every((x) => /^PATH to World Trade Center \(no live time yet: the usual wait\) \//.test(x)),
+        `JFK and LaGuardia with none to World Trade Center listed yet: the usual wait (${r.jfkNoWtc.length}, ${r.lgaNoWtc.length}: ${(r.jfkNoWtc[0] || '').slice(0, 120)})`);
+      t.check(r.jfkNone.length === 0, `JFK with no PATH trains listed at all: none offered (${r.jfkNone.length})`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
     },

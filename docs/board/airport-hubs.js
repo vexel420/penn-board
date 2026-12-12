@@ -502,6 +502,14 @@ function njIntoCity(nowS) {
   const wtc = path.find((x) => /world trade/i.test(x.dest || ''));
   const ride = HUB.pathStation === 'HOB' ? PATH_RIDE.HOB_WTC : HUB.pathStation === 'NWK' ? PATH_RIDE.NWK_WTC : HUB.pathStation === 'HAR' ? PATH_RIDE.HAR_WTC : null;
   if (wtc && ride) out.push({ to: 'wtc', at: wtc.time + (ride + AIR_MIN.change) * 60, legs: [[wtc.time, `${airPl('PATH', 'p-path')} to World Trade Center`]], fare: FARES.path, paid: 'PATH', words: `${money(FARES.path)} for PATH`, live: true });
+  // (Harrison, Dec 12, CI at 10:33 AM on a Saturday: PATH's live list had a
+  // Newark train but none to World Trade Center yet, and every way into New
+  // York was gone; PATH is the only one from here. The usual wait, marked as
+  // such, as for Newark. Nothing when no PATH trains are listed at all.)
+  else if (HUB.pathStation === 'HAR' && path.length) {
+    const t = nowS + (njNight() ? AIR_MIN.pathNewarkWaitNight : AIR_MIN.pathNewarkWait) * 60;
+    out.push({ to: 'wtc', at: t + (ride + AIR_MIN.change) * 60, legs: [[t, `${airPl('PATH', 'p-path')} to World Trade Center (no live time yet: the usual wait)`]], fare: FARES.path, paid: 'PATH', words: `${money(FARES.path)} for PATH`, live: false });
+  }
   return out;
 }
 // The quickest way to Penn Station (null when there's none), then on to
