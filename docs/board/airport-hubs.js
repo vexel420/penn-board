@@ -612,8 +612,16 @@ function njHubAirportOptions(code, nowS) {
   }
   if (HUB.pathStation === 'HAR') {
     // Harrison: PATH one stop to Newark Penn, then the shared Newark Penn connections.
-    const p = ((board && board.path) || []).filter((x) => x.time >= nowS + 60 && /newark/i.test(x.dest || '')).sort((a, b) => a.time - b.time)[0];
+    const live = ((board && board.path) || []).filter((x) => x.time >= nowS + 60);
+    const p = live.filter((x) => /newark/i.test(x.dest || '')).sort((a, b) => a.time - b.time)[0];
     if (p) o.push(...newarkPennOptions([[p.time, `${airPl('PATH', 'p-path')} to Newark Penn Station`]], p.time + PATH_RIDE.HAR_NWK * 60, njNight(), FARES.path, 'PATH'));
+    // (PATH's live list has trains here but none to Newark yet, as at 5:40 AM
+    // on a Saturday, Dec 12: it's the only way from here, so the usual wait,
+    // marked as such. Nothing when no PATH trains are listed at all.)
+    else if (live.length) {
+      const night = njNight(), t = nowS + (night ? AIR_MIN.pathNewarkWaitNight : AIR_MIN.pathNewarkWait) * 60;
+      o.push(...newarkPennOptions([[t, `${airPl('PATH', 'p-path')} to Newark Penn Station (no live time yet: the usual wait)`]], t + PATH_RIDE.HAR_NWK * 60, night, FARES.path, 'PATH', false));
+    }
   }
   if (HUB.njtStation === 'HB' || HUB.njtStation === 'XU') {
     // NJ Transit to Secaucus, then a train to the airport from the upper level

@@ -98,6 +98,31 @@ module.exports = [
     },
   },
   {
+    // (Dec 12, CI at 5:40 AM on a Saturday: Harrison's Newark Airport sheet was
+    // empty, PATH's live list having no Newark train yet. PATH is the only way.)
+    name: 'Harrison: Newark Airport by PATH, with the usual wait when PATH\'s live list has no Newark train yet',
+    async run(h, t) {
+      const p = await h.open('sis.html', { settle: 3000 });
+      await p.waitForFunction(() => typeof board !== 'undefined' && board, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const now = Date.now() / 1000, saved = board.path;
+        const run = (path) => { board.path = path; return airportOptions('EWR', now).map((x) => x.legs.map((l) => l[1].replace(/<[^>]+>/g, '')).join(' / ')); };
+        const out = {
+          live: run([{ dest: 'World Trade Center', time: now + 300 }, { dest: 'Newark', time: now + 420 }]),
+          noNewark: run([{ dest: 'World Trade Center', time: now + 300 }]),
+          none: run([]),
+        };
+        board.path = saved;
+        return out;
+      });
+      t.check(r.live.length === 2 && r.live.every((x) => /^PATH to Newark Penn Station \//.test(x)), `a live Newark train: NJ Transit or the 62 after it (${r.live.join(' | ').slice(0, 160)})`);
+      t.check(r.noNewark.length === 2 && r.noNewark.every((x) => /^PATH to Newark Penn Station \(no live time yet: the usual wait\) \//.test(x)), `none to Newark listed yet: the same ways, the usual wait (${(r.noNewark[0] || '').slice(0, 120)})`);
+      t.check(r.none.length === 0, `no PATH trains listed at all: none offered (${r.none.length})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     name: 'Newark Airport Express: where to board',
     async run(h, t) {
       const p = await h.open('tsq.html', { settle: 4000 });

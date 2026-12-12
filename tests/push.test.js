@@ -119,7 +119,8 @@ module.exports = [
         await p.evaluate(() => document.querySelector('#rows .watch-b').click());
         await p.waitForTimeout(300);
         const w = await p.evaluate(() => ({ h: document.getElementById('chg-h').textContent, btn: !!document.querySelector('[data-dowatch]'), leave: document.querySelectorAll('[data-leave]').length }));
-        t.check(/Metro-North to /.test(w.h) && w.btn && w.leave === 6, `watch sheet: ${JSON.stringify(w)}`);
+        // (Grand Central lists the LIRR too: at 5:40 AM its first train can be one.)
+        t.check(/(Metro-North|LIRR) to /.test(w.h) && w.btn && w.leave === 6, `watch sheet: ${JSON.stringify(w)}`);
       }
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
