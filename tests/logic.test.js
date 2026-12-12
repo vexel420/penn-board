@@ -916,18 +916,27 @@ module.exports = [
         out.tagGame = trackTag('702', '7', 'S', { track: '1', trackPlanned: true });
         const t0 = Date.now() / 1000;
         window.__realSub = board.subway;
-        board.subway = [...board.subway.filter((g) => !g.special), { route: '7', dir: 'S', svc: 'express', dest: '726', special: true,
+        const mock = [...board.subway.filter((g) => !g.special), { route: '7', dir: 'S', svc: 'express', dest: '726', special: true,
           trains: [{ time: t0 + 240, stops: superX.concat(['724', '725', '726']), code: '', track: 'M', special: true }] }];
+        // (A live refresh mid-test would put the real trains back: CI, Dec 12,
+        // found no row. The mock stays until the row is read.)
+        Object.defineProperty(board, 'subway', { get: () => mock, set: () => {}, configurable: true });
         renderSubway();
         window.__realEvents = real;
         return out;
       });
-      await p.waitForTimeout(1500);
-      const row = await p.evaluate(() => {
-        const el = [...document.querySelectorAll('#subway .sline')].find((x) => x.querySelector('.spx-pill'));
-        const out = { row: el ? el.innerText.replace(/\s+/g, ' ') : '', heading: document.getElementById('sub-h').innerText, express: el ? el.closest('.svc').querySelector('h4').textContent : '' };
-        board.subway = window.__realSub; stationEvents = window.__realEvents;
-        return out;
+      // (Redraws can be held a moment, by the scroll gate: wait for the row.)
+      let row = { row: '', heading: '', express: '' };
+      for (let i = 0; i < 15 && !row.row; i++) {
+        await p.waitForTimeout(400);
+        row = await p.evaluate(() => {
+          const el = [...document.querySelectorAll('#subway .sline')].find((x) => x.querySelector('.spx-pill'));
+          return { row: el ? el.innerText.replace(/\s+/g, ' ') : '', heading: document.getElementById('sub-h').innerText, express: el ? el.closest('.svc').querySelector('h4').textContent : '' };
+        });
+      }
+      await p.evaluate(() => {
+        Object.defineProperty(board, 'subway', { value: window.__realSub, writable: true, configurable: true, enumerable: true });
+        stationEvents = window.__realEvents;
       });
       t.check(r.superSat && r.x7Sat, `after a Saturday night game, the 7 to 61 St-Woodside and the 7X's stops (not run then) are special (${r.superSat}, ${r.x7Sat})`);
       t.check(!r.localSat && !r.x7Rush && !r.toFlushing, `the local, the weekday-morning 7X and the 7 to Flushing are not (${r.localSat}, ${r.x7Rush}, ${r.toFlushing})`);
