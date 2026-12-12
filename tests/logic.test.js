@@ -940,6 +940,40 @@ module.exports = [
     },
   },
   {
+    name: 'Special express on the boards the trains run through: Woodside for Citi Field, 125 St for Yankee Stadium',
+    async run(h, t) {
+      const out = {};
+      for (const id of ['wds', 'hlm']) {
+        const p = await h.open(`${id}.html`, { settle: 1000 });
+        await p.waitForFunction(() => PennFeeds.subwayRules() && PennFeeds.subwayRules().afterVenue, null, { timeout: 30000 });
+        out[id] = await p.evaluate(() => {
+          const sat10pm = Date.UTC(2026, 11, 13, 3, 0) / 1000; // Sat Dec 12, 10 PM
+          const g = (venue) => ({ id: venue, venue, kind: 'baseball', title: 'Test game', start: new Date((sat10pm - 3 * 3600) * 1000).toISOString() });
+          const realV = venueEvents, realS = stationEvents;
+          const run = (game, route, dir, stops) => { venueEvents = game ? [g(game)] : []; stationEvents = []; return PennFeeds.specialRun(route, dir, stops, sat10pm); };
+          const r = HUB.id === 'wds' ? {
+            express: run('Citi Field', '7', 'S', ['712', '718', '719', '720', '721', '723', '724', '725', '726']),
+            local: run('Citi Field', '7', 'S', ['712', '713', '714', '715', '716', '718', '719', '720', '721', '723']),
+            noGame: run(null, '7', 'S', ['712', '718', '719', '720', '721', '723']),
+            otherVenue: run('Yankee Stadium', '7', 'S', ['712', '718', '719', '720', '721', '723']),
+          } : {
+            express: run('Yankee Stadium', '4', 'S', ['621', '631', '635', '640', '418']),
+            local: run('Yankee Stadium', '4', 'S', ['621', '626', '629', '631', '635', '640', '418', '419', '420', '423']),
+            noGame: run(null, '4', 'S', ['621', '631', '635', '640', '418']),
+            otherVenue: run('Citi Field', '4', 'S', ['621', '631', '635', '640', '418']),
+          };
+          venueEvents = realV; stationEvents = realS;
+          return r;
+        });
+        await p.close2();
+      }
+      t.check(out.wds.express && !out.wds.local, `Woodside, after a Mets game: the 7 straight to Queensboro Plaza is special, the local isn't (${out.wds.express}, ${out.wds.local})`);
+      t.check(!out.wds.noGame && !out.wds.otherVenue, 'no game, or a game at Yankee Stadium: no special 7');
+      t.check(out.hlm.express && !out.hlm.local, `125 St, after a Yankees game: a 4 straight to Grand Central is special, the usual express isn't (${out.hlm.express}, ${out.hlm.local})`);
+      t.check(!out.hlm.noGame && !out.hlm.otherVenue, 'no game, or a game at Citi Field: no special 4');
+    },
+  },
+  {
     name: 'Late-night pills: weekend trips the timetable lacks, lines that stop here only at night, and the heading tag where no line switches',
     async run(h, t) {
       const p = await h.open('st23.html', { settle: 1500 });
@@ -997,14 +1031,17 @@ module.exports = [
         const aIds = subwayData.routes.A.normal.filter((id) => subwayData.stops[id]);
         const north = { id: 'tAN', carrier: 'subway', type: 'Planned - Part Suspended', lines: ['A'], text: 'In Upper Manhattan, no [A] between 168 St and 207 St', desc: 'Notes: [A] runs local. [C] service is suspended during this time.', affected: { A: aIds.slice(0, 5) } };
         const other = { id: 'tF', carrier: 'subway', type: 'Planned - Suspended', lines: ['F'], text: '[F] is suspended', desc: '', affected: { F: subwayData.routes.F.normal.filter((id) => subwayData.stops[id]) } };
-        const real = board.notices.subway;
+        // (Only these notices: this weekend's real ones, later in the weekend
+        // (wkExtras), would join the tabs. Dec 12, the C's planned work did.)
+        const real = board.notices.subway, realWk = wkExtras;
         board.notices.subway = [c, a, lone, north, other];
+        wkExtras = [];
         try {
           const m = mapNotice(a), m2 = mapNotice(lone);
           const cm = changeModels().find((x) => x.n.id === 'tC');
           const tabs = (id) => { const d = document.createElement('div'); d.innerHTML = mapTabsHtml(id); return [...d.querySelectorAll('[data-tab]')].map((b) => `${b.dataset.tab}${b.getAttribute('aria-selected') === 'true' ? '*' : ''}`).join(' '); };
           return { linked: m && m.n.id, lone: !!m2, stand: standIns(cm).map((x) => x.id), tabsC: tabs('tC'), tabsN: tabs('tAN'), tabsF: tabs('tF') };
-        } finally { board.notices.subway = real; }
+        } finally { board.notices.subway = real; wkExtras = realWk; }
       });
       t.check(r.linked === 'tC', `the A's notice opens the C's map (${r.linked})`);
       t.check(!r.lone, 'an A notice that names no suspended line has no map');

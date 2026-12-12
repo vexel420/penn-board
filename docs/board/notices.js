@@ -332,6 +332,9 @@ setInterval(loadElevators, 60000);
 // ESPN's for basketball and football, and any owner-listed events) plus Ticketmaster through the relay once its key is set.
 // Shown from 2 hours before the start until an hour after the usual end.
 let stationEvents = [];
+// Every venue board's events, whatever this board warns about (Dec 11: the
+// special expresses on the boards they run through, venueGameOn).
+let venueEvents = [];
 let eventsAt = 0;
 const EVENT_MIN = { hockey: 160, basketball: 150, baseball: 190, football: 200, soccer: 120, sports: 180, show: 180 };
 function loadEvents() {
@@ -340,7 +343,9 @@ function loadEvents() {
   const get = (u) => fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   Promise.all([get('events.json'), window.PENN_RELAY ? get(window.PENN_RELAY + '/events') : null]).then(([a, b]) => {
     // Only the venues reached from this hub (Penn: Madison Square Garden, UBS Arena).
-    const all = [...((a && a.events) || []), ...((b && b.events) || [])].filter((e) => HUB.eventVenues.test(e.venue || ''));
+    const every = [...((a && a.events) || []), ...((b && b.events) || [])];
+    venueEvents = every.filter((e) => Object.values(window.HUBS || {}).some((h) => h.venue && h.venue.here && h.venue.here.test(e.venue || '')));
+    const all = every.filter((e) => HUB.eventVenues.test(e.venue || ''));
     const seen = new Set();
     stationEvents = all.filter((e) => {
       const k = `${e.venue}|${Math.round(Date.parse(e.start) / 600000)}`; // same venue, same start: one event
@@ -366,13 +371,16 @@ function eventsNow(nowS) {
 // subway rows show each train's track and special expresses get their pill
 // (feeds.js specialRun). Other boards: never.
 const GAME_AFTER_S = 2 * 3600;
+const inGameWindow = (e, t) => { const start = Date.parse(e.start) / 1000; return t >= start - 2 * 3600 && t <= start + (EVENT_MIN[e.kind] || 180) * 60 + GAME_AFTER_S; };
 function gameOnHere(t = Date.now() / 1000) {
   if (!HUB.venue || !HUB.venue.here) return false;
-  return stationEvents.some((e) => {
-    if (!HUB.venue.here.test(e.venue || '')) return false;
-    const start = Date.parse(e.start) / 1000;
-    return t >= start - 2 * 3600 && t <= start + (EVENT_MIN[e.kind] || 180) * 60 + GAME_AFTER_S;
-  });
+  return stationEvents.some((e) => HUB.venue.here.test(e.venue || '') && inGameWindow(e, t));
+}
+// A game or event on now at the venue of any of these subway stations (the
+// venue boards' own stations, hub.js): the same window.
+function venueGameOn(stationIds, t = Date.now() / 1000) {
+  const res = Object.values(window.HUBS || {}).filter((h) => h.venue && h.venue.here && (h.stations || []).some((x) => stationIds.includes(x.id))).map((h) => h.venue.here);
+  return !!res.length && [...stationEvents, ...venueEvents].some((e) => res.some((re) => re.test(e.venue || '')) && inGameWindow(e, t));
 }
 // How people get from this board to a venue it warns about (Dec 8: Secaucus's
 // MetLife warning had said "the 7 to Mets-Willets Point").

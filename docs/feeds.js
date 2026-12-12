@@ -185,9 +185,16 @@ function hoursHave(hrs, t, slack) {
 // Manhattan has the all-day local and the weekday-morning express only), that
 // skips a stop the timetable's trains make. Its next stop is the one past them.
 // (Not a timetable trip, so not the diamond: the MTA runs these on the day.)
+// Also on the boards those trains run through (owner, Dec 11: "Build the pass
+// through for sure"): Woodside and Jackson Hts for Citi Field, 125 St and
+// Grand Central for Yankee Stadium, while a game is on at the venue its trains
+// that way come from (subway-rules.json afterVenue; venueGameOn, board/notices.js).
 function specialRun(route, dir, stops, t) {
   const runs = subwayRules.regularRuns && subwayRules.regularRuns[`${stops[0]}|${dir}|${route}`];
-  if (!runs || stops.length < 2 || typeof gameOnHere !== 'function' || !gameOnHere(t)) return false;
+  if (!runs || stops.length < 2 || typeof venueGameOn !== 'function') return false;
+  const from = ((subwayRules.afterVenue || {})[`${route}|${dir}`] || {})[stops[0]] || [];
+  const venues = HUBX.venue && HUBX.stations.some((x) => x.id === stops[0]) ? [stops[0], ...from] : from;
+  if (!venues.length || !venueGameOn(venues, t)) return false;
   const live = stops.slice(1, 11);
   const regular = Object.entries(runs).map(([run, hrs]) => ({ stops: run.split(','), hrs }));
   // Matching a run of the timetable's, as far as both go, at this hour: not special.

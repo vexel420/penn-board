@@ -95,7 +95,28 @@ def night_gap(trips_at_penn):
     return {'after': after, 'until': until, 'firstStart': first[1] % 1440}
 
 
-def regular_runs(calls, trips, trip_line, day_of):
+def after_venue(calls, trip_line):
+    """afterVenue["<line>|<N or S>"]["<hub station>"]: the venue stations its
+    trains that way have come from (owner, Dec 11: "Build the pass through for
+    sure": the special expresses on the boards they run through, Woodside, Jackson
+    Hts). From any timetable trip of the line that calls at both, the venue first.
+    Not where the timetable's trips start (Coney Island, 34 St-Hudson Yards; the M
+    and R at Forest Hills): every train there comes from the venue, so it tells
+    nothing (those venues' own boards still get the pill)."""
+    venue_lines = venue_stations()
+    out = defaultdict(lambda: defaultdict(set))
+    for tid, cs in calls.items():
+        line = trip_line[tid]
+        names = [c[1] for c in cs]
+        for i, v in enumerate(names):
+            if i > 0 and v in VENUE_STATIONS and line in venue_lines[v]:
+                for c in cs[i + 1:]:
+                    if c[1] in HUB_STATIONS and c[1] not in VENUE_STATIONS:
+                        out[f'{line}|{c[2]}'][c[1]].add(v)
+    return {k: {s: sorted(v) for s, v in sorted(d.items())} for k, d in sorted(out.items())}
+
+
+def regular_runs(calls, trips, trip_line, day_of, after=None):
     """regularRuns["<station>|<N or S>|<line>"]: at the venue boards' stations
     (owner, Dec 11: "a pill to specify which trains are special express trains"
     after games), every run of stops the line's timetable trains make from
@@ -103,7 +124,10 @@ def regular_runs(calls, trips, trip_line, day_of):
     runs by day type: {run: {"weekday": [[from, to], ...], ...}}, minutes after
     midnight of the service day (past 1440 after midnight), merged when within
     60 min. A live train on a run that isn't here at that hour, skipping a stop
-    the timetable's trains make, is a special (feeds.js specialRun)."""
+    the timetable's trains make, is a special (feeds.js specialRun).
+    Also the hub stations those trains run through (after: afterVenue), for
+    the lines that come from a venue only."""
+    passing = {(st, key.split('|')[1], key.split('|')[0]) for key, d in (after or {}).items() for st in d}
     times = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     for tid, cs in calls.items():
         day = day_of.get(trips[tid]['service_id'])
@@ -111,7 +135,7 @@ def regular_runs(calls, trips, trip_line, day_of):
             continue
         names = [c[1] for c in cs]
         for i, c in enumerate(cs):
-            if c[1] in VENUE_STATIONS and i + 1 < len(cs):
+            if (c[1] in VENUE_STATIONS or (c[1], c[2], trip_line[tid]) in passing) and i + 1 < len(cs):
                 times[f'{c[1]}|{c[2]}|{trip_line[tid]}'][','.join(names[i + 1:i + 1 + RUN_STOPS])][day].append(minutes(c[3]))
     out = {}
     for key, runs in sorted(times.items()):
@@ -518,7 +542,8 @@ def main(zip_path):
     for cs in calls.values():
         cs.sort()
     rules = service_rules(calls, trips, trip_line, day_of)
-    rules['regularRuns'] = regular_runs(calls, trips, trip_line, day_of)
+    rules['afterVenue'] = after_venue(calls, trip_line)
+    rules['regularRuns'] = regular_runs(calls, trips, trip_line, day_of, rules['afterVenue'])
     local_next = {k: set(v) for k, v in rules['localNext'].items()}
     # Late-night switches at Penn, per station, line, direction and day.
     at_penn = defaultdict(list)  # (station, line, dir, day) -> [(penn min, start min, express?)]
