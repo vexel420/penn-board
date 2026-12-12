@@ -16,7 +16,8 @@ const PUSH_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platfo
 const PUSH_STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 const PUSH_PAGE = location.pathname.split('/').pop() || 'index.html';
 const PUSH_LINES = ['1', '2', '3', '4', '5', '6', '7', 'A', 'C', 'E', 'B', 'D', 'F', 'M', 'G', 'J', 'Z', 'L', 'N', 'Q', 'R', 'W', 'GS', 'FS', 'H', 'SI'];
-const PUSH_LEAVE = [0, 5, 10, 15, 20, 30];
+// (The same choices as "I'm … away", core.js AWAY_CHOICES; a new watch starts from that setting.)
+const PUSH_LEAVE = typeof AWAY_CHOICES !== 'undefined' ? AWAY_CHOICES : [0, 5, 10, 15, 20, 30];
 // The three shuttles share the S bullet: named instead.
 const PUSH_SHUTTLES = { GS: '42 St shuttle', FS: 'Franklin Av shuttle', H: 'Rockaway Park shuttle' };
 let pushPrefs = (() => {
@@ -129,7 +130,8 @@ function openWatch(w) {
   openSheet();
 }
 function renderWatch(w) {
-  const on = pushWatched(w.k), leave = on ? on.leave || 0 : (pushPrefs.leaveDefault || 0);
+  const away = typeof awayMin === 'number' ? awayMin : 0;
+  const on = pushWatched(w.k), leave = on ? on.leave || 0 : (away || pushPrefs.leaveDefault || 0);
   const left = Math.round((w.dep - Date.now() / 1000) / 60);
   $('chg-kind').textContent = `Watch a train · ${HUB.short || HUB.name}`;
   $('chg-h').textContent = pushTitle(w);
@@ -219,7 +221,7 @@ document.addEventListener('click', (e) => {
     const w = changeOpen && changeOpen.w;
     if (!w) return;
     pushTry(async () => {
-      const left = (w.dep - Date.now() / 1000) / 60, leave = pushPrefs.leaveDefault || 0;
+      const left = (w.dep - Date.now() / 1000) / 60, leave = (typeof awayMin === 'number' && awayMin) || pushPrefs.leaveDefault || 0;
       pushPrefs.watches = [...(pushPrefs.watches || []).filter((x) => x.k !== w.k), { ...w, leave: leave < left ? leave : 0 }].slice(-8);
       if (pushPrefs.on && Notification.permission === 'granted') await pushSave();
       else await pushEnable();

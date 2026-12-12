@@ -64,27 +64,40 @@ def weekday_trips(z):
     return wed
 
 
-def subway_times(zpath):
-    """Fastest daytime minutes from Penn to every station: [(minutes, legs)], at most one change."""
-    z = zipfile.ZipFile(zpath)
-    wed = weekday_trips(z)
-    trips = {t['trip_id']: t['route_id'] for t in rows(z, 'trips.txt') if t['service_id'] in wed}
-    calls = defaultdict(list)
-    for st in rows(z, 'stop_times.txt'):
-        if st['trip_id'] in trips:
-            sid = st['stop_id']
-            calls[st['trip_id']].append((int(st['stop_sequence']), sid[:-1] if sid[-1] in 'NS' else sid, mins(st['departure_time'])))
-    xfer = defaultdict(dict)
-    for t in rows(z, 'transfers.txt'):
-        if t['from_stop_id'] != t['to_stop_id']:
-            xfer[t['from_stop_id']][t['to_stop_id']] = int(t['min_transfer_time'] or 0) / 60
+# The subway network by time of day, read once for every hub: 'day' (6 AM to
+# 9 PM) and 'night' (midnight to 5 AM, for the late-night way when a day
+# line has stopped: Dec 12, The Hub's 5).
+WINDOWS = {'day': (6 * 60, 21 * 60), 'night': (0, 5 * 60)}
+_NETS = {}
+
+
+def network(zpath, window):
+    if (zpath, window) in _NETS:
+        return _NETS[(zpath, window)]
+    if (zpath, 'calls') not in _NETS:
+        z = zipfile.ZipFile(zpath)
+        wed = weekday_trips(z)
+        trips = {t['trip_id']: t['route_id'] for t in rows(z, 'trips.txt') if t['service_id'] in wed}
+        calls = defaultdict(list)
+        for st in rows(z, 'stop_times.txt'):
+            if st['trip_id'] in trips:
+                sid = st['stop_id']
+                calls[st['trip_id']].append((int(st['stop_sequence']), sid[:-1] if sid[-1] in 'NS' else sid, mins(st['departure_time'])))
+        xfer = defaultdict(dict)
+        for t in rows(z, 'transfers.txt'):
+            if t['from_stop_id'] != t['to_stop_id']:
+                xfer[t['from_stop_id']][t['to_stop_id']] = int(t['min_transfer_time'] or 0) / 60
+        stations = {s['stop_id']: (s['stop_name'], float(s['stop_lat']), float(s['stop_lon'])) for s in rows(z, 'stops.txt') if s.get('location_type') == '1'}
+        _NETS[(zpath, 'calls')] = (trips, calls, xfer, stations)
+    trips, calls, xfer, stations = _NETS[(zpath, 'calls')]
+    lo, hi = WINDOWS[window]
     ride, deps = defaultdict(list), defaultdict(list)
     for tid, cs in calls.items():
         cs.sort()
         r = trips[tid]
         r = r[:-1] if len(r) == 2 and r.endswith('X') else r
         for i, (_, a, ta) in enumerate(cs):
-            if not 6 * 60 <= ta % 1440 < 21 * 60:
+            if not lo <= ta % 1440 < hi:
                 continue
             deps[(r, a)].append(ta)
             for _, b, tb in cs[i + 1:]:
@@ -97,7 +110,14 @@ def subway_times(zpath):
         v.sort()
         g = [y - x for x, y in zip(v, v[1:]) if y > x]
         gap[k] = statistics.median(g) if g else 30
-    stations = {s['stop_id']: (s['stop_name'], float(s['stop_lat']), float(s['stop_lon'])) for s in rows(z, 'stops.txt') if s.get('location_type') == '1'}
+    _NETS[(zpath, window)] = (net, gap, xfer, stations)
+    return _NETS[(zpath, window)]
+
+
+def subway_times(zpath, window='day'):
+    """Fastest minutes from the hub to every station by day (or late at night):
+    {station: (minutes, legs)}, at most one change."""
+    net, gap, xfer, stations = network(zpath, window)
     best = {}
 
     def offer(sid, t, legs):
@@ -120,6 +140,7 @@ def subway_times(zpath):
 
 def main(subway_zip, bus_zips):
     best, stations = subway_times(subway_zip)
+    night_best, _ = subway_times(subway_zip, 'night')
     out = defaultdict(list)
     for path in bus_zips:
         z = zipfile.ZipFile(path)
@@ -177,7 +198,7 @@ def main(subway_zip, bus_zips):
                     'subway': [{'route': l[0], 'from': l[1], 'to': l[2], 'mins': l[3]} for l in legs],
                     'subwayMins': round(sub_t), 'walk': max(1, round(walk)), 'busMins': round(ride), 'gap': round(gap),
                     'airtrain': AIRTRAIN_LEFFERTS_MIN if 'AirTrain' in place else 0, 'total': round(total),
-                    'station': stations.get(st, (st,))[0],
+                    'station': stations.get(st, (st,))[0], '_st': st,
                 })
     # One plan per route and airport: the boarding stop with the quickest trip,
     # and the ride from it to each airport stop it serves (Terminal B and C).
@@ -192,6 +213,13 @@ def main(subway_zip, bus_zips):
             if k not in byroute or rank(p) < rank(byroute[k]):
                 byroute[k] = dict(p)
     for k, p in byroute.items():
+        # The late-night way to the same bus stop, when it takes other trains
+        # (the board uses it when a line of the day way has stopped, and only
+        # with a live bus: night buses run less often, or not at all).
+        st = p.pop('_st')
+        nb = night_best.get(st)
+        if p['subway'] and nb and [l[:3] for l in nb[1]] != [(l['route'], l['from'], l['to']) for l in p['subway']]:
+            p['night'] = {'subway': [{'route': l[0], 'from': l[1], 'to': l[2], 'mins': l[3]} for l in nb[1]], 'subwayMins': round(nb[0])}
         p['to'] = {}
         for (airport, route, place), v in out.items():
             if (airport, route) != k:

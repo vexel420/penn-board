@@ -1,0 +1,30 @@
+{
+  "name": "14 St–8 Av Board",
+  "short_name": "14 St–8 Av Board",
+  "description": "Live trains and buses at 14 St–8 Av.",
+  "start_url": "./av8.html?app=1",
+  "scope": "./",
+  "id": "./av8.html",
+  "display": "standalone",
+  "background_color": "#2c3530",
+  "theme_color": "#2c3530",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/av8/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/av8/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/av8/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

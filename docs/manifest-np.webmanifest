@@ -1,0 +1,30 @@
+{
+  "name": "Newark Penn Board",
+  "short_name": "Newark Penn Board",
+  "description": "Live trains and buses at Newark Penn Station.",
+  "start_url": "./np.html?app=1",
+  "scope": "./",
+  "id": "./np.html",
+  "display": "standalone",
+  "background_color": "#1f4d3a",
+  "theme_color": "#1f4d3a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/np/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/np/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/np/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

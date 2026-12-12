@@ -99,6 +99,10 @@ def data_checks(today):
     ahead('NJ Transit timetable (njt-timetable.json)', last_key('njt-timetable.json', 'dates'), 7)
     ahead('Port Authority bus departures (pabt-departures.json)', last_key('pabt-departures.json', 'days'), 5)
     ahead('Ferries at WTC (ferry-data.json)', (last_key('ferry-data.json', 'days') or '').replace('-', '') or None, 7)
+    # Light rail (built daily by light-rail.yml): NJ Transit's file reaches only a
+    # few days ahead, so two days left is the warning.
+    lr = DOCS / 'lightrail-data.json'
+    ahead('Light rail times (lightrail-data.json)', json.loads(lr.read_text()).get('to') if lr.exists() else None, 2)
     swf = json.loads((DOCS / 'swf.json').read_text())
     ahead('Stewart trains (swf.json)', sorted(((swf.get('mnr') or {}).get('dates') or {}).keys())[-1:][0] if (swf.get('mnr') or {}).get('dates') else None, 7)
     # Rebuilt by hand (not public): warn a month ahead.
@@ -127,10 +131,12 @@ def workflow_check(file, name, days):
 
 def rebuild_check():
     """The weekly data rebuild (rebuild-data.yml) succeeded in the last 9 days,
-    and the daily events refresh (events.yml) in the last 2."""
+    and the daily events refresh (events.yml) and light rail times
+    (light-rail.yml) in the last 2."""
     p1, o1 = workflow_check('rebuild-data.yml', 'Weekly rebuild', 9)
     p2, o2 = workflow_check('events.yml', 'Daily events refresh', 2)
-    return p1 + p2, o1 + o2
+    p3, o3 = workflow_check('light-rail.yml', 'Daily light rail times', 2)
+    return p1 + p2 + p3, o1 + o2 + o3
 
 
 def main(out):

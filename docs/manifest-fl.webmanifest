@@ -1,0 +1,30 @@
+{
+  "name": "Flushing–Main St Board",
+  "short_name": "Flushing–Main St Board",
+  "description": "Live trains and buses at Flushing–Main St.",
+  "start_url": "./fl.html?app=1",
+  "scope": "./",
+  "id": "./fl.html",
+  "display": "standalone",
+  "background_color": "#b933ad",
+  "theme_color": "#b933ad",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/fl/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/fl/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/fl/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

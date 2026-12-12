@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2c303a">
+<!-- board icon and link preview: scripts/build-board-icons.py -->
+<link rel="manifest" href="manifest-bhl.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/bhl/icon-32.png">
+<link rel="apple-touch-icon" href="icons/bhl/apple-touch-icon.png">
+<meta name="description" content="Live trains and buses at Borough Hall: Subway 2 3 4 5 N R W.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Borough Hall subway">
+<meta property="og:description" content="Live trains and buses at Borough Hall: Subway 2 3 4 5 N R W.">
+<meta property="og:url" content="https://vexel420.github.io/penn-board/bhl.html">
+<meta property="og:image" content="https://vexel420.github.io/penn-board/og/bhl.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Borough Hall: BHL">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /board icon -->
+<!-- Installable as an app (home screen, full screen). -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Borough Hall Board">
+<title>Borough Hall subway</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Marcellus&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=202612120941">
+</head>
+<!-- Borough Hall: the Greek Revival front of Brooklyn Borough Hall (theme in style.css, body.hub-bhl). -->
+<body class="hub-bhl" data-view="departures">
+
+<header class="mast">
+  <div class="motif" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 400 200" preserveAspectRatio="xMaxYMax meet"><defs><radialGradient id="bhl-glow" cx=".5" cy=".55" r=".6"><stop offset="0" stop-color="rgba(214,180,106,0.18)"/><stop offset="1" stop-color="rgba(214,180,106,0)"/></radialGradient></defs><rect x="0" y="0" width="400" height="200" fill="url(#bhl-glow)"/><g fill="none"><path d="M40 192 L360 192 M48 186 L352 186 M56 180 L344 180" stroke="rgba(243,236,220,0.3)" stroke-width="2"/><path d="M78 176 L78 104 M100 176 L100 104" stroke="rgba(243,236,220,0.34)" stroke-width="2"/><path d="M85 172 L85 108 M89 172 L89 108 M93 172 L93 108" stroke="rgba(243,236,220,0.12)" stroke-width="1"/><path d="M74 104 L104 104 M76 100 q -4 4 0 8 M102 100 q 4 4 0 8" stroke="rgba(243,236,220,0.34)" stroke-width="1.5"/><path d="M126 176 L126 104 M148 176 L148 104" stroke="rgba(243,236,220,0.34)" stroke-width="2"/><path d="M133 172 L133 108 M137 172 L137 108 M141 172 L141 108" stroke="rgba(243,236,220,0.12)" stroke-width="1"/><path d="M122 104 L152 104 M124 100 q -4 4 0 8 M150 100 q 4 4 0 8" stroke="rgba(243,236,220,0.34)" stroke-width="1.5"/><path d="M174 176 L174 104 M196 176 L196 104" stroke="rgba(243,236,220,0.34)" stroke-width="2"/><path d="M181 172 L181 108 M185 172 L185 108 M189 172 L189 108" stroke="rgba(243,236,220,0.12)" stroke-width="1"/><path d="M170 104 L200 104 M172 100 q -4 4 0 8 M198 100 q 4 4 0 8" stroke="rgba(243,236,220,0.34)" stroke-width="1.5"/><path d="M222 176 L222 104 M244 176 L244 104" stroke="rgba(243,236,220,0.34)" stroke-width="2"/><path d="M229 172 L229 108 M233 172 L233 108 M237 172 L237 108" stroke="rgba(243,236,220,0.12)" stroke-width="1"/><path d="M218 104 L248 104 M220 100 q -4 4 0 8 M246 100 q 4 4 0 8" stroke="rgba(243,236,220,0.34)" stroke-width="1.5"/><path d="M270 176 L270 104 M292 176 L292 104" stroke="rgba(243,236,220,0.34)" stroke-width="2"/><path d="M277 172 L277 108 M281 172 L281 108 M285 172 L285 108" stroke="rgba(243,236,220,0.12)" stroke-width="1"/><path d="M266 104 L296 104 M268 100 q -4 4 0 8 M294 100 q 4 4 0 8" stroke="rgba(243,236,220,0.34)" stroke-width="1.5"/><path d="M318 176 L318 104 M340 176 L340 104" stroke="rgba(243,236,220,0.34)" stroke-width="2"/><path d="M325 172 L325 108 M329 172 L329 108 M333 172 L333 108" stroke="rgba(243,236,220,0.12)" stroke-width="1"/><path d="M314 104 L344 104 M316 100 q -4 4 0 8 M342 100 q 4 4 0 8" stroke="rgba(243,236,220,0.34)" stroke-width="1.5"/><path d="M64 100 L336 100 M64 92 L336 92 M58 88 L200 52 L342 88 Z" stroke="rgba(243,236,220,0.36)" stroke-width="2"/><path d="M84 84 L200 58 L316 84" stroke="rgba(243,236,220,0.16)" stroke-width="1"/><path d="M176 52 L176 34 L224 34 L224 52" stroke="rgba(243,236,220,0.3)" stroke-width="1.5"/><path d="M184 50 L184 38 M194 50 L194 38 M206 50 L206 38 M216 50 L216 38" stroke="rgba(243,236,220,0.18)" stroke-width="1"/><path d="M172 34 Q200 0 228 34" stroke="rgba(243,236,220,0.34)" stroke-width="2"/><path d="M200 15 L200 6 M196 9 L204 9" stroke="rgba(243,236,220,0.3)" stroke-width="1.5"/></g></svg></div>
+    <div class="mast-in">
+    <h1><span class="mast-kicker">Brooklyn · Civic Center</span>Borough Hall<span class="h1-sub" id="h1-sub">departures</span></h1>
+    <p class="clock" aria-live="off"><span id="clock">--:--</span><span id="clock-s" class="secs"></span><span id="clock-ap" class="ap"></span></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="controls" aria-label="Board controls">
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-view="departures" aria-pressed="true">Subway</button>
+      <button type="button" data-view="buses" aria-pressed="false" class="only-narrow">Buses</button>
+      <button type="button" data-view="alerts" aria-pressed="false" class="only-narrow">Alerts<span class="tab-count" id="alerts-count"></span></button>
+    </div>
+    <div class="chips" role="group" aria-label="Line" hidden><button type="button" data-carrier="all" aria-pressed="true">All</button></div>
+    <div class="trip-bar"><button type="button" id="to-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" fill="currentColor"/></svg>To the airport</button><a class="split-btn" href="split.html" title="Stations side by side">Side by side</a></div>
+  </nav>
+
+  <div class="layout">
+    <section class="rail" aria-labelledby="rail-h">
+      <h2 id="rail-h" class="sr">Trains</h2>
+      <!-- Notices sit in the train column, so the subway panel starts at the top beside them. -->
+      <div id="notices" class="notices"></div>
+      <div id="njt-alt"></div>
+      <div id="events-note"></div>
+      <div id="rail-notices"></div>
+      <div class="main-sub">
+      <h2 id="sub-h" class="main-sub-h">Subway <span>Borough Hall, by platform</span></h2>
+      <div id="subway-notices"></div>
+      <div id="elevators"></div>
+      <div id="subway"><p class="empty">Loading subway times…</p></div>
+      <!-- Display choices for the subway and PATH lists. -->
+      <div id="sub-toggles"></div>
+      </div>
+      <div class="cols" aria-hidden="true">
+        <span>Time</span><span></span><span id="col-place">To</span><span>Status</span><span class="col-track">Track</span>
+      </div>
+      <ol id="rows" class="rows"><li class="empty">Loading the board…</li></ol>
+    </section>
+
+    <aside class="subway" aria-label="Buses">
+      <div class="bus-part" id="bus-panel">
+        <h2 class="path-h bus-h">Buses <span>at Borough Hall, live from MTA Bus Time</span></h2>
+        <div id="hub-buses"><p class="empty">Loading buses…</p></div>
+      </div>
+      <div hidden><h2 id="path-h" class="path-h">PATH</h2><div id="path-notices"></div><div id="path"></div></div>
+    </aside>
+  </div>
+
+  <section id="alerts" class="alerts-tab" aria-label="Service alerts"></section>
+
+  <div class="style-bar">
+    <span>Board style</span>
+    <div class="style-seg" role="group" aria-label="Board style">
+      <button type="button" data-style="standard" aria-pressed="true"><span class="ic-lines" aria-hidden="true"><i></i><i></i><i></i></span>Standard</button>
+      <button type="button" data-style="flip" aria-pressed="false"><span class="ic-tiles" aria-hidden="true"><i></i><i></i><i></i></span>Flip board</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p id="njt-note" class="njt-note"></p>
+    <p id="updated">Connecting…</p>
+    <p>Subway and bus data was obtained from the MTA. It may not be real-time data, and may be late, incomplete or wrong. Confirm on the station screens.</p>
+    <p>An independent project, not affiliated with or licensed by the MTA.</p>
+  </footer>
+</main>
+
+<dialog id="reroute" aria-labelledby="reroute-h">
+  <div class="rr-head">
+    <h2 id="reroute-h">Temporary route</h2>
+    <button type="button" class="rr-close" id="reroute-close">Close</button>
+  </div>
+  <p id="reroute-note" class="rr-note"></p>
+  <div id="reroute-map" class="rr-map" role="img" aria-label="Map of the train’s temporary route"></div>
+  <p class="rr-small">The line joins the stations in order; it doesn’t trace the exact tracks. Check MTA service notices before you travel.</p>
+  <h3 class="rr-list-h">Stops from Grand Central</h3>
+  <ol id="reroute-stops" class="rr-stops"></ol>
+</dialog>
+
+<dialog id="change" aria-labelledby="chg-h">
+  <div class="cm-body">
+    <div class="cm-head">
+      <div><p class="cm-kind" id="chg-kind"></p><h2 id="chg-h"></h2></div>
+      <button type="button" class="rr-close" id="chg-close">Close</button>
+    </div>
+    <div id="chg-top" class="cm-top"></div>
+    <div id="chg-map" class="cm-map" role="img" aria-label="Map of the line and the service change"></div>
+    <div id="chg-below" class="cm-below"></div>
+  </div>
+</dialog>
+
+<script src="config.js?v=202612120941"></script>
+<script>window.HUB_ID = 'bhl';</script>
+<script src="hub.js?v=202612120941"></script>
+<script src="feeds.js?v=202612120941"></script>
+<script src="flip.js?v=202612120941"></script>
+<!-- The board engine, in parts that load in order (docs/board/README.md). -->
+<script src="board/core.js?v=202612120941"></script>
+<script src="board/subway.js?v=202612120941"></script>
+<script src="board/maps.js?v=202612120941"></script>
+<script src="board/rail-help.js?v=202612120941"></script>
+<script src="board/notices.js?v=202612120941"></script>
+<script src="board/refresh.js?v=202612120941"></script>
+<script src="board/scroll.js?v=202612120941"></script>
+<script src="board/buses.js?v=202612120941"></script>
+<script src="board/airport-hubs.js?v=202612120941"></script>
+<script src="board/bus-finder.js?v=202612120941"></script>
+<script src="board/push.js?v=202612120941"></script>
+<script src="board/boot.js?v=202612120941"></script>
+<script src="airport.js?v=202612120941"></script>
+</body>
+</html>

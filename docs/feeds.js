@@ -453,6 +453,12 @@ function trainTimeRows(json, railroad, here) {
       // drop as Departed: see noteVanished in app.js.)
       via: stops.slice(leaving ? 0 : 1, leaving ? -1 : undefined).map(name),
       viaCodes: stops.slice(leaving ? 0 : 1, leaving ? -1 : undefined), // to match LIRR's per-train progress
+      // Every stop still ahead (leaving) or before here (arriving): a game's
+      // extra trains and stops at the venue stations (railSpecial, board/rail-help.js).
+      stopCodes: stops,
+      // TrainTime's own labels for a train (seen Dec 11: "HOLIDAY_LIGHTS" on the
+      // LIRR's holiday train), shown as they come (railAttrsHtml).
+      attrs: (a.attributes || []).filter((x) => typeof x === 'string' && x.trim()),
     });
   }
   // TrainTime's own notices for this station (special schedules and the like).

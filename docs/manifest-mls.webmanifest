@@ -1,0 +1,30 @@
+{
+  "name": "MetLife Stadium Board",
+  "short_name": "MetLife Stadium Board",
+  "description": "Live trains and buses at Meadowlands.",
+  "start_url": "./mls.html?app=1",
+  "scope": "./",
+  "id": "./mls.html",
+  "display": "standalone",
+  "background_color": "#2b3036",
+  "theme_color": "#2b3036",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/mls/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/mls/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/mls/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

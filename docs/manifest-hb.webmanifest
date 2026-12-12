@@ -1,0 +1,30 @@
+{
+  "name": "Hoboken Board",
+  "short_name": "Hoboken Board",
+  "description": "Live trains and buses at Hoboken Terminal.",
+  "start_url": "./hb.html?app=1",
+  "scope": "./",
+  "id": "./hb.html",
+  "display": "standalone",
+  "background_color": "#1d5e57",
+  "theme_color": "#1d5e57",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/hb/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/hb/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/hb/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

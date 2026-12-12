@@ -1,0 +1,54 @@
+# NJ Transit light rail times (owner, Dec 12): the Hudson-Bergen Light Rail
+# from Hoboken Terminal and the Newark Light Rail from Newark Penn, from NJ
+# Transit's bus timetable (GTFS, routes HBLR and NLR). The relay downloads that
+# file with the owner's login (/njt-bus-gtfs); this workflow proves itself with
+# a GitHub-signed token, so there's no secret here. NJ Transit replaces the
+# file every week or two, only a few days ahead, so this runs daily; it
+# commits docs/lightrail-data.json only when the times change.
+name: Light rail times
+
+on:
+  schedule:
+    - cron: '17 9 * * *'   # daily 09:17 UTC (about 4:17 AM in New York)
+  push:   # and when the build changes (the first file came this way)
+    branches: [main]
+    paths: ['scripts/build-light-rail.py', '.github/workflows/light-rail.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write   # the GitHub-signed token the relay checks
+
+concurrency:
+  group: rebuild-data
+  cancel-in-progress: false
+
+jobs:
+  light-rail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Light rail times (NJ Transit bus timetable, through the relay)
+        run: |
+          T=$(curl -fsSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=penn-board-relay" | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')
+          curl -fsSL --retry 2 -H "Authorization: Bearer $T" -o "$RUNNER_TEMP/njt-bus.zip" https://penn-board-relay.pennstationboard.workers.dev/njt-bus-gtfs
+          python3 scripts/build-light-rail.py "$RUNNER_TEMP/njt-bus.zip"
+
+      - name: Commit if anything changed
+        run: |
+          git add docs/lightrail-data.json
+          if git diff --cached --quiet; then
+            echo "No light rail changes today."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Light rail times"
+          git pull --rebase -q origin main
+          git push

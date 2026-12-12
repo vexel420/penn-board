@@ -1,0 +1,30 @@
+{
+  "name": "Borough Hall Board",
+  "short_name": "Borough Hall Board",
+  "description": "Live trains and buses at Borough Hall.",
+  "start_url": "./bhl.html?app=1",
+  "scope": "./",
+  "id": "./bhl.html",
+  "display": "standalone",
+  "background_color": "#2c303a",
+  "theme_color": "#2c303a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/bhl/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/bhl/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/bhl/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

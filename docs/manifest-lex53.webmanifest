@@ -1,0 +1,30 @@
+{
+  "name": "Lexington Av–53 St Board",
+  "short_name": "Lexington Av–53 St Board",
+  "description": "Live trains and buses at Lexington Av–53 St.",
+  "start_url": "./lex53.html?app=1",
+  "scope": "./",
+  "id": "./lex53.html",
+  "display": "standalone",
+  "background_color": "#2b323c",
+  "theme_color": "#2b323c",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/lex53/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/lex53/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/lex53/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

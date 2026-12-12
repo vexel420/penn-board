@@ -1,0 +1,30 @@
+{
+  "name": "Yankee Stadium Board",
+  "short_name": "Yankee Stadium Board",
+  "description": "Live trains and buses at 161 St–Yankee Stadium.",
+  "start_url": "./yst.html?app=1",
+  "scope": "./",
+  "id": "./yst.html",
+  "display": "standalone",
+  "background_color": "#0c2340",
+  "theme_color": "#0c2340",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/yst/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/yst/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/yst/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -4,10 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4eedc">
+<!-- board icon and link preview: scripts/build-board-icons.py -->
+<link rel="manifest" href="manifest-np.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/np/icon-32.png">
+<link rel="apple-touch-icon" href="icons/np/apple-touch-icon.png">
+<meta name="description" content="Live trains and buses at Newark Penn Station: NJ Transit, Amtrak, PATH, buses.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Newark Penn departures">
+<meta property="og:description" content="Live trains and buses at Newark Penn Station: NJ Transit, Amtrak, PATH, buses.">
+<meta property="og:url" content="https://vexel420.github.io/penn-board/np.html">
+<meta property="og:image" content="https://vexel420.github.io/penn-board/og/np.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Newark Penn Station: NWK">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /board icon -->
 <!-- Installable as an app (home screen, full screen). -->
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Libre+Baskerville:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612120326">
+<link rel="stylesheet" href="style.css?v=202612120941">
 </head>
 <!-- Newark Penn Station (owner, Dec 8): the board engine with Newark Penn's settings (hub.js) in the "Station Clock" theme, the owner's pick (Dec 4): an ivory masthead, the name in deep green Libre Baskerville, a station clock face behind the time. NJ Transit's live board (with Amtrak's trains and tracks) through the relay, PATH, NJ Transit buses. -->
 <body class="hub-np" data-view="departures">
@@ -34,7 +46,7 @@
     <div class="seg" role="group" aria-label="Show">
       <button type="button" data-view="departures" aria-pressed="true">Departures</button>
       <!-- (No Arrivals: NJ Transit publishes this station's departures only. No subway.) -->
-      <button type="button" data-view="subway" aria-pressed="false" class="only-narrow">PATH</button>
+      <button type="button" data-view="subway" aria-pressed="false" class="only-narrow">PATH &amp; light rail</button>
       <button type="button" data-view="buses" aria-pressed="false" class="only-narrow">Buses</button>
       <button type="button" data-view="alerts" aria-pressed="false" class="only-narrow">Alerts<span class="tab-count" id="alerts-count"></span></button>
     </div>
@@ -57,13 +69,17 @@
     </section>
 
     <aside class="subway" aria-labelledby="path-h">
-      <div class="side-switch" role="group" aria-label="Show in this panel"><button type="button" data-side="subway" aria-pressed="true">PATH</button><button type="button" data-side="buses" aria-pressed="false">Buses</button></div>
+      <div class="side-switch" role="group" aria-label="Show in this panel"><button type="button" data-side="subway" aria-pressed="true">PATH &amp; light rail</button><button type="button" data-side="buses" aria-pressed="false">Buses</button></div>
       <div class="sub-part">
       <div id="subway-notices" hidden></div><div id="elevators" hidden></div><div id="subway" hidden></div>
       <h2 id="path-h" class="path-h">PATH <span>Newark Penn Station</span></h2>
       <div id="path-notices"></div>
       <div id="path"><p class="empty">Loading PATH times…</p></div>
       <div id="sub-toggles"></div>
+      <!-- NJ Transit light rail (owner, Dec 12): scheduled times from NJ Transit's timetable
+           (lightrail-data.json, built daily); NJ Transit publishes no live light rail data. -->
+      <h2 id="lr-h" class="path-h lr-h">Light rail <span>Newark Light Rail, Newark Penn Station</span></h2>
+      <div id="lightrail"><p class="empty">Loading light rail times…</p></div>
       </div>
       <div class="bus-part" id="bus-panel">
         <h2 class="path-h bus-h">NJ Transit buses <span>at Newark Penn Station, live from NJ Transit</span></h2>
@@ -114,24 +130,24 @@
   </div>
 </dialog>
 
-<script src="config.js?v=202612120326"></script>
+<script src="config.js?v=202612120941"></script>
 <script>window.HUB_ID = 'np';</script>
-<script src="hub.js?v=202612120326"></script>
-<script src="feeds.js?v=202612120326"></script>
-<script src="flip.js?v=202612120326"></script>
+<script src="hub.js?v=202612120941"></script>
+<script src="feeds.js?v=202612120941"></script>
+<script src="flip.js?v=202612120941"></script>
 <!-- The board engine, in parts that load in order (docs/board/README.md). -->
-<script src="board/core.js?v=202612120326"></script>
-<script src="board/subway.js?v=202612120326"></script>
-<script src="board/maps.js?v=202612120326"></script>
-<script src="board/rail-help.js?v=202612120326"></script>
-<script src="board/notices.js?v=202612120326"></script>
-<script src="board/refresh.js?v=202612120326"></script>
-<script src="board/scroll.js?v=202612120326"></script>
-<script src="board/buses.js?v=202612120326"></script>
-<script src="board/airport-hubs.js?v=202612120326"></script>
-<script src="board/bus-finder.js?v=202612120326"></script>
-<script src="board/push.js?v=202612120326"></script>
-<script src="board/boot.js?v=202612120326"></script>
-<script src="airport.js?v=202612120326"></script>
+<script src="board/core.js?v=202612120941"></script>
+<script src="board/subway.js?v=202612120941"></script>
+<script src="board/maps.js?v=202612120941"></script>
+<script src="board/rail-help.js?v=202612120941"></script>
+<script src="board/notices.js?v=202612120941"></script>
+<script src="board/refresh.js?v=202612120941"></script>
+<script src="board/scroll.js?v=202612120941"></script>
+<script src="board/buses.js?v=202612120941"></script>
+<script src="board/airport-hubs.js?v=202612120941"></script>
+<script src="board/bus-finder.js?v=202612120941"></script>
+<script src="board/push.js?v=202612120941"></script>
+<script src="board/boot.js?v=202612120941"></script>
+<script src="airport.js?v=202612120941"></script>
 </body>
 </html>

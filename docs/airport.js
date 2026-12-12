@@ -145,10 +145,21 @@ function airportBusOptions(code, nowS) {
     const legs = [];
     let t = nowS;
     let live = false;
-    p.subway.forEach((l, i) => {
+    // A line that isn't running now, by the timetable (unless a live train
+    // says otherwise: the 5 from 3 Av-149 St late at night): the plan's
+    // late-night way instead (2 and 4 for the 5), only with a live bus to
+    // meet, as night buses run less often or not at all. (Dec 12.)
+    const off = (sub) => typeof lineOffNow === 'function' && sub.some((l, i) => !(i === 0 && subwayFromTo(l.route, l.from, l.to, nowS)) && lineOffNow(l.route, l.from, l.to));
+    let sub = p.subway, nightWay = false;
+    if (off(sub)) {
+      if (!p.night || off(p.night.subway)) continue;
+      sub = p.night.subway; nightWay = true;
+    }
+    sub.forEach((l, i) => {
       const tr = i === 0 ? subwayFromTo(l.route, l.from, l.to, nowS) : null;
       if (i === 0 && tr) { t = tr.time; live = true; } else t += (i === 0 ? 4 : 3 + 4) * 60;
-      legs.push([t, `${lineName(l.route)} to ${esc(names[l.to] || l.to)}`]);
+      // (Step-free mode: a station on the way that isn't step-free says so.)
+      legs.push([t, `${lineName(l.route)} to ${esc(names[l.to] || l.to)}${typeof stepFreeLegHtml === 'function' ? stepFreeLegHtml(l.route, l.from, l.to, (x) => names[x] || stationName(x) || x) : ''}`]);
       t += l.mins * 60;
     });
     t += p.walk * 60;
@@ -158,6 +169,7 @@ function airportBusOptions(code, nowS) {
     const want = String(p.route).toUpperCase();
     const next = lb && lb.buses ? lb.buses.filter((b) => String(b.line).toUpperCase() === want && b.at && Date.parse(b.at) / 1000 >= t)
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0] : null;
+    if (nightWay && !next) continue;
     const busAt = next ? Date.parse(next.at) / 1000 : t + (p.gap / 2) * 60;
     const late = next && next.aimed ? Math.round((Date.parse(next.at) - Date.parse(next.aimed)) / 60000) : 0;
     // LaGuardia with no terminal picked: the bus serves both B and C.

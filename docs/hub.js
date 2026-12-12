@@ -1082,6 +1082,7 @@
       stations: [], dirs: {}, subwayFeeds: [], subwayName: '', noSubway: true,
       rails: ['njt'], njtStation: 'NP', through: true,
       path: true, pathStation: 'NWK', pathName: 'Newark Penn Station',
+      lightRail: true, // NJ Transit light rail, scheduled (lightrail-data.json; rail-help.js renderLightRail)
       buses: true, busStops: [],
       // The bus lanes on the Raymond Blvd side (gates 1A-4B), Market St both ways.
       njtBusStops: ['18835', '18741', '18733'], njtBusHere: /^(Newark Penn( Station)?|Nwk Penn Station)$/i, njtBusGate: 'Gate',
@@ -1097,6 +1098,7 @@
       stations: [], dirs: {}, subwayFeeds: [], subwayName: '', noSubway: true,
       rails: ['njt'], njtStation: 'HB',
       path: true, pathStation: 'HOB', pathName: 'Hoboken Terminal',
+      lightRail: true, // NJ Transit light rail, scheduled (lightrail-data.json; rail-help.js renderLightRail)
       buses: true, busStops: [],
       njtBusStops: ['20496'], njtBusHere: /^Hoboken( Terminal)?$/i, njtBusGate: 'Lane',
       elevatorStations: [],
@@ -1143,6 +1145,22 @@
       stations: [{ id: '702', lines: ['7'], platform: 'Flushing line, on the El' }],
       subwayName: 'Mets–Willets Point', subwayWalk: 3,
       dirs: { 702: { N: 'Flushing', S: 'Manhattan' } },
+      // The platform each track is reached from, said with the track during a
+      // game (owner, Dec 12: platform names at the stadium stations; Dec 11:
+      // "which platform the next subway train will leave from … especially for
+      // special express trains following MLB games"). Not in the MTA's data
+      // (its elevator list has none here: the station has ramps). The layout as
+      // two sources give it (search results, Dec 12; wikipedia.org itself isn't
+      // reachable from the build sessions): Wikipedia's infobox, "2 side
+      // platforms (local), 1 island platform (express & northbound local)", and
+      // SubwayNut, "an Island platform shared with the Flushing-bound local
+      // track … used by all Flushing-bound trains, and post-game special event
+      // Express trains back to Manhattan". The Mets' own page: after games the
+      // expresses "arrive on the middle track". Tracks as the MTA's live feed
+      // names them (check-subway-tracks.py, Dec 12): 1 to Manhattan, 2 to
+      // Flushing, M the middle. Still to check on site on the first game day.
+      platforms: { 702: { 1: 'side platform', 2: 'island platform', M: 'island platform' } },
+      platformNote: 'The middle track is reached from the island platform, the one the Flushing-bound trains use.',
       subwayFeeds: ['gtfs'], subwayAlerts: 'subway-lines?lines=7&stops=702',
       // The LIRR's Mets-Willets Point, on the Port Washington Branch (stop 199).
       rails: ['lirr'], lirrStop: '199', lirrCode: 'SSM', lirrWhere: '', through: true,
@@ -1294,6 +1312,114 @@
         { stop: '901340', ll: [40.577038, -73.98159], dir: '0', lines: ['B64'], label: 'To Bay Ridge, Shore Rd', where: 'Stillwell Av at Mermaid Av' },
         { stop: '307952', ll: [40.575529, -73.980963], dir: '0', lines: ['B36'], label: 'East on Surf Av, to Sheepshead Bay', where: 'Surf Av at Stillwell Av' },
         { stop: '302854', ll: [40.575581, -73.981204], dir: '1', lines: ['B36'], label: 'West on Surf Av, to W 37 St', where: 'Surf Av at Stillwell Av' },
+      ],
+    },
+    // Court Sq, Long Island City (Dec 12): the 7 on its El, the E and F under
+    // 23 St, the G's last stop. One station complex (the MTA's 7-E-F-G
+    // transfer); the F (not the M) runs via 53 St since Dec 2025. Walk: the
+    // MTA's own transfer time, 7 to E/F (GTFS transfers.txt, 300 s).
+    csq: {
+      tab: { code: 'CSQ', serves: 'Subway 7 E F G', label: 'Court Sq', bg: '#163638', ink: '#e6f4f1', stripe: '#b933ad' },
+      platCols: [['719', 'F09', 'G22']],
+      id: 'csq', page: 'csq.html', name: 'Court Sq', short: 'Court Sq', kicker: 'Queens · Long Island City', title: 'Court Sq', subwayTab: 'subway',
+      ll: [40.7471, -73.945],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Court+Sq+Station+Long+Island+City&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Court+Sq+Station+Long+Island+City&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: '719', lines: ['7'], platform: 'Flushing line' },
+        { id: 'F09', lines: ['E', 'F'], platform: 'Queens Blvd line' },
+        { id: 'G22', lines: ['G'], platform: 'Crosstown line' }],
+      subwayName: 'Court Sq', subwayWalk: 5,
+      // (The G starts here: its trains to Court Sq end here and aren't listed.)
+      dirs: { 719: { N: 'Flushing', S: 'Manhattan' }, F09: { N: 'Forest Hills and Jamaica', S: 'Manhattan and Brooklyn' }, G22: { N: 'Court Sq', S: 'Brooklyn' } },
+      subwayFeeds: ['gtfs', 'gtfs-ace', 'gtfs-bdfm', 'gtfs-g'], subwayAlerts: 'subway-lines?lines=7,E,F,G&stops=719,F09,G22',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['Court Sq', 'Court Sq-23 St'], // (the MTA's names in its elevator feed)
+      eventVenues: /^$/,
+      // Stops where these buses leave from (not where they end: the Q67,
+      // Q102, Q63 and B32 toward Court Sq), from the MTA's bus timetables.
+      busStops: [
+        { stop: '505290', ll: [40.745927, -73.945494], dir: '1', lines: ['Q101'], label: 'To Hunters Point', where: 'Jackson Av at 23 St' },
+        { stop: '504410', ll: [40.745864, -73.945299], dir: '0', lines: ['Q101'], label: 'To Astoria via Steinway St', where: 'Jackson Av at Davis St' },
+        { stop: '804234', ll: [40.746675, -73.943632], dir: '0', lines: ['Q67'], label: 'To Maspeth', where: 'Jackson Av at 45 Av' },
+        { stop: '505403', ll: [40.746586, -73.942908], dir: '0', lines: ['Q102', 'Q63'], label: 'East on Thomson Av', where: 'Thomson Av at Jackson Av',
+          to: { Q102: 'To Roosevelt Island', Q63: 'To Flushing via Northern Blvd (a Rush route: fewer stops)' } },
+        { stop: '700901', ll: [40.747046, -73.942389], dir: '1', lines: ['Q39'], label: 'To Glendale', where: '44 Dr at Jackson Av' },
+        { stop: '700900', ll: [40.747052, -73.942303], dir: '0', lines: ['Q39'], label: 'To Queens Plaza', where: '44 Dr at Jackson Av' },
+        { stop: '505530', ll: [40.74825, -73.94721], dir: '0', lines: ['B62', 'Q103'], label: 'North on 21 St, to Astoria', where: '21 St at 44 Dr' },
+        { stop: '551923', ll: [40.747794, -73.947564], dir: '1', lines: ['B62'], label: 'To Greenpoint, Williamsburg and Downtown Brooklyn', where: '21 St at 44 Dr' },
+        { stop: '505252', ll: [40.747857, -73.947515], dir: '1', lines: ['B32'], label: 'To Greenpoint and Williamsburg', where: '21 St at 44 Dr' },
+        { stop: '505512', ll: [40.748208, -73.947403], dir: '1', lines: ['Q103'], label: 'To Hunters Point (Center Blvd)', where: '21 St at 44 Dr' },
+      ],
+    },
+    // The Hub, the Bronx (Dec 12): 3 Av-149 St, where 3 Av, Willis Av, Melrose
+    // Av, 149 St and Westchester Av meet; the 2 and 5, and the Bronx buses that
+    // start and end here. (149 St-Grand Concourse, for the 4, is a separate
+    // station about 10 min west: not on this board.)
+    hub149: {
+      tab: { code: 'HUB', serves: 'Subway 2 5, Bronx buses', label: 'The Hub', bg: '#3d1220', ink: '#fff0dc', stripe: '#ffb627' },
+      platCols: [['221']],
+      id: 'hub149', page: 'hub149.html', name: 'The Hub', short: 'The Hub', kicker: 'The Bronx · 3 Av and 149 St', title: 'The Hub', subwayTab: 'subway',
+      ll: [40.816109, -73.917757],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=3+Av-149+St+Station+Bronx&travelmode=transit', apple: 'https://maps.apple.com/?saddr=3+Av-149+St+Station+Bronx&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: '221', lines: ['2', '5'], platform: 'White Plains Rd line' }],
+      subwayName: '3 Av–149 St', subwayWalk: 3,
+      dirs: { 221: { N: 'The Bronx', S: 'Manhattan and Brooklyn' } },
+      subwayFeeds: ['gtfs'], subwayAlerts: 'subway-lines?lines=2,5&stops=221',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['3 Av-149 St'], // (the MTA's name in its elevator feed)
+      eventVenues: /^$/,
+      // Stops where these buses leave from, from the MTA's bus timetables (the
+      // Bx4, Bx15, Bx41 and M125 that end at the Hub aren't listed that way).
+      busStops: [
+        { stop: '104515', ll: [40.816492, -73.916829], dir: '0', lines: ['Bx15'], label: 'North on 3 Av, to Fordham Plaza', where: '3 Av at Westchester Av' },
+        { stop: '802173', ll: [40.815909, -73.917815], dir: '0', lines: ['Bx41'], label: 'North on Webster Av, to Gun Hill Rd', where: '3 Av at 149 St' },
+        { stop: '103980', ll: [40.81561, -73.918311], dir: '0', lines: ['Bx41-SBS'], label: 'North on Webster Av, to Gun Hill Rd', where: '3 Av at 148 St' },
+        { stop: '103983', ll: [40.816092, -73.917441], dir: '0', lines: ['Bx21'], label: 'To Westchester Sq', where: '3 Av at E 149 St' },
+        { stop: '101066', ll: [40.816142, -73.917547], dir: '1', lines: ['M125', 'Bx21'], label: 'South on 3 Av', where: '3 Av at E 150 St',
+          to: { M125: 'To Manhattan, along 125 St to 12 Av', Bx21: 'To Mott Haven, 136 St' } },
+        { stop: '104233', ll: [40.81628, -73.918103], lines: ['Bx19', 'Bx2'], label: 'West on 149 St', where: 'E 149 St at Melrose Av',
+          to: { Bx19: 'To Manhattan, along 145 St to Riverbank Park', Bx2: 'To Kingsbridge Hts via the Grand Concourse' } },
+        { stop: '103748', ll: [40.815686, -73.916991], dir: '0', lines: ['Bx19'], label: 'East on 149 St, to Bronx Park via Southern Blvd', where: 'E 149 St at Bergen Av' },
+        { stop: '104601', ll: [40.815664, -73.916625], dir: '0', lines: ['Bx4'], label: 'To Westchester Sq via Westchester Av', where: 'E 149 St at Bergen Av' },
+        { stop: '101310', ll: [40.816543, -73.919779], dir: '1', lines: ['Bx2'], label: 'To Mott Haven, 138 St', where: 'E 149 St at Courtlandt Av' },
+      ],
+    },
+    // Borough Hall-Court St, Brooklyn (Dec 12): the 2 3 and the 4 5 at Borough
+    // Hall, the R (N late nights) at Court St; one station complex. Walk: the
+    // MTA's own transfer time, 2 3 to 4 5 (GTFS transfers.txt, 300 s).
+    bhl: {
+      tab: { code: 'BHL', serves: 'Subway 2 3 4 5 N R W', label: 'Borough Hall', bg: '#2c303a', ink: '#f3ecdc', stripe: '#d6b46a' },
+      platCols: [['232', '423', 'R28']],
+      id: 'bhl', page: 'bhl.html', name: 'Borough Hall', short: 'Borough Hall', kicker: 'Brooklyn · Civic Center', title: 'Borough Hall', subwayTab: 'subway',
+      ll: [40.6932, -73.9906],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Borough+Hall+Station+Brooklyn&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Borough+Hall+Station+Brooklyn&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: '232', lines: ['2', '3'], platform: 'Broadway–7 Av line' },
+        { id: '423', lines: ['4', '5'], platform: 'Lexington Av line' },
+        { id: 'R28', lines: ['N', 'R', 'W'], platform: '4 Av line, Court St' }],
+      subwayName: 'Borough Hall–Court St', subwayWalk: 5,
+      dirs: { 232: { N: 'Manhattan', S: 'Flatbush and New Lots' }, 423: { N: 'Manhattan', S: 'Crown Hts, New Lots and Flatbush' }, R28: { N: 'Manhattan and Queens', S: 'Bay Ridge and Coney Island' } },
+      subwayFeeds: ['gtfs', 'gtfs-nqrw'], subwayAlerts: 'subway-lines?lines=2,3,4,5,N,R,W&stops=232,423,R28',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['Borough Hall', 'Court St'], // (the MTA's names in its elevator feed)
+      eventVenues: /^$/,
+      // Stops where these buses leave from, from the MTA's bus timetables
+      // (the B26, B38, B41, B52 and B103 that end by Cadman Plaza aren't).
+      busStops: [
+        { stop: '307460', ll: [40.692973, -73.989171], dir: '0', lines: ['B25', 'B38', 'B52'], label: 'East from Adams St', where: 'Adams St at Brooklyn Supreme Court',
+          to: { B25: 'To Bed-Stuy and Broadway Junction via Fulton St', B38: 'To Bushwick and Ridgewood via DeKalb Av', B52: 'To Bushwick and Ridgewood via Gates Av' } },
+        { stop: '308051', ll: [40.692839, -73.989175], dir: '1', lines: ['B41'], label: 'To Flatbush, Kings Plaza and Bergen Beach', where: 'Adams St at Brooklyn Supreme Court' },
+        { stop: '307408', ll: [40.692022, -73.989228], lines: ['B61', 'B65'], label: 'From Boerum Pl at Joralemon St', where: 'Boerum Pl at Joralemon St',
+          to: { B61: 'To Red Hook and Park Slope', B65: 'To Crown Heights via Dean St' } },
+        { stop: '303517', ll: [40.691341, -73.99088], dir: '0', lines: ['B45'], label: 'To Crown Heights via Atlantic Av', where: 'Livingston St at Court St' },
+        { stop: '306053', ll: [40.691085, -73.991778], dir: '1', lines: ['B57'], label: 'To Red Hook', where: 'Court St at Schermerhorn St' },
+        { stop: '350208', ll: [40.694772, -73.989104], dir: '0', lines: ['B103'], label: 'To Canarsie (limited)', where: 'Adams St at Johnson St' },
+        { stop: '307404', ll: [40.695776, -73.990905], dir: '0', lines: ['B26'], label: 'To Bushwick and Ridgewood via Halsey St', where: 'Cadman Plaza West at Johnson St' },
+        { stop: '308791', ll: [40.693227, -73.990599], dir: '1', lines: ['B25'], label: 'To Front St, DUMBO', where: 'Cadman Plaza West at Remsen St' },
       ],
     },
   };

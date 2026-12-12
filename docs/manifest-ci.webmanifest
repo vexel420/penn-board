@@ -1,0 +1,30 @@
+{
+  "name": "Coney Island Board",
+  "short_name": "Coney Island Board",
+  "description": "Live trains and buses at Coney Island–Stillwell Av.",
+  "start_url": "./ci.html?app=1",
+  "scope": "./",
+  "id": "./ci.html",
+  "display": "standalone",
+  "background_color": "#0e5a8a",
+  "theme_color": "#0e5a8a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/ci/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/ci/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/ci/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

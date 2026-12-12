@@ -80,6 +80,10 @@ jobs:
         continue-on-error: true
         run: python3 scripts/build-subway-entrances.py
 
+      - name: Step-free stations (MTA open data)
+        continue-on-error: true
+        run: python3 scripts/build-subway-ada.py
+
       - name: LIRR map data
         run: python3 scripts/build-lirr-data.py "$RUNNER_TEMP/gtfslirr.zip"
 

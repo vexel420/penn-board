@@ -296,12 +296,14 @@ function elevatorsHtml({ list = false } = {}) {
   // "A/C/E/N/Q/R/W/1/2/3/7/S" once is enough: it was on every row).
   const oneStation = new Set(groups.map((g) => g.station || '')).size === 1;
   const rows = groups.map((g) => {
-    const alt = g.advice ? `<details class="ene-alt" data-k="ene-${esc(g.id)}"><summary>What to do instead</summary><p>${esc(g.advice)}</p></details>` : '';
+    // (Step-free mode: the MTA's advice shows without a tap.)
+    const alt = g.advice ? `<details class="ene-alt" data-k="ene-${esc(g.id)}"${stepFree && g.kind === 'Elevator' ? ' open' : ''}><summary>What to do instead</summary><p>${esc(g.advice)}</p></details>` : '';
     return `<div class="ene-row"><p><b>${eneLabel(g)}</b>${g.station && !oneStation ? ` at the ${esc(g.station)} station` : ''}: ${esc(g.what)}.${g.back ? ` Back in service by ${esc(g.back)} (MTA estimate).` : ''}</p>${alt}</div>`;
   }).join('');
   if (list) return `<div class="ene-note ene-list">${ENE_ICON}<div>${oneStation && groups[0].station ? `<p class="ene-at">At the ${esc(groups[0].station)} station</p>` : ''}${rows}</div></div>`;
   let open = false;
-  try { open = localStorage.getItem('eneOpen') === '1'; } catch {}
+  // Step-free mode opens it unless closed there (its own setting).
+  try { open = stepFree ? localStorage.getItem('eneOpenSF') !== '0' : localStorage.getItem('eneOpen') === '1'; } catch {}
   // Closed: one entry per kind, "2 elevators out: Street to mezzanine; Mezzanine to downtown B/D/F/M".
   const kinds = [...new Set(groups.map((g) => g.kind))];
   const line = kinds.map((k) => {
@@ -315,7 +317,7 @@ function elevatorsHtml({ list = false } = {}) {
 }
 document.addEventListener('toggle', (e) => {
   if (!e.target.classList || !e.target.classList.contains('ene-box')) return;
-  try { localStorage.setItem('eneOpen', e.target.open ? '1' : '0'); } catch {}
+  try { localStorage.setItem(stepFree ? 'eneOpenSF' : 'eneOpen', e.target.open ? '1' : '0'); } catch {}
 }, true);
 function renderElevators() {
   const el = $('elevators');
@@ -324,6 +326,84 @@ function renderElevators() {
 }
 loadElevators();
 setInterval(loadElevators, 60000);
+
+// ---------- Step-free mode (owner, Dec 12) ----------
+// A setting on this device (the switch at the foot of the board). Each subway platform
+// card says whether it's step-free, from the MTA's station list
+// (docs/subway-ada.json, scripts/build-subway-ada.py): "Step-free", "Not
+// step-free", or the MTA's note for a station step-free one way only
+// ("Manhattan-bound only"), with "Not step-free" on the other direction. An
+// elevator out that serves the platform's lines (the MTA's live feed above)
+// says so on the card, or that another elevator makes the same trip (the
+// MTA's `redundant`). The box of outages opens by itself, with the MTA's
+// advice (its alternative route) showing. The airport sheet marks a subway
+// leg at a station that isn't step-free (airport.js).
+let stepFree = false;
+try { stepFree = localStorage.getItem('stepFree') === '1'; } catch {}
+let subwayAda = null; // { stop id: 0 | 1 | [2, northbound, southbound, note] }
+let adaLoading = null;
+const loadAda = () => adaLoading || (adaLoading = fetch('subway-ada.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  .then((d) => { subwayAda = (d && d.stations) || {}; }));
+// { all } | { none } | { part, N, S, note } | null (not in the list).
+function adaOf(stopId) {
+  const v = subwayAda && subwayAda[stopId];
+  return v === 1 ? { all: true } : v === 0 ? { none: true } : Array.isArray(v) ? { part: true, N: !!v[1], S: !!v[2], note: v[3] || '' } : null;
+}
+// Step-free that way: true, false, or null (unknown).
+const adaDirOk = (stopId, dir) => { const a = adaOf(stopId); return !a ? null : a.all ? true : a.none ? false : !!a[dir]; };
+const SF_ICON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2" fill="currentColor"/><path d="M19 13v-2c-1.5 0-3-.6-4-1.6l-1.3-1.4c-.4-.4-1-.7-1.6-.7-1.1 0-2 .9-2 2v5.7c0 1.1.9 2 2 2h5v5h2v-5.5c0-1.1-.9-2-2-2h-3v-3.5c1.3 1.1 3 1.9 4.9 2zM12.1 19a3 3 0 0 1-5.8-1 3 3 0 0 1 2.3-2.9v-2.1A5 5 0 1 0 14.1 19z" fill="currentColor"/></svg>';
+// Elevators out now that serve any of these lines.
+const elevatorsOutFor = (lines) => eneOut.filter((x) => x.equipmenttype !== 'ES'
+  && String((eneInfo[x.equipment] || {}).lines || x.trainno || '').split('/').some((l) => lines.includes(l.trim())));
+// The card's line: step-free or not, and elevators out.
+function stepFreeHtml(stn) {
+  if (!stepFree || !stn || !stn.id) return '';
+  if (!subwayAda) { loadAda().then(() => { if (typeof renderSubway === 'function' && board) renderSubway(); }); return ''; }
+  const a = adaOf(stn.id);
+  if (!a) return '';
+  if (a.none) return `<p class="sf-line no">${SF_ICON}<span>Not step-free: no elevator or ramp to this platform (MTA).</span></p>`;
+  const outs = elevatorsOutFor(stn.lines);
+  const cut = outs.filter((x) => !(eneInfo[x.equipment] || {}).redundant);
+  const say = a.part ? `Step-free: ${a.note || 'one way only'}` : 'Step-free';
+  if (!outs.length) return `<p class="sf-line ok">${SF_ICON}<span>${esc(say)} (MTA).</span></p>`;
+  const what = [...new Set(outs.map((x) => String((eneInfo[x.equipment] || {}).short || x.serving || 'an elevator').trim().replace(/\.+$/, '')))].join('; ');
+  return `<p class="sf-line warn">${SF_ICON}<span>${esc(say)}, but ${outs.length > 1 ? `${outs.length} elevators are` : 'an elevator is'} out: ${esc(what)}.${cut.length ? ' What to do instead is in the elevator notice.' : ' Another elevator makes the same trip.'}</span></p>`;
+}
+// A direction heading at a station step-free one way only: the other way says so.
+const stepFreeDirHtml = (stn, dir) => (stepFree && subwayAda && adaOf(stn.id) && adaOf(stn.id).part && adaDirOk(stn.id, dir) === false
+  ? ` <span class="sf-chip no" title="Not step-free in this direction (MTA)">${SF_ICON}Not step-free</span>` : '');
+// A subway ride's two stations that aren't step-free the way it goes (the
+// airport sheet): " · Not step-free at …", or ''.
+function stepFreeLegHtml(route, from, to, nameOf) {
+  if (!stepFree || !subwayAda) return '';
+  const n = (subwayData && subwayData.routes && subwayData.routes[route] && subwayData.routes[route].normal) || [];
+  const a = n.indexOf(from), b = n.indexOf(to);
+  const dir = a >= 0 && b >= 0 && a !== b ? (b > a ? 'S' : 'N') : null;
+  const bad = [from, to].filter((s) => (dir ? adaDirOk(s, dir) === false : !!(adaOf(s) && adaOf(s).none)));
+  return bad.length ? ` <span class="sf-chip no">${SF_ICON}Not step-free at ${bad.map((s) => esc(nameOf(s))).join(' or ')}</span>` : '';
+}
+function setStepFree(on) {
+  stepFree = on;
+  try { localStorage.setItem('stepFree', on ? '1' : '0'); } catch {}
+  document.body.classList.toggle('step-free', on);
+  document.querySelectorAll('.sf-toggle').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.sf === '1') === on)));
+  const redraw = () => {
+    if (board) { if (typeof renderSubway === 'function') renderSubway(); renderElevators(); }
+    // (The airport sheet, if it's the one open.)
+    if (typeof renderAirport === 'function' && typeof changeOpen !== 'undefined' && changeOpen && changeOpen.id === 'airport' && $('change') && $('change').open) renderAirport();
+  };
+  if (on) loadAda().then(redraw); else redraw();
+}
+// The switch, at the foot of every board (the board style bar is hidden on
+// the subway boards and the phone's subway tab).
+(function addStepFreeSwitch() {
+  const foot = document.querySelector('.foot');
+  if (!foot || foot.querySelector('[data-sf-set]')) return;
+  foot.insertAdjacentHTML('beforeend', `<div class="sf-set" data-sf-set role="group" aria-label="Step-free mode"><span>${SF_ICON}Step-free mode</span><button type="button" class="sf-toggle" data-sf="0" aria-pressed="${!stepFree}">Off</button><button type="button" class="sf-toggle" data-sf="1" aria-pressed="${stepFree}">On</button><small>Which platforms have step-free access, and elevators out, from the MTA.</small></div>`);
+  foot.querySelector('[data-sf-set]').addEventListener('click', (e) => { const b = e.target.closest('[data-sf]'); if (b) setStepFree(b.dataset.sf === '1'); });
+  document.body.classList.toggle('step-free', stepFree);
+  if (stepFree) loadAda();
+})();
 
 // ---------- event warnings (owner, Nov 25) ----------
 // Big events that crowd the stations: games and shows at Madison Square
@@ -977,7 +1057,7 @@ function keepAnchor(fn) {
     return out;
   };
 }
-function render() { renderRail(); renderSubway(); renderPath(); renderFerries(); renderNotices(); renderServiceNotices(); renderStamp(); if (busesShown()) renderBuses(); }
+function render() { renderRail(); renderSubway(); renderPath(); renderFerries(); renderLightRail(); renderNotices(); renderServiceNotices(); renderStamp(); if (busesShown()) renderBuses(); }
 
 // With server.js running, the server gathers everything. On static hosting
 // (GitHub Pages) there is no server, so the page reads the feeds itself.

@@ -30,6 +30,9 @@
 //   GET /nycferry-alerts  NYC Ferry's service alerts (GTFS-realtime). Cached 60 s.
 //                       Terms: ferry.nyc/developer-tools (checked Dec 7: a
 //                       non-exclusive, revocable right to use the feeds).
+//   GET /njt-rail-gtfs, /njt-bus-gtfs  NJ Transit's rail and bus timetables
+//                       (GTFS zips) for the data builds; locked to this
+//                       repository's workflows (a GitHub-signed token).
 //
 // The MTA's subway notice file is about 1 MB; filtered here it is a few tens of KB, so
 // the board can refresh notices as often as trains. Every response is cached
@@ -768,6 +771,41 @@ export default {
           if (kv) await kv.delete('gtfs-token-rail');
         }
         return fail(502, 'NJ Transit timetable not available');
+      }
+      if (pathname === '/njt-bus-gtfs') {
+        // NJ Transit's bus timetable (GTFS zip, GTFSG2), which also carries the
+        // Hudson-Bergen and Newark light rail (routes HBLR, NLR), for the daily
+        // light rail build only (owner, Dec 12; .github/workflows/light-rail.yml).
+        // Locked like /njt-rail-gtfs. Same owner's login; its token (one sign-in
+        // a day) is kept in KV with the server that issued it.
+        const given = request.headers.get('x-rebuild-key') || '';
+        const keyOk = env.REBUILD_KEY && given.length === env.REBUILD_KEY.length && given === env.REBUILD_KEY;
+        if (!keyOk && !(await githubActionsCaller(request))) return fail(403, 'Forbidden');
+        const kv = env.NJT_KV;
+        const post = async (url, fields) => { const b = new FormData(); for (const [k, v] of Object.entries(fields)) b.append(k, v); return fetch(url, { method: 'POST', body: b }); };
+        let k = kv && await kv.get('gtfs-token-bus', 'json');
+        for (let attempt = 0; attempt < 2; attempt++) {
+          if (!k || !k.token) {
+            k = null;
+            if (kv && await kv.get('gtfs-bus-signin-blocked')) return fail(503, 'NJ Transit bus timetable sign-ins paused for an hour');
+            for (const base of ['https://pcsdata.njtransit.com/api/GTFSG2/', 'https://testpcsdata.njtransit.com/api/GTFSG2/']) {
+              let j = null;
+              try { j = await (await post(base + 'authenticateUser', { username: String(env.NJT_USERNAME).trim(), password: String(env.NJT_PASSWORD).trim() })).json(); } catch {}
+              if (j && String(j.Authenticated).toLowerCase() === 'true' && j.UserToken) { k = { token: j.UserToken, base }; break; }
+            }
+            if (!k) {
+              if (kv) await kv.put('gtfs-bus-signin-blocked', '1', { expirationTtl: 3600 });
+              return fail(502, 'NJ Transit bus timetable sign-in not accepted');
+            }
+            if (kv) await kv.put('gtfs-token-bus', JSON.stringify(k), { expirationTtl: 20 * 3600 });
+          }
+          const r = await post(k.base + 'getGTFS', { token: k.token });
+          const type = r.headers.get('content-type') || '';
+          if (r.ok && !/json|html/i.test(type)) return new Response(r.body, { headers: { 'content-type': 'application/zip' } });
+          k = null;  // token refused: sign in again once
+          if (kv) await kv.delete('gtfs-token-bus');
+        }
+        return fail(502, 'NJ Transit bus timetable not available');
       }
       if (pathname === '/mta-bus-stop') {
         // Next MTA buses at one stop (MTA Bus Time, SIRI stop monitoring; owner's key

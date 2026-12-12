@@ -1,0 +1,30 @@
+{
+  "name": "23 St Board",
+  "short_name": "23 St Board",
+  "description": "Live trains and buses at 23 St.",
+  "start_url": "./st23.html?app=1",
+  "scope": "./",
+  "id": "./st23.html",
+  "display": "standalone",
+  "background_color": "#e6d6bb",
+  "theme_color": "#e6d6bb",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/st23/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/st23/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/st23/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

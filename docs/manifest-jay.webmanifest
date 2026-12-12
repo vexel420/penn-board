@@ -1,0 +1,30 @@
+{
+  "name": "Jay St–MetroTech Board",
+  "short_name": "Jay St–MetroTech Board",
+  "description": "Live trains and buses at Jay St–MetroTech.",
+  "start_url": "./jay.html?app=1",
+  "scope": "./",
+  "id": "./jay.html",
+  "display": "standalone",
+  "background_color": "#4a2e1c",
+  "theme_color": "#4a2e1c",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/jay/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/jay/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/jay/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

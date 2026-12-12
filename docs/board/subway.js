@@ -82,12 +82,18 @@ function trackTag(stnId, route, dir, t) {
   const m = /^[A-Z]?([1-9])$/.exec(t.track);
   const name = t.track === 'M' ? 'Middle track' : m ? `Track ${m[1]}` : '';
   if (!name) return '';
-  return ` <span class="trk-tag${t.trackPlanned ? ' planned' : ''}" title="${t.trackPlanned ? 'The track the MTA plans; it can change before the train leaves' : 'The track the MTA says this train is on'}">${name}${t.trackPlanned ? ' <small>planned</small>' : ''}</span>`;
+  // The platform it's reached from, where the hub knows its layout (hub.js
+  // `platforms`: Mets-Willets Point, from its published layout, not the MTA).
+  const plat = ((HUB.platforms || {})[stnId] || {})[t.track];
+  const title = `${t.trackPlanned ? 'The track the MTA plans; it can change before the train leaves' : 'The track the MTA says this train is on'}${plat ? `. Reached from the ${plat}.${t.track === 'M' && HUB.platformNote ? ` ${HUB.platformNote}` : ''}` : ''}`;
+  return ` <span class="trk-tag${t.trackPlanned ? ' planned' : ''}" title="${esc(title)}">${name}${plat ? ` · ${esc(plat)}` : ''}${t.trackPlanned ? ' <small>planned</small>' : ''}</span>`;
 }
 const gameTracks = () => !!HUB.venue && typeof gameOnHere === 'function' && gameOnHere();
 // The special express pill (feeds.js specialRun) and, under the name, its next
 // stop: the stops it skips to get there are the point of it.
-const SPECIAL_PILL = `<span class="late-pill spx-pill" title="An extra express train for the crowd: not in the regular timetable">${'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>'}Special express</span>`;
+// (The bolt is shared with the railroads' game-day trains: railSpecialHtml, board/rail-help.js.)
+const BOLT_ICON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z" fill="currentColor"/></svg>';
+const SPECIAL_PILL = `<span class="late-pill spx-pill" title="An extra express train for the crowd: not in the regular timetable">${BOLT_ICON}Special express</span>`;
 const specialNote = (t) => {
   const next = t && t.special && t.stops && stationName(t.stops[1]);
   return next ? `<small class="dnote">next stop ${esc(next)}</small>` : '';
@@ -192,6 +198,23 @@ function firstMorningGone(here, line, dir, svc, untilMins, nowS) {
   return times.length > 0 && Math.min(...times) >= due + 480;
 }
 
+// The next day a line runs here (or runs express), when tomorrow it doesn't:
+// subway-data.json runDays / expressDays list the days, for the lines that
+// skip some (the W, B, M, Z and the weekday F on weekends; the 5's Bronx
+// express). { entry, k: days ahead, wd: 'Mon' }, or null when tomorrow is one.
+// (Dec 12: a Friday night said "No W trains until 7:42 AM"; Monday's.)
+function nextServiceDay(table, stationId, line, dir, entries) {
+  const days = ((((subwayData && subwayData[table]) || {})[stationId] || {})[line] || {})[dir];
+  if (!days || days.includes(subSched(nyNow(1)))) return null;
+  for (let k = 2; k <= 8; k++) {
+    const d = nyNow(k), s = subSched(d);
+    if (days.includes(s) && entries[s]) return { entry: entries[s], k, wd: d.wd };
+  }
+  return null;
+}
+// "7:42 AM", or "Mon 7:42 AM" when that's after tomorrow (untilDay).
+const svcUntilText = (st) => `${st.untilDay ? `${st.untilDay} ` : ''}${fmtClock(st.until)}`;
+
 function switchState(stationId, line, dir) {
   const sw = subwayData && subwayData.switches && ((subwayData.switches[stationId] || {})[line] || {})[dir];
   if (!sw) return null;
@@ -200,7 +223,7 @@ function switchState(stationId, line, dir) {
   if (!T) return null;
   const m = today.mins;
   const key = `${today.date}|${stationId}|${line}|${dir}`;
-  let phase, lastExpress, until;
+  let phase, lastExpress, until, untilDay = '';
   // (Dec 10, St. George: an express that stops in the evening, the SIR's or the
   // 6's, runs only at rush hours; before midnight the board doesn't call that
   // "late nights". After midnight it is late nights for every line.)
@@ -209,6 +232,10 @@ function switchState(stationId, line, dir) {
     phase = m < T.nightStart ? 'day' : m < T.lastExpress ? 'started' : 'night';
     lastExpress = T.lastExpress;
     until = N ? N.firstExpressPenn : T.firstExpressPenn;
+    // (No express at all tomorrow, the 5 at 3 Av-149 St on a Friday night:
+    // the next day that has one.)
+    const nx = !N && nextServiceDay('expressDays', stationId, line, dir, sw);
+    if (nx) { until = nx.entry.firstExpressPenn; untilDay = nx.wd; }
   } else if (Y && m + 1440 < Y.lastExpress) {
     // Just after midnight, yesterday's express trains can still be due.
     phase = m + 1440 >= Y.nightStart ? 'started' : 'day';
@@ -220,7 +247,7 @@ function switchState(stationId, line, dir) {
     else if (!morningReached.has(key) && m < T.firstExpressPenn + 30) phase = 'morning';
     else phase = 'day';
   }
-  return { phase, lastExpress, until, key, evening };
+  return { phase, lastExpress, until, untilDay, key, evening };
 }
 
 // Lines with no trains from Penn late at night (the C; the 3 downtown, which
@@ -233,16 +260,70 @@ function nightGapState(stationId, line, dir) {
   const g = subwayData && subwayData.nightGaps && ((subwayData.nightGaps[stationId] || {})[line] || {})[dir];
   if (!g) return null;
   const today = nyNow(), tom = nyNow(1);
-  const T = g[subSched(today)], N = g[subSched(tom)] || T;
+  const T = g[subSched(today)];
   if (!T) return null;
+  // (No trains here at all tomorrow, the W on a Friday night: the next day
+  // that has them, by name; untilK, how many days ahead.)
+  const nx = nextServiceDay('runDays', stationId, line, dir, g);
+  const N = nx ? nx.entry : g[subSched(tom)] || T;
   const m = today.mins;
   const key = `${today.date}|${stationId}|${line}|${dir}|gap`;
-  if (m >= 12 * 60 && m > T.after) return { ...T, until: N.until, phase: 'night', key };
+  // (A last train just after midnight, the weekend shuttle's 12:00 AM or the
+  // 3's 12:03 AM at 14 St: the break starts in the small hours, so the
+  // afternoon and evening come before it. Dec 12: all weekend afternoon read
+  // as the night, which hid a weekend shuttle suspension's message.) `after`
+  // is then on the evening's clock (24:03), as the callers count it.
+  const small = T.after < 3 * 60 && T.after < T.until && T.until < 12 * 60;
+  if (small && m >= 12 * 60) return m >= T.after + 1440 - 60 ? { ...T, after: T.after + 1440, phase: 'countdown', left: T.after + 1440 - m, key } : null;
+  if (small && m <= T.after) return { ...T, phase: 'countdown', left: T.after - m, key };
+  if (small && m < (T.firstStart ?? T.until)) return { ...T, after: T.after + 1440, phase: 'night', key };
+  if (m >= 12 * 60 && m > T.after) return { ...T, until: N.until, untilDay: nx ? nx.wd : '', untilK: nx ? nx.k : 1, phase: 'night', key };
   // The hour before the last train: count down to it.
   if (m >= 12 * 60 && m >= T.after - 60) return { ...T, phase: 'countdown', left: T.after - m, key };
   if (m < 12 * 60 && m < (T.firstStart ?? T.until)) return { ...T, phase: 'night', key };
   if (m < 12 * 60 && !morningReached.has(key) && m < T.until + 30) return { ...T, phase: 'morning', key };
   return null;
+}
+// A line that isn't running now from a station, by the timetable: in its
+// break there (nightGaps), or not running at all today (runDays: the W, B, M
+// and Z on weekends). Which way: its stations' order, north to south. For the
+// airport routes (Dec 12: The Hub offered "5 to 14 St-Union Sq" at 11 PM; the
+// 5 had stopped for the night).
+// The station that tells: `from` when it's a hub station (the timetable was
+// read there: a line with no break there runs all night, the F at Herald Sq),
+// else the first hub station on the way to `to` (a change of trains on the
+// way). (Dec 12, 4:24 AM: Atlantic Terminal's LaGuardia sheet was empty. The
+// F at Herald Sq took Court Sq's weekday-only break, and the N at Canal St,
+// which stops there only at night, read its daytime break as the night.)
+function lineOffNow(route, from, to) {
+  const r = subwayData && subwayData.routes && subwayData.routes[route];
+  const n = (r && r.normal) || [];
+  const a = n.indexOf(from), b = n.indexOf(to);
+  if (a < 0 || b < 0 || a === b) return false;
+  const dir = b > a ? 'S' : 'N';
+  const pick = (table, st) => (((subwayData[table] || {})[st] || {})[route] || {})[dir];
+  const hubStation = (st) => ['nightGaps', 'night', 'switches'].some((t) => (subwayData[t] || {})[st]);
+  const now = nyNow(), today = subSched(now), m = now.mins;
+  // On a 24-hour clock that can run past midnight: after lo, before hi.
+  const within = (x, lo, hi) => (lo <= hi ? x > lo && x < hi : x > lo || x < hi);
+  // (A stand-in's break must be the night's, over 3:30 AM and not noon: the 4
+  // stops at 51 St only late at night, so its break there is the day; the Z
+  // runs only in the rush hours.)
+  const nightly = (e) => { const w = e[today] || e.weekday; return !w || (within(3.5 * 60, w.after, w.until) && !within(12 * 60, w.after, w.until)); };
+  const step = b > a ? 1 : -1;
+  for (let i = a; i !== b + step; i += step) {
+    const st = n[i];
+    if (!hubStation(st)) continue;
+    const e = pick('nightGaps', st), days = pick('runDays', st);
+    if (st !== from && e && !nightly(e)) continue;
+    if (days && !days.includes(today)) return true;
+    const w = e && e[today];
+    if (!w) return false;
+    // In its break: from its last train until the first after it sets off.
+    const end = w.firstStart != null && within(w.firstStart, w.after, w.until) ? w.firstStart : w.until;
+    return within(m, w.after, end);
+  }
+  return false;
 }
 // A train at Penn at this time (epoch seconds) is a late-night train when its
 // own line runs its late-night timetable then: subway-data.json "night" has,
@@ -582,7 +663,8 @@ function resumesAt(stnId, line, dir, end) {
   const at = nyDayAt(end);
   if (at.mins < 12 * 60) return end; // it ends in the morning: back then
   const T = g[subSched(at)];
-  if (!T || at.mins < T.after) return end; // trains run again before the usual last one
+  // (A last train just after midnight, the weekend shuttle's: still to come.)
+  if (!T || at.mins < T.after || T.after < 3 * 60) return end; // trains run again before the usual last one
   const next = nyDayAt(end + 86400);
   const N = g[subSched(next)] || T;
   const first = N.firstStart ?? N.until;
@@ -1195,7 +1277,7 @@ function optionBRow(g, stn, dir, upcoming, ends, arriving, nowS) {
     html = `<span class="b-times">${ends.map((e, k) => {
       const mine = upcoming.filter((x) => lastOf(x) === e);
       const ts = mine.slice(0, 3).map((x) => Math.max(0, Math.round((x.time - nowS) / 60)));
-      const first = ts[0] === 0 ? '<b class="now">now</b>' : `<b>${ts[0]}</b> min`;
+      const first = awayDim(ts[0], ts[0] === 0 ? '<b class="now">now</b>' : `<b>${ts[0]}</b> min`);
       // Late-night pill by this destination's next train.
       const lateB = !!(lateNightTrain(stn.id, g.route, dir, mine[0].time, mine[0].code) || localNight(stn.id, g, dir, mine[0].time) || cutbackNight(stn.id, g.route, dir, mine[0].time));
       const p = (mine[0].special ? SPECIAL_PILL : '') + (lateB ? SUB_LATE_PILL : '') + (subHolidayTrip(mine[0]) ? HOLIDAY_PILL : specialPills(mine[0].time, lateB));
@@ -1404,7 +1486,7 @@ function renderSubway() {
       if (g && g.phase === 'countdown') return '';
       // Still in the overnight gap while the only trains listed are the first
       // morning ones (the shuttle's 6:04 AM shows up hours ahead).
-      const gapEnd = g && g.phase === 'night' ? minsToEpoch(g.until + (nyNow().mins >= 720 ? 1440 : 0)) : Infinity;
+      const gapEnd = g && g.phase === 'night' ? minsToEpoch(g.until + (nyNow().mins >= 720 ? 1440 * (g.untilK || 1) : 0)) : Infinity;
       if (!g || g.svc !== svc || here.some((x) => x.route === line && x.dir === dir && x.trains.some((t) => t.time >= nowS - 30 && t.time < gapEnd - 120))) return '';
       // The other lines at this station still running this way (C: A or E; 3: 1 or 2).
       // The shuttle: the 7 makes the same trip, one stop between Times Sq and
@@ -1425,8 +1507,8 @@ function renderSubway() {
         return `<p class="svc-line dawn">${ICON.sun}<span><b>Daytime service on the ${dawnWay}${label} starts at ${clockText(t)}, ${inText(t, nowS)}.</b>${until}</span></p>`;
       }
       const say = oneWay
-        ? `No ${label} trains ${way} until ${fmtClock(g.until)}.${howHtml(how)}`
-        : `No ${label} trains until ${fmtClock(g.until)}.${howHtml(how)}`;
+        ? `No ${label} trains ${way} until ${svcUntilText(g)}.${howHtml(how)}`
+        : `No ${label} trains until ${svcUntilText(g)}.${howHtml(how)}`;
       return `<div class="none-row">${bulletHtml(line)}<span>${say}</span></div>`;
     }).join('');
     if (svc === 'express') {
@@ -1458,8 +1540,8 @@ function renderSubway() {
           return `<p class="svc-line dawn">${ICON.sun}<span><b>Express ${label} service starts at ${fmtClock(st.until)}, in ${st.until - nyNow().mins} min.</b> Until then, ${label} trains run local.</span></p>`;
         }
         if (st.phase === 'night' && !expressDue) {
-          const say = st.evening ? (otherExpress(line) ? `${label} trains run local until ${fmtClock(st.until)}.` : `No express trains until ${fmtClock(st.until)}. ${label} trains run local until then.`)
-            : otherExpress(line) ? `${label} trains run local late nights, until ${fmtClock(st.until)}.` : `No express trains late nights. ${label} trains run local until ${fmtClock(st.until)}.`;
+          const say = st.evening ? (otherExpress(line) ? `${label} trains run local until ${svcUntilText(st)}.` : `No express trains until ${svcUntilText(st)}. ${label} trains run local until then.`)
+            : otherExpress(line) ? `${label} trains run local late nights, until ${svcUntilText(st)}.` : `No express trains late nights. ${label} trains run local until ${svcUntilText(st)}.`;
           return `<div class="none-row">${bulletHtml(line)}<span>${say}</span></div>`;
         }
         return '';
@@ -1532,8 +1614,9 @@ function renderSubway() {
       const destHtml = destName(rowKey, dest, note, endNames);
       // The times slide over with the name when the row turns to another end.
       const minsHtml = (html) => (turned ? `<span class="dname changing"><span class="out" aria-hidden="true">${minsShown.get(rowKey) || ''}</span><span class="in">${html}</span></span>` : html);
-      const firstMin = mins[0] === 0 ? '<b class="now">now</b>' : `<b>${mins[0]}</b> min`;
-      const rest = mins.slice(1).length ? `, ${mins.slice(1).join(', ')}` : '';
+      // (Leave-by times: a train sooner than the rider can get here is dimmed, awayDim.)
+      const firstMin = awayDim(mins[0], mins[0] === 0 ? '<b class="now">now</b>' : `<b>${mins[0]}</b> min`);
+      const rest = mins.slice(1).length ? `, ${mins.slice(1).map((m) => awayDim(m, String(m))).join(', ')}` : '';
       minsShown.set(rowKey, firstMin + rest);
       const rerouted = !skipFor(g.route, dir) && trains.find((x) => unusualStops(g.route, x).length);
       // Delays and skipped stops: pills on the row (the notice, its map and
@@ -1550,7 +1633,7 @@ function renderSubway() {
       return lines || notes ? `<div class="svc"><h4>${SVC[svc]}</h4>${notes}${lines}</div>` : '';
     }).join('');
     const adv = dirAdvisory(stn, here, dir, nowS);
-    return parts || adv ? `<div class="dir" data-k="${stn.id}|${dir}"><h3>${DIRS[stn.id][dir]}</h3>${adv}${parts}</div>` : '';
+    return parts || adv ? `<div class="dir" data-k="${stn.id}|${dir}"><h3>${DIRS[stn.id][dir]}${typeof stepFreeDirHtml === 'function' ? stepFreeDirHtml(stn, dir) : ''}</h3>${adv}${parts}</div>` : '';
   }).join('');
   // Each platform named by its line where the hub says (Times Square: they're far apart).
   const label = stn.lines.map((l) => bulletHtml(l, 'small')).join('') + (stn.platform ? `<span class="plat-name">${esc(stn.platform)}</span>` : '')
@@ -1566,7 +1649,7 @@ function renderSubway() {
   const where = HUB.layout === 'subway' && stn.heading
     ? `<p class="plat-where">At ${esc(stn.heading)}, through the tunnel${stn.noteLink ? ` · <a href="${esc(stn.noteLink.href)}">${esc(stn.noteLink.label)} →</a>` : ''}</p>` : '';
   // (--dirs: how many directions this card holds; side by side in it when the subway is the full-screen board.)
-  const sec = `<section class="stn" style="--dirs:${Math.max(1, (dirs.match(/<div class="dir">/g) || []).length)}" aria-label="${stn.lines.join(', ')} trains"><div class="stn-lines">${label}</div>${where}${dirs || '<p class="empty">No trains reported right now.</p>'}</section>`;
+  const sec = `<section class="stn" style="--dirs:${Math.max(1, (dirs.match(/<div class="dir">/g) || []).length)}" aria-label="${stn.lines.join(', ')} trains"><div class="stn-lines">${label}</div>${where}${typeof stepFreeHtml === 'function' ? stepFreeHtml(stn) : ''}${dirs || '<p class="empty">No trains reported right now.</p>'}</section>`;
   return { head, sec, tail: stn.heading ? '' : note, id: stn.id };
   }).reduce((html, x, i, all) => {
     if (HUB.layout !== 'subway') return html + x.head + x.sec + x.tail;
@@ -1721,7 +1804,7 @@ function renderSubwayTags(states) {
   else if (weekend) tags.push(`<span class="tag wknd">${ICON.cal}Weekend service</span>`);
   if (weatherNotice()) tags.push(`<span class="tag wx">${ICON.snow}Severe weather service</span>`);
   // A game or event here (Dec 11): the rows show each train's track (trackTag).
-  if (gameTracks()) tags.push(`<span class="tag game" title="Each train shows the track it leaves from, from the MTA's live feed; dashed until the MTA confirms it">${typeof EVENT_ICON === 'string' ? EVENT_ICON : ''}Event today: tracks shown</span>`);
+  if (gameTracks()) tags.push(`<span class="tag game" title="${esc(`Each train shows the track it leaves from, from the MTA's live feed; dashed until the MTA confirms it.${HUB.platforms ? ` ${HUB.platformNote || ''}` : ''}`)}">${typeof EVENT_ICON === 'string' ? EVENT_ICON : ''}Event today: ${HUB.platforms ? 'tracks and platforms' : 'tracks shown'}</span>`);
   setHTML($('sub-h'), `${esc(HUB.subwayHeading || 'Subway')}${tags.join('')}<span>${esc(HUB.subwayName || HUB.name)}</span>`); // (St. George: "Staten Island Railway")
 }
 

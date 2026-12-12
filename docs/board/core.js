@@ -284,6 +284,41 @@ function setBoardStyle(flip) {
 }
 let lastClock = '';
 
+// ---------- Leave-by times (owner, Dec 12) ----------
+// "I'm N min away", a setting on this device (at the foot of the board; the
+// same choices as a watched train's reminder, board/push.js, which starts from
+// it). Each departure then says when to leave for it ("Leave by 9:42, in 6
+// min", "Leave now"), following its expected time when it runs late, as the
+// reminder does; subway and bus times sooner than that are dimmed. The minutes
+// are the rider's own: the board doesn't guess walking times.
+const AWAY_CHOICES = [0, 5, 10, 15, 20, 30];
+let awayMin = 0;
+try { awayMin = Math.max(0, +localStorage.getItem('awayMin') || 0); } catch {}
+const awayDim = (m, html) => (awayMin > 0 && m < awayMin ? `<span class="cant" title="Sooner than you can get here (${awayMin} min away)">${html}</span>` : html);
+function leaveByHtml(r) {
+  if (!awayMin || view !== 'departures' || r.tone === 'departed' || r.tone === 'stop' || r.tone === 'final') return '';
+  const at = (r.leaves ?? r.time) - awayMin * 60;
+  const secs = at - Date.now() / 1000;
+  if (secs <= -90) return '<small class="leave-by past">Leave-by time passed</small>';
+  if (secs <= 0) return '<small class="leave-by now">Leave now</small>';
+  const c = clock(at), left = countdown(at);
+  // (Within the minute: "Leave now", as the countdown says "now".)
+  if (left === 'now' || left === 'gone') return '<small class="leave-by now">Leave now</small>';
+  return `<small class="leave-by">Leave by ${c.hm}${c.ap !== clock(Date.now() / 1000).ap ? ` ${c.ap}` : ''}, ${left}</small>`;
+}
+function setAway(m) {
+  awayMin = m;
+  try { localStorage.setItem('awayMin', String(m)); } catch {}
+  document.querySelectorAll('[data-away]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.away === m)));
+  if (board) render();
+}
+(function addAwaySwitch() {
+  const foot = document.querySelector('.foot');
+  if (!foot || foot.querySelector('[data-away-set]')) return;
+  foot.insertAdjacentHTML('beforeend', `<div class="sf-set away-set" data-away-set role="group" aria-label="Leave-by times: how far you are from the platform"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.4 3.6 2.1-.8 1.4L11 13V6h2z" fill="currentColor"/></svg>Leave-by times: I’m … away</span>${AWAY_CHOICES.map((m) => `<button type="button" data-away="${m}" aria-pressed="${m === awayMin}">${m ? `${m} min` : 'Off'}</button>`).join('')}<small>How long it takes you to reach the platform. Each train then says when to leave, and times you can’t make are dimmed. Kept on this device.</small></div>`);
+  foot.querySelector('[data-away-set]').addEventListener('click', (e) => { const b = e.target.closest('[data-away]'); if (b) setAway(+b.dataset.away); });
+})();
+
 // Where the Newark Airport Express boards at Port Authority (its own file says W 41 St).
 const ewrSideText = (k) => { const x = typeof ewrExpress !== 'undefined' && ewrExpress && ewrExpress.stops && ewrExpress.stops[k]; return x && x.side ? ` · boards on the ${esc(x.side)} side` : ''; };
 function trackCell(r, extra = '') {
@@ -817,8 +852,8 @@ function rowHtml(r) {
   return `<li class="row ${r.tone}${fading ? ' gone' : ''}" data-k="rail|${esc(String(r.id))}">
     <div class="time"><b>${struck ? `<del>${flipText(`${r.id}|t`, t.hm)}</del>` : flipText(`${r.id}|t`, t.hm)}<small>${t.ap}</small></b>${under}<span>${due ? 'due' : r.tone === 'final' ? finalLeft(r) : left === 'gone' ? '' : left}</span></div>
     <div class="carrier"><span class="plate ${r.plateClass || r.carrier}">${esc(r.plate || CARRIERS[r.carrier])}</span></div>
-    <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${gateAccessHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
-    <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}${typeof watchBtnHtml === 'function' ? watchBtnHtml(r) : ''}</div>
+    <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${gateAccessHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${railSpecialHtml(r)}${railAttrsHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
+    <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}${leaveByHtml(r)}${typeof watchBtnHtml === 'function' ? watchBtnHtml(r) : ''}</div>
     ${trackCell(r, r.tone === 'final' ? ' ring' : '')}
   </li>`;
 }

@@ -1,0 +1,30 @@
+{
+  "name": "Secaucus Junction Board",
+  "short_name": "Secaucus Junction Board",
+  "description": "Live trains and buses at Secaucus Junction.",
+  "start_url": "./se.html?app=1",
+  "scope": "./",
+  "id": "./se.html",
+  "display": "standalone",
+  "background_color": "#155054",
+  "theme_color": "#155054",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/se/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/se/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/se/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

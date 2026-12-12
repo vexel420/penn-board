@@ -1,0 +1,30 @@
+{
+  "name": "47–50 Sts–Rockefeller Ctr Board",
+  "short_name": "47–50 Sts–Rockefeller Ctr Board",
+  "description": "Live trains and buses at 47–50 Sts–Rockefeller Ctr.",
+  "start_url": "./rock.html?app=1",
+  "scope": "./",
+  "id": "./rock.html",
+  "display": "standalone",
+  "background_color": "#1a1712",
+  "theme_color": "#1a1712",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/rock/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/rock/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/rock/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

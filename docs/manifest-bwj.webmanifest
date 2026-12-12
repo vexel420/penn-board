@@ -1,0 +1,30 @@
+{
+  "name": "Broadway Junction Board",
+  "short_name": "Broadway Junction Board",
+  "description": "Live trains and buses at Broadway Junction.",
+  "start_url": "./bwj.html?app=1",
+  "scope": "./",
+  "id": "./bwj.html",
+  "display": "standalone",
+  "background_color": "#24302b",
+  "theme_color": "#24302b",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/bwj/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/bwj/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/bwj/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

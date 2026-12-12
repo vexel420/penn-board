@@ -935,7 +935,9 @@ module.exports = [
       t.check(!r.tagNoGame && /Middle track/.test(r.tagSpecial), 'no track at a through station without a game; a special always shows its track');
       t.check(r.gameNow && /Track 1/.test(r.tagGame) && /planned/.test(r.tagGame), `during a game every train shows its track (${r.tagGame.replace(/<[^>]+>/g, '')})`);
       t.check(/Special express/.test(row.row) && /next stop 61 St-Woodside/.test(row.row) && /Middle track/.test(row.row) && row.express === 'Express', `the row: ${row.row} (${row.express})`);
-      t.check(/Event today: tracks shown/.test(row.heading), `the heading says so (${row.heading})`);
+      t.check(/Event today: tracks and platforms/.test(row.heading), `the heading says so (${row.heading})`);
+      // The platform each track is reached from (hub.js platforms, Dec 12).
+      t.check(/Middle track · island platform/.test(r.tagSpecial) && /Track 1 · side platform/.test(r.tagGame), `the platform with the track (${r.tagSpecial.replace(/<[^>]+>/g, '')}; ${r.tagGame.replace(/<[^>]+>/g, '')})`);
       await p.close2();
     },
   },
@@ -971,6 +973,59 @@ module.exports = [
       t.check(!out.wds.noGame && !out.wds.otherVenue, 'no game, or a game at Yankee Stadium: no special 7');
       t.check(out.hlm.express && !out.hlm.local, `125 St, after a Yankees game: a 4 straight to Grand Central is special, the usual express isn't (${out.hlm.express}, ${out.hlm.local})`);
       t.check(!out.hlm.noGame && !out.hlm.otherVenue, 'no game, or a game at Citi Field: no special 4');
+    },
+  },
+  {
+    name: 'Game-day railroad trains: "Special train" (not in the timetable) and "Extra stop" at the venue stations and on the boards they run through',
+    async run(h, t) {
+      const out = {};
+      for (const [id, c] of [['cf', 'lirr'], ['index', 'lirr'], ['yst', 'mnr'], ['gct', 'mnr']]) {
+        const p = await h.open(`${id}.html`, { settle: 1000 });
+        out[id] = await p.evaluate(async (c) => {
+          await loadTT(c);
+          const tt = ttOf(c);
+          const venue = c === 'mnr' ? { code: '0YS', stop: '622', at: 'Yankee Stadium', other: 'Citi Field' } : { code: 'SSM', stop: '199', at: 'Citi Field', other: 'Yankee Stadium' };
+          // A day the timetable has, and two of its trains that day: one that stops at the venue, one that doesn't.
+          const day = Object.keys(tt.dates).sort()[2];
+          const nums = [...ttTrainsOn(c, day)];
+          const stopsThere = nums.find(([, at]) => at.has(venue.stop))[0];
+          const not = nums.find(([, at]) => !at.has(venue.stop))[0];
+          const nowS = Date.now() / 1000;
+          const runDate = `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`;
+          const here = (HUB.lirrCode === venue.code || HUB.mnrCode === venue.code);
+          // On a board the trains run through, the venue station is one of the train's stops.
+          const row = (train) => ({ id: `t${train}`, carrier: c, train, runDate, sched: nowS, time: nowS, tone: 'ok', place: 'Far End',
+            via: here ? ['A'] : ['A', 'The Venue Station'], viaCodes: here ? ['XA'] : ['XA', venue.code], stopCodes: here ? ['XA', 'XZ'] : ['XA', venue.code, 'XZ'] });
+          const realV = venueEvents, realS = stationEvents;
+          const game = (v) => { venueEvents = v ? [{ id: v, venue: v, kind: 'baseball', title: 'Test game', start: new Date((nowS - 3600) * 1000).toISOString() }] : []; stationEvents = []; };
+          const res = {};
+          game(venue.at);
+          res.extra = railSpecialHtml(row('98761'));
+          res.regular = railSpecialHtml(row(stopsThere));
+          res.extraStop = railSpecialHtml(row(not));
+          res.offDay = railSpecialHtml({ ...row('98761'), runDate: '2031-01-01' });
+          res.departed = railSpecialHtml({ ...row('98761'), tone: 'departed' });
+          res.elsewhere = railSpecialHtml({ ...row('98761'), stopCodes: ['XA', 'XZ'] });
+          game(venue.other);
+          res.otherVenue = railSpecialHtml(row('98761'));
+          game(null);
+          res.noGame = railSpecialHtml(row('98761'));
+          venueEvents = realV; stationEvents = realS;
+          res.here = here;
+          res.attrs = railAttrsHtml({ attrs: ['HOLIDAY_LIGHTS'], tone: 'ok' });
+          return res;
+        }, c);
+        await p.close2();
+      }
+      for (const [id, o] of Object.entries(out)) {
+        const name = o.here ? '' : ' · The Venue Station';
+        t.check(o.extra.includes(`Special train${name}<`) && o.extra.includes('spx-pill'), `${id}: a train not in the timetable during a game: ${o.extra}`);
+        t.check(o.regular === '', `${id}: a timetable train that stops there: nothing (${o.regular})`);
+        t.check(o.extraStop.includes(o.here ? 'Extra stop<' : 'Extra stop: The Venue Station<'), `${id}: a timetable train that doesn't stop there by the timetable: ${o.extraStop}`);
+        t.check(!o.offDay && !o.departed && !o.otherVenue && !o.noGame, `${id}: a day the timetable doesn't have, a departed train, a game at the other venue, no game: nothing`);
+        t.check(o.here || !o.elsewhere, `${id}: a train that doesn't stop at the venue: nothing (${o.elsewhere})`);
+        t.check(/>Holiday lights</.test(o.attrs), `${id}: TrainTime's label, as sent (${o.attrs})`);
+      }
     },
   },
   {
@@ -1174,6 +1229,217 @@ module.exports = [
       });
       if (!r.aLocal || r.night) t.check(true, '(no A running local in the feed right now, or late nights: nothing to check)');
       else t.check(r.row, 'the Express section has the A running local row');
+      await p.close2();
+    },
+  },
+  {
+    name: 'Step-free mode: each platform from the MTA station list, one-way stations, elevators out, the airport legs, the switch at the foot',
+    async run(h, t) {
+      const p = await h.open('csq.html', { settle: 1500 });
+      const r = await p.evaluate(async () => {
+        await loadAda();
+        const realOut = eneOut, realInfo = eneInfo, realSF = stepFree;
+        stepFree = true;
+        const stn = (id) => HUB.stations.find((x) => x.id === id);
+        const res = {};
+        eneOut = []; eneInfo = {};
+        res.seven = stepFreeHtml(stn('719'));
+        res.ef = stepFreeHtml(stn('F09'));
+        res.efN = stepFreeDirHtml(stn('F09'), 'N');
+        res.efS = stepFreeDirHtml(stn('F09'), 'S');
+        res.sevenN = stepFreeDirHtml(stn('719'), 'N');
+        res.notListed = stepFreeHtml({ id: 'XX9', lines: ['7'] });
+        // An elevator out on the 7's lines: no second elevator, then with one.
+        eneOut = [{ equipment: 'ELT1', equipmenttype: 'EL', station: 'Court Sq', trainno: '7' }];
+        eneInfo = { ELT1: { lines: '7', short: 'Mezzanine to Flushing-bound platform.', redundant: false } };
+        res.out = stepFreeHtml(stn('719'));
+        res.outG = stepFreeHtml(stn('G22'));
+        eneInfo.ELT1.redundant = true;
+        res.outBackup = stepFreeHtml(stn('719'));
+        // Escalators aren't step-free ways: not on the card.
+        eneOut = [{ equipment: 'EST1', equipmenttype: 'ES', station: 'Court Sq', trainno: '7' }];
+        res.escalator = stepFreeHtml(stn('719'));
+        // Airport legs: Court St (R28) isn't step-free; Court Sq-23 St is Manhattan-bound only.
+        res.legBad = stepFreeLegHtml('R', 'R28', 'R20', (x) => ({ R28: 'Court St', R20: '14 St-Union Sq' }[x] || x));
+        res.legOk = stepFreeLegHtml('7', '719', '725', (x) => x);
+        res.legOneWayOk = stepFreeLegHtml('F', 'F09', 'D15', (x) => x);   // toward Manhattan
+        res.legOneWayBad = stepFreeLegHtml('E', 'F09', 'G08', (x) => ({ F09: 'Court Sq-23 St' }[x] || x));  // toward Queens
+        stepFree = false;
+        res.off = stepFreeHtml(stn('719')) + stepFreeDirHtml(stn('F09'), 'N') + stepFreeLegHtml('R', 'R28', 'R20', (x) => x);
+        eneOut = realOut; eneInfo = realInfo; stepFree = realSF;
+        // The switch: at the foot, and it sets the mode on this device.
+        const set = document.querySelector('.foot [data-sf-set]');
+        res.switch = !!set && set.querySelectorAll('button[data-sf]').length === 2;
+        set.querySelector('[data-sf="1"]').click();
+        await new Promise((ok) => setTimeout(ok, 300));
+        res.onClass = document.body.classList.contains('step-free') && localStorage.getItem('stepFree') === '1';
+        res.cards = document.querySelectorAll('#subway .sf-line').length;
+        set.querySelector('[data-sf="0"]').click();
+        await new Promise((ok) => setTimeout(ok, 300));
+        res.offClass = !document.body.classList.contains('step-free') && localStorage.getItem('stepFree') === '0' && !document.querySelector('#subway .sf-line');
+        return res;
+      });
+      await p.close2();
+      t.check(/Step-free \(MTA\)/.test(r.seven) && /sf-line ok/.test(r.seven), `a step-free platform (${r.seven})`);
+      t.check(/Step-free: Manhattan-bound only/.test(r.ef), `one way only, in the MTA's words (${r.ef})`);
+      t.check(/Not step-free/.test(r.efN) && !r.efS && !r.sevenN, 'the other direction says "Not step-free"; the step-free ones say nothing');
+      t.check(r.notListed === '', 'a station not in the MTA list: nothing');
+      t.check(/an elevator is out: Mezzanine to Flushing-bound platform\. What to do instead/.test(r.out) && /sf-line warn/.test(r.out), `an elevator out (${r.out})`);
+      t.check(!/elevator is out/.test(r.outG), `not on another line's card (${r.outG})`);
+      t.check(/Another elevator makes the same trip/.test(r.outBackup), 'a second elevator (the MTA\'s redundant)');
+      t.check(!/out/.test(r.escalator), 'escalators are left to the elevator notice');
+      t.check(/Not step-free at Court St</.test(r.legBad) && !r.legOk && !r.legOneWayOk && /Not step-free at Court Sq-23 St/.test(r.legOneWayBad), `airport legs (${r.legBad}; ${r.legOneWayBad})`);
+      t.check(r.off === '', 'off: nothing');
+      t.check(r.switch && r.onClass && r.cards >= 3 && r.offClass, `the switch at the foot turns it on and off (${r.cards} cards)`);
+    },
+  },
+  {
+    name: 'Leave-by times: "I\'m N min away" on this device, each departure\'s leave-by line, subway and bus times sooner than that dimmed, a watch starts from it',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1500 });
+      const r = await p.evaluate(async () => {
+        const res = {};
+        const nowS = Date.now() / 1000;
+        const row = (leaves, extra = {}) => ({ id: 'x', carrier: 'lirr', time: leaves, leaves, tone: 'ok', ...extra });
+        const realAway = awayMin, realView = view;
+        view = 'departures';
+        awayMin = 0;
+        res.off = leaveByHtml(row(nowS + 1800)) + awayDim(3, '3');
+        awayMin = 10;
+        res.later = leaveByHtml(row(nowS + 25 * 60 + 20));
+        res.now = leaveByHtml(row(nowS + 10 * 60 + 10));
+        res.passed = leaveByHtml(row(nowS + 5 * 60));
+        res.late = leaveByHtml(row(nowS + 40 * 60, { time: nowS + 30 * 60 }));   // follows its expected time
+        res.gone = leaveByHtml(row(nowS + 1800, { tone: 'departed' })) + leaveByHtml(row(nowS + 1800, { tone: 'stop' }));
+        view = 'arrivals';
+        res.arrivals = leaveByHtml(row(nowS + 1800));
+        view = 'departures';
+        res.dim = awayDim(4, '<b>4</b> min');
+        res.noDim = awayDim(12, '12');
+        // The watch sheet starts from the setting.
+        res.choices = (typeof PUSH_LEAVE !== 'undefined' && PUSH_LEAVE.join()) === AWAY_CHOICES.join();
+        // The switch at the foot.
+        const set = document.querySelector('.foot [data-away-set]');
+        res.buttons = set ? set.querySelectorAll('[data-away]').length : 0;
+        set.querySelector('[data-away="15"]').click();
+        res.saved = awayMin === 15 && localStorage.getItem('awayMin') === '15' && set.querySelector('[data-away="15"]').getAttribute('aria-pressed') === 'true';
+        set.querySelector('[data-away="0"]').click();
+        res.cleared = awayMin === 0 && localStorage.getItem('awayMin') === '0';
+        awayMin = realAway; view = realView;
+        return res;
+      });
+      await p.close2();
+      t.check(r.off === '3', 'off: no leave-by line, nothing dimmed');
+      t.check(/Leave by [0-9:]+.*, in 15 min/.test(r.later) && /Leave now/.test(r.now) && /Leave-by time passed/.test(r.passed), `the line (${r.later}; ${r.now}; ${r.passed})`);
+      t.check(/in 30 min/.test(r.late), `a late train: from its expected time (${r.late})`);
+      t.check(r.gone === '' && r.arrivals === '', 'not for a departed or cancelled train, nor arrivals');
+      t.check(/class="cant"/.test(r.dim) && r.noDim === '12', 'a time sooner than that is dimmed');
+      t.check(r.choices, 'the same choices as a watched train\'s reminder');
+      t.check(r.buttons === 6 && r.saved && r.cleared, 'the switch at the foot, kept on this device');
+    },
+  },
+  {
+    name: 'Light rail at Hoboken and Newark Penn: scheduled times by destination from NJ Transit\'s timetable, none on a day it doesn\'t cover, dimmed when sooner than "I\'m N min away"',
+    async run(h, t) {
+      for (const [page, hub, line] of [['hb.html', 'hb', 'Hudson-Bergen Light Rail'], ['np.html', 'np', 'Newark Light Rail']]) {
+        const p = await h.open(page, { settle: 1500 });
+        const r = await p.evaluate(({ hub, line }) => {
+          const res = {};
+          const now = nyNow().mins, key = (k) => nyNow(k).date.replace(/-/g, '');
+          const st = (svc, dates) => ({ route: 'X', name: line, at: 'Here', dests: ['8th Street', 'Tonnelle Avenue'], svc, dates });
+          const every = { [key(-1)]: [0], [key(0)]: [0], [key(1)]: [0] };
+          const realData = lrData, realAway = awayMin;
+          const el = document.getElementById('lightrail');
+          res.tab = document.querySelector('button[data-view="subway"]').textContent;
+          res.head = document.getElementById('lr-h').textContent;
+          awayMin = 10;
+          lrData = { stations: { [hub]: st([[[now + 4, 0], [now + 12, 0], [now + 20, 0], [now + 30, 0], [now + 7, 1], [now + 150, 1]]], every) } };
+          renderLightRail();
+          res.rows = [...el.querySelectorAll('.sline.lr')].map((x) => ({ dest: x.querySelector('.sdest').firstChild.textContent, times: x.querySelector('.smins').textContent, dim: x.querySelectorAll('.smins .cant').length, sub: x.querySelector('.every-sub').textContent }));
+          res.note = (el.querySelector('.sched-note') || {}).textContent || '';
+          awayMin = 0;
+          renderLightRail();
+          res.undimmed = el.querySelectorAll('.smins .cant').length;
+          lrData = { stations: { [hub]: st([[[now + 4, 0]]], { [key(-3)]: [0] }) } };
+          renderLightRail();
+          res.uncovered = el.textContent;
+          lrData = { stations: { [hub]: st([[[now + 200, 0]]], every) } };
+          renderLightRail();
+          res.later = el.textContent;
+          lrData = null;
+          renderLightRail();
+          res.none = el.textContent;
+          lrData = realData; awayMin = realAway;
+          return res;
+        }, { hub, line });
+        await p.close2();
+        const [a, b] = r.rows;
+        t.check(r.tab === 'PATH & light rail' && r.head.includes(line), `${page}: the tab and the heading (${r.tab}; ${r.head})`);
+        t.check(r.rows.length === 2 && a.dest === '8th Street' && b.dest === 'Tonnelle Avenue' && a.times.split(',').length === 3 && b.times.split(',').length === 1, `${page}: soonest destination first, the next three in 90 minutes (${JSON.stringify(r.rows)})`);
+        t.check(/next in [34] min, scheduled/.test(a.sub) && /not live/.test(r.note), `${page}: says the times are scheduled (${a.sub}; ${r.note})`);
+        t.check(a.dim === 1 && b.dim === 1 && r.undimmed === 0, `${page}: only the trains sooner than 10 min away are dimmed (${a.dim}, ${b.dim})`);
+        t.check(/timetable for today isn’t on the board yet/.test(r.uncovered) && !/\d:\d\d/.test(r.uncovered), `${page}: a day the timetable doesn't cover shows no times (${r.uncovered})`);
+        t.check(/No light rail trains leave in the next 90 minutes\. Next: \d+:\d\d (AM|PM)( tomorrow)? to 8th Street\./.test(r.later), `${page}: late at night, when the next train is (${r.later})`);
+        t.check(/aren’t available right now/.test(r.none), `${page}: no file (${r.none})`);
+      }
+      // Boards without light rail draw nothing for it.
+      const p = await h.open('se.html', { settle: 800 });
+      const se = await p.evaluate(() => ({ el: !!document.getElementById('lightrail'), hub: !!HUB.lightRail, runs: (() => { try { renderLightRail(); return true; } catch (e) { return e.message; } })() }));
+      t.check(!se.el && !se.hub && se.runs === true && !p.errors.length, `Secaucus: no light rail section, nothing thrown (${JSON.stringify(se)})`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Night hours from the timetable: a line counts as stopped only where its own break says so (airport ways at 4 AM); a last train just after midnight (the weekend shuttle) isn\'t the night all afternoon',
+    async run(h, t) {
+      // (Dec 12, 4:24 AM: Atlantic Terminal's LaGuardia sheet was empty. The F
+      // at Herald Sq took Court Sq's weekday-only break, and the N at Canal St,
+      // which stops there only at night, read its daytime break as the night.)
+      const p = await h.open('atl.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && subwayData.nightGaps, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const real = nyNow;
+        const at = (day, mins, date) => { nyNow = (off = 0) => ({ day, wd: { weekday: 'Wed', saturday: 'Sat', sunday: 'Sun' }[day], mins: mins + off * 1440, date }); };
+        const out = {};
+        at('saturday', 265, '2026-12-12'); // 4:25 AM
+        out.am = ['F|D17|G14', 'F|D16|G14', 'N|R23|R03', 'Q|D24|R17', 'D|R31|D16', '5|235|631'].map((k) => [k, lineOffNow(...k.split('|'))]);
+        at('saturday', 780, '2026-12-12'); // 1 PM
+        out.pm = ['N|R23|R03', 'W|R11|R03', 'F|D17|G14'].map((k) => [k, lineOffNow(...k.split('|'))]);
+        at('weekday', 1380, '2026-12-09'); // 11 PM, a Wednesday
+        out.hub = lineOffNow('5', '221', '635');
+        at('weekday', 1200, '2026-12-09'); // 8 PM
+        out.hubEarly = lineOffNow('5', '221', '635');
+        // The 42 St Shuttle on a weekend: its last train at 12:00 AM.
+        const gs = (day, mins, date) => { at(day, mins, date); const g = nightGapState('901', 'GS', 'N'); return g && `${g.phase}${g.left != null ? ` ${g.left}` : ''}${g.phase === 'night' ? ` after ${g.after}` : ''}`; };
+        out.gs = [gs('saturday', 780, '2026-12-12'), gs('saturday', 1390, '2026-12-12'), gs('sunday', 30, '2026-12-13'), gs('sunday', 370, '2026-12-13'), gs('weekday', 780, '2026-12-09'), gs('weekday', 1437, '2026-12-09')];
+        // A shuttle suspension ending on a Saturday afternoon: back then.
+        at('weekday', 600, '2026-12-09');
+        let e = Math.floor(Date.now() / 1000);
+        for (let k = 0; k < 8 && nyDayAt(e).day !== 'saturday'; k++) e += 86400;
+        const sat = e - nyDayAt(e).mins * 60 + 13 * 3600;
+        out.back = resumesAt('902', 'GS', 'S', sat) === sat;
+        nyNow = real;
+        return out;
+      });
+      const want = { 'F|D17|G14': false, 'F|D16|G14': false, 'N|R23|R03': false, 'Q|D24|R17': false, 'D|R31|D16': false, '5|235|631': true };
+      t.check(r.am.every(([k, v]) => v === want[k]), `Saturday 4:25 AM: the F from Herald Sq and 42 St, the N from Canal St, the Q and the D run; no 5 in Brooklyn (${JSON.stringify(r.am)})`);
+      const pm = Object.fromEntries(r.pm);
+      t.check(pm['N|R23|R03'] === true && pm['W|R11|R03'] === true && pm['F|D17|G14'] === false, `Saturday 1 PM: no N at Canal St's local platform by day, no W on a Saturday; the F runs (${JSON.stringify(r.pm)})`);
+      t.check(r.hub === true && r.hubEarly === false, `The Hub: the 5 has stopped by 11 PM, runs at 8 PM (${r.hub}, ${r.hubEarly})`);
+      t.check(JSON.stringify(r.gs) === JSON.stringify([null, 'countdown 50', 'night after 1440', 'morning', null, 'night after 1435']),
+        `the weekend shuttle: running Saturday afternoon, counting down at 11:10 PM, off at 12:30 AM, starting at 6:10 AM; weekdays as before (${JSON.stringify(r.gs)})`);
+      t.check(r.back, 'a shuttle suspension ending Saturday at 1 PM: back at 1 PM, not next morning');
+      // The sheet itself at 4:25 AM: LaGuardia has a way (the Q and the F to the Q70).
+      const lga = await p.evaluate(async () => {
+        await loadAirportBuses();
+        const real = nyNow;
+        nyNow = (off = 0) => ({ day: 'saturday', wd: 'Sat', mins: 265 + off * 1440, date: '2026-12-12' });
+        const o = airportBusOptions('LGA', Date.now() / 1000);
+        nyNow = real;
+        return o.map((x) => x.legs.map((l) => l[1].replace(/<[^>]+>/g, '')).join(' / '));
+      });
+      t.check(lga.some((x) => /F to Jackson Hts/.test(x) && /Q70/.test(x)), `LaGuardia at 4:25 AM: the F to the Q70 (${lga.join(' | ').slice(0, 200)})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
     },
   },

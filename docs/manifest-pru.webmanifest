@@ -1,0 +1,30 @@
+{
+  "name": "Prudential Center Board",
+  "short_name": "Prudential Center Board",
+  "description": "Live trains and buses at Newark Penn Station.",
+  "start_url": "./pru.html?app=1",
+  "scope": "./",
+  "id": "./pru.html",
+  "display": "standalone",
+  "background_color": "#5a1f1b",
+  "theme_color": "#5a1f1b",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/pru/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/pru/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/pru/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

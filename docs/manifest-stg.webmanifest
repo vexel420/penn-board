@@ -1,0 +1,30 @@
+{
+  "name": "St. George Board",
+  "short_name": "St. George Board",
+  "description": "Live trains and buses at St. George.",
+  "start_url": "./stg.html?app=1",
+  "scope": "./",
+  "id": "./stg.html",
+  "display": "standalone",
+  "background_color": "#12324a",
+  "theme_color": "#12324a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/stg/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/stg/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/stg/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

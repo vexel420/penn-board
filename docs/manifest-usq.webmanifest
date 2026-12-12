@@ -1,0 +1,30 @@
+{
+  "name": "14 St–Union Sq Board",
+  "short_name": "14 St–Union Sq Board",
+  "description": "Live trains and buses at 14 St–Union Sq.",
+  "start_url": "./usq.html?app=1",
+  "scope": "./",
+  "id": "./usq.html",
+  "display": "standalone",
+  "background_color": "#1b1d20",
+  "theme_color": "#1b1d20",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/usq/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/usq/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/usq/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "name": "Jamaica Board",
+  "short_name": "Jamaica Board",
+  "description": "Live trains and buses at Jamaica.",
+  "start_url": "./jam.html?app=1",
+  "scope": "./",
+  "id": "./jam.html",
+  "display": "standalone",
+  "background_color": "#1c2050",
+  "theme_color": "#1c2050",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/jam/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/jam/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/jam/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

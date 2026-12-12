@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3d1220">
+<!-- board icon and link preview: scripts/build-board-icons.py -->
+<link rel="manifest" href="manifest-hub149.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/hub149/icon-32.png">
+<link rel="apple-touch-icon" href="icons/hub149/apple-touch-icon.png">
+<meta name="description" content="Live trains and buses at The Hub: Subway 2 5, Bronx buses.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Hub subway, 3 Av–149 St">
+<meta property="og:description" content="Live trains and buses at The Hub: Subway 2 5, Bronx buses.">
+<meta property="og:url" content="https://vexel420.github.io/penn-board/hub149.html">
+<meta property="og:image" content="https://vexel420.github.io/penn-board/og/hub149.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Hub: HUB">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /board icon -->
+<!-- Installable as an app (home screen, full screen). -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="The Hub Board">
+<title>The Hub subway, 3 Av–149 St</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Anton&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=202612120941">
+</head>
+<!-- The Hub: five streets meeting at 3 Av and 149 St, marquee bulbs (theme in style.css, body.hub-hub149). -->
+<body class="hub-hub149" data-view="departures">
+
+<header class="mast">
+  <div class="motif" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 1000 200" preserveAspectRatio="none"><g fill="none"><path d="M817.8 205.3 L1691.1 -12.5 M822.2 222.7 L1695.4 5" stroke="rgba(255,182,39,0.30)" stroke-width="2"/><path d="M862.5 194.1 L866.8 211.6 M866.3 193.2 L870.7 210.6 M870.2 192.2 L874.6 209.7 M874.1 191.2 L878.5 208.7" stroke="rgba(255,240,220,0.22)" stroke-width="2"/><path d="M814.5 209.7 L1368.6 -499.5 M825.5 218.3 L1379.6 -490.9" stroke="rgba(255,182,39,0.30)" stroke-width="2"/><path d="M842.8 173.4 L853.8 182.1 M845.3 170.3 L856.3 178.9 M847.7 167.1 L858.8 175.8 M850.2 164 L861.2 172.6" stroke="rgba(255,240,220,0.22)" stroke-width="2"/><path d="M812 213.7 L843.4 -685.7 M828 214.3 L859.4 -685.2" stroke="rgba(255,182,39,0.30)" stroke-width="2"/><path d="M813.6 167.7 L829.6 168.3 M813.7 163.8 L829.7 164.3 M813.9 159.8 L829.9 160.3 M814 155.8 L830 156.3" stroke="rgba(255,240,220,0.22)" stroke-width="2"/><path d="M814.2 217.9 L310.9 -528.2 M825.8 210.1 L322.5 -536" stroke="rgba(255,182,39,0.30)" stroke-width="2"/><path d="M788.5 179.8 L800.1 171.9 M786.2 176.5 L797.8 168.6 M784 173.1 L795.6 165.3 M781.8 169.8 L793.4 162" stroke="rgba(255,240,220,0.22)" stroke-width="2"/><path d="M817.1 223.6 L-43.6 -39.6 M822.9 204.4 L-37.8 -58.7" stroke="rgba(255,182,39,0.30)" stroke-width="2"/><path d="M773.1 210.1 L778.9 191 M769.3 208.9 L775.1 189.8 M765.4 207.8 L771.3 188.6 M761.6 206.6 L767.5 187.5" stroke="rgba(255,240,220,0.22)" stroke-width="2"/><path d="M750 214 A 70 70 0 0 1 890 214" stroke="rgba(255,240,220,0.26)" stroke-width="2"/><path d="M700 214 A 120 120 0 0 1 940 214" stroke="rgba(255,240,220,0.16)" stroke-width="2"/><path d="M640 214 A 180 180 0 0 1 1000 214" stroke="rgba(255,240,220,0.1)" stroke-width="2"/></g></svg></div>
+    <div class="mast-in">
+    <h1><span class="mast-kicker">The Bronx · 3 Av and 149 St</span>The Hub<span class="h1-sub" id="h1-sub">departures</span></h1>
+    <p class="clock" aria-live="off"><span id="clock">--:--</span><span id="clock-s" class="secs"></span><span id="clock-ap" class="ap"></span></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="controls" aria-label="Board controls">
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-view="departures" aria-pressed="true">Subway</button>
+      <button type="button" data-view="buses" aria-pressed="false" class="only-narrow">Buses</button>
+      <button type="button" data-view="alerts" aria-pressed="false" class="only-narrow">Alerts<span class="tab-count" id="alerts-count"></span></button>
+    </div>
+    <div class="chips" role="group" aria-label="Line" hidden><button type="button" data-carrier="all" aria-pressed="true">All</button></div>
+    <div class="trip-bar"><button type="button" id="to-airport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" fill="currentColor"/></svg>To the airport</button><a class="split-btn" href="split.html" title="Stations side by side">Side by side</a></div>
+  </nav>
+
+  <div class="layout">
+    <section class="rail" aria-labelledby="rail-h">
+      <h2 id="rail-h" class="sr">Trains</h2>
+      <!-- Notices sit in the train column, so the subway panel starts at the top beside them. -->
+      <div id="notices" class="notices"></div>
+      <div id="njt-alt"></div>
+      <div id="events-note"></div>
+      <div id="rail-notices"></div>
+      <div class="main-sub">
+      <h2 id="sub-h" class="main-sub-h">Subway <span>The Hub, by platform</span></h2>
+      <div id="subway-notices"></div>
+      <div id="elevators"></div>
+      <div id="subway"><p class="empty">Loading subway times…</p></div>
+      <!-- Display choices for the subway and PATH lists. -->
+      <div id="sub-toggles"></div>
+      </div>
+      <div class="cols" aria-hidden="true">
+        <span>Time</span><span></span><span id="col-place">To</span><span>Status</span><span class="col-track">Track</span>
+      </div>
+      <ol id="rows" class="rows"><li class="empty">Loading the board…</li></ol>
+    </section>
+
+    <aside class="subway" aria-label="Buses">
+      <div class="bus-part" id="bus-panel">
+        <h2 class="path-h bus-h">Buses <span>at The Hub, live from MTA Bus Time</span></h2>
+        <div id="hub-buses"><p class="empty">Loading buses…</p></div>
+      </div>
+      <div hidden><h2 id="path-h" class="path-h">PATH</h2><div id="path-notices"></div><div id="path"></div></div>
+    </aside>
+  </div>
+
+  <section id="alerts" class="alerts-tab" aria-label="Service alerts"></section>
+
+  <div class="style-bar">
+    <span>Board style</span>
+    <div class="style-seg" role="group" aria-label="Board style">
+      <button type="button" data-style="standard" aria-pressed="true"><span class="ic-lines" aria-hidden="true"><i></i><i></i><i></i></span>Standard</button>
+      <button type="button" data-style="flip" aria-pressed="false"><span class="ic-tiles" aria-hidden="true"><i></i><i></i><i></i></span>Flip board</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p id="njt-note" class="njt-note"></p>
+    <p id="updated">Connecting…</p>
+    <p>Subway and bus data was obtained from the MTA. It may not be real-time data, and may be late, incomplete or wrong. Confirm on the station screens.</p>
+    <p>An independent project, not affiliated with or licensed by the MTA.</p>
+  </footer>
+</main>
+
+<dialog id="reroute" aria-labelledby="reroute-h">
+  <div class="rr-head">
+    <h2 id="reroute-h">Temporary route</h2>
+    <button type="button" class="rr-close" id="reroute-close">Close</button>
+  </div>
+  <p id="reroute-note" class="rr-note"></p>
+  <div id="reroute-map" class="rr-map" role="img" aria-label="Map of the train’s temporary route"></div>
+  <p class="rr-small">The line joins the stations in order; it doesn’t trace the exact tracks. Check MTA service notices before you travel.</p>
+  <h3 class="rr-list-h">Stops from Grand Central</h3>
+  <ol id="reroute-stops" class="rr-stops"></ol>
+</dialog>
+
+<dialog id="change" aria-labelledby="chg-h">
+  <div class="cm-body">
+    <div class="cm-head">
+      <div><p class="cm-kind" id="chg-kind"></p><h2 id="chg-h"></h2></div>
+      <button type="button" class="rr-close" id="chg-close">Close</button>
+    </div>
+    <div id="chg-top" class="cm-top"></div>
+    <div id="chg-map" class="cm-map" role="img" aria-label="Map of the line and the service change"></div>
+    <div id="chg-below" class="cm-below"></div>
+  </div>
+</dialog>
+
+<script src="config.js?v=202612120941"></script>
+<script>window.HUB_ID = 'hub149';</script>
+<script src="hub.js?v=202612120941"></script>
+<script src="feeds.js?v=202612120941"></script>
+<script src="flip.js?v=202612120941"></script>
+<!-- The board engine, in parts that load in order (docs/board/README.md). -->
+<script src="board/core.js?v=202612120941"></script>
+<script src="board/subway.js?v=202612120941"></script>
+<script src="board/maps.js?v=202612120941"></script>
+<script src="board/rail-help.js?v=202612120941"></script>
+<script src="board/notices.js?v=202612120941"></script>
+<script src="board/refresh.js?v=202612120941"></script>
+<script src="board/scroll.js?v=202612120941"></script>
+<script src="board/buses.js?v=202612120941"></script>
+<script src="board/airport-hubs.js?v=202612120941"></script>
+<script src="board/bus-finder.js?v=202612120941"></script>
+<script src="board/push.js?v=202612120941"></script>
+<script src="board/boot.js?v=202612120941"></script>
+<script src="airport.js?v=202612120941"></script>
+</body>
+</html>

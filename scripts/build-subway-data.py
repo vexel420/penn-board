@@ -578,6 +578,24 @@ def main(zip_path):
             express = sum(t[2] for t in ts) * 2 > len(ts)
             gap.update(svc='express' if express else 'local')
             gaps.setdefault(station, {}).setdefault(line, {}).setdefault(d, {})[day] = gap
+    # The days a line runs here at all (runDays) and runs express (expressDays),
+    # for the lines above that skip a day: the W on weekends, the 5's Bronx
+    # express. A day missing from nightGaps or switches can mean "no trains"
+    # or "no break"; these say which, so a Friday night reads "No W trains
+    # until Mon 7:42 AM" (Dec 12: it said "until 7:42 AM", Monday's time).
+    all_days = {'weekday', 'saturday', 'sunday'}
+    runs_on, express_on = defaultdict(set), defaultdict(set)
+    for (station, line, d, day), ts in at_penn.items():
+        runs_on[(station, line, d)].add(day)
+        if any(t[2] for t in ts):
+            express_on[(station, line, d)].add(day)
+    run_days, express_days = {}, {}
+    for (station, line, d), days in runs_on.items():
+        if days != all_days and d in gaps.get(station, {}).get(line, {}):
+            run_days.setdefault(station, {}).setdefault(line, {})[d] = sorted(days)
+        ex = express_on.get((station, line, d), set())
+        if ex != all_days and d in switches.get(station, {}).get(line, {}):
+            express_days.setdefault(station, {}).setdefault(line, {})[d] = sorted(ex)
     # Each line's stations in the order its trains run, so "the station before"
     # and "the station after" mean what they say (owner, Dec 4: sorted by stop
     # id, the D's 125 St and 59 St came first, and its map lost the stretch
@@ -632,7 +650,8 @@ def main(zip_path):
     TIMES_OUT = OUT.with_name('subway-times.json')
     TIMES_OUT.write_text(json.dumps({'version': info.get('feed_version', ''), 'penn': times}, separators=(',', ':')))
     print(f'Wrote {TIMES_OUT}: {TIMES_OUT.stat().st_size // 1024} KB')
-    doc = {'version': info.get('feed_version', ''), 'routes': routes, 'stops': stops, 'switches': switches, 'nightGaps': gaps, 'night': nights, 'terminals': terminals}
+    doc = {'version': info.get('feed_version', ''), 'routes': routes, 'stops': stops, 'switches': switches, 'nightGaps': gaps, 'night': nights, 'terminals': terminals,
+           'runDays': run_days, 'expressDays': express_days}
     OUT.write_text(json.dumps(doc, separators=(',', ':')))
     print(f'Wrote {OUT}: {len(routes)} lines, {len(stops)} stations, {OUT.stat().st_size // 1024} KB')
     for station, ls in nights.items():

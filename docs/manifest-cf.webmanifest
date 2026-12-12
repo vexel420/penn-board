@@ -1,0 +1,30 @@
+{
+  "name": "Citi Field Board",
+  "short_name": "Citi Field Board",
+  "description": "Live trains and buses at Mets–Willets Point.",
+  "start_url": "./cf.html?app=1",
+  "scope": "./",
+  "id": "./cf.html",
+  "display": "standalone",
+  "background_color": "#7a3b2e",
+  "theme_color": "#7a3b2e",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/cf/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/cf/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/cf/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "name": "UBS Arena Board",
+  "short_name": "UBS Arena Board",
+  "description": "Live trains and buses at Elmont–UBS Arena.",
+  "start_url": "./ubs.html?app=1",
+  "scope": "./",
+  "id": "./ubs.html",
+  "display": "standalone",
+  "background_color": "#0f4d3a",
+  "theme_color": "#0f4d3a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/ubs/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/ubs/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/ubs/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

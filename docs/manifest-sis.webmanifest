@@ -1,0 +1,30 @@
+{
+  "name": "Harrison Board",
+  "short_name": "Harrison Board",
+  "description": "Live trains and buses at Harrison.",
+  "start_url": "./sis.html?app=1",
+  "scope": "./",
+  "id": "./sis.html",
+  "display": "standalone",
+  "background_color": "#2e3b4a",
+  "theme_color": "#2e3b4a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/sis/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/sis/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/sis/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

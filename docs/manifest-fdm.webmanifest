@@ -1,0 +1,30 @@
+{
+  "name": "Fordham Board",
+  "short_name": "Fordham Board",
+  "description": "Live trains and buses at Fordham.",
+  "start_url": "./fdm.html?app=1",
+  "scope": "./",
+  "id": "./fdm.html",
+  "display": "standalone",
+  "background_color": "#23303b",
+  "theme_color": "#23303b",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/fdm/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/fdm/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/fdm/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

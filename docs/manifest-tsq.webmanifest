@@ -1,0 +1,30 @@
+{
+  "name": "Times Square–42 St Board",
+  "short_name": "Times Square–42 St Board",
+  "description": "Live trains and buses at Times Square–42 St.",
+  "start_url": "./tsq.html?app=1",
+  "scope": "./",
+  "id": "./tsq.html",
+  "display": "standalone",
+  "background_color": "#fbfaf6",
+  "theme_color": "#fbfaf6",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/tsq/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/tsq/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/tsq/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

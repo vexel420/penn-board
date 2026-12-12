@@ -97,7 +97,7 @@ function renderNjtHubBuses(el) {
     const r = list[0], next = list.slice(0, 3);
     const far = r.time - nowS >= 90 * 60;
     const when = far ? `<span class="sb-dim">next ${clock(r.time).hm} ${clock(r.time).ap}</span>`
-      : next.map((x, i) => { const m = Math.max(0, Math.round((x.time - nowS) / 60)); return i === 0 ? (m < 1 ? '<b class="now">now</b>' : `<b>${m}</b> min`) : String(m); }).join(', ');
+      : next.map((x, i) => { const m = Math.max(0, Math.round((x.time - nowS) / 60)); return awayDim(m, i === 0 ? (m < 1 ? '<b class="now">now</b>' : `<b>${m}</b> min`) : String(m)); }).join(', ');
     // A lane or gate number ("8", "1A"); a stop code instead ("MKT_W") by its name (hub.js njtBusGateNames), if known.
     const lanes = [...new Set(next.map((x) => x.track).filter(Boolean))];
     const nums = lanes.filter((x) => /^\d+[A-Z]?$/.test(x)), named = lanes.map((x) => (HUB.njtBusGateNames || {})[x]).filter(Boolean);
@@ -113,7 +113,7 @@ function renderHubBuses() {
   if (NJT_HUB_STOPS.length) { renderNjtHubBuses(el); return; }
   if (!hubBuses.size) { setHTML(el, `<p class="empty">${window.PENN_RELAY ? 'Loading buses…' : 'Bus times aren’t available here.'}</p>`); return; }
   const t = Date.now();
-  const mins = (times) => times.map((x, i) => { const m = Math.max(0, Math.round((x - t / 1000) / 60)); return i === 0 ? (m < 1 ? '<b class="now">now</b>' : `<b>${m}</b> min`) : String(m); }).join(', ');
+  const mins = (times) => times.map((x, i) => { const m = Math.max(0, Math.round((x - t / 1000) / 60)); return awayDim(m, i === 0 ? (m < 1 ? '<b class="now">now</b>' : `<b>${m}</b> min`) : String(m)); }).join(', ');
   const nowMins = nyNow().mins;
   // (Bus Time writes "BXM2" or "BxM2"; an express stop counts only buses
   // going the way that picks up there.)
@@ -154,7 +154,7 @@ function renderHubBuses() {
     const midnight = t / 1000 - nyNow().mins * 60 - ((t / 1000) % 60);
     for (const [k, x] of ewrNearHub().slice(0, 1)) {
       const next = ewrTimes(k, nyNow().mins, 3);
-      const when = next.length ? next.map(({ m }, i) => { const mm = Math.max(0, Math.round(m - nyNow().mins)); return i === 0 && mm < 60 ? (mm < 1 ? '<b class="now">now</b>' : `<b>${mm}</b> min`) : clock(midnight + m * 60).hm; }).join(', ') : '<span class="sb-dim">none today</span>';
+      const when = next.length ? next.map(({ m }, i) => { const mm = Math.max(0, Math.round(m - nyNow().mins)); return awayDim(mm, i === 0 && mm < 60 ? (mm < 1 ? '<b class="now">now</b>' : `<b>${mm}</b> min`) : clock(midnight + m * 60).hm); }).join(', ') : '<span class="sb-dim">none today</span>';
       // (Next one an hour or more away: with the routes not running, at the bottom.)
       const rank = !next.length || next[0].m - nyNow().mins >= 60 ? 2 : 0;
       const ewrHtml = `<div class="sline ewr-line${rank ? ' bus-quiet' : ''}"><span class="bus-pl ewr-pl" title="Newark Airport Express (Coach USA)">EWR</span><span class="sdest"><span class="dname">Newark Airport Express</span> <small>${esc(x.name)}${x.side ? `, ${esc(x.side)} side` : ''} · scheduled</small>${ewrWhereBtn(k)}</span><span class="smins">${when}</span></div>`;

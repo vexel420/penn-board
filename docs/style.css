@@ -1228,6 +1228,45 @@ body.hub-ci { --enamel: #06131d; --enamel-2: #0a1c2a; --enamel-3: #0f2738; --lin
 .hub-fl .mast-flip .f, .hub-fl.flipboard .clock .f { --tile: #6a1b63; --tile-top: #7d2275; --seam: #3a0a35; color: #fff3fb; }
 .hub-wtc .mast-flip .f, .hub-wtc.flipboard .clock .f { --tile: #0f1b2d; --tile-top: #18273e; --seam: #070d17; color: #f4f6f9; }
 .hub-wtc .mast-flip, .hub-can .mast-flip, .hub-w4 .mast-flip, .hub-av8 .mast-flip, .hub-av6 .mast-flip, .hub-st23 .mast-flip, .hub-fl .mast-flip { font-family: "Archivo", sans-serif; }
+/* Borough Hall: Greek Revival. The 1848 front of Brooklyn Borough Hall, six
+   columns under a pediment and the cupola, in marble on slate; gilt accents. */
+body.hub-bhl { --enamel: #0f1015; --enamel-2: #15171d; --enamel-3: #1c1f27; --line: #2f333e; --gold: #d6b46a; --dim: #bfc0c6; }
+.hub-bhl .mast { background: radial-gradient(60% 140% at 92% 110%, rgba(214, 180, 106, .16), rgba(214, 180, 106, 0) 60%), linear-gradient(180deg, #3a3f4b 0%, #2c303a 58%, #1d2028 100%); border-bottom: 0; overflow: hidden; }
+.hub-bhl .mast::after { bottom: 0; height: 6px; background: linear-gradient(90deg, #d6b46a 0 70%, #f3ecdc 70% 71%, #d6b46a 71%); }
+.hub-bhl .mast h1 { font-family: "Marcellus", "Archivo", serif; font-weight: 400; color: #f3ecdc; letter-spacing: .03em; }
+.hub-bhl .mast h1 .h1-sub { font-family: "Archivo", sans-serif; }
+.hub-bhl .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #d6b46a; font-stretch: 100%; letter-spacing: .14em; text-transform: uppercase; }
+.hub-bhl .mast .clock { color: #f3ecdc; }
+.hub-bhl .clock .secs, .hub-bhl .clock .ap { color: #d6b46a; }
+.hub-bhl .mast-flip .f, .hub-bhl.flipboard .clock .f { --tile: #2c303a; --tile-top: #3a3f4b; --seam: #0f1015; color: #f3ecdc; }
+.hub-bhl .mast-flip { font-family: "Archivo", sans-serif; }
+@media (min-width: 720px) { .hub-bhl .mast .motif svg { width: calc(100% - 220px); } } /* (the building just left of the clock) */
+/* The Hub (3 Av-149 St): the five-way crossing. 3 Av, Willis Av, Melrose Av,
+   149 St and Westchester Av meeting at one corner, with a row of marquee
+   bulbs; wine red and sign-board amber. */
+body.hub-hub149 { --enamel: #12070b; --enamel-2: #1b0b11; --enamel-3: #251018; --line: #3d1d28; --gold: #ffb627; --dim: #d1b9bf; }
+.hub-hub149 .mast { background: radial-gradient(70% 130% at 82% 105%, rgba(255, 182, 39, .18), rgba(255, 182, 39, 0) 62%), linear-gradient(180deg, #5a1a2b 0%, #3d1220 58%, #260a14 100%); border-bottom: 0; overflow: hidden; }
+.hub-hub149 .mast .motif { background: radial-gradient(circle, rgba(255, 196, 80, .55) 1.6px, transparent 2.3px) 0 4px / 16px 12px repeat-x; }
+.hub-hub149 .mast::after { bottom: 0; height: 6px; background: repeating-linear-gradient(90deg, #ffb627 0 28px, #ee352e 28px 36px, #ffb627 36px 64px, #00933c 64px 72px); }
+.hub-hub149 .mast h1 { font-family: "Anton", "Archivo", sans-serif; font-weight: 400; color: #fff0dc; letter-spacing: .02em; text-transform: uppercase; }
+.hub-hub149 .mast h1 .h1-sub { font-family: "Archivo", sans-serif; text-transform: none; }
+.hub-hub149 .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #ffb627; font-stretch: 100%; letter-spacing: .08em; text-transform: uppercase; }
+.hub-hub149 .mast .clock { color: #fff0dc; }
+.hub-hub149 .clock .secs, .hub-hub149 .clock .ap { color: #ffb627; }
+.hub-hub149 .mast-flip .f, .hub-hub149.flipboard .clock .f { --tile: #3d1220; --tile-top: #5a1a2b; --seam: #12070b; color: #fff0dc; }
+.hub-hub149 .mast-flip { font-family: "Archivo", sans-serif; }
+/* Court Sq: glass and the El. Long Island City's glass towers behind the 7
+   on its viaduct; sea-glass green with the 7's purple. */
+body.hub-csq { --enamel: #081414; --enamel-2: #0c1c1d; --enamel-3: #122627; --line: #21403f; --gold: #d99be4; --dim: #b0c6c3; }
+.hub-csq .mast { background: radial-gradient(60% 130% at 78% 0%, rgba(185, 51, 173, .2), rgba(185, 51, 173, 0) 60%), linear-gradient(180deg, #1f4a4c 0%, #163638 58%, #0d2224 100%); border-bottom: 0; overflow: hidden; }
+.hub-csq .mast::after { bottom: 0; height: 6px; background: #b933ad; }
+.hub-csq .mast h1 { font-family: "Sora", "Archivo", sans-serif; font-weight: 700; color: #e6f4f1; letter-spacing: -.01em; }
+.hub-csq .mast h1 .h1-sub { font-family: "Archivo", sans-serif; }
+.hub-csq .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #d99be4; font-stretch: 100%; letter-spacing: .08em; text-transform: uppercase; }
+.hub-csq .mast .clock { color: #e6f4f1; }
+.hub-csq .clock .secs, .hub-csq .clock .ap { color: #d99be4; }
+.hub-csq .mast-flip .f, .hub-csq.flipboard .clock .f { --tile: #163638; --tile-top: #1f4a4c; --seam: #081414; color: #e6f4f1; }
+.hub-csq .mast-flip { font-family: "Archivo", sans-serif; }
 /* Broadway Junction: "The El" (owner, Dec 7: "Let's build 1-6 right now"). */
 body.hub-bwj { --enamel: #0f1412; --enamel-2: #161d1a; --enamel-3: #1e2723; --line: #31403a; --gold: #f0b323; --dim: #b5c2bb; }
 .hub-bwj .mast { background: linear-gradient(180deg, #2c3a34, #1b2420); border-bottom: 0; overflow: hidden; }
@@ -1791,3 +1830,26 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .nt-fine { font-size: .8rem; margin-top: 1.2rem; }
 .nt-shuttles { margin-top: .5rem; }
 .nt-lines button:not([aria-pressed="true"]) .bullet { filter: saturate(.55); }
+
+/* Step-free mode (Dec 12): the switch at the foot, each platform card's line, a direction's chip. */
+.sf-set { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 1.2rem 0 .4rem; font-family: "Archivo", sans-serif; }
+.sf-set > span { display: flex; align-items: center; gap: .3rem; width: 100%; font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dim, #a3b0a4); }
+.sf-set > span .ic { width: 1.1em; height: 1.1em; }
+.sf-set button { font: 700 .82rem "Archivo", sans-serif; padding: .35rem .8rem; border-radius: 99px; border: 1px solid #3a463e; background: none; color: inherit; cursor: pointer; }
+.sf-set button[aria-pressed="true"] { background: var(--gold); color: #111; border-color: var(--gold); }
+.sf-set small { width: 100%; color: var(--dim, #a3b0a4); font-size: .78rem; }
+.sf-line { display: flex; align-items: flex-start; gap: .4rem; margin: .15rem 0 .55rem; font-size: .86rem; line-height: 1.35; }
+.sf-line .ic { flex: none; width: 1.05em; height: 1.05em; margin-top: .12em; }
+.sf-line.ok { color: var(--go); }
+.sf-line.no { color: var(--late); }
+.sf-line.warn { color: var(--gold); }
+.sf-chip { display: inline-flex; align-items: center; gap: .2rem; margin-left: .45rem; padding: .02rem .45rem; border-radius: 99px; font-size: .68rem; font-weight: 700; letter-spacing: 0; text-transform: none; vertical-align: middle; }
+.sf-chip.no { background: #3a1f1a; color: var(--late); }
+.sf-chip .ic { width: .95em; height: .95em; }
+
+/* Leave-by times (Dec 12): each departure's leave-by line, and times the rider can't make. */
+.status .leave-by { display: block; margin: .15rem 0 0; font-size: .74rem; font-weight: 700; color: var(--ivory, #f3ecdc); opacity: .9; }
+.status .leave-by.now { color: var(--gold); opacity: 1; }
+.status .leave-by.past { color: var(--dim, #a3b0a4); font-weight: 600; }
+.smins .cant { opacity: .42; }
+.smins .cant b { font-weight: 600; }

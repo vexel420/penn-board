@@ -1,0 +1,30 @@
+{
+  "name": "W 4 St–Washington Sq Board",
+  "short_name": "W 4 St–Washington Sq Board",
+  "description": "Live trains and buses at W 4 St–Washington Sq.",
+  "start_url": "./w4.html?app=1",
+  "scope": "./",
+  "id": "./w4.html",
+  "display": "standalone",
+  "background_color": "#ece6da",
+  "theme_color": "#ece6da",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/w4/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/w4/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/w4/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

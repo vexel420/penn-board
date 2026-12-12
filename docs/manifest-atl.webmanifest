@@ -1,0 +1,30 @@
+{
+  "name": "Atlantic Terminal Board",
+  "short_name": "Atlantic Terminal Board",
+  "description": "Live trains and buses at Atlantic Terminal.",
+  "start_url": "./atl.html?app=1",
+  "scope": "./",
+  "id": "./atl.html",
+  "display": "standalone",
+  "background_color": "#8f4422",
+  "theme_color": "#8f4422",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/atl/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/atl/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/atl/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "name": "World Trade Center Board",
+  "short_name": "World Trade Center Board",
+  "description": "Live trains and buses at World Trade Center.",
+  "start_url": "./wtc.html?app=1",
+  "scope": "./",
+  "id": "./wtc.html",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#f4f6f9",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/wtc/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/wtc/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/wtc/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

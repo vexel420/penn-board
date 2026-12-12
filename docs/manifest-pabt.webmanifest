@@ -1,0 +1,30 @@
+{
+  "name": "Port Authority Bus Terminal Board",
+  "short_name": "Port Authority Bus Terminal Board",
+  "description": "Live trains and buses at Port Authority Bus Terminal.",
+  "start_url": "./pabt.html?app=1",
+  "scope": "./",
+  "id": "./pabt.html",
+  "display": "standalone",
+  "background_color": "#1d3f86",
+  "theme_color": "#1d3f86",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/pabt/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/pabt/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/pabt/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

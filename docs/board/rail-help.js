@@ -474,6 +474,85 @@ function ttTripsNear(tt, aheadH = 14) {
   return out;
 }
 const lirrTripsNear = () => ttTripsNear(lirrTT);
+
+// ---------- Game-day trains at the venue stations (owner, Dec 12) ----------
+// For games and events the railroads add trains to the venue stations
+// (Metro-North to Yankees-E 153 St; the LIRR to Mets-Willets Point for the
+// Mets and the US Open, to Forest Hills and to Elmont-UBS Arena) and add the
+// stop to some regular trains. While a game or event is on at the venue (the
+// window of the subway's special expresses, inGameWindow in board/notices.js),
+// a train to or from its station that isn't in the railroad's timetable on
+// its service day gets "Special train", in the special express's look; a
+// timetable train that the timetable doesn't stop there but that stops there
+// today gets "Extra stop". On the venue's own board and on the boards those
+// trains run through (Penn, Woodside, Jamaica, Grand Central, 125 St…). Only
+// where the timetable file has that day (Metro-North's runs three weeks
+// ahead, rebuilt weekly). Checked Dec 11: all 211 live trains at 11 stations
+// were in the timetables by number and stopped where they said.
+const ttDayTrains = new Map(); // `${carrier}|YYYYMMDD` → Map(train number → Set of stop ids)
+function ttTrainsOn(c, day) {
+  const tt = ttOf(c);
+  if (!tt || !tt.dates || !tt.dates[day]) return null;
+  const k = `${c}|${day}`;
+  if (!ttDayTrains.has(k)) {
+    const svc = new Set(tt.dates[day]), m = new Map();
+    for (const [, , train, s, flat] of tt.trips) {
+      if (!svc.has(s)) continue;
+      const n = trainNo(train), at = m.get(n) || new Set();
+      for (let i = 0; i < flat.length; i += 2) at.add(tt.stops[flat[i]]);
+      m.set(n, at);
+    }
+    ttDayTrains.set(k, m);
+  }
+  return ttDayTrains.get(k);
+}
+// The venue boards' railroad stations: { code (TrainTime), stop (timetable), hub }.
+const railVenues = (c) => Object.values(window.HUBS || {}).filter((h) => h.venue && h.venue.here && (h.rails || []).includes(c))
+  .map((h) => ({ code: c === 'mnr' ? h.mnrCode : h.lirrCode, stop: c === 'mnr' ? h.mnrStop : h.lirrStop, hub: h }))
+  .filter((v) => v.code && v.stop);
+const railVenueOn = (h, t) => typeof inGameWindow === 'function'
+  && [...(typeof stationEvents !== 'undefined' ? stationEvents : []), ...(typeof venueEvents !== 'undefined' ? venueEvents : [])].some((e) => h.venue.here.test(e.venue || '') && inGameWindow(e, t));
+const ttAsked = {};
+// { kind: 'train' | 'stop', venue, here, name } or null.
+function railSpecial(r) {
+  const c = r.carrier;
+  if ((c !== 'lirr' && c !== 'mnr') || r.tone === 'departed' || !r.train) return null;
+  const t = r.sched || r.time;
+  const hereCode = c === 'mnr' ? HUB.mnrCode : HUB.lirrCode;
+  const at = railVenues(c).filter((v) => (v.code === hereCode || (r.stopCodes || []).includes(v.code)) && railVenueOn(v.hub, t));
+  if (!at.length) return null;
+  const tt = ttOf(c);
+  if (tt === undefined) {
+    // (Metro-North's timetable loads only now: a game is on.)
+    if (!ttAsked[c]) { ttAsked[c] = true; loadTT(c).then(() => { if (typeof renderRail === 'function' && board) renderRail(); }); }
+    return null;
+  }
+  const trains = ttTrainsOn(c, String(r.runDate || nyDayAt(t).date).replace(/-/g, ''));
+  if (!trains) return null;
+  const stops = trains.get(trainNo(r.train));
+  const v = stops ? at.find((x) => !stops.has(x.stop)) : at[0];
+  if (!v) return null;
+  const here = v.code === hereCode;
+  // The station's name as the row has it (its stops, or its end).
+  const i = (r.viaCodes || []).indexOf(v.code);
+  const name = here ? HUB.name : i >= 0 ? r.via[i] : r.place;
+  return { kind: stops ? 'stop' : 'train', venue: v.hub.venue.name, here, name };
+}
+function railSpecialHtml(r) {
+  const s = railSpecial(r);
+  if (!s) return '';
+  const rr = r.carrier === 'mnr' ? 'Metro-North' : 'LIRR';
+  const text = s.kind === 'train' ? `Special train${s.here ? '' : ` · ${s.name}`}` : `Extra stop${s.here ? '' : `: ${s.name}`}`;
+  const title = s.kind === 'train' ? `An extra train for the crowd at ${s.venue}: not in the ${rr} timetable`
+    : `${s.here ? 'Stops here' : `Stops at ${s.name}`} for the crowd at ${s.venue}: not a stop in the ${rr} timetable`;
+  return `<div class="pills"><span class="late-pill spx-pill" title="${esc(title)}">${BOLT_ICON}${esc(text)}</span></div>`;
+}
+// TrainTime's own labels on a train, as sent ("HOLIDAY_LIGHTS": "Holiday lights").
+const attrText = (x) => { const s = String(x).replace(/_+/g, ' ').trim().toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); };
+function railAttrsHtml(r) {
+  if (!(r.attrs || []).length || r.tone === 'departed') return '';
+  return `<div class="pills">${r.attrs.map((x) => `<span class="late-pill" title="TrainTime’s note on this train">${esc(attrText(x))}</span>`).join('')}</div>`;
+}
 // Best plan to each target station: { first, leave, change?: { at, time, second }, arrive }.
 // (windowH: how far ahead the first train may leave; the airport looks into tomorrow.)
 function ttPlans(tt, changeS, targets, skipTrain, fromS, windowH = 12) {
@@ -711,8 +790,9 @@ function renderPath() {
   const shown = (d) => (HUB.pathStation === 'HOB' ? d.replace(/\s+via Hoboken\s*$/i, '') : d);
   setHTML($('path'), renderPathPattern() + [...byDest].map(([dest, g]) => {
     const mins = g.mins.slice(0, 3);
-    const firstMin = mins[0] === 0 ? '<b class="now">now</b>' : `<b>${mins[0]}</b> min`;
-    const rest = mins.length > 1 ? `, ${mins.slice(1).join(', ')}` : '';
+    // (Leave-by: a train sooner than the rider can get here is dimmed, awayDim.)
+    const firstMin = awayDim(mins[0], mins[0] === 0 ? '<b class="now">now</b>' : `<b>${mins[0]}</b> min`);
+    const rest = mins.length > 1 ? `, ${mins.slice(1).map((m) => awayDim(m, String(m))).join(', ')}` : '';
     const dots = (g.colors.length ? g.colors : ['']).map((c) => `<i${c ? ` style="background:#${c}"` : ''}></i>`).join('');
     const lateP = pathLateNight(dest, nowS + (mins[0] || 0) * 60);
     const pill = lateP ? LATE_PILL : (holidayOn(nowS + (mins[0] || 0) * 60) ? HOLIDAY_PILL : '');
@@ -742,7 +822,7 @@ function nyNow(offsetDays = 0) {
   const p = {};
   nyParts.formatToParts(new Date(Date.now() + offsetDays * 86400000)).forEach((x) => { p[x.type] = x.value; });
   const day = p.weekday === 'Sat' ? 'saturday' : p.weekday === 'Sun' ? 'sunday' : 'weekday';
-  return { day, mins: +p.hour * 60 + +p.minute, date: `${p.year}-${p.month}-${p.day}` };
+  return { day, mins: +p.hour * 60 + +p.minute, date: `${p.year}-${p.month}-${p.day}`, wd: p.weekday };
 }
 const fmtMins = (t) => { const h = Math.floor(t / 60) % 24, m = t % 60; return `${h % 12 || 12}:${String(m).padStart(2, '0')}`; };
 
@@ -779,7 +859,7 @@ function renderPathSchedule() {
     ? ' PATH’s timetable ran to ' + new Date(pathSchedule.validUntil + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) + ', so times may have changed.'
     : ''}</p>`;
   const lines = [...byDest].map(([dest, g]) => {
-    const [first, ...rest] = g.times.slice(0, 3).map(fmtMins);
+    const [first, ...rest] = g.times.slice(0, 3).map((t) => awayDim(t - today.mins, fmtMins(t)));
     const dots = g.colors.map((c) => `<i style="background:${esc(c)}"></i>`).join('');
     const tP = Date.now() / 1000 + (((g.times[0] - nyNow().mins) % 1440) + 1440) % 1440 * 60;
     const pill = pathLateNight(dest, tP) ? LATE_PILL : (holidayOn(tP) ? HOLIDAY_PILL : '');
@@ -872,7 +952,7 @@ function renderFerries() {
     const via = r.via.length ? ` via ${r.via.map(esc).join(', ')}` : '';
     return `<div class="sline ferry" data-k="ferry|${g.ri}"><span class="pdots" aria-hidden="true"><i style="background:#${esc(r.color)}"></i></span>`
       + `<span class="sdest">${esc(r.to)}<span class="every-sub">${esc(op)}${via} · ${mins ? `next in ${mins} min` : 'leaving now'}, ${how}</span></span>`
-      + `<span class="smins">${ts.map((x, i) => { const c = clock(x.at); return i ? c.hm : `<b>${c.hm}</b>`; }).join(', ')}</span></div>`;
+      + `<span class="smins">${ts.map((x, i) => { const c = clock(x.at); return awayDim(Math.max(0, Math.round((x.at - nowS) / 60)), i ? c.hm : `<b>${c.hm}</b>`); }).join(', ')}</span></div>`;
   }).join('');
   let empty = '';
   if (!rows) {
@@ -884,5 +964,69 @@ function renderFerries() {
   const note = `<p class="sched-note">NYC Ferry: live where its boats report, otherwise scheduled. NY Waterway: scheduled times, not live.${outdated ? ' A timetable has run out, so times may have changed.' : ''}</p>`;
   setHTML($('ferries'), al + (rows || empty) + note);
   holdHeights($('ferries'));
+}
+
+// ---------- Light rail (Hoboken, Newark Penn; owner, Dec 12) ----------
+// docs/lightrail-data.json (scripts/build-light-rail.py, daily): NJ Transit's
+// scheduled light rail departures from its bus timetable, by service pattern
+// and date. NJ Transit publishes no live light rail data, so these are
+// scheduled times, and a date the file doesn't cover shows none.
+const LR_AHEAD_MIN = 90;
+let lrData, lrLoading = null;
+function loadLightRail() {
+  if (lrData !== undefined || lrLoading) return;
+  lrLoading = fetch(`lightrail-data.json?v=${BOARD_V}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    .then((d) => { lrData = d && d.stations ? d : null; lrLoading = null; renderLightRail(); });
+}
+const lrKey = (k) => nyNow(k).date.replace(/-/g, '');
+const nyNowAt = (at) => nyNow((at * 1000 - Date.now()) / 86400000).date.replace(/-/g, '');
+// This station's departures from (about) now: [{ at, dest }], soonest first.
+// Yesterday's after-midnight trains count; tomorrow's when it's late.
+function lightRailDeps(st, nowS = Date.now() / 1000, aheadMin = LR_AHEAD_MIN) {
+  const midnight = Math.floor((nowS - nyNow().mins * 60) / 60) * 60;
+  const out = [];
+  for (const k of [-1, 0, 1]) {
+    for (const ix of st.dates[lrKey(k)] || []) {
+      for (const [m, d] of st.svc[ix] || []) {
+        if (k === -1 && m < 1440) continue;
+        const at = midnight + k * 86400 + m * 60;
+        if (at >= nowS - 30 && at <= nowS + aheadMin * 60) out.push({ at, dest: st.dests[d] });
+      }
+    }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+function renderLightRail() {
+  const el = $('lightrail');
+  if (!HUB.lightRail || !el) return;
+  if (lrData === undefined) { loadLightRail(); return; }
+  const st = lrData && lrData.stations[HUB.id];
+  if (!st) { setHTML(el, '<p class="empty">Light rail times aren’t available right now.</p>'); return; }
+  const nowS = Date.now() / 1000;
+  if (!st.dates[lrKey(0)]) {
+    // No timetable for today (the file ran out, or NJ Transit's new one isn't in yet): no guessing.
+    setHTML(el, `<p class="empty">NJ Transit’s light rail timetable for today isn’t on the board yet. Trains run from ${esc(st.at)} to ${st.dests.slice(0, 2).map(esc).join(' and ')}.</p>`);
+    return;
+  }
+  const groups = new Map();
+  for (const x of lightRailDeps(st, nowS)) {
+    if (!groups.has(x.dest)) groups.set(x.dest, []);
+    groups.get(x.dest).push(x.at);
+  }
+  const rows = [...groups].map(([dest, ts]) => {
+    const mins = Math.max(0, Math.round((ts[0] - nowS) / 60));
+    const times = ts.slice(0, 3).map((at, i) => { const c = clock(at).hm, m = Math.max(0, Math.round((at - nowS) / 60)); return awayDim(m, i ? c : `<b>${c}</b>`); }).join(', ');
+    return `<div class="sline lr" data-k="lr|${esc(dest)}"><span class="pdots" aria-hidden="true"><i></i></span>`
+      + `<span class="sdest">${esc(dest)}<span class="every-sub">${mins ? `next in ${mins} min` : 'leaving now'}, scheduled</span></span>`
+      + `<span class="smins">${times}</span></div>`;
+  }).join('');
+  let empty = '';
+  if (!rows) {
+    // Nothing in the next 90 minutes (late at night): say when the first train is.
+    const next = lightRailDeps(st, nowS, 24 * 60)[0];
+    empty = `<p class="empty">No light rail trains leave in the next ${LR_AHEAD_MIN} minutes.${next ? ` Next: ${clockText(next.at)}${lrKey(0) !== nyNowAt(next.at) ? ' tomorrow' : ''} to ${esc(next.dest)}.` : ''}</p>`;
+  }
+  setHTML(el, (rows || empty) + '<p class="sched-note">Scheduled times from NJ Transit’s timetable, not live.</p>');
+  holdHeights(el);
 }
 

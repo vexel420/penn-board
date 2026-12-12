@@ -27,7 +27,10 @@ def main():
         if (x.get('station') in STATIONS or f"{x.get('station')}|{x.get('trainno')}" in STATIONS) and x.get('isactive', 'Y') == 'Y':
             out[x['equipmentno']] = {'type': x.get('equipmenttype'), 'lines': x.get('linesservedbyelevator') or x.get('trainno'),
                                      'short': (x.get('shortdescription') or '').strip(), 'serving': (x.get('serving') or '').strip(),
-                                     'ada': x.get('ADA') == 'Y', 'alt': ' '.join((x.get('alternativeroute') or '').split())}
+                                     'ada': x.get('ADA') == 'Y', 'alt': ' '.join((x.get('alternativeroute') or '').split()),
+                                     # Another elevator makes the same trip (step-free mode: one out
+                                     # doesn't cut the way off).
+                                     'redundant': str(x.get('redundant')) == '1'}
     OUT.write_text(json.dumps(out, separators=(',', ':')))
     print(f'Wrote {OUT}: {len(out)} elevators and escalators')
 

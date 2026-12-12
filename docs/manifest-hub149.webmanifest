@@ -1,0 +1,30 @@
+{
+  "name": "The Hub Board",
+  "short_name": "The Hub Board",
+  "description": "Live trains and buses at The Hub.",
+  "start_url": "./hub149.html?app=1",
+  "scope": "./",
+  "id": "./hub149.html",
+  "display": "standalone",
+  "background_color": "#3d1220",
+  "theme_color": "#3d1220",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/hub149/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/hub149/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/hub149/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

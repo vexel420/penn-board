@@ -1,0 +1,30 @@
+{
+  "name": "Canal St Board",
+  "short_name": "Canal St Board",
+  "description": "Live trains and buses at Canal St.",
+  "start_url": "./can.html?app=1",
+  "scope": "./",
+  "id": "./can.html",
+  "display": "standalone",
+  "background_color": "#b3121f",
+  "theme_color": "#b3121f",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/can/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/can/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/can/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

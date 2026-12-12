@@ -39,6 +39,9 @@ const BOARDS = [
   { page: 'mls.html', name: 'MetLife Stadium', main: '#rows' },
   { page: 'pru.html', name: 'Prudential Center', main: '#rows' },
   { page: 'sis.html', name: 'Harrison', main: '#path' },
+  { page: 'csq.html', name: 'Court Sq', main: '#subway' },
+  { page: 'hub149.html', name: 'The Hub', main: '#subway' },
+  { page: 'bhl.html', name: 'Borough Hall', main: '#subway' },
 ];
 // Timed redraws must go through the scroll gate (app.js "Hold still"): if a
 // file split or a rename leaves one unwrapped, the page jumps on iPhones again.
@@ -62,7 +65,7 @@ module.exports = [
   {
     name: 'Penn and the subway boards load on a computer',
     async run(h, t) {
-      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'fdm.html', 'wds.html', 'stg.html', 'se.html', 'np.html', 'hb.html', 'jav.html', 'ci.html', 'yst.html', 'cf.html', 'fhs.html', 'ubs.html', 'mls.html', 'pru.html', 'sis.html']) {
+      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'fdm.html', 'wds.html', 'stg.html', 'se.html', 'np.html', 'hb.html', 'jav.html', 'ci.html', 'yst.html', 'cf.html', 'fhs.html', 'ubs.html', 'mls.html', 'pru.html', 'sis.html', 'csq.html', 'hub149.html', 'bhl.html']) {
         const p = await h.open(page, { desktop: true, settle: 5000 });
         t.check(!p.errors.length, `${page}: no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
         await p.close2();
@@ -131,7 +134,7 @@ module.exports = [
       const p = await h.open('index.html', { settle: 500, desktop: true });
       await p.goto(p.url().replace('index.html', 'split.html?from=tsq'));
       await p.waitForTimeout(8000);
-      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc|rock|lex53|lex59|e86|jay|bwj|jam|hlm|fdm|wds|stg|se|np|hb|jav|ci|yst|cf|fhs|ubs|mls|pru|sis)\.html/.test(f.url()));
+      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc|rock|lex53|lex59|e86|jay|bwj|jam|hlm|fdm|wds|stg|se|np|hb|jav|ci|yst|cf|fhs|ubs|mls|pru|sis|csq|hub149|bhl)\.html/.test(f.url()));
       t.check(frames.length >= 2, `${frames.length} boards in frames`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
       await p.close2();
@@ -170,6 +173,64 @@ module.exports = [
       t.check((await shownIds()).length === 2, 'back to two boards');
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
       await p.close2();
+    },
+  },
+  {
+    // Each board's own icon, home-screen manifest and link preview (owner,
+    // Dec 12; scripts/build-board-icons.py), and the notification icons.
+    name: 'Board icons, manifests and link previews',
+    async run(h, t) {
+      const fs = require('fs');
+      const path = require('path');
+      const vm = require('vm');
+      const DOCS = path.resolve(__dirname, '..', 'docs');
+      const ctx = { window: {} };
+      vm.runInNewContext(fs.readFileSync(path.join(DOCS, 'hub.js'), 'utf8'), ctx);
+      const hubs = Object.values(ctx.window.HUBS);
+      // Width and height from a PNG's header.
+      const size = (f) => { const b = fs.readFileSync(f); return b.toString('ascii', 1, 4) === 'PNG' ? `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}` : 'not a PNG'; };
+      const bad = [];
+      for (const hub of hubs) {
+        const base = hub.page.replace(/\.html$/, '');
+        const penn = hub.id === 'nyp';
+        const html = fs.readFileSync(path.join(DOCS, hub.page), 'utf8');
+        const block = (/<!-- board icon and link preview: scripts\/build-board-icons\.py -->([\s\S]*?)<!-- \/board icon -->/.exec(html) || [])[1];
+        if (!block) { bad.push(`${base}: no icon block`); continue; }
+        const attr = (re) => (re.exec(block) || [])[1];
+        const manifest = attr(/<link rel="manifest" href="([^"]+)"/);
+        const icon = attr(/<link rel="icon"[^>]*href="([^"]+)"/);
+        const apple = attr(/<link rel="apple-touch-icon" href="([^"]+)"/);
+        const og = attr(/<meta property="og:image" content="([^"]+)"/);
+        const ogTitle = attr(/<meta property="og:title" content="([^"]+)"/);
+        const title = (/<title>([\s\S]*?)<\/title>/.exec(html) || [])[1];
+        const want = penn ? 'icons' : `icons/${base}`;
+        if (manifest !== (penn ? 'manifest.webmanifest' : `manifest-${base}.webmanifest`)) bad.push(`${base}: manifest ${manifest}`);
+        if (icon !== `${want}/icon-32.png` || size(path.join(DOCS, icon)) !== '32x32') bad.push(`${base}: icon ${icon}`);
+        if (apple !== `${want}/apple-touch-icon.png` || size(path.join(DOCS, apple)) !== '180x180') bad.push(`${base}: apple-touch-icon ${apple}`);
+        if (size(path.join(DOCS, want, 'badge-96.png')) !== '96x96') bad.push(`${base}: no notification badge`);
+        if (!og || !og.endsWith(`/og/${base}.png`) || !/^https:\/\//.test(og) || size(path.join(DOCS, 'og', `${base}.png`)) !== '1200x630') bad.push(`${base}: og:image ${og}`);
+        const plain = (x) => String(x || '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
+        if (!title || plain(ogTitle) !== plain(title)) bad.push(`${base}: og:title "${ogTitle}" vs <title> "${title}"`);
+        if ((html.match(/<link rel="manifest"/g) || []).length !== 1 || (html.match(/<link rel="icon"/g) || []).length !== 1) bad.push(`${base}: more than one manifest or icon tag`);
+        if (!penn && !html.includes(`<meta name="apple-mobile-web-app-title" content="${hub.title || hub.short || hub.name} Board">`)) bad.push(`${base}: home-screen title`);
+        if (!penn) {
+          let m = null;
+          try { m = JSON.parse(fs.readFileSync(path.join(DOCS, manifest), 'utf8')); } catch (e) { bad.push(`${base}: manifest unreadable`); continue; }
+          if (m.start_url !== `./${hub.page}?app=1` || m.id !== `./${hub.page}`) bad.push(`${base}: manifest opens ${m.start_url}`);
+          if (m.theme_color !== hub.tab.bg) bad.push(`${base}: manifest colour ${m.theme_color}`);
+          for (const i of m.icons) if (size(path.join(DOCS, i.src)) !== i.sizes) bad.push(`${base}: ${i.src} is not ${i.sizes}`);
+          if (!m.icons.some((i) => i.purpose === 'maskable')) bad.push(`${base}: no maskable icon`);
+        }
+      }
+      t.check(hubs.length >= 42 && !bad.length, `${hubs.length} boards: icon, home-screen manifest, link preview and badge${bad.length ? `: ${bad.slice(0, 8).join('; ')}` : ''}`);
+      // Notifications show the board's own icon: the relay's url is the page.
+      const sw = fs.readFileSync(path.join(DOCS, 'sw.js'), 'utf8');
+      const fn = (/function boardIcons[\s\S]*?\n}\n/.exec(sw) || [''])[0];
+      const icons = vm.runInNewContext(`${fn}; boardIcons`, {});
+      const cases = [['csq.html', 'icons/csq/icon-192.png'], ['hub149.html', 'icons/hub149/icon-192.png'], ['cf', 'icons/cf/icon-192.png'], ['lex53.html?app=1', 'icons/lex53/icon-192.png'], ['index.html', 'icons/icon-192.png'], ['./', 'icons/icon-192.png'], [undefined, 'icons/icon-192.png']];
+      const wrong = cases.filter(([u, want]) => icons(u).icon !== want).map(([u]) => `${u} → ${icons(u).icon}`);
+      t.check(!wrong.length && icons('csq.html').badge === 'icons/csq/badge-96.png' && icons('').badge === 'icons/badge-96.png', `notifications use the board's icon and badge${wrong.length ? `: ${wrong.join('; ')}` : ''}`);
+      for (const u of ['csq.html', 'index.html']) { const r = icons(u); if (!fs.existsSync(path.join(DOCS, r.icon)) || !fs.existsSync(path.join(DOCS, r.badge))) t.check(false, `${u}: ${r.icon} or ${r.badge} missing`); }
     },
   },
 ];

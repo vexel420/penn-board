@@ -1,0 +1,30 @@
+{
+  "name": "14 St–6 Av Board",
+  "short_name": "14 St–6 Av Board",
+  "description": "Live trains and buses at 14 St–6 Av.",
+  "start_url": "./av6.html?app=1",
+  "scope": "./",
+  "id": "./av6.html",
+  "display": "standalone",
+  "background_color": "#0f4c57",
+  "theme_color": "#0f4c57",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/av6/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/av6/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/av6/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
