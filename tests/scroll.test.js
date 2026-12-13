@@ -79,11 +79,11 @@ module.exports = [
     async run(h, t) {
       const p = await h.open('index.html', { settle: 4000 });
       const gap = () => p.evaluate(() => Math.round(document.documentElement.scrollHeight - (document.querySelector('footer.foot').getBoundingClientRect().bottom + scrollY)));
-      const bar = await gap(); // (room for the phone station bar)
+      const bar = await gap(); // (room for the phone's board switcher, the dock)
       for (const v of ['alerts', 'buses', 'departures']) {
         await p.tap(`.seg button[data-view="${v}"]`); await p.waitForTimeout(1500);
         const g = await gap();
-        t.check(g <= bar + 4, `${v} tab: ${g}px under the fine print (the station bar's ${bar})`);
+        t.check(g <= bar + 4, `${v} tab: ${g}px under the fine print (the dock's ${bar})`);
       }
       // A long stretch of the page goes away while the reader is at the bottom:
       // a little is kept (no Safari pull), a big empty gap isn't.

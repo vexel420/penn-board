@@ -7,7 +7,7 @@
      page content at its top edge unless the page names its colour there and the
      bar is pinned; the boards already do both.) Dec 5, owner: still blurry
      there (iOS's glass effect under the status bar), so the bar now sits at the
-     bottom edge, like the station bar on each board. -->
+     bottom edge, like the board switcher on each board. -->
 <meta name="theme-color" content="#121815">
 <title>Stations side by side</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
@@ -84,13 +84,13 @@ body.too-small .small { display: block; }
 </div>
 <div class="small">
   <h2>Side by side needs a bigger screen</h2>
-  <p>It shows several boards at once, which only fits on a computer or a large tablet. On a phone, use the station bar at the bottom of any board to switch.</p>
+  <p>It shows several boards at once, which only fits on a computer or a large tablet. On a phone, switch boards from the bar at the bottom of any board.</p>
   <div id="small-links"></div>
 </div>
 <div class="panes" id="panes"></div>
 <script src="hub.js"></script>
 <script>
-// Every station with a page (hub.js), in the same order as the station bar.
+// Every station with a page (hub.js), in the same order as the board menu.
 // In the two groups (rail and bus terminals, then subway stations; Dec 4).
 const GROUPS = (window.HUB_GROUPS || [{ label: 'Stations', hubs: Object.values(window.HUBS) }]).map((g) => ({ ...g, hubs: g.hubs.filter((h) => h.page) })).filter((g) => g.hubs.length);
 const HUB_LIST = GROUPS.flatMap((g) => g.hubs);

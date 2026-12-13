@@ -1043,7 +1043,7 @@ function keepAnchor(fn) {
   return function anchored(...args) {
     if (window.scrollY < 5) return fn.apply(this, args);
     const el = document.elementFromPoint(innerWidth / 2, Math.min(160, innerHeight / 3));
-    if (!el || el === document.body || el === document.documentElement || el.closest('dialog, .station-bar, [data-sw]')) return fn.apply(this, args);
+    if (!el || el === document.body || el === document.documentElement || el.closest('dialog, [data-sw]')) return fn.apply(this, args);
     const path = []; let n = el;
     while (n && !n.id && n.parentElement && n !== document.body) { path.unshift([...n.parentElement.children].indexOf(n)); n = n.parentElement; }
     const root = n && n.id, sig = el.tagName + '.' + el.className, top = el.getBoundingClientRect().top;

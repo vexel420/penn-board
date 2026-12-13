@@ -1365,7 +1365,7 @@ function holdHeights(root) {
 // Let go of the held page height (a phone tab switch, or spare room: below).
 function releasePageHeight() { pageMax = 0; document.body.style.minHeight = ''; }
 // Where the page's own content ends: the fine print, and the room kept for the
-// phone station bar.
+// phone board switcher.
 function contentEnd() {
   const m = document.querySelector('main.wrap');
   return m ? m.getBoundingClientRect().bottom + window.scrollY + (parseFloat(getComputedStyle(document.body).paddingBottom) || 0) : Infinity;

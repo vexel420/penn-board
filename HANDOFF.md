@@ -1731,7 +1731,7 @@ Owner, Dec 7: "I like the option B for busses let's try that and if I dislike it
   - Classic: today's bar. A: bigger tiles, one group at a time (Rail | Subway | ★ Mine). B: one button with this board's name that opens the full list. C: a dock with your starred boards (Penn, Grand Central, Times Sq to start) plus this board, and "All boards".
   - The full list (B, C, A's Mine "Edit"): search by name or line ("L", "7", "PATH": a short query must match a line in `tab.serves` exactly), Recent (B), ★ stars (C), then rail terminals and the subway by borough (from the kicker).
   - Picked under each board ("Board switcher (beta)") or with `?switcher=classic|a|b|c`. localStorage: `switcher`, `myBoards`, `recentBoards`.
-  - When the owner picks one, delete the others and the chooser.
+  - When the owner picks one, delete the others and the chooser. (Done Dec 13: option C, see "Dec 13" below.)
 - **WTC is in the subway group** (owner: "the WTC station should be linked in with subway").
 - **Phone tabs on the subway boards with PATH** (WTC, Herald Sq, 14 St–6 Av, 23 St): Subway | PATH (WTC: "PATH & ferries") | Buses | Alerts (owner: "make PATH and ferries one tab and busses another"; done on all four to keep them alike). New view `path`; the CSS is with the other phone tab rules.
 - **Ferry advisories** are on the Alerts tab on phones (owner: "Ferry service advisories should be under the normal tab"); computers keep them above the ferry times.
@@ -1881,3 +1881,9 @@ Owner: "I cannot make a ticket master API it requires a business email." So no `
   - AirTrain JFK and Newark: no official Port Authority live data found. MobilityData lists a static AirTrain JFK GTFS hosted on 511NY's storage (not a Port Authority address); it would add timetables, not status, so it isn't used. The airport sheet keeps its usual waits.
   - NY Waterway: still blocked, as before.
 - Tests: smoke "Board icons, manifests and link previews"; logic "Game-day railroad trains", "Step-free mode", "Leave-by times", "Light rail at Hoboken and Newark Penn"; the Citi Field game-day test now checks the platform names.
+
+## Dec 13: the board switcher is option C (owner: "I want option c for the board switcher")
+
+- **Phones: the dock only** (core.js `buildSwitcher`, style.css "switching boards"): your boards (★ in the full list, up to four; Penn, Grand Central and Times Sq to start, localStorage `myBoards`) plus this board, and "All boards", the full list with search and stars (`swSheetHtml`: your boards, then the rail and bus terminals, the subway by borough, the stadiums and arenas). Computers keep the ▾ menu; side by side is unchanged.
+- **Deleted, as planned in the Dec 7 notes:** Classic (the bar of every board), A (one group at a time), B (one button), the "Board switcher (beta)" chooser under each board, `?switcher=` (an old link just gets the dock) and A and B's "Recent". The phone's old `switcher` and `recentBoards` keys are removed on load. Classes now say what they are: `body.has-dock`, `nav.sw-dock` (were `has-station-bar` with `sw-mode-c`, and `sw-c`).
+- Test: smoke "Board switcher on a phone: your boards, this one, and All boards" (the dock, a phone that tried the beta, the full list, search, starring on and off).

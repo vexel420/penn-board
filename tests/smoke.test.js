@@ -73,40 +73,40 @@ module.exports = [
     },
   },
   {
-    // (Owner, Dec 7: "I want to be able to try all of these board switchers".)
-    name: 'Board switchers: Classic, A, B and C on a phone',
+    // The dock (owner, Dec 13: "I want option c", of the Dec 7 beta of four
+    // switchers; the others and the chooser under each board are gone).
+    name: 'Board switcher on a phone: your boards, this one, and All boards',
     async run(h, t) {
       const p = await h.open('jay.html', { settle: 800 });
-      const go = async (m) => { await p.goto(p.url().replace(/\?.*$/, '') + `?switcher=${m}`); await p.waitForTimeout(1200); };
-      await go('classic');
-      t.check(await p.evaluate(() => document.querySelectorAll('.station-bar a').length === SWITCH_HUBS.length), 'Classic: the bar of every board');
-      await go('a');
-      const a = await p.evaluate(() => ({ seg: document.querySelectorAll('.sw-a [data-swgroup]').length, on: !!document.querySelector('.sw-a .sw-t.on[data-hub="jay"]') }));
-      // (Dec 8: a Venues group, so Rail | Subway | Venues | Mine.)
-      t.check(a.seg === 4 && a.on, `A: Rail | Subway | Venues | Mine, this board's group showing (${JSON.stringify(a)})`);
-      await go('b');
-      await p.tap('.sw-b-btn'); await p.waitForTimeout(400);
+      // A phone that tried the beta: its old choice and "Recent" are cleared,
+      // and an old ?switcher= link gets the dock too.
+      await p.evaluate(() => { try { localStorage.setItem('switcher', 'a'); localStorage.setItem('recentBoards', '["tsq"]'); } catch {} });
+      await p.goto(p.url().replace(/\?.*$/, '') + '?switcher=classic'); await p.waitForTimeout(1200);
+      const dock = () => p.evaluate(() => [...document.querySelectorAll('.sw-dock .sw-t[data-hub]')].map((x) => x.dataset.hub).join());
+      t.check(await dock() === 'nyp,gct,tsq,jay', `the dock: Penn, Grand Central, Times Sq and this board (${await dock()})`);
+      const left = await p.evaluate(() => ({ nav: document.querySelectorAll('nav[data-sw]').length, chooser: !!document.querySelector('[data-sw-chooser], [data-swmode], .sw-beta'), switcher: localStorage.getItem('switcher'), recent: localStorage.getItem('recentBoards'), pad: document.body.classList.contains('has-dock') }));
+      t.check(left.nav === 1 && !left.chooser && left.switcher === null && left.recent === null && left.pad, `one switcher, no chooser under the board, the beta's settings cleared (${JSON.stringify(left)})`);
+      await p.tap('.sw-all'); await p.waitForTimeout(400);
       // (Every board once, plus Penn and Atlantic Terminal again under
       // Stadiums and arenas as Madison Square Garden and Barclays Center.)
-      const bSheet = await p.evaluate(() => {
+      const sheet = await p.evaluate(() => {
         const tiles = [...document.querySelectorAll('#sw-sheet .sw-list .sw-sec:not([data-top]) .sw-t')];
-        return { open: !document.getElementById('sw-sheet').hidden, boards: new Set(tiles.filter((x) => !x.classList.contains('sw-alias')).map((x) => x.dataset.hub)).size, alias: tiles.filter((x) => x.classList.contains('sw-alias')).length, all: SWITCH_HUBS.length };
+        return { open: !document.getElementById('sw-sheet').hidden, boards: new Set(tiles.filter((x) => !x.classList.contains('sw-alias')).map((x) => x.dataset.hub)).size, alias: tiles.filter((x) => x.classList.contains('sw-alias')).length, all: SWITCH_HUBS.length, mine: document.querySelectorAll('#sw-sheet [data-top] .sw-t').length };
       });
-      t.check(bSheet.open && bSheet.boards === bSheet.all && bSheet.alias === 2, `B: the button opens every board (${JSON.stringify(bSheet)})`);
+      t.check(sheet.open && sheet.boards === sheet.all && sheet.alias === 2 && sheet.mine === 3, `All boards: your boards, then every board (${JSON.stringify(sheet)})`);
       await p.fill('#sw-sheet .sw-search', 'L'); await p.waitForTimeout(200);
       const l = await p.evaluate(() => [...document.querySelectorAll('#sw-sheet .sw-t')].filter((x) => x.offsetParent).map((x) => x.dataset.hub).sort().join());
       t.check(l === 'av6,av8,bwj,usq', `searching "L": the boards with the L (${l})`);
+      await p.fill('#sw-sheet .sw-search', ''); await p.waitForTimeout(200);
+      await p.tap('#sw-sheet .sw-sec:not([data-top]) .sw-t[data-hub="tsq"] .sw-star'); await p.waitForTimeout(300);
+      t.check(await dock() === 'nyp,gct,jay', 'unstarring Times Sq takes it off the dock');
+      await p.tap('#sw-sheet .sw-sec:not([data-top]) .sw-t[data-hub="cf"] .sw-star'); await p.waitForTimeout(300);
+      t.check(await dock() === 'nyp,gct,cf,jay', 'starring Citi Field puts it on the dock');
       await p.tap('#sw-sheet .sw-done'); await p.waitForTimeout(200);
       t.check(await p.evaluate(() => document.getElementById('sw-sheet').hidden), 'Done closes it');
-      await go('c');
-      t.check(await p.evaluate(() => [...document.querySelectorAll('.sw-c .sw-t[data-hub]')].map((x) => x.dataset.hub).join()) === 'nyp,gct,tsq,jay', 'C: Penn, Grand Central, Times Sq and this board');
-      await p.tap('.sw-all'); await p.waitForTimeout(300);
-      await p.tap('#sw-sheet .sw-sec:not([data-top]) .sw-t[data-hub="tsq"] .sw-star'); await p.waitForTimeout(300);
-      t.check(await p.evaluate(() => [...document.querySelectorAll('.sw-c .sw-t[data-hub]')].map((x) => x.dataset.hub).join()) === 'nyp,gct,jay', 'unstarring Times Sq takes it off the dock');
-      t.check(await p.evaluate(() => localStorage.getItem('switcher')) === 'c', 'the switcher is remembered');
       t.check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scrolling');
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
-      await p.evaluate(() => { try { localStorage.removeItem('switcher'); localStorage.removeItem('myBoards'); } catch {} });
+      await p.evaluate(() => { try { localStorage.removeItem('myBoards'); } catch {} });
       await p.close2();
     },
   },

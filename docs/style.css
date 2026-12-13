@@ -1359,30 +1359,14 @@ body.hub-rock { --enamel: #121110; --enamel-2: #1a1816; --enamel-3: #23201c; --l
 .late-pill.spx-pill { background: #ff8a1f; color: #1d0f00; }
 .subway h2 .tag.game, .main-sub h2 .tag.game { background: #10302a; color: #8fe6c9; }
 
-/* ---------- stations: the bar at the bottom (owner, Nov 26: "bottom bar for now") ---------- */
-/* (Six stations from Dec 4: names wrap to two lines, and with more than fit
-   the bar scrolls sideways, starting at this board's station: core.js.) */
-.station-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(3.8rem, 1fr);
-  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-  background: #0e1411; border-top: 1px solid var(--line); padding: .35rem .15rem calc(.35rem + env(safe-area-inset-bottom)); }
-.station-bar::-webkit-scrollbar { display: none; }
-/* Between the rail and bus terminals and the subway stations (Dec 4). */
-.station-bar a.group-start { position: relative; }
-.station-bar a.group-start::before { content: ''; position: absolute; left: 0; top: .3rem; bottom: .3rem; border-left: 1px solid #3a463e; }
-.station-bar a { display: grid; justify-items: center; align-content: start; gap: .2rem; padding: .25rem .1rem; color: #a3b0a4; text-decoration: none;
-  font: 700 .72rem "Archivo", sans-serif; letter-spacing: 0; text-transform: none; }
-.station-bar a span { text-align: center; line-height: 1.1; }
-.station-bar a i { width: 2.6rem; height: 1.6rem; border-radius: 8px; display: grid; place-items: center;
-  font: 900 .7rem "Archivo", sans-serif; font-style: normal; opacity: .55; }
-.station-bar a:hover i, .station-bar a:focus-visible i { opacity: .85; }
-.station-bar a.on { color: #f2ead8; }
-.station-bar a.on i { opacity: 1; outline: 2px solid #f2ead8; outline-offset: 2px; }
-body.has-station-bar { padding-bottom: calc(4.6rem + env(safe-area-inset-bottom)); }
-/* Computers: no bar; the ▾ by the station name opens the station menu instead (design B). */
+/* ---------- switching boards: the dock at the bottom on phones (core.js buildSwitcher) ---------- */
+/* (Owner, Dec 13: "I want option c", of the Dec 7 beta of four switchers: your boards plus this one, and
+   "All boards", the full list. Classic, A, B and the chooser under each board are gone.) */
+body.has-dock { padding-bottom: calc(5.6rem + env(safe-area-inset-bottom)); }
+/* Computers: no dock; the ▾ by the station name opens the station menu instead (design B). */
 .hub-dd { display: none; }
 @media (min-width: 961px) {
-  .station-bar { display: none; }
-  body.has-station-bar { padding-bottom: 0; }
+  body.has-dock { padding-bottom: 0; }
   .hub-dd { display: inline-grid; place-items: center; vertical-align: middle; margin-left: .3em; width: 1.5em; height: 1.5em;
     font: 700 .5em "Archivo", sans-serif; color: inherit; background: none; border: 1.5px solid currentColor; border-radius: 50%;
     cursor: pointer; opacity: .8; position: relative; top: -.1em; }
@@ -1402,10 +1386,9 @@ body.has-station-bar { padding-bottom: calc(4.6rem + env(safe-area-inset-bottom)
 .hub-menu b { display: block; font-size: 1rem; font-weight: 800; }
 .hub-menu small { display: block; font-size: .82rem; color: #5d635a; margin-top: .1rem; }
 .hub-menu em { font-style: normal; font-weight: 900; color: #1d7a3e; font-size: 1.1rem; }
-@media print { .station-bar { display: none; } }
-/* ---------- Board switchers to try (owner, Dec 7: "build all 4 ways so we can beta test it"): core.js buildSwitcher ---------- */
-.sw-a, .sw-b, .sw-c { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: rgba(13, 17, 14, .96); border-top: 1px solid var(--line);
-  padding: .45rem .6rem calc(.5rem + env(safe-area-inset-bottom)); font-family: "Archivo", sans-serif; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.sw-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem;
+  background: rgba(13, 17, 14, .96); border-top: 1px solid var(--line); padding: .45rem .6rem calc(.5rem + env(safe-area-inset-bottom));
+  font-family: "Archivo", sans-serif; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .sw-t { position: relative; display: grid; justify-items: center; align-content: start; gap: .3rem; padding: .35rem .15rem; border-radius: 12px;
   color: #a3b0a4; text-decoration: none; font: 700 .76rem/1.1 "Archivo", sans-serif; text-align: center; background: none; border: 0; cursor: pointer; }
 .sw-t i { width: 3.6rem; height: 2.7rem; border-radius: 10px; display: grid; place-items: center; font: 900 .95rem "Archivo", sans-serif; font-style: normal; }
@@ -1413,30 +1396,8 @@ body.has-station-bar { padding-bottom: calc(4.6rem + env(safe-area-inset-bottom)
 .sw-t.on i { outline: 2px solid #f2ead8; outline-offset: 2px; }
 .sw-t[hidden] { display: none; }
 .sw-t small { display: block; font-size: .78em; font-weight: 500; opacity: .7; } /* (a board listed under a venue's name: "Penn board") */
-/* A: a group at a time, bigger tiles. */
-.sw-a-seg { display: flex; gap: .35rem; margin-bottom: .35rem; }
-.sw-a-seg button { font: 700 .78rem "Archivo", sans-serif; padding: .3rem .75rem; border-radius: 99px; border: 0; background: #222a24; color: #a3b0a4; cursor: pointer; }
-.sw-a-seg button[aria-pressed="true"] { background: var(--gold); color: #111; }
-.sw-a-row { display: flex; gap: .3rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-.sw-a-row::-webkit-scrollbar { display: none; }
-.sw-a-row .sw-t { flex: 0 0 4.4rem; }
-.sw-edit i, .sw-all i { background: #2a332c; color: #f2ead8; font-size: 1.3rem; }
-/* B: one button. */
-.sw-b { background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0 .75rem calc(.75rem + env(safe-area-inset-bottom)); pointer-events: none; }
-.sw-b-btn { pointer-events: auto; width: 100%; display: flex; align-items: center; gap: .75rem; padding: .55rem .7rem .55rem .55rem; border-radius: 16px;
-  background: rgba(27, 33, 29, .97); border: 1px solid #3a463e; color: #f2ead8; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); cursor: pointer; text-align: left; font-family: "Archivo", sans-serif; }
-.sw-b-btn > i { flex: none; width: 3.3rem; height: 2.5rem; border-radius: 10px; display: grid; place-items: center; font: 900 .9rem "Archivo", sans-serif; font-style: normal; }
-.sw-b-t { flex: 1; min-width: 0; }
-.sw-b-t b { display: block; font-size: 1.05rem; }
-.sw-b-t small { display: block; color: #a3b0a4; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sw-b-go { flex: none; font-weight: 800; font-size: .88rem; color: #111; background: var(--gold); padding: .45rem .7rem; border-radius: 10px; }
-/* C: your boards, plus All. */
-.sw-c { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; }
-/* Room at the bottom of the page for each. */
-body.has-station-bar.sw-mode-a { padding-bottom: calc(7.4rem + env(safe-area-inset-bottom)); }
-body.has-station-bar.sw-mode-b { padding-bottom: calc(5.4rem + env(safe-area-inset-bottom)); }
-body.has-station-bar.sw-mode-c { padding-bottom: calc(5.6rem + env(safe-area-inset-bottom)); }
-/* The full list (B, and C's "All boards"). */
+.sw-all i { background: #2a332c; color: #f2ead8; font-size: 1.3rem; }
+/* The full list ("All boards"). */
 .sw-sheet-wrap { position: fixed; inset: 0; z-index: 200; font-family: "Archivo", sans-serif; }
 .sw-sheet-wrap[hidden] { display: none; }
 .sw-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, .6); }
@@ -1457,16 +1418,9 @@ body.has-station-bar.sw-mode-c { padding-bottom: calc(5.6rem + env(safe-area-ins
 .sw-star { position: absolute; right: .15rem; top: .05rem; font-size: 1.15rem; line-height: 1; padding: .25rem; color: rgba(255, 255, 255, .75); background: none; border: 0; cursor: pointer; text-shadow: 0 1px 2px #000; }
 .sw-star.is { color: var(--gold); }
 .sw-note, .sw-none { grid-column: 1 / -1; color: #a3b0a4; font-size: .9rem; margin: .2rem; }
-.sw-beta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 1.4rem 0 .4rem; font-family: "Archivo", sans-serif; }
-.sw-beta span { width: 100%; font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dim, #a3b0a4); }
-.sw-beta button { font: 700 .82rem "Archivo", sans-serif; padding: .35rem .7rem; border-radius: 99px; border: 1px solid #3a463e; background: none; color: inherit; cursor: pointer; }
-.sw-beta button[aria-pressed="true"] { background: var(--gold); color: #111; border-color: var(--gold); }
 html.sw-open, html.sw-open body { overflow: hidden; }
-@media (min-width: 961px) {
-  .sw-a, .sw-b, .sw-c, .sw-sheet-wrap, .foot .sw-beta { display: none !important; }
-  body.has-station-bar.sw-mode-a, body.has-station-bar.sw-mode-b, body.has-station-bar.sw-mode-c { padding-bottom: 0; }
-}
-@media print { .sw-a, .sw-b, .sw-c, .sw-sheet-wrap { display: none; } }
+@media (min-width: 961px) { .sw-dock, .sw-sheet-wrap { display: none !important; } }
+@media print { .sw-dock, .sw-sheet-wrap { display: none; } }
 
 
 /* Port Authority: long company names ("Newark Airport Express") wrap inside their column instead of running into the destination. */

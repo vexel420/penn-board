@@ -8,7 +8,7 @@
 (function () {
   const HUBS = {
     nyp: {
-      tab: { code: 'NYP', serves: 'Amtrak, LIRR, NJ Transit, subway, PATH', label: 'Penn', bg: '#7d2f26', ink: '#e6b751' }, // the station bar (phones) and the station menu (computers), owner Nov 26
+      tab: { code: 'NYP', serves: 'Amtrak, LIRR, NJ Transit, subway, PATH', label: 'Penn', bg: '#7d2f26', ink: '#e6b751' }, // the board switcher (phones) and the station menu (computers), owner Nov 26
       venueAlias: 'Madison Square Garden', // (listed with the stadiums and arenas too)
       id: 'nyp', page: 'index.html', name: 'Penn Station', short: 'Penn', kicker: 'New York', title: 'Penn Station', subwayTab: 'subway and PATH',
       pill: { href: 'gct.html', label: 'Grand Central' },
@@ -63,7 +63,7 @@
       ],
     },
     gct: {
-      tab: { code: 'GCT', serves: 'Metro-North, LIRR, subway', label: 'Grand Central', bg: '#1d5c66', ink: '#f3d88f' }, // the station bar (phones) and the station menu (computers), owner Nov 26
+      tab: { code: 'GCT', serves: 'Metro-North, LIRR, subway', label: 'Grand Central', bg: '#1d5c66', ink: '#f3d88f' }, // the board switcher (phones) and the station menu (computers), owner Nov 26
       id: 'gct', page: 'gct.html', name: 'Grand Central', short: 'Grand Central', kicker: 'New York', title: 'Grand Central', subwayTab: 'subway',
       pill: { href: 'index.html', label: 'Penn Station' },
       ll: [40.7527, -73.9772],
@@ -136,7 +136,7 @@
     },
     pabt: {
       kind: 'rail', // (a bus terminal: with the rail and bus terminals in the station lists)
-      tab: { code: 'PABT', serves: 'Buses, A C E', label: 'Port Authority', bg: '#1d3f86', ink: '#ffd24a' }, // the station bar (phones) and the station menu (computers), owner Nov 26
+      tab: { code: 'PABT', serves: 'Buses, A C E', label: 'Port Authority', bg: '#1d3f86', ink: '#ffd24a' }, // the board switcher (phones) and the station menu (computers), owner Nov 26
       // Computers, side panel as the main board: subway (only the A C E) and MTA buses together (owner, Nov 26).
       mergeSide: true,
       id: 'pabt', page: 'pabt.html', name: 'Port Authority Bus Terminal', short: 'Port Authority', kicker: 'New York', title: 'Port Authority Bus Terminal', subwayTab: 'subway',
@@ -184,7 +184,7 @@
       ],
     },
     tsq: {
-      tab: { code: 'TSQ', serves: 'Subway, A C E across the tunnel', label: 'Times Sq–42 St', bg: '#fbfaf6', ink: '#111111', stripe: '#fccc0a' }, // the station bar (phones) and the station menu (computers), owner Nov 26
+      tab: { code: 'TSQ', serves: 'Subway, A C E across the tunnel', label: 'Times Sq–42 St', bg: '#fbfaf6', ink: '#111111', stripe: '#fccc0a' }, // the board switcher (phones) and the station menu (computers), owner Nov 26
       // Computers: the platform cards in three fixed columns (owner, Nov 26: three columns; the 7 near the top).
       platCols: [['127', '902'], ['725', 'R16'], ['A27']],
       id: 'tsq', page: 'tsq.html', name: 'Times Square–42 St', short: 'Times Sq–42 St', kicker: 'New York', title: 'Times Square–42 St', subwayTab: 'subway',
@@ -1432,7 +1432,7 @@
   // A third group (owner, Dec 8): stadiums and arenas, `kind: 'venue'`. Boards
   // that already serve a venue (Penn: Madison Square Garden; Atlantic Terminal:
   // Barclays Center) are listed there too, under the venue's name (`also`), but
-  // stay in their own group in the station bar and side by side.
+  // stay in their own group in the full list, the menu and side by side.
   const GROUPS = [{ kind: 'rail', label: 'Rail and bus terminals', short: 'Rail' }, { kind: 'subway', label: 'Subway stations', short: 'Subway' }, { kind: 'venue', label: 'Stadiums and arenas', short: 'Venues' }];
   for (const h of Object.values(HUBS)) h.kind = h.kind || ((h.rails || []).length ? 'rail' : 'subway');
   root.HUB_GROUPS = GROUPS.map((g) => ({ ...g, hubs: Object.values(HUBS).filter((h) => h.kind === g.kind), also: g.kind === 'venue' ? Object.values(HUBS).filter((h) => h.venueAlias) : [] }));
