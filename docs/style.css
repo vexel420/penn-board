@@ -1396,6 +1396,11 @@ body.has-dock { padding-bottom: calc(5.6rem + env(safe-area-inset-bottom)); }
 .sw-t.on i { outline: 2px solid #f2ead8; outline-offset: 2px; }
 .sw-t[hidden] { display: none; }
 .sw-t small { display: block; font-size: .78em; font-weight: 500; opacity: .7; } /* (a board listed under a venue's name: "Penn board") */
+/* A venue with a game or event today, first in the list (Dec 13). */
+.sw-t small.sw-when { opacity: 1; font-weight: 700; color: var(--gold); margin-top: .15rem; }
+.sw-t small.sw-ev { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.sw-grid .sw-t.sw-today { box-shadow: inset 0 0 0 1px rgba(230, 183, 81, .5); }
+.hub-menu small.sw-when { color: #8a5a00; font-weight: 700; }
 .sw-all i { background: #2a332c; color: #f2ead8; font-size: 1.3rem; }
 /* The full list ("All boards"). */
 .sw-sheet-wrap { position: fixed; inset: 0; z-index: 200; font-family: "Archivo", sans-serif; }
@@ -1598,6 +1603,7 @@ html, body, * { overflow-anchor: none; }
 .board-from { margin-top: .2rem; color: var(--ivory); font-size: .82rem; opacity: .85; }
 .board-from::before { content: "↧ "; color: var(--gold); }
 .board-from.no-wc::before { content: "♿ "; }
+.board-from.exit-to::before { content: "↥ "; } /* the way out from an arriving train (Dec 13) */
 .board-from.no-wc a { color: var(--gold); }
 /* Every line on late-night service: the heading tag says so; no pill on each train (Dec 1). */
 #subway.all-night .ln-pill { display: none; }

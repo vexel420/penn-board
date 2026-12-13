@@ -307,6 +307,43 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 13: "track to exit was supposed to be enabled a long time ago".
+    name: 'The way out from an arriving train’s track (Penn and Grand Central)',
+    async run(h, t) {
+      const penn = await h.open('index.html', { settle: 800 });
+      const strip = (x) => x.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&');
+      const a = await penn.evaluate(() => {
+        const c = HUB.boardFromClosed, saved = [c.from, c.to, view];
+        c.from = c.to = 0; view = 'arrivals';
+        const day = [exitToHtml({ track: '3', carrier: 'njt' }), exitToHtml({ track: '7', carrier: 'njt' }), exitToHtml({ track: '14', carrier: 'lirr' }), exitToHtml({ track: '20', carrier: 'lirr' }), exitToHtml({ track: '', trackLikely: '20', carrier: 'lirr' }), exitToHtml({ track: '14', carrier: 'lirr', tone: 'stop' }), boardFromHtml({ track: '14', carrier: 'lirr' }), rowHtml({ id: 'x1', carrier: 'lirr', train: '1234', place: 'Babylon', time: Date.now() / 1000 + 600, track: '14', status: 'On time', tone: 'ok' })];
+        c.from = 0; c.to = 1440;
+        const night = [exitToHtml({ track: '7', carrier: 'njt' }), exitToHtml({ track: '20', carrier: 'lirr' }), exitToHtml({ track: '3', carrier: 'njt' })];
+        view = 'departures';
+        const dep = exitToHtml({ track: '14', carrier: 'lirr' });
+        [c.from, c.to, view] = saved;
+        return { day, night, dep };
+      });
+      t.check(/7th Av by the NJ Transit concourse/.test(a.day[0]) && /8th Av by the Main Concourse/.test(a.day[0]) && !/Moynihan/.test(a.day[0]), `track 3: ${strip(a.day[0])}`);
+      t.check(/8th Av & 31st or 33rd St by Moynihan/.test(strip(a.day[1])) && /7th Av/.test(a.day[1]), `track 7: ${strip(a.day[1])}`);
+      t.check(/34th St and 7th Av by the LIRR concourse/.test(a.day[2]) && /Moynihan/.test(a.day[2]) && /Main Concourse/.test(a.day[2]), `track 14: ${strip(a.day[2])}`);
+      t.check(/LIRR concourse/.test(a.day[3]) && /West End Concourse to Moynihan/.test(a.day[3]) && !/Main Concourse/.test(a.day[3]), `track 20: ${strip(a.day[3])}`);
+      t.check(a.day[4] === '' && a.day[5] === '', 'nothing until the track is posted, or for a cancelled train');
+      t.check(a.day[6] === '' && a.dep === '', 'arrivals only: departures keep "Board from"');
+      t.check(/class="board-from exit-to"/.test(a.day[7]) && /Way out: /.test(a.day[7]), 'in the arriving train\'s row');
+      t.check(!/by Moynihan|to Moynihan/.test(a.night[0] + a.night[1]) && /closed until 5 AM/.test(a.night[0]) && /closed until 5 AM/.test(a.night[1]) && !/closed/.test(a.night[2]), `while Moynihan is closed, it isn't suggested (${strip(a.night[1])})`);
+      await penn.close2();
+      const gct = await h.open('gct.html', { settle: 800 });
+      const b = await gct.evaluate(() => { const v = view; view = 'arrivals'; const out = [exitToHtml({ track: '24', carrier: 'mnr' }), exitToHtml({ track: '41', carrier: 'mnr' }), exitToHtml({ track: '108', carrier: 'mnr' }), exitToHtml({ track: '203', carrier: 'lirr' }), exitToHtml({ track: '9', carrier: 'mnr' })]; view = v; return out; });
+      t.check(/47th St passage/.test(b[0]) && /Lexington Av/.test(b[0]), `GCT 24: ${strip(b[0])}`);
+      t.check(/Main Concourse/.test(b[1]) && !/47th/.test(b[1]), `GCT 41: ${strip(b[1])}`);
+      t.check(/Dining Concourse/.test(b[2]) && /Shuttle/.test(b[2]), `GCT 108: ${strip(b[2])}`);
+      t.check(/Madison Concourse/.test(b[3]) && /One Vanderbilt/.test(b[3]), `GCT 203: ${strip(b[3])}`);
+      t.check(b[4] === '', 'a track the guide doesn\'t list: nothing');
+      t.check(/and the way out/.test(await gct.evaluate(() => document.querySelector('.foot').textContent)), 'credited in the footer');
+      await gct.close2();
+    },
+  },
+  {
     name: '"Service ends early" notices: back next morning, not at the notice\'s end',
     async run(h, t) {
       const p = await h.open('tsq.html', { settle: 800 });

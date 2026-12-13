@@ -415,6 +415,11 @@ let stationEvents = [];
 // Every venue board's events, whatever this board warns about (Dec 11: the
 // special expresses on the boards they run through, venueGameOn).
 let venueEvents = [];
+// Every event in the files, and the days of trains to event-only stations
+// (MetLife Stadium, from NJ Transit's weekly timetable): the board switcher's
+// list of stadiums and arenas (core.js swOn).
+let allEvents = [];
+let eventTrains = {};
 let eventsAt = 0;
 const EVENT_MIN = { hockey: 160, basketball: 150, baseball: 190, football: 200, soccer: 120, sports: 180, show: 180 };
 function loadEvents() {
@@ -424,6 +429,8 @@ function loadEvents() {
   Promise.all([get('events.json'), window.PENN_RELAY ? get(window.PENN_RELAY + '/events') : null]).then(([a, b]) => {
     // Only the venues reached from this hub (Penn: Madison Square Garden, UBS Arena).
     const every = [...((a && a.events) || []), ...((b && b.events) || [])];
+    allEvents = every;
+    eventTrains = (a && a.trains) || {};
     venueEvents = every.filter((e) => Object.values(window.HUBS || {}).some((h) => h.venue && h.venue.here && h.venue.here.test(e.venue || '')));
     const all = every.filter((e) => HUB.eventVenues.test(e.venue || ''));
     const seen = new Set();

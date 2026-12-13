@@ -20,16 +20,25 @@
 Concerts and shows still need Ticketmaster through the relay (/events) once
 its key is set; the NBA blocks automated access to its own files.
 
+Also the days NJ Transit runs trains to an event-only station (owner, Dec 13:
+"Can't we enable MetLife with our weekly schedule checks?"): read from
+docs/njt-timetable.json, which the weekly rebuild refreshes. Meadowlands trains
+run for concerts too, which the sports schedules above miss. The boards list
+MetLife Stadium among All boards only around those days and its games.
+
 Runs daily (GitHub Actions) so a rescheduled game is caught within a day.
 
     python3 scripts/build-events.py
 """
-import datetime, gzip, json, re, sys, urllib.request
+import datetime, gzip, json, re, sys, urllib.request, zoneinfo
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'docs' / 'events.json'
 EXTRA = ROOT / 'docs' / 'events-extra.json'
+NJT_TT = ROOT / 'docs' / 'njt-timetable.json'
+# NJ Transit stations with trains only for events: station code, venue.
+EVENT_TRAINS = {'XU': 'MetLife Stadium'}
 TEAMS = [('NYR', 'Madison Square Garden'), ('NYI', 'UBS Arena'), ('NJD', 'Prudential Center')]
 # (MLB team id, its ballpark, the MLB's sport id: 1 the majors, 13 High-A)
 MLB = [(121, 'Citi Field', 1), (147, 'Yankee Stadium', 1), (453, 'Maimonides Park', 13)]
@@ -97,6 +106,33 @@ def espn_games(now):
     return out
 
 
+def event_train_days(today):
+    """{venue: [[yyyymmdd, first, last], ...]}, today on: the days NJ Transit's
+    timetable has trains at an event-only station, with the first and last
+    train there (minutes after midnight; past 1440 runs after midnight)."""
+    tt = json.loads(NJT_TT.read_text())
+    out = {}
+    for code, venue in EVENT_TRAINS.items():
+        if code not in tt['stops']:
+            continue
+        i = tt['stops'].index(code)
+        span = {}  # service id: (first, last) at the station
+        for t in tt['trips']:
+            s = t[4]
+            for k in range(0, len(s), 2):
+                if s[k] == i:
+                    lo, hi = span.get(t[3], (s[k + 1], s[k + 1]))
+                    span[t[3]] = (min(lo, s[k + 1]), max(hi, s[k + 1]))
+        days = []
+        for d, svcs in sorted(tt['dates'].items()):
+            got = [span[x] for x in svcs if x in span]
+            if d >= today and got:
+                days.append([d, min(a for a, _ in got), max(b for _, b in got)])
+        if days:
+            out[venue] = days
+    return out
+
+
 def main():
     now = datetime.datetime.now(datetime.timezone.utc)
     old = json.loads(OUT.read_text()) if OUT.exists() else {'events': []}
@@ -137,13 +173,21 @@ def main():
                 events.append({'id': f'extra-{i}', 'kind': x.get('kind', 'show'), 'venue': x['venue'], 'title': x['title'],
                                'start': start.astimezone(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')})
     events.sort(key=lambda x: x['start'])
-    if events == old.get('events'):
+    try:
+        trains = event_train_days(now.astimezone(zoneinfo.ZoneInfo('America/New_York')).strftime('%Y%m%d'))
+    except Exception as e:  # keep the last copy
+        print(f'event trains: {e}', file=sys.stderr)
+        failed.append('event trains')
+        trains = old.get('trains', {})
+    if events == old.get('events') and trains == old.get('trains'):
         print('No changes.')
         return
-    OUT.write_text(json.dumps({'events': events, 'built': now.strftime('%Y-%m-%dT%H:%M:%SZ')}, separators=(',', ':')))
+    OUT.write_text(json.dumps({'events': events, 'trains': trains, 'built': now.strftime('%Y-%m-%dT%H:%M:%SZ')}, separators=(',', ':')))
     print(f'Wrote {OUT}: {len(events)} events' + (f' (kept old copy for {failed})' if failed else ''))
     for x in events[:6]:
         print(' ', x['start'], x['venue'], '|', x['title'])
+    for v, days in trains.items():
+        print(f'  {v}: event trains on {", ".join(d for d, _, _ in days)}')
 
 
 if __name__ == '__main__':

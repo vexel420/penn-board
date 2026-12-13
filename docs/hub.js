@@ -41,7 +41,26 @@
         [13, 16, 'Board from Moynihan Train Hall or the LIRR or Main concourse · elevators: Moynihan and the Central Concourse'],
         [17, 21, 'Board from the LIRR concourse, or from Moynihan via the West End Concourse · elevators: Central Concourse, and Moynihan down to the West End Concourse'],
       ],
-      boardFromCredit: 'Where to board each track: Moynihan Train Hall’s official map (2023) and Jason Gibbs’s unofficial guide to Penn Station (jasongibbs.com, 2022); Penn may have changed since.',
+      // The way out from an arriving train's track (owner, Dec 13: "track to
+      // exit was supposed to be enabled a long time ago"): the street exits
+      // printed on the same maps, nothing more. Moynihan's map: "Exit to: 8th
+      // Avenue & 31st Street, 8th Avenue & 33rd Street", its concourse reaching
+      // tracks 5–16 and the West End Concourse 5–21. Jason Gibbs's Upper
+      // Level: the Main Concourse (stairs to tracks 1–16) has its "Exit to
+      // Street" on the 8th Avenue side, the NJ Transit concourse (stairs to
+      // 1–8) its own on the 7th Avenue side; his Lower Level: the LIRR
+      // concourse (stairs to 11–21) has "Exit to Street" on 34th Street and on
+      // 7th Avenue. [first, last, text]; exitToHtml, arrivals only.
+      exitTo: [
+        [1, 4, 'Way out: 7th Av by the NJ Transit concourse, or 8th Av by the Main Concourse'],
+        [5, 8, 'Way out: 8th Av & 31st or 33rd St by Moynihan, 8th Av by the Main Concourse, or 7th Av by the NJ Transit concourse'],
+        [9, 10, 'Way out: 8th Av & 31st or 33rd St by Moynihan, or 8th Av by the Main Concourse'],
+        [11, 16, 'Way out: 8th Av & 31st or 33rd St by Moynihan, 8th Av by the Main Concourse, or 34th St and 7th Av by the LIRR concourse'],
+        [17, 21, 'Way out: 34th St and 7th Av by the LIRR concourse, or up the West End Concourse to Moynihan and 8th Av & 31st or 33rd St'],
+      ],
+      // (Moynihan closed, 1–5 AM.)
+      exitToClosed: { 5: 'Way out: 8th Av by the Main Concourse, or 7th Av by the NJ Transit concourse (Moynihan is closed until 5 AM)', 9: 'Way out: 8th Av by the Main Concourse (Moynihan is closed until 5 AM)', 11: 'Way out: 8th Av by the Main Concourse, or 34th St and 7th Av by the LIRR concourse (Moynihan is closed until 5 AM)', 17: 'Way out: 34th St and 7th Av by the LIRR concourse (Moynihan is closed until 5 AM)' },
+      boardFromCredit: 'Where to board each track, and the way out: Moynihan Train Hall’s official map (2023) and Jason Gibbs’s unofficial guide to Penn Station (jasongibbs.com, 2022); Penn may have changed since.',
       // Moynihan Train Hall closes 1–5 AM (its official map): its routes are left out then.
       boardFromClosed: { name: 'Moynihan', from: 60, to: 300, alt: { 5: 'Board from the NJ Transit or Main concourse (Moynihan is closed until 5 AM) · elevators: Exit and NJ Transit concourses', 13: 'Board from the LIRR or Main concourse (Moynihan is closed until 5 AM) · elevator: Central Concourse', 17: 'Board from the LIRR concourse (Moynihan is closed until 5 AM) · elevator: Central Concourse' } },
       path: true, buses: true,
@@ -88,7 +107,24 @@
         [201, 204, 'Grand Central Madison: Madison Concourse, then up from the LIRR mezzanine'],
         [301, 304, 'Grand Central Madison: Madison Concourse, then down from the LIRR mezzanine'],
       ],
-      boardFromCredit: 'Where to board each track: Jason Gibbs’s unofficial guide to Grand Central (jasongibbs.com, 2026).',
+      // The way out from an arriving train's track (Dec 13), from the same
+      // guide: the Main Concourse (the south end of tracks 11–42) has exits to
+      // 42nd St, to Vanderbilt Av, and by the Graybar Passage, Grand Central
+      // Market and Lexington Passage to Lexington Av, with the subway; the
+      // 47th St Cross-Passage (11–38, the north end) "Exit up to Street (270
+      // Park Ave)", "(383 Madison Ave)" and "Exit to 47th St"; the Dining
+      // Concourse (100–115) "Up to Main Concourse" and the 4 5 6 7 and Shuttle;
+      // the Madison Concourse (LIRR) "Exit up to Street (270 Park Ave)",
+      // "(383 Madison Ave)", "Exit to Street (One Vanderbilt)" and "Up to
+      // Subway, Main Concourse".
+      exitTo: [
+        [11, 38, 'Way out: Main Concourse (42nd St, Vanderbilt Av, Lexington Av, subway), or the north end’s 47th St passage (47th St, 270 Park Ave, 383 Madison Ave)'],
+        [39, 42, 'Way out: Main Concourse (42nd St, Vanderbilt Av, Lexington Av, subway)'],
+        [100, 115, 'Way out: Dining Concourse (4 5 6 7, Shuttle), or up to the Main Concourse (42nd St, Vanderbilt Av, Lexington Av)'],
+        [201, 204, 'Way out: Madison Concourse (270 Park Ave, 383 Madison Ave, One Vanderbilt), or up to the Main Concourse and subway'],
+        [301, 304, 'Way out: Madison Concourse (270 Park Ave, 383 Madison Ave, One Vanderbilt), or up to the Main Concourse and subway'],
+      ],
+      boardFromCredit: 'Where to board each track, and the way out: Jason Gibbs’s unofficial guide to Grand Central (jasongibbs.com, 2026).',
       path: false, buses: false,
       elevatorStations: ['Grand Central-42 St'],
       eventVenues: /UBS Arena|Yankee Stadium|Citi Field/i,

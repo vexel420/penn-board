@@ -1105,6 +1105,11 @@ function pathState() {
   }
   // Still counting down while the last direct train, running late, hasn't left.
   if (m > T.lastDirect && livePathLast(T.lastDirect)) return { phase: 'countdown', lastDirect: T.lastDirect, nightStart: T.nightStart, left: 0 };
+  // Any other live direct train after the timetable's last one (an extra, or
+  // one over an hour late): direct trains are still running, as in the
+  // morning above. (The full suite, Saturday 10:25 PM, after the weekend's
+  // last direct train at 9 PM: a live direct train still read as the night.)
+  if (m > T.lastDirect && liveDirectJsq()) return { phase: 'day' };
   if (m > T.lastDirect) {
     const N = pathDay(pathKey(nyNow(1)));
     return { phase: 'night', until: N ? N.firstDirect : T.firstDirect };

@@ -111,6 +111,56 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 13: "Can't we enable MetLife with our weekly schedule
+    // checks?" MetLife is listed around its games and NJ Transit's event
+    // trains (the weekly timetable, in events.json's "trains"); today's games
+    // and events go first in Stadiums and arenas.
+    name: 'All boards: MetLife on event days, today’s games first',
+    async run(h, t) {
+      const p = await h.open('gct.html', { settle: 1500 });
+      const on = await p.evaluate(() => {
+        allEvents = [{ venue: 'MetLife Stadium', kind: 'football', title: 'New York Jets vs. Denver Broncos', start: '2026-12-13T18:00:00Z' }];
+        eventTrains = { 'MetLife Stadium': [['20261212', 686, 1230], ['20261213', 594, 1095]] };
+        const at = (s) => Date.parse(s) / 1000, m = swHub('mls'), w = (x) => x && `${x.today ? 'today' : x.soon ? 'soon' : ''}|${x.when}|${x.title || ''}`;
+        return {
+          sunNoon: w(swOn(m, null, at('2026-12-13T17:00:00Z'))),
+          sunGame: w(swOn(m, null, at('2026-12-13T19:00:00Z'))),
+          satNight: w(swOn(m, null, at('2026-12-13T03:30:00Z'))),
+          satMorning: w(swOn(m, null, at('2026-12-12T14:00:00Z'))),
+          tue: w(swOn(m, null, at('2026-12-15T17:00:00Z'))),
+          yst: w(swOn(swHub('yst'), null, at('2026-12-13T17:00:00Z'))),
+          quietTue: swQuiet(m, null), quietStarred: (() => { localStorage.setItem('myBoards', '["mls"]'); const q = swQuiet(m, null); localStorage.removeItem('myBoards'); return q; })(),
+        };
+      });
+      t.check(on.sunNoon === 'today|Today 1 PM|New York Jets vs. Denver Broncos' && on.sunGame === 'today|On now|New York Jets vs. Denver Broncos', `a game today: its time, then "On now" (${on.sunNoon}; ${on.sunGame})`);
+      t.check(on.satNight === 'soon|Tomorrow 1 PM|New York Jets vs. Denver Broncos', `the night before: listed, with tomorrow's game (${on.satNight})`);
+      t.check(on.satMorning === 'today|Event trains from 11:26 AM|', `event trains with no game listed (Army–Navy, Dec 12): from the first train (${on.satMorning})`);
+      t.check(on.tue === null && on.yst === null && on.quietTue && !on.quietStarred, `nothing on: MetLife is left out unless starred (${JSON.stringify(on)})`);
+      // The list on a day with nothing at MetLife and a game on at the Garden.
+      await p.evaluate(() => { allEvents = [{ venue: 'Madison Square Garden', kind: 'hockey', title: 'New York Rangers vs. Columbus Blue Jackets', start: new Date(Date.now() - 1800000).toISOString() }]; eventTrains = {}; });
+      await p.evaluate(() => swOpenSheet()); await p.waitForTimeout(200);
+      const venues = () => p.evaluate(() => { const s = [...document.querySelectorAll('#sw-sheet .sw-sec')].find((x) => /Stadiums/.test(x.querySelector('h3').textContent)); return { h: s.querySelector('h3').textContent, shown: [...s.querySelectorAll('.sw-t')].filter((x) => !x.hidden).map((x) => x.dataset.hub), first: s.querySelector('.sw-t').innerText.replace(/\s+/g, ' '), note: !!s.querySelector('[data-quiet-note]:not([hidden])') }; });
+      const v = await venues();
+      t.check(!v.shown.includes('mls') && v.note && /· 10$/.test(v.h), `MetLife left out between events, with a note; the count leaves it out (${JSON.stringify(v)})`);
+      t.check(/^NYP Madison Square Garden Penn board On now New York Rangers/.test(v.first), `the game on now first (${v.first})`);
+      await p.fill('#sw-sheet .sw-search', 'metlife'); await p.waitForTimeout(200);
+      const found = await p.evaluate(() => [...document.querySelectorAll('#sw-sheet .sw-sec:not([data-top]) .sw-t')].filter((x) => x.offsetParent).map((x) => x.dataset.hub).join());
+      t.check(found === 'mls', `search finds it any day (${found})`);
+      await p.fill('#sw-sheet .sw-search', ''); await p.waitForTimeout(200);
+      t.check(!(await venues()).shown.includes('mls'), 'and clearing the search leaves it out again');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+      // A computer's ▾ menu (no search box): MetLife stays, today's game first.
+      const d = await h.open('gct.html', { settle: 1500, desktop: true });
+      await d.evaluate(() => { allEvents = [{ venue: 'Barclays Center', kind: 'basketball', title: 'Brooklyn Nets vs. Boston Celtics', start: new Date(Date.now() - 1800000).toISOString() }]; eventTrains = {}; });
+      await d.click('.hub-dd'); await d.waitForTimeout(200);
+      const menu = await d.evaluate(() => { const items = [...document.querySelectorAll('#hub-menu > *')]; const i = items.findIndex((x) => /Stadiums/.test(x.textContent) && x.classList.contains('hub-menu-head')); const after = items.slice(i + 1); return { first: after[0].innerText.replace(/\s+/g, ' '), mls: after.some((x) => /mls\.html$/.test(x.getAttribute('href') || '')) }; });
+      t.check(/^ATL Barclays Center Atlantic Terminal board On now · Brooklyn Nets/.test(menu.first) && menu.mls, `the menu: today's game first, MetLife listed (${JSON.stringify(menu)})`);
+      t.check(!d.errors.length, `no errors on a computer${d.errors.length ? `: ${d.errors[0]}` : ''}`);
+      await d.close2();
+    },
+  },
+  {
     // PATH's 33 St station is in the Herald Square complex (owner, Dec 4).
     name: 'Herald Square shows PATH',
     async run(h, t) {

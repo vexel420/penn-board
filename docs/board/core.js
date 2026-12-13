@@ -109,13 +109,54 @@ function swMatch(h, q) {
   if (q.length <= 4 && tokens.includes(q)) return true;
   return q.length > 1 && swWords(h).toLowerCase().includes(q);
 }
-const swTile = (h, stars, alias) => `<a href="${h.page}" class="sw-t${h.id === HUB.id ? ' on' : ''}${alias ? ' sw-alias' : ''}" data-hub="${h.id}"${h.id === HUB.id ? ' aria-current="page"' : ''}${alias ? ` title="${esc(alias)}: the ${esc(h.tab.label)} board"` : ''}>${hubTile(h)}<span>${esc(alias || h.tab.label)}${alias ? `<small>${esc(h.tab.label)} board</small>` : ''}</span>${stars ? `<button type="button" class="sw-star${swFavs().includes(h.id) ? ' is' : ''}" data-star="${h.id}" aria-pressed="${swFavs().includes(h.id)}" aria-label="${swFavs().includes(h.id) ? 'Remove' : 'Add'} ${esc(h.tab.label)} ${swFavs().includes(h.id) ? 'from' : 'to'} your boards">${swFavs().includes(h.id) ? '★' : '☆'}</button>` : ''}</a>`;
+// Stadiums and arenas with something on (owner, Dec 13: "Can't we enable
+// MetLife with our weekly schedule checks?"). A game or event today
+// (docs/events.json, daily) puts the venue first in the list, with its time.
+// MetLife Stadium, where NJ Transit runs trains only for events, is listed
+// only from the day before a game or event trains (the weekly NJ Transit
+// timetable, concerts included) until an hour after; search finds it any day,
+// and a starred MetLife stays.
+const swNyDay = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(t * 1000)).replace(/-/g, '');
+const swNyMins = (t) => { const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', hour: 'numeric', minute: 'numeric' }).formatToParts(new Date(t * 1000)); const g = (k) => +(p.find((x) => x.type === k) || {}).value || 0; return g('hour') * 60 + g('minute'); };
+const swAt = (t) => { const c = clock(t); return `${c.hm} ${c.ap}`.replace(':00 ', ' '); };
+const swAtMins = (m) => `${(Math.floor(m / 60) % 24) % 12 || 12}${m % 60 ? `:${String(m % 60).padStart(2, '0')}` : ''} ${(m % 1440) < 720 ? 'AM' : 'PM'}`;
+function swOn(h, alias, nowS = Date.now() / 1000) {
+  const re = alias ? new RegExp(alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : h.venue && h.venue.here;
+  if (!re) return null;
+  const today = swNyDay(nowS), tomorrow = swNyDay(nowS + 86400), mins = (typeof EVENT_MIN !== 'undefined' && EVENT_MIN) || {};
+  const evs = (typeof allEvents !== 'undefined' ? allEvents : []).filter((e) => re.test(e.venue || ''))
+    .map((e) => { const s = Date.parse(e.start) / 1000; return { title: e.title, s, end: s + (mins[e.kind] || 180) * 60 }; })
+    .filter((e) => nowS <= e.end + 3600).sort((a, b) => a.s - b.s);
+  const ev = evs.find((e) => swNyDay(e.s) === today || e.s <= nowS);
+  if (ev) return { today: true, s: ev.s, when: nowS > ev.end ? 'Just ended' : ev.s <= nowS ? 'On now' : `Today ${swAt(ev.s)}`, title: ev.title };
+  const nm = swNyMins(nowS);
+  const days = ((typeof eventTrains !== 'undefined' && eventTrains) || {})[h.venue && h.venue.name] || [];
+  const tr = days.find(([d, , last]) => d === today && nm <= last + 60);
+  if (tr) return { today: true, s: nowS + (tr[1] - nm) * 60, when: nm < tr[1] ? `Event trains from ${swAtMins(tr[1])}` : 'Event trains today' };
+  // (Tomorrow's: only for MetLife, the reason it's listed tonight.)
+  if (!(h.venue && h.venue.eventOnly)) return null;
+  const soon = evs.find((e) => swNyDay(e.s) === tomorrow);
+  if (soon) return { soon: true, when: `Tomorrow ${swAt(soon.s)}`, title: soon.title };
+  if (days.some(([d]) => d === tomorrow)) return { soon: true, when: 'Event trains tomorrow' };
+  return null;
+}
+// Listed only around its events: MetLife (eventOnly), unless starred or this board.
+const swQuiet = (h, on) => !!(h.venue && h.venue.eventOnly && !on && h.id !== HUB.id && !swFavs().includes(h.id));
+const swTile = (h, stars, alias, on, quiet) => `<a href="${h.page}" class="sw-t${h.id === HUB.id ? ' on' : ''}${alias ? ' sw-alias' : ''}${on && on.today ? ' sw-today' : ''}" data-hub="${h.id}"${quiet ? ' data-quiet hidden' : ''}${h.id === HUB.id ? ' aria-current="page"' : ''}${alias || on ? ` title="${esc(alias ? `${alias}: the ${h.tab.label} board` : h.tab.label)}${on ? esc(`. ${on.when}${on.title ? `: ${on.title}` : ''}`) : ''}"` : ''}>${hubTile(h)}<span>${esc(alias || h.tab.label)}${alias ? `<small>${esc(h.tab.label)} board</small>` : ''}${on ? `<small class="sw-when">${esc(on.when)}</small>${on.title ? `<small class="sw-ev">${esc(on.title)}</small>` : ''}` : ''}</span>${stars ? `<button type="button" class="sw-star${swFavs().includes(h.id) ? ' is' : ''}" data-star="${h.id}" aria-pressed="${swFavs().includes(h.id)}" aria-label="${swFavs().includes(h.id) ? 'Remove' : 'Add'} ${esc(h.tab.label)} ${swFavs().includes(h.id) ? 'from' : 'to'} your boards">${swFavs().includes(h.id) ? '★' : '☆'}</button>` : ''}</a>`;
 // The full list ("All boards"): your boards, then every board, each with its star.
 function swSheetHtml() {
   const top = `<div class="sw-sec" data-top><h3>★ Your boards</h3><div class="sw-grid">${swFavs().length ? swFavs().map((id) => swTile(swHub(id), true)).join('') : '<p class="sw-note">Tap ☆ on a board to put it in your dock (up to four).</p>'}</div></div>`;
   return `<div class="sw-sheet-h"><b id="sw-sheet-t">Change board</b><button type="button" class="sw-done" data-sw-close>Done</button></div>
     <input type="search" class="sw-search" placeholder="Search a station or a line (L, 7, PATH…)" aria-label="Search boards" autocomplete="off">
-    <div class="sw-list">${top}${SW_SECTIONS.map(([k, hs]) => { const also = k.startsWith('Stadiums') ? SWITCH_GROUPS.flatMap((g) => g.also) : []; return `<div class="sw-sec"><h3>${esc(k)} · ${hs.length + also.length}</h3><div class="sw-grid">${also.map((h) => swTile(h, false, h.venueAlias)).join('')}${hs.map((h) => swTile(h, true)).join('')}</div></div>`; }).join('')}
+    <div class="sw-list">${top}${SW_SECTIONS.map(([k, hs]) => {
+      if (!k.startsWith('Stadiums')) return `<div class="sw-sec"><h3>${esc(k)} · ${hs.length}</h3><div class="sw-grid">${hs.map((h) => swTile(h, true)).join('')}</div></div>`;
+      // The venues: today's games and events first, by start time.
+      const vs = [...SWITCH_GROUPS.flatMap((g) => g.also).map((h) => ({ h, alias: h.venueAlias })), ...hs.map((h) => ({ h, star: true }))]
+        .map((v) => { const on = swOn(v.h, v.alias); return { ...v, on, quiet: !v.alias && swQuiet(v.h, on) }; });
+      vs.sort((a, b) => (a.on && a.on.today ? a.on.s : Infinity) - (b.on && b.on.today ? b.on.s : Infinity));
+      const quiet = vs.filter((v) => v.quiet);
+      return `<div class="sw-sec"><h3>${esc(k)} · ${vs.length - quiet.length}</h3><div class="sw-grid">${vs.map((v) => swTile(v.h, !!v.star, v.alias, v.on, v.quiet)).join('')}${quiet.length ? `<p class="sw-note" data-quiet-note>${esc(quiet.map((v) => v.h.venue.name).join(' and '))} shows here on event days. Search to open it any day.</p>` : ''}</div></div>`;
+    }).join('')}
     <p class="sw-none" hidden>No board matches.</p></div>`;
 }
 function swOpenSheet() {
@@ -174,7 +215,9 @@ if (CAN_SWITCH) {
     sh.querySelectorAll('.sw-sec').forEach((sec) => {
       if (sec.hasAttribute('data-top')) { sec.hidden = !!q.trim(); return; }
       let n = 0;
-      sec.querySelectorAll('.sw-t').forEach((t) => { const ok = swMatch(swHub(t.dataset.hub), q); t.hidden = !ok; if (ok) n++; });
+      // (MetLife between events: hidden from the list, found by search.)
+      sec.querySelectorAll('.sw-t').forEach((t) => { const ok = swMatch(swHub(t.dataset.hub), q) && (!!q.trim() || !t.hasAttribute('data-quiet')); t.hidden = !ok; if (ok) n++; });
+      sec.querySelectorAll('[data-quiet-note]').forEach((x) => { x.hidden = !!q.trim(); });
       sec.hidden = !n; if (n) any = true;
     });
     sh.querySelector('.sw-none').hidden = any;
@@ -187,14 +230,23 @@ if (CAN_SWITCH) {
   menu.hidden = true;
   menu.setAttribute('role', 'menu');
   menu.setAttribute('aria-label', 'Stations');
-  const menuItem = ({ h, alias }) => `<a role="menuitem" href="${h.page}"${h.id === HUB.id ? ' class="on" aria-current="page"' : ''}>${hubTile(h)}<span><b>${esc(alias || h.name)}</b><small>${esc(alias ? `${h.name} board` : h.tab.serves || '')}</small></span>${h.id === HUB.id ? '<em aria-hidden="true">✓</em>' : ''}</a>`;
-  menu.innerHTML = SWITCH_GROUPS.map((g) => `<div class="hub-menu-head">${esc(g.label)}</div>` + swAll(g).map(menuItem).join('')).join('');
+  const menuItem = ({ h, alias, on }) => `<a role="menuitem" href="${h.page}"${h.id === HUB.id ? ' class="on" aria-current="page"' : ''}>${hubTile(h)}<span><b>${esc(alias || h.name)}</b><small>${esc(alias ? `${h.name} board` : h.tab.serves || '')}</small>${on && on.today ? `<small class="sw-when">${esc(on.when)}${on.title ? ` · ${esc(on.title)}` : ''}</small>` : ''}</span>${h.id === HUB.id ? '<em aria-hidden="true">✓</em>' : ''}</a>`;
+  // The stadiums and arenas as on the phone: today's games and events first,
+  // with their time. (MetLife stays listed here every day: no search box.)
+  const menuGroup = (g) => {
+    if (g.kind !== 'venue') return swAll(g);
+    const vs = swAll(g).map((v) => ({ ...v, on: swOn(v.h, v.alias) }));
+    return vs.sort((a, b) => (a.on && a.on.today ? a.on.s : Infinity) - (b.on && b.on.today ? b.on.s : Infinity));
+  };
+  const fillMenu = () => { menu.innerHTML = SWITCH_GROUPS.map((g) => `<div class="hub-menu-head">${esc(g.label)}</div>` + menuGroup(g).map(menuItem).join('')).join(''); };
+  fillMenu();
   document.body.appendChild(menu);
   const btn = () => document.querySelector('.hub-dd');
   const close = (focus) => { if (menu.hidden) return; menu.hidden = true; btn()?.setAttribute('aria-expanded', 'false'); if (focus) btn()?.focus(); };
   const open = () => {
     const b = btn(); if (!b) return;
     const r = b.getBoundingClientRect();
+    fillMenu();
     menu.hidden = false;
     menu.style.top = `${Math.round(r.bottom + window.scrollY + 8)}px`;
     menu.style.left = `${Math.round(Math.max(12, Math.min(r.left + window.scrollX - 12, document.documentElement.clientWidth - menu.offsetWidth - 12)))}px`;
@@ -726,6 +778,18 @@ function boardFromHtml(r) {
   const text = c && m >= c.from && m < c.to && c.alt[hit[0]] ? c.alt[hit[0]] : hit[2];
   return `<div class="board-from">${esc(text)}</div>`;
 }
+// The way out from an arriving train's track (owner, Dec 13: "track to exit
+// was supposed to be enabled a long time ago"): hub.js exitTo, the street
+// exits printed on the same maps as boardFrom (credited in the footer).
+// Arrivals only, once the track is posted; not for a cancelled train.
+function exitToHtml(r) {
+  if (!HUB.exitTo || view !== 'arrivals' || !r.track || r.bus || r.tone === 'stop') return '';
+  const n = parseInt(r.track, 10);
+  const hit = Number.isFinite(n) && HUB.exitTo.find(([a, b]) => n >= a && n <= b);
+  if (!hit) return '';
+  const c = HUB.boardFromClosed, m = nyNow().mins, alt = HUB.exitToClosed && HUB.exitToClosed[hit[0]];
+  return `<div class="board-from exit-to">${esc(c && alt && m >= c.from && m < c.to ? alt : hit[2])}</div>`;
+}
 if (HUB.boardFromCredit) { const f = document.querySelector('.foot'); if (f) { const p = document.createElement('p'); p.textContent = HUB.boardFromCredit; f.append(p); } }
 // How often a LIRR or Metro-North train has arrived late lately (owner, Dec
 // 1): docs/rail-late.json, rebuilt daily from the MTA's Delay Verification
@@ -807,7 +871,7 @@ function rowHtml(r) {
   return `<li class="row ${r.tone}${fading ? ' gone' : ''}" data-k="rail|${esc(String(r.id))}">
     <div class="time"><b>${struck ? `<del>${flipText(`${r.id}|t`, t.hm)}</del>` : flipText(`${r.id}|t`, t.hm)}<small>${t.ap}</small></b>${under}<span>${due ? 'due' : r.tone === 'final' ? finalLeft(r) : left === 'gone' ? '' : left}</span></div>
     <div class="carrier"><span class="plate ${r.plateClass || r.carrier}">${esc(r.plate || CARRIERS[r.carrier])}</span></div>
-    <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${gateAccessHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${railSpecialHtml(r)}${railAttrsHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
+    <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${exitToHtml(r)}${gateAccessHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${railSpecialHtml(r)}${railAttrsHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
     <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}${leaveByHtml(r)}${typeof watchBtnHtml === 'function' ? watchBtnHtml(r) : ''}</div>
     ${trackCell(r, r.tone === 'final' ? ' ring' : '')}
   </li>`;
