@@ -1388,14 +1388,14 @@
         { stop: '505512', ll: [40.748208, -73.947403], dir: '1', lines: ['Q103'], label: 'To Hunters Point (Center Blvd)', where: '21 St at 44 Dr' },
       ],
     },
-    // The Hub, the Bronx (Dec 12): 3 Av-149 St, where 3 Av, Willis Av, Melrose
+    // 3 Av-149 St, the Bronx (Dec 12; renamed from "The Hub" Dec 14): where 3 Av, Willis Av, Melrose
     // Av, 149 St and Westchester Av meet; the 2 and 5, and the Bronx buses that
     // start and end here. (149 St-Grand Concourse, for the 4, is a separate
     // station about 10 min west: not on this board.)
     hub149: {
-      tab: { code: 'HUB', serves: 'Subway 2 5, Bronx buses', label: 'The Hub', bg: '#3d1220', ink: '#fff0dc', stripe: '#ffb627' },
+      tab: { code: '149', serves: 'Subway 2 5, Bronx buses', label: '3 Av–149 St', bg: '#3d1220', ink: '#fff0dc', stripe: '#ffb627' },
       platCols: [['221']],
-      id: 'hub149', page: 'hub149.html', name: 'The Hub', short: 'The Hub', kicker: 'The Bronx · 3 Av and 149 St', title: 'The Hub', subwayTab: 'subway',
+      id: 'hub149', page: 'hub149.html', name: '3 Av–149 St', short: '3 Av–149 St', kicker: 'The Bronx · The Hub', title: '3 Av–149 St', subwayTab: 'subway',
       ll: [40.816109, -73.917757],
       directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=3+Av-149+St+Station+Bronx&travelmode=transit', apple: 'https://maps.apple.com/?saddr=3+Av-149+St+Station+Bronx&dirflg=r' },
       layout: 'subway', mainLabel: 'subway',

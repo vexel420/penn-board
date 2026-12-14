@@ -1,7 +1,7 @@
 {
-  "name": "The Hub Board",
-  "short_name": "The Hub Board",
-  "description": "Live trains and buses at The Hub.",
+  "name": "3 Av–149 St Board",
+  "short_name": "3 Av–149 St Board",
+  "description": "Live trains and buses at 3 Av–149 St.",
   "start_url": "./hub149.html?app=1",
   "scope": "./",
   "id": "./hub149.html",

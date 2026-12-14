@@ -40,7 +40,7 @@ const BOARDS = [
   { page: 'pru.html', name: 'Prudential Center', main: '#rows' },
   { page: 'sis.html', name: 'Harrison', main: '#path' },
   { page: 'csq.html', name: 'Court Sq', main: '#subway' },
-  { page: 'hub149.html', name: 'The Hub', main: '#subway' },
+  { page: 'hub149.html', name: '3 Av–149 St', main: '#subway' },
   { page: 'bhl.html', name: 'Borough Hall', main: '#subway' },
 ];
 // Timed redraws must go through the scroll gate (app.js "Hold still"): if a

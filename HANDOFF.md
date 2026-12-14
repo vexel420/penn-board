@@ -1901,3 +1901,7 @@ Owner: "I cannot make a ticket master API it requires a business email." So no `
 - Every board's apple-touch-icon, tab icon and manifest icons are now the app's one icon (docs/icons/icon-*.png, today Penn's "NYP"), set in scripts/build-board-icons.py. Each board keeps its own manifest, so a saved board still opens that board. The board's own tiles (docs/icons/<page>/) are kept for its notifications only (sw.js `boardIcons`).
 - To change the app icon, replace docs/icons/icon-32.png, icon-192.png, icon-512.png, icon-maskable-512.png and apple-touch-icon.png (180). Six options were mocked up Dec 14; the owner picks. A board already on a home screen keeps its old icon until it's removed and added again (iOS stores the icon when it's added).
 - Home-screen titles still differ by board ("Times Square–42 St Board"; Penn "NYP Board") until the app has a name (APP_NAME).
+
+## Dec 14: "The Hub" board renamed 3 Av–149 St
+
+Owner: "Let's do 3av-149th st." `hub149` keeps its id, page and theme; its name, short, title and tab label are now "3 Av–149 St", the tab code is `149`, and "The Hub" (the shopping district) moved to the kicker ("The Bronx · The Hub") and the page `<title>`, so searching "hub" still finds it. Home-screen title: "3 Av–149 St Board". Anyone who saved the old one keeps "The Hub Board" until they re-add it.
