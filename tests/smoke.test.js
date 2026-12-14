@@ -42,6 +42,10 @@ const BOARDS = [
   { page: 'csq.html', name: 'Court Sq', main: '#subway' },
   { page: 'hub149.html', name: '3 Av–149 St', main: '#subway' },
   { page: 'bhl.html', name: 'Borough Hall', main: '#subway' },
+  { page: 'bed.html', name: 'Bedford Av', main: '#subway' },
+  { page: 'fbc.html', name: 'Flatbush Av–Brooklyn College', main: '#subway' },
+  { page: 'kew.html', name: 'Kew Gardens–Union Tpke', main: '#subway' },
+  { page: 'pkc.html', name: 'Parkchester', main: '#subway' },
 ];
 // Timed redraws must go through the scroll gate (app.js "Hold still"): if a
 // file split or a rename leaves one unwrapped, the page jumps on iPhones again.
@@ -65,7 +69,7 @@ module.exports = [
   {
     name: 'Penn and the subway boards load on a computer',
     async run(h, t) {
-      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'fdm.html', 'wds.html', 'stg.html', 'se.html', 'np.html', 'hb.html', 'jav.html', 'ci.html', 'yst.html', 'cf.html', 'fhs.html', 'ubs.html', 'mls.html', 'pru.html', 'sis.html', 'csq.html', 'hub149.html', 'bhl.html']) {
+      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'fdm.html', 'wds.html', 'stg.html', 'se.html', 'np.html', 'hb.html', 'jav.html', 'ci.html', 'yst.html', 'cf.html', 'fhs.html', 'ubs.html', 'mls.html', 'pru.html', 'sis.html', 'csq.html', 'hub149.html', 'bhl.html', 'bed.html', 'fbc.html', 'kew.html', 'pkc.html']) {
         const p = await h.open(page, { desktop: true, settle: 5000 });
         t.check(!p.errors.length, `${page}: no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
         await p.close2();
@@ -96,7 +100,7 @@ module.exports = [
       t.check(sheet.open && sheet.boards === sheet.all && sheet.alias === 2 && sheet.mine === 3, `All boards: your boards, then every board (${JSON.stringify(sheet)})`);
       await p.fill('#sw-sheet .sw-search', 'L'); await p.waitForTimeout(200);
       const l = await p.evaluate(() => [...document.querySelectorAll('#sw-sheet .sw-t')].filter((x) => x.offsetParent).map((x) => x.dataset.hub).sort().join());
-      t.check(l === 'av6,av8,bwj,usq', `searching "L": the boards with the L (${l})`);
+      t.check(l === 'av6,av8,bed,bwj,usq', `searching "L": the boards with the L (${l})`);
       await p.fill('#sw-sheet .sw-search', ''); await p.waitForTimeout(200);
       await p.tap('#sw-sheet .sw-sec:not([data-top]) .sw-t[data-hub="tsq"] .sw-star'); await p.waitForTimeout(300);
       t.check(await dock() === 'nyp,gct,jay', 'unstarring Times Sq takes it off the dock');
@@ -285,7 +289,7 @@ module.exports = [
       const p = await h.open('index.html', { settle: 500, desktop: true });
       await p.goto(p.url().replace('index.html', 'split.html?from=tsq'));
       await p.waitForTimeout(8000);
-      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc|rock|lex53|lex59|e86|jay|bwj|jam|hlm|fdm|wds|stg|se|np|hb|jav|ci|yst|cf|fhs|ubs|mls|pru|sis|csq|hub149|bhl)\.html/.test(f.url()));
+      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc|rock|lex53|lex59|e86|jay|bwj|jam|hlm|fdm|wds|stg|se|np|hb|jav|ci|yst|cf|fhs|ubs|mls|pru|sis|csq|hub149|bhl|bed|fbc|kew|pkc)\.html/.test(f.url()));
       t.check(frames.length >= 2, `${frames.length} boards in frames`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
       await p.close2();

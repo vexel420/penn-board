@@ -12,6 +12,9 @@ HUB_JS = Path(__file__).resolve().parent.parent / 'docs' / 'hub.js'
 
 def hubs():
     text = HUB_JS.read_text()
+    # (Only the HUBS object: the code after it, which builds the groups, says
+    # "kind: 'rail'", and the last hub's block would take it as its own.)
+    text = text[:text.index('\n  };\n')]
     out = {}
     # Each hub starts with "    <id>: {" at four spaces' indent.
     starts = [(m.start(), m.group(1)) for m in re.finditer(r"^ {4}(\w+): \{\s*$", text, re.M)]
@@ -29,7 +32,9 @@ def hubs():
         for m in re.finditer(r"\{ stop: '(\d+)',[^{}]*?lines: \[([^\]]*)\]", block):
             ls = bus.setdefault(m.group(1), [])
             ls += [x for x in re.findall(r"'([^']+)'", m.group(2)) if x not in ls]
-        kind = re.search(r"\bkind: '(\w+)'", block)
+        # (A hub's own kind, at the start of one of its lines: not one named in
+        # the comment over the next hub, as over the stadium boards.)
+        kind = re.search(r"^ {6}kind: '(\w+)'", block, re.M)
         out[hid] = {'stations': stations, 'walk': int(walk.group(1)) if walk else 5, 'kind': kind.group(1) if kind else '',
                     'elevatorStations': re.findall(r"'([^']+)'", elev.group(1)) if elev else [],
                     'busStops': bus}

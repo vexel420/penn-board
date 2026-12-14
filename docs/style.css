@@ -1230,6 +1230,62 @@ body.hub-ci { --enamel: #06131d; --enamel-2: #0a1c2a; --enamel-3: #0f2738; --lin
 .hub-fl .mast-flip .f, .hub-fl.flipboard .clock .f { --tile: #6a1b63; --tile-top: #7d2275; --seam: #3a0a35; color: #fff3fb; }
 .hub-wtc .mast-flip .f, .hub-wtc.flipboard .clock .f { --tile: #0f1b2d; --tile-top: #18273e; --seam: #070d17; color: #f4f6f9; }
 .hub-wtc .mast-flip, .hub-can .mast-flip, .hub-w4 .mast-flip, .hub-av8 .mast-flip, .hub-av6 .mast-flip, .hub-st23 .mast-flip, .hub-fl .mast-flip { font-family: "Archivo", sans-serif; }
+/* Bedford Av: "Water towers". Williamsburg's rooftops at dusk: the cedar
+   water tanks on their stilts over brick and iron; the L's grey with a
+   brick-red line. */
+body.hub-bed { --enamel: #121212; --enamel-2: #1a1a1a; --enamel-3: #232323; --line: #363636; --gold: #f0a35e; --dim: #bab7b2; }
+.hub-bed .mast { background: radial-gradient(70% 140% at 85% 110%, rgba(212, 81, 47, .24), rgba(212, 81, 47, 0) 60%), linear-gradient(180deg, #45484d 0%, #2e3034 55%, #1c1d20 100%); border-bottom: 0; overflow: hidden; }
+.hub-bed .mast::after { bottom: 0; height: 6px; background: linear-gradient(90deg, #a7a9ac 0 82%, #d4512f 82% 100%); }
+.hub-bed .mast h1 { font-family: "Bricolage Grotesque", "Archivo", sans-serif; font-weight: 800; color: #f5f1ea; letter-spacing: -.01em; }
+.hub-bed .mast h1 .h1-sub { font-family: "Archivo", sans-serif; }
+.hub-bed .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #f0a35e; font-stretch: 100%; letter-spacing: .12em; text-transform: uppercase; }
+.hub-bed .mast .clock { color: #f5f1ea; }
+.hub-bed .clock .secs, .hub-bed .clock .ap { color: #f0a35e; }
+.hub-bed .mast-flip .f, .hub-bed.flipboard .clock .f { --tile: #2e3034; --tile-top: #45484d; --seam: #121212; color: #f5f1ea; }
+.hub-bed .mast-flip { font-family: "Archivo", sans-serif; }
+/* Flatbush Av–Brooklyn College: "The Quad". Brooklyn College's Georgian
+   campus by the station: red brick, white trim and the clock tower's cupola;
+   ivy green, then the 2's red and the 5's green. */
+body.hub-fbc { --enamel: #150b0a; --enamel-2: #1f1110; --enamel-3: #2a1816; --line: #45281f; --gold: #e9c46a; --dim: #d6c3b6; }
+.hub-fbc .mast { background: radial-gradient(60% 140% at 88% 105%, rgba(233, 196, 106, .16), rgba(233, 196, 106, 0) 60%), linear-gradient(180deg, #8a3326 0%, #6b2a22 55%, #431713 100%); border-bottom: 0; overflow: hidden; }
+.hub-fbc .mast::after { bottom: 0; height: 7px; background: linear-gradient(#f3e9d6 0 2px, transparent 2px) top / 100% 3px no-repeat, linear-gradient(90deg, #2f6b3a 0 70%, #ee352e 70% 85%, #00933c 85% 100%) bottom / 100% 4px no-repeat; }
+.hub-fbc .mast h1 { font-family: "Spectral", Georgia, serif; font-weight: 700; color: #fbf3e4; letter-spacing: .005em; }
+.hub-fbc .mast h1 .h1-sub { font-family: "Archivo", sans-serif; }
+.hub-fbc .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #e9c46a; font-stretch: 100%; letter-spacing: .12em; text-transform: uppercase; }
+.hub-fbc .mast .clock { color: #fbf3e4; }
+.hub-fbc .clock .secs, .hub-fbc .clock .ap { color: #e9c46a; }
+.hub-fbc .mast-flip .f, .hub-fbc.flipboard .clock .f { --tile: #6b2a22; --tile-top: #8a3326; --seam: #150b0a; color: #fbf3e4; }
+.hub-fbc .mast-flip { font-family: "Archivo", sans-serif; }
+/* Kew Gardens–Union Tpke: "Tudor". Kew Gardens' half-timbered houses, dark
+   timber and leaded windows under steep gables, on olive; the E's blue and
+   the F's orange. */
+body.hub-kew { --enamel: #11110a; --enamel-2: #19180f; --enamel-3: #222116; --line: #3a3925; --gold: #ffb27a; --dim: #cac5af; }
+.hub-kew .mast { background: radial-gradient(60% 140% at 85% 105%, rgba(255, 99, 25, .16), rgba(255, 99, 25, 0) 60%), linear-gradient(180deg, #5c5a30 0%, #4b4a26 55%, #2d2c16 100%); border-bottom: 0; overflow: hidden; }
+.hub-kew .mast::after { bottom: 0; height: 6px; background: linear-gradient(90deg, #0039a6 0 50%, #ff6319 50% 100%); }
+.hub-kew .mast h1 { font-family: "Fraunces", Georgia, serif; font-weight: 700; color: #f6eed8; letter-spacing: 0; }
+.hub-kew .mast h1 .h1-sub { font-family: "Archivo", sans-serif; }
+.hub-kew .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #ffb27a; font-stretch: 100%; letter-spacing: .12em; text-transform: uppercase; }
+.hub-kew .mast .clock { color: #f6eed8; }
+.hub-kew .clock .secs, .hub-kew .clock .ap { color: #ffb27a; }
+.hub-kew .mast-flip .f, .hub-kew.flipboard .clock .f { --tile: #4b4a26; --tile-top: #5c5a30; --seam: #11110a; color: #f6eed8; }
+.hub-kew .mast-flip { font-family: "Archivo", sans-serif; }
+/* Parkchester: "Deco". The 1940s Parkchester estate: brick towers with
+   terracotta figures round the Metropolitan Oval's fountain; terracotta and
+   cream over the 6's green. */
+body.hub-pkc { --enamel: #140c08; --enamel-2: #1d120c; --enamel-3: #271911; --line: #43291b; --gold: #ffcf9a; --dim: #dac4b4; }
+.hub-pkc .mast { background: radial-gradient(70% 140% at 80% 110%, rgba(255, 207, 154, .2), rgba(255, 207, 154, 0) 60%), linear-gradient(180deg, #c4633a 0%, #a84d2b 55%, #74321e 100%); border-bottom: 0; overflow: hidden; }
+.hub-pkc .mast::after { bottom: 0; height: 7px; background: linear-gradient(#fff4e8 0 2px, transparent 2px) top / 100% 3px no-repeat, linear-gradient(#00933c, #00933c) bottom / 100% 4px no-repeat; }
+.hub-pkc .mast h1 { font-family: "Josefin Sans", "Archivo", sans-serif; font-weight: 700; color: #fff4e8; letter-spacing: .05em; text-transform: uppercase; }
+.hub-pkc .mast h1 .h1-sub { font-family: "Archivo", sans-serif; text-transform: none; letter-spacing: 0; }
+.hub-pkc .mast-kicker { font-family: "Archivo", sans-serif; font-weight: 700; color: #ffe2bf; font-stretch: 100%; letter-spacing: .12em; text-transform: uppercase; }
+.hub-pkc .mast .clock { color: #fff4e8; }
+.hub-pkc .clock .secs, .hub-pkc .clock .ap { color: #ffe2bf; }
+.hub-pkc .mast-flip .f, .hub-pkc.flipboard .clock .f { --tile: #a84d2b; --tile-top: #c4633a; --seam: #140c08; color: #fff4e8; }
+.hub-pkc .mast-flip { font-family: "Archivo", sans-serif; }
+/* (The four: the art fades out behind the name, and on wide screens sits
+   just left of the clock.) */
+.hub-bed .mast .motif, .hub-fbc .mast .motif, .hub-kew .mast .motif, .hub-pkc .mast .motif { -webkit-mask-image: linear-gradient(90deg, transparent 12%, #000 58%); mask-image: linear-gradient(90deg, transparent 12%, #000 58%); }
+@media (min-width: 720px) { .hub-bed .mast .motif svg, .hub-fbc .mast .motif svg, .hub-kew .mast .motif svg, .hub-pkc .mast .motif svg { width: calc(100% - 220px); } }
 /* Borough Hall: Greek Revival. The 1848 front of Brooklyn Borough Hall, six
    columns under a pediment and the cupola, in marble on slate; gilt accents. */
 body.hub-bhl { --enamel: #0f1015; --enamel-2: #15171d; --enamel-3: #1c1f27; --line: #2f333e; --gold: #d6b46a; --dim: #bfc0c6; }

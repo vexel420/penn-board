@@ -1458,6 +1458,134 @@
         { stop: '308791', ll: [40.693227, -73.990599], dir: '1', lines: ['B25'], label: 'To Front St, DUMBO', where: 'Cadman Plaza West at Remsen St' },
       ],
     },
+    // Bedford Av, Brooklyn (Dec 14): the L's first stop in Brooklyn, under
+    // Bedford Av in Williamsburg; one island platform. Only the B62 stops
+    // close by (the B32 and Q59 are blocks away).
+    bed: {
+      tab: { code: 'BED', serves: 'Subway L', label: 'Bedford Av', bg: '#a7a9ac', ink: '#111111', stripe: '#d4512f' },
+      platCols: [['L08']],
+      id: 'bed', page: 'bed.html', name: 'Bedford Av', short: 'Bedford Av', kicker: 'Brooklyn · Williamsburg', title: 'Bedford Av', subwayTab: 'subway',
+      ll: [40.717304, -73.956872],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Bedford+Av+Station+Brooklyn&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Bedford+Av+Station+Brooklyn&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: 'L08', lines: ['L'], platform: 'Canarsie line' }],
+      subwayName: 'Bedford Av', subwayWalk: 3,
+      dirs: { L08: { N: 'Manhattan', S: 'Bushwick and Canarsie' } },
+      subwayFeeds: ['gtfs-l'], subwayAlerts: 'subway-lines?lines=L&stops=L08',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['Bedford Av'], // (the MTA's name in its elevator feed)
+      eventVenues: /^$/,
+      // Stops where these buses leave from, from the MTA's bus timetables.
+      busStops: [
+        { stop: '308837', ll: [40.718383, -73.957057], dir: '0', lines: ['B62'], label: 'To Greenpoint, Long Island City and Astoria', where: 'Bedford Av at N 8 St' },
+        { stop: '305181', ll: [40.716878, -73.956671], dir: '1', lines: ['B62'], label: 'To the Navy Yard and Downtown Brooklyn', where: 'Driggs Av at N 7 St' },
+      ],
+    },
+    // Flatbush Av-Brooklyn College, Brooklyn (Dec 14): the end of the 2 and the
+    // 5 (the 5 only on weekdays), at Flatbush and Nostrand Avs by Brooklyn
+    // College; the B41, the B44 SBS and the Q35 to the Rockaways.
+    fbc: {
+      tab: { code: 'FBC', serves: 'Subway 2 5', label: 'Flatbush Av', bg: '#f3e9d6', ink: '#6b1f2a', stripe: '#ee352e' },
+      platCols: [['247']],
+      id: 'fbc', page: 'fbc.html', name: 'Flatbush Av–Brooklyn College', short: 'Flatbush Av', kicker: 'Brooklyn · Flatbush', title: 'Flatbush Av', subwayTab: 'subway',
+      ll: [40.632836, -73.947642],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Flatbush+Av-Brooklyn+College+Station+Brooklyn&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Flatbush+Av-Brooklyn+College+Station+Brooklyn&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: '247', lines: ['2', '5'], platform: 'Nostrand Av line' }],
+      subwayName: 'Flatbush Av–Brooklyn College', subwayWalk: 3,
+      // Every train ends here: all trains leave toward Manhattan.
+      dirs: { 247: { N: 'Manhattan and the Bronx', S: 'Flatbush Av' } },
+      subwayFeeds: ['gtfs'], subwayAlerts: 'subway-lines?lines=2,5&stops=247',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['Flatbush Av-Brooklyn College'], // (the MTA's name in its elevator feed)
+      eventVenues: /^$/,
+      // Stops where these buses leave from, from the MTA's bus timetables (the
+      // B11, Q35 and some B103s end here; they leave from the stops below).
+      busStops: [
+        { stop: '303317', ll: [40.632295, -73.947221], dir: '1', lines: ['B41'], label: 'To Kings Plaza and Bergen Beach', where: 'Flatbush Av at Nostrand Av' },
+        { stop: '307839', ll: [40.631992, -73.946701], dir: '0', lines: ['B41', 'B11'], label: 'From Flatbush Av at E 31 St', where: 'Flatbush Av at E 31 St',
+          to: { B41: 'To Downtown Brooklyn via Flatbush Av', B11: 'To Sunset Park via Avenue J' } },
+        { stop: '307839', ll: [40.631992, -73.946701], dir: '1', lines: ['B103'], label: 'To Downtown Brooklyn (limited)', where: 'Flatbush Av at E 31 St' },
+        { stop: '307840', ll: [40.632512, -73.947447], dir: '0', lines: ['B103'], label: 'To Canarsie (limited)', where: 'Flatbush Av at Nostrand Av' },
+        { stop: '306906', ll: [40.632685, -73.947721], dir: '1', lines: ['B44-SBS'], label: 'South on Nostrand Av, to Sheepshead Bay', where: 'Nostrand Av at Flatbush Av' },
+        { stop: '308713', ll: [40.632571, -73.947689], dir: '1', lines: ['B44'], label: 'South on Nostrand Av, to Sheepshead Bay', where: 'Nostrand Av at Flatbush Av' },
+        { stop: '901278', ll: [40.631827, -73.947438], dir: '0', lines: ['B44-SBS'], label: 'North to Crown Hts and Williamsburg', where: 'Nostrand Av at Avenue H' },
+        { stop: '303380', ll: [40.632352, -73.947522], dir: '0', lines: ['B44'], label: 'North on Nostrand Av, to Williamsburg', where: 'Nostrand Av at Flatbush Av' },
+        { stop: '350260', ll: [40.631608, -73.946878], dir: '0', lines: ['Q35'], label: 'To the Rockaways over the Marine Pkwy Bridge (a Rush route: fewer stops)', where: 'Avenue H at Nostrand Av' },
+        { stop: '300541', ll: [40.633953, -73.947823], dir: '0', lines: ['B6'], label: 'East to Canarsie and East New York', where: 'Glenwood Rd at Nostrand Av' },
+        { stop: '300635', ll: [40.634055, -73.947662], dir: '1', lines: ['B6'], label: 'West to Bensonhurst', where: 'Glenwood Rd at Nostrand Av' },
+        { stop: '350027', ll: [40.631852, -73.946005], express: true, dir: '1', lines: ['BM2'], label: 'Express to Manhattan', where: 'Avenue H at E 32 St' },
+      ],
+    },
+    // Kew Gardens-Union Tpke, Queens (Dec 14): the E and F express stop at
+    // Queens Blvd and Union Tpke, by Queens Borough Hall; the Q10 and Q80 to
+    // the JFK AirTrain, the Union Tpke buses and the Q60. (Kew Gardens LIRR is
+    // a separate station about 15 min away: not on this board.)
+    kew: {
+      tab: { code: 'KEW', serves: 'Subway E F', label: 'Kew Gardens', bg: '#4b4a26', ink: '#f6eed8', stripe: '#ff6319' },
+      platCols: [['F06']],
+      id: 'kew', page: 'kew.html', name: 'Kew Gardens–Union Tpke', short: 'Kew Gardens', kicker: 'Queens · Kew Gardens', title: 'Kew Gardens', subwayTab: 'subway',
+      ll: [40.714441, -73.831008],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Kew+Gardens-Union+Tpke+Station+Queens&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Kew+Gardens-Union+Tpke+Station+Queens&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: 'F06', lines: ['E', 'F'], platform: 'Queens Blvd line' }],
+      subwayName: 'Kew Gardens–Union Tpke', subwayWalk: 3,
+      dirs: { F06: { N: 'Jamaica', S: 'Manhattan and Brooklyn' } },
+      subwayFeeds: ['gtfs-ace', 'gtfs-bdfm'], subwayAlerts: 'subway-lines?lines=E,F&stops=F06',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['Kew Gardens-Union Tpke'], // (the MTA's name in its elevator feed)
+      eventVenues: /^$/,
+      // Stops where these buses leave from, from the MTA's bus timetables (the
+      // Q10, Q80, Q37 and the Union Tpke buses end here; they leave from these).
+      busStops: [
+        { stop: '550349', ll: [40.713641, -73.830248], dir: '1', lines: ['Q10', 'Q80'], label: 'To JFK Airport (the AirTrain at Lefferts Blvd)', where: 'Kew Gardens Rd at 80 Rd',
+          to: { Q10: 'To JFK Airport via Lefferts Blvd and 130 St (a Rush route: fewer stops)', Q80: 'To JFK Airport via Lefferts Blvd' } },
+        { stop: '551231', ll: [40.714036, -73.831214], dir: '1', lines: ['Q37'], label: 'To South Ozone Park', where: 'Union Tpke at Kew Gardens Rd' },
+        { stop: '504488', ll: [40.715206, -73.831983], dir: '0', lines: ['Q46', 'Q45', 'Q48'], label: 'East on Union Tpke', where: 'Queens Blvd at 78 Av',
+          to: { Q46: 'To LIJ Hospital (a Rush route: fewer stops)', Q45: 'To Fresh Meadows', Q48: 'To Glen Oaks (a Rush route: fewer stops)' } },
+        { stop: '502490', ll: [40.714421, -73.831749], dir: '0', lines: ['Q60'], label: 'East on Queens Blvd, to Jamaica', where: 'Queens Blvd at Union Tpke' },
+        { stop: '551666', ll: [40.714121, -73.830107], dir: '1', lines: ['Q60'], label: 'West on Queens Blvd, to Manhattan', where: 'Queens Blvd at Union Tpke' },
+        { stop: '505194', ll: [40.715411, -73.832102], express: true, dir: '1', lines: ['QM18', 'QM63', 'QM64', 'QM65', 'QM68'], label: 'Express to Manhattan', where: 'Queens Blvd at 78 Av',
+          to: { QM65: 'Express to Lower Manhattan' } },
+      ],
+    },
+    // Parkchester, the Bronx (Dec 14): the 6 at Hugh J. Grant Circle, where the
+    // Pelham express (the <6>) starts its express run in rush hours and some
+    // locals end; the Bx4, Bx11, Bx36, Bx39 and Q44 SBS, and the BxM6.
+    pkc: {
+      tab: { code: 'PKC', serves: 'Subway 6', label: 'Parkchester', bg: '#c8643c', ink: '#fff4e8', stripe: '#00933c' },
+      platCols: [['608']],
+      id: 'pkc', page: 'pkc.html', name: 'Parkchester', short: 'Parkchester', kicker: 'The Bronx · Parkchester', title: 'Parkchester', subwayTab: 'subway',
+      ll: [40.833226, -73.860816],
+      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Parkchester+Station+Bronx&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Parkchester+Station+Bronx&dirflg=r' },
+      layout: 'subway', mainLabel: 'subway',
+      stations: [
+        { id: '608', lines: ['6'], platform: 'Pelham line' }],
+      subwayName: 'Parkchester', subwayWalk: 3,
+      dirs: { 608: { N: 'Pelham Bay Park', S: 'Manhattan' } },
+      subwayFeeds: ['gtfs'], subwayAlerts: 'subway-lines?lines=6&stops=608',
+      rails: [], path: false, buses: true,
+      elevatorStations: ['Parkchester'], // (the MTA's name in its elevator feed)
+      eventVenues: /^$/,
+      // Stops where these buses leave from, from the MTA's bus timetables (the
+      // Bx11 ends here; it leaves from Hugh J. Grant Circle).
+      busStops: [
+        { stop: '104068', ll: [40.833592, -73.861187], dir: '1', lines: ['Bx4', 'Bx4A', 'Bx11'], label: 'West from Hugh J. Grant Circle', where: 'Hugh J. Grant Circle at the Cross Bronx Service Rd',
+          to: { Bx4: 'To the Hub, 3 Av-149 St, via Westchester Av', Bx4A: 'To West Farms and Southern Blvd', Bx11: 'To Washington Hts and the George Washington Bridge' } },
+        { stop: '104068', ll: [40.833592, -73.861187], dir: '0', lines: ['Q44-SBS'], label: 'To the Bronx Zoo', where: 'Hugh J. Grant Circle at the Cross Bronx Service Rd' },
+        { stop: '103392', ll: [40.832922, -73.861742], dir: '1', lines: ['Q44-SBS'], label: 'To Flushing and Jamaica via the Whitestone Bridge', where: 'Westchester Av at Hugh J. Grant Circle' },
+        { stop: '103613', ll: [40.832774, -73.860428], dir: '0', lines: ['Bx4'], label: 'East to Westchester Sq', where: 'Hugh J. Grant Circle at Westchester Av' },
+        { stop: '103272', ll: [40.833917, -73.860731], dir: '0', lines: ['Bx4A'], label: 'East to Westchester Sq via Metropolitan Oval', where: 'Metropolitan Av at Benedict Av' },
+        { stop: '103321', ll: [40.833367, -73.862704], lines: ['Bx39', 'Bx36'], label: 'From White Plains Rd at Westchester Av', where: 'White Plains Rd at Westchester Av',
+          to: { Bx39: 'North to Wakefield, 241 St', Bx36: 'West to Washington Hts via Tremont Av' } },
+        { stop: '102394', ll: [40.833064, -73.862876], lines: ['Bx39', 'Bx36'], label: 'From White Plains Rd at Westchester Av', where: 'White Plains Rd at Westchester Av',
+          to: { Bx39: 'South to Clason Point', Bx36: 'East to Soundview' } },
+        { stop: '103037', ll: [40.833748, -73.861047], express: true, dir: '1', lines: ['BxM6'], label: 'Express to Manhattan', where: 'Hugh J. Grant Circle at Metropolitan Av' },
+      ],
+    },
   };
   const id = (typeof window !== 'undefined' && window.HUB_ID) || 'nyp';
   const root = typeof window !== 'undefined' ? window : globalThis;
