@@ -94,12 +94,13 @@ jobs:
         continue-on-error: true
         run: python3 scripts/build-penn-elevators.py
 
-      - name: Metro-North (Stewart Airport trains, Grand Central station names)
+      - name: Metro-North (Stewart Airport trains, Grand Central station names, service-change maps)
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/gtfsmnr.zip" https://rrgtfsfeeds.s3.amazonaws.com/gtfsmnr.zip
           python3 scripts/build-swf.py "$RUNNER_TEMP/gtfsmnr.zip"
           python3 scripts/build-mnr-stations.py "$RUNNER_TEMP/gtfsmnr.zip"
           python3 scripts/build-lirr-timetable.py --mnr "$RUNNER_TEMP/gtfsmnr.zip"
+          python3 scripts/build-mnr-data.py "$RUNNER_TEMP/gtfsmnr.zip"
 
       - name: NJ Transit timetable (through the relay, locked to this repository)
         # NJ Transit's file needs the owner's login, which only the relay holds.

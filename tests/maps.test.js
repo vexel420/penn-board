@@ -114,6 +114,65 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 14: "Be sure to check if a map is justified for all
+    // advisories". Metro-North's "Buses replace trains between Bridgeport and
+    // Waterbury" (its line, no stations) had none; and every LIRR map said
+    // Penn Station was "You are here", even at UBS Arena or Jamaica.
+    name: 'Metro-North and LIRR change maps: the stretch a notice names; You are here at the board\'s own station',
+    async run(h, t) {
+      const labels = (p) => p.evaluate(() => [...document.querySelectorAll('#chg-map .cm-label')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+      const g = await h.open('gct.html', { settle: 1500 });
+      await g.waitForFunction(() => typeof mnrData !== 'undefined' && mnrData && typeof lirrData !== 'undefined' && lirrData, null, { timeout: 30000 });
+      const r = await g.evaluate(() => {
+        const n = { id: 'mtest', carrier: 'mnr', type: 'Planned - Substitute Buses', lines: ['6'], text: 'Buses replace trains between Bridgeport and Waterbury',
+          desc: 'Please build in extra travel time, as buses towards Bridgeport leave earlier than scheduled train times.\n\nWhat\u2019s Happening?\nCTDOT, in partnership with Metro-North, are upgrading stations.' };
+        board.notices.rail = [...(board.notices.rail || []).filter((x) => x.id !== 'mtest'), n];
+        renderServiceNotices();
+        const m = lirrModel(n), tt = lirrModel({ ...n, id: 'tt-mnr-x', lines: [] });
+        const none = [lirrModel({ id: 'm2', carrier: 'mnr', type: 'Special Schedule', lines: ['1', '2', '3'], text: 'The Hudson, Harlem, and New Haven Lines run on a Friday schedule' }),
+          lirrModel({ id: 'm3', carrier: 'mnr', type: 'Some Delays', lines: ['3'], text: 'The 8:59am train from Stamford to Grand Central is operating 10-15 minutes late because of a mechanical issue.' })];
+        return { routes: m && m.routes.join(), stns: m ? [...m.affected].map((id) => mnrData.stops[id][0]) : [], here: m && m.here, text: m ? m.text : '', tt: tt ? tt.affected.size : 0, none: none.map(Boolean) };
+      });
+      // (The board redraws when the screen is quiet: wait for it.)
+      r.btn = await g.waitForFunction(() => !!document.querySelector('[data-change="mtest"]'), null, { timeout: 15000 }).then(() => true, () => false);
+      await g.evaluate(() => openChange('mtest'));
+      t.check(r.routes === '6' && r.stns.join(', ') === 'Bridgeport, Stratford, Derby-Shelton, Ansonia, Seymour, Beacon Falls, Naugatuck, Waterbury', `the Waterbury line, Bridgeport to Waterbury (${r.routes}: ${r.stns.join(', ')})`);
+      t.check(r.tt === 8, `TrainTime's copy, naming no line, finds it too (${r.tt})`);
+      t.check(r.none.every((x) => !x), 'no map for a special schedule or one late train');
+      t.check(r.btn, 'See map on the notice');
+      t.check(r.here === '1' && !/CTDOT/.test(r.text), `You are here: Grand Central; the MTA's text without "What's Happening" (${r.here})`);
+      await g.waitForFunction(() => typeof changeMap !== 'undefined' && changeMap && changeMap._loaded, null, { timeout: 30000 });
+      await g.waitForTimeout(1200);
+      const gl = await labels(g), head = await g.evaluate(() => $('chg-h').textContent + ' | ' + $('chg-top').textContent.replace(/\s+/g, ' '));
+      t.check(gl.some((x) => /Grand Central/.test(x) && /You are here/.test(x)), `"Grand Central · You are here" (${gl.slice(0, 4).join(' | ')})`);
+      t.check(gl.some((x) => /Derby-Shelton/.test(x) && /Buses/.test(x)), 'an affected station labelled Buses');
+      t.check(/Metro-North/.test(head) && /Waterbury Line/.test(head) && /Buses replace trains/.test(head), `header and key (${head.slice(0, 120)})`);
+      await g.click('#chg-top .cm-go');
+      await g.waitForTimeout(800);
+      const v2 = await g.evaluate(() => ({ cards: [...document.querySelectorAll('#chg-below .cm-stn')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), back: $('chg-top').textContent }));
+      t.check(v2.cards.length === 8 && /Waterbury/.test(v2.cards[0]), `getting around it: the 8 stations with their lines (${v2.cards[0]})`);
+      t.check(/Whole line/.test(v2.back), 'back to the whole line');
+      t.check(!g.errors.length, `no errors${g.errors.length ? `: ${g.errors[0]}` : ''}`);
+      await g.close2();
+
+      const u = await h.open('ubs.html', { settle: 1500 });
+      await u.waitForFunction(() => typeof lirrData !== 'undefined' && lirrData, null, { timeout: 30000 });
+      const ur = await u.evaluate(() => {
+        const n = { id: 'ltest', carrier: 'lirr', type: 'Planned - Stops Skipped', lines: ['2'], text: 'Westbound trains skip Elmont-UBS Arena, Queens Village, and Hollis', affected: { 2: ['359', '175', '89'] } };
+        board.notices.rail = [...(board.notices.rail || []).filter((x) => x.id !== 'ltest'), n];
+        openChange('ltest');
+        return lirrModel(n).here;
+      });
+      await u.waitForFunction(() => typeof changeMap !== 'undefined' && changeMap && changeMap._loaded, null, { timeout: 30000 });
+      await u.waitForTimeout(1200);
+      const ul = await labels(u);
+      t.check(ur === '359' && ul.some((x) => /Elmont-UBS Arena/.test(x) && /You are here/.test(x) && /Skipped/.test(x)), `UBS Arena: "Elmont-UBS Arena · You are here · Skipped" (${ul.join(' | ')})`);
+      t.check(!ul.some((x) => /Penn Station/.test(x)), 'not Penn Station');
+      t.check(!u.errors.length, `no errors${u.errors.length ? `: ${u.errors[0]}` : ''}`);
+      await u.close2();
+    },
+  },
+  {
     name: 'Every subway station has entrances (complex stations take the complex\'s)',
     async run(h, t) {
       const fs = require('fs'), path = require('path');

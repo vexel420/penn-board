@@ -585,7 +585,7 @@ function mtaAlternatives(desc) {
   let on = false;
   for (const x of lines) {
     if (/^travel alternatives:?$/i.test(x)) { on = true; continue; }
-    if (on && (/:$/.test(x) || /^(note|what's happening|travel tip)\b/i.test(x))) on = false;
+    if (on && (/:$/.test(x) || /^(note|what.?s happening|travel tip)\b/i.test(x))) on = false;
     if (on) alts.push(x);
   }
   return { buses, alts };

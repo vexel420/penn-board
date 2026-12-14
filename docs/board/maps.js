@@ -277,7 +277,7 @@ function findStationOn(name, route, near = []) {
   return pool.some((id) => { const [a, b] = LL(id); return Math.hypot((a - la) * 111, (b - lo) * 84) < 1.2; }) ? any : null;
 }
 function readAlternatives(desc, route, near = []) {
-  const text = String(desc || '').split(/what'?s happening\?/i)[0].trim();
+  const text = String(desc || '').split(/what.?s happening\?/i)[0].trim();
   const lines = text.split('\n').map((x) => x.trim());
   const transfers = [], buses = [];
   let busList = false, transferList = false;
@@ -1204,13 +1204,17 @@ function drawDelay(map, model) {
   $('chg-below').onclick = null;
 }
 
-// ---------- LIRR service-change map ----------
-// The same two views as the subway map, for LIRR notices that change where
-// trains go: stops skipped, buses replacing trains, suspensions. The MTA's
-// LIRR notices name the branch and the stations affected (ids match
-// docs/lirr-data.json, built by scripts/build-lirr-data.py):
-//   view 1: the branch from Penn, with the affected stations crossed out
-//           (skipped) or the stretch between them dashed (buses / no trains);
+// ---------- LIRR and Metro-North service-change map ----------
+// The same two views as the subway map, for LIRR and Metro-North notices
+// that change where trains go: stops skipped, buses replacing trains,
+// suspensions. The MTA's LIRR notices name the branch and the stations
+// affected (ids match docs/lirr-data.json, built by scripts/build-lirr-data.py);
+// Metro-North's often name only the line and a stretch ("Buses replace trains
+// between Bridgeport and Waterbury"), read from docs/mnr-data.json
+// (scripts/build-mnr-data.py), which has each line's stations in order:
+//   view 1: the branch, with the affected stations crossed out (skipped) or
+//           the stretch between them dashed (buses / no trains), and You are
+//           here: the board's own station (HUB.lirrStop, HUB.mnrStop);
 //   view 2: the MTA's own text (how to get around it), with the affected
 //           stations listed (tap to zoom; directions in Google or Apple Maps).
 const LIRR_CHANGE = /suspend|substitute bus|stops skipped|reroute|single track|service change|no service/i;
@@ -1225,58 +1229,97 @@ function loadLirrData() {
   return lirrDataLoading;
 }
 loadLirrData().then(() => renderServiceNotices()).catch(() => {});
+// Metro-North's lines, on the boards that show its notices (owner, Dec 14:
+// "Be sure to check if a map is justified for all advisories": "Buses replace
+// trains between Bridgeport and Waterbury" had none).
+let mnrData = null, mnrDataLoading = null;
+function loadMnrData() {
+  if (mnrData) return Promise.resolve(mnrData);
+  if (!mnrDataLoading) {
+    mnrDataLoading = fetch(`mnr-data.json?v=${BOARD_V}`).then((r) => { if (!r.ok) throw new Error('Metro-North map data did not load'); return r.json(); })
+      .then((d) => (mnrData = d)).catch((e) => { mnrDataLoading = null; throw e; });
+  }
+  return mnrDataLoading;
+}
+if ((HUB.rails || []).includes('mnr')) loadMnrData().then(() => renderServiceNotices()).catch(() => {});
+const railNet = (c) => (c === 'lirr' ? lirrData : c === 'mnr' ? mnrData : null);
 
-function lirrModel(n) {
-  if (!n || n.carrier !== 'lirr' || !lirrData || !LIRR_CHANGE.test(n.type)) return null;
-  const routes = Object.keys(n.affected || {}).filter((r) => lirrData.routes[r] && (lirrData.shapes[r] || []).length);
-  if (!routes.length) return null;
-  const affected = new Set(routes.flatMap((r) => n.affected[r]).filter((id) => lirrData.stops[id]));
-  if (!affected.size) return null;
-  const kind = /bus/i.test(n.type) ? 'bus' : /skipped/i.test(n.type) ? 'skip' : 'off';
-  const text = String(n.desc || '').split(/what'?s happening\?/i)[0].trim();
-  return { n, lirr: true, routes, affected, kind, text };
+// The stations a notice names a stretch by ("between Bridgeport and
+// Waterbury"), on its lines (or any line, when it names none): each line
+// with both, the stations from one to the other.
+const railNm = (x) => String(x || '').toLowerCase().replace(/\bmount\b/g, 'mt').replace(/[^a-z0-9]+/g, ' ').trim();
+function railStretch(n, D) {
+  const m = /\bbetween\s+(.+?)\s+and\s+(.+?)(?=[.,;:\n]|\s+(?:on|from|until|through|during|due|because|while|for|as)\b|$)/i.exec(String(n.text || ''));
+  const out = { routes: [], affected: new Set() };
+  if (!m) return out;
+  const named = (n.lines || []).filter((r) => D.routes[r]);
+  for (const r of named.length ? named : Object.keys(D.routes)) {
+    const order = D.routes[r].order || [];
+    const a = order.findIndex((id) => railNm(D.stops[id][0]) === railNm(m[1])), b = order.findIndex((id) => railNm(D.stops[id][0]) === railNm(m[2]));
+    if (a < 0 || b < 0 || a === b || !(D.shapes[r] || []).length) continue;
+    out.routes.push(r);
+    order.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((id) => out.affected.add(id));
+  }
+  return out;
 }
 
-const LLL = (id) => [lirrData.stops[id][1], lirrData.stops[id][2]];
-// The LIRR branches calling at a station, as small chips in their colours.
-// (City Terminal Zone is left out: it's the shared stretch Penn-Jamaica.)
-const lirrBranchesAt = (id) => Object.entries(lirrData.routes).filter(([r, x]) => r !== '12' && x.stops.includes(id)).map(([, x]) => x);
-const lirrChip = (x) => `<span class="lchip" style="background:${esc(x.color)};color:${esc(x.text)}">${esc(x.name.replace(/ Branch$| Service$/, ''))}</span>`;
+function lirrModel(n) {
+  const D = n && railNet(n.carrier);
+  if (!D || !LIRR_CHANGE.test(n.type)) return null;
+  let routes = Object.keys(n.affected || {}).filter((r) => D.routes[r] && (D.shapes[r] || []).length);
+  let affected = new Set(routes.flatMap((r) => n.affected[r]).filter((id) => D.stops[id]));
+  if (!affected.size) ({ routes, affected } = railStretch(n, D));
+  if (!routes.length || !affected.size) return null;
+  const kind = /bus/i.test(n.type) ? 'bus' : /skipped/i.test(n.type) ? 'skip' : 'off';
+  const text = String(n.desc || '').split(/what.?s happening\?/i)[0].trim();
+  // You are here: the board's own station on this railroad, if it has one
+  // (Dec 14 sweep: every LIRR map said Penn Station, even at Jamaica).
+  const at = n.carrier === 'lirr' ? HUB.lirrStop : HUB.mnrStop;
+  return { n, lirr: true, D, routes, affected, kind, text, here: at && D.stops[at] ? at : null };
+}
+
+// A station's place, on a railroad's data.
+const railLL = (D, id) => [D.stops[id][1], D.stops[id][2]];
+// The branches calling at a station, as small chips in their colours.
+// (The LIRR's City Terminal Zone is left out: it's the shared stretch Penn-Jamaica.)
+const lirrBranchesAt = (D, id) => Object.entries(D.routes).filter(([r, x]) => !(D === lirrData && r === '12') && x.stops.includes(id)).map(([, x]) => x);
+const lirrChip = (x) => `<span class="lchip" style="background:${esc(x.color)};color:${esc(x.text)}">${esc(x.name.replace(/ Branch$| Service$| Line$/, ''))}</span>`;
 // A branch's track cut into station-to-station pieces; a piece between two
 // affected stations is part of the change (buses or no trains there).
-function lirrSegments(route, affected) {
-  const ids = [...new Set([...lirrData.routes[route].stops, ...affected])].filter((id) => lirrData.stops[id]);
+function lirrSegments(D, route, affected) {
+  const P = (id) => railLL(D, id);
+  const ids = [...new Set([...D.routes[route].stops, ...affected])].filter((id) => D.stops[id]);
   const segs = [];
-  for (const path of lirrData.shapes[route] || []) {
-    const on = ids.map((id) => ({ id, ...along(path, LLL(id)) })).filter((x) => x.d < 0.003).sort((a, b) => a.s - b.s);
+  for (const path of D.shapes[route] || []) {
+    const on = ids.map((id) => ({ id, ...along(path, P(id)) })).filter((x) => x.d < 0.003).sort((a, b) => a.s - b.s);
     for (let i = 0; i < on.length - 1; i++) {
       const a = on[i], b = on[i + 1];
-      segs.push({ pts: between(path, a.s, b.s, LLL(a.id), LLL(b.id)), hit: affected.has(a.id) && affected.has(b.id) });
+      segs.push({ pts: between(path, a.s, b.s, P(a.id), P(b.id)), hit: affected.has(a.id) && affected.has(b.id) });
     }
   }
   return segs;
 }
 
 async function openLirrChange(model, view) {
-  const { n, routes, affected, kind, text } = model;
-  const r0 = lirrData.routes[routes[0]];
+  const { n, D, routes, affected, kind, text } = model;
+  const P = (id) => railLL(D, id), r0 = D.routes[routes[0]];
   $('chg-kind').textContent = friendlyType(n.type);
   const sw = kind === 'skip' ? '' : `<li><span class="sw ${kind === 'bus' ? 'bus' : 'off'}"></span>${kind === 'bus' ? 'Buses replace trains' : 'No trains'}</li>`;
   if (view === 1) {
-    $('chg-h').innerHTML = `<span class="plate lirr">LIRR</span> ${esc(n.text)}`;
+    $('chg-h').innerHTML = `<span class="plate ${esc(n.carrier)}">${esc(CARRIERS[n.carrier] || '')}</span> ${esc(n.text)}`;
     $('chg-top').innerHTML = `<ul class="cm-key">
-        <li><span class="sw" style="border-color:${esc(r0.color)}"></span>${esc(routes.map((r) => lirrData.routes[r].name).join(', '))}</li>
+        <li><span class="sw" style="border-color:${esc(r0.color)}"></span>${esc(routes.map((r) => D.routes[r].name).join(', '))}</li>
         ${kind === 'skip' ? '<li><span class="sw off"></span>Station skipped</li>' : sw}
       </ul>
       ${text ? '<button type="button" class="cm-go" data-view="2">How to get around this <span aria-hidden="true">→</span></button>' : liveDirectionsHtml()}`;
-    $('chg-below').innerHTML = zoomListHtml([...affected].filter((id) => lirrData.stops[id]).map((id) => ({ name: lirrData.stops[id][0], attr: zoomAt(LLL(id)), tag: kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses' : 'No trains', cls: 'off' })));
+    $('chg-below').innerHTML = zoomListHtml([...affected].filter((id) => D.stops[id]).map((id) => ({ name: D.stops[id][0], attr: zoomAt(P(id)), tag: kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses' : 'No trains', cls: 'off' })));
   } else {
     $('chg-h').innerHTML = 'Getting around it';
-    $('chg-top').innerHTML = `<button type="button" class="cm-back" data-view="1">← Whole branch</button><p class="cm-sum">${esc(n.text)}</p>`;
+    $('chg-top').innerHTML = `<button type="button" class="cm-back" data-view="1">← Whole ${n.carrier === 'lirr' ? 'branch' : 'line'}</button><p class="cm-sum">${esc(n.text)}</p>`;
     const cards = [...affected].map((id, i) => {
-      const d = directionsTo(LLL(id), lirrData.stops[id][0]);
-      return `<li class="cm-stn"><button type="button" class="cm-zoom" data-zoom="l${i}"><b>${esc(lirrData.stops[id][0])}</b></button>
-        <span class="lchips">${lirrBranchesAt(id).map(lirrChip).join('')}</span>
+      const d = directionsTo(P(id), D.stops[id][0]);
+      return `<li class="cm-stn"><button type="button" class="cm-zoom" data-zoom="l${i}"><b>${esc(D.stops[id][0])}</b></button>
+        <span class="lchips">${lirrBranchesAt(D, id).map(lirrChip).join('')}</span>
         <span class="cm-dir">Directions: <a href="${esc(d.google)}" target="_blank" rel="noopener">Google Maps</a> · <a href="${esc(d.apple)}" target="_blank" rel="noopener">Apple Maps</a></span></li>`;
     }).join('');
     $('chg-below').innerHTML = `<h3 class="cm-h">Stations affected · tap to zoom in</h3><ul class="cm-stns">${cards}</ul>
@@ -1298,25 +1341,25 @@ async function openLirrChange(model, view) {
     }).addTo(changeMap);
     drawLirrChange(changeMap, model, view);
   } catch (e) {
-    console.warn('LIRR map:', e);
+    console.warn('Rail map:', e);
     box.hidden = true;
   }
 }
 
 function drawLirrChange(map, model, view) {
-  const { routes, affected, kind } = model;
+  const { D, routes, affected, kind, here } = model;
+  const P = (id) => railLL(D, id);
   const casing = (pts, w) => L.polyline(pts, { color: '#fff', weight: w + 4, interactive: false }).addTo(map);
-  const penn = lirrData.penn;
-  // The rest of the LIRR in each branch's own colour, thinner and lighter, so
-  // the way from Penn to the affected branch shows.
-  for (const [r, paths] of Object.entries(lirrData.shapes)) {
+  // The rest of the railroad in each branch's own colour, thinner and
+  // lighter, so the way from here to the affected branch shows.
+  for (const [r, paths] of Object.entries(D.shapes)) {
     if (routes.includes(r)) continue;
-    for (const path of paths) L.polyline(path, { color: lirrData.routes[r].color, weight: 3, opacity: 0.55, interactive: false }).addTo(map);
+    for (const path of paths) L.polyline(path, { color: D.routes[r].color, weight: 3, opacity: 0.55, interactive: false }).addTo(map);
   }
   const all = [];
   for (const r of routes) {
-    const color = lirrData.routes[r].color;
-    const segs = lirrSegments(r, affected);
+    const color = D.routes[r].color;
+    const segs = lirrSegments(D, r, affected);
     for (const s of segs) casing(s.pts, 6);
     for (const s of segs) {
       all.push(...s.pts);
@@ -1326,22 +1369,23 @@ function drawLirrChange(map, model, view) {
           : { color: '#8f8f8f', weight: 5, dashArray: '8 7', interactive: false }).addTo(map);
       } else L.polyline(s.pts, { color, weight: 6, interactive: false }).addTo(map);
     }
-    for (const id of lirrData.routes[r].stops) {
-      if (!lirrData.stops[id]) continue;
+    for (const id of D.routes[r].stops) {
+      if (!D.stops[id]) continue;
       const hit = affected.has(id);
-      L.circleMarker(LLL(id), { radius: hit ? 5 : 3.5, weight: 2, color: hit ? '#c0392b' : '#1b1b1b', fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(map);
+      L.circleMarker(P(id), { radius: hit ? 5 : 3.5, weight: 2, color: hit ? '#c0392b' : '#1b1b1b', fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(map);
     }
   }
-  // Labels: Penn, each affected station, the branch's far ends.
-  const name = (id) => lirrData.stops[id][0];
+  // Labels: You are here, each affected station (here's own label says so
+  // when it's one of them).
+  const name = (id) => D.stops[id][0];
   const labels = [];
-  if (lirrData.stops[penn]) labels.push({ at: LLL(penn), must: true, cls: 'here', html: `★ ${esc(name(penn))}<small>You are here</small>`, w: textWidth(name(penn)) + 10, h: 36 });
   const note = kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses' : 'No trains';
-  for (const id of affected) labels.push({ at: LLL(id), must: view === 2 || affected.size <= 6, cls: 'off', html: `${esc(name(id))}<small style="color:#ffd9d3">${note}</small>`, w: textWidth(name(id)), h: 36 });
+  if (here) labels.push({ at: P(here), must: true, cls: 'here', html: `★ ${esc(name(here))}<small>You are here${affected.has(here) ? ` · ${note}` : ''}</small>`, w: textWidth(name(here)) + 10, h: 36 });
+  for (const id of affected) if (id !== here) labels.push({ at: P(id), must: view === 2 || affected.size <= 6, cls: 'off', html: `${esc(name(id))}<small style="color:#ffd9d3">${note}</small>`, w: textWidth(name(id)), h: 36 });
   const labelLayer = L.layerGroup().addTo(map), ring = L.layerGroup().addTo(map);
   let selected = null; // a station tapped in the list gets a fuller label instead
-  const sync = () => placeLabels(map, labelLayer, labels.filter((x) => !selected || !L.latLng(x.at).equals(L.latLng(LLL(selected)))));
-  const pts = view === 2 ? [...affected].map(LLL) : [...all, ...(lirrData.stops[penn] ? [LLL(penn)] : [])];
+  const sync = () => placeLabels(map, labelLayer, labels.filter((x) => !selected || !L.latLng(x.at).equals(L.latLng(P(selected)))));
+  const pts = view === 2 ? [...affected].map(P) : [...all, ...(here ? [P(here)] : [])];
   const fit = L.latLngBounds(pts).pad(view === 2 ? 0.4 : 0.05);
   map.fitBounds(fit, { padding: [24, 24], maxZoom: 14 });
   map.on('zoomend moveend', sync); sync();
@@ -1352,11 +1396,11 @@ function drawLirrChange(map, model, view) {
     const id = [...affected][+b.dataset.zoom.slice(1)];
     $('chg-below').querySelectorAll('[data-zoom]').forEach((x) => x.setAttribute('aria-pressed', x === b));
     ring.clearLayers();
-    L.marker(LLL(id), { interactive: false, zIndexOffset: 2000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="cm-ring"></div>' }) }).addTo(ring);
+    L.marker(P(id), { interactive: false, zIndexOffset: 2000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="cm-ring"></div>' }) }).addTo(ring);
     // The station's name and the branches that call there, beside it.
-    L.marker(LLL(id), { interactive: false, zIndexOffset: 2100, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="cm-label lstation" style="transform:translate(-50%,24px)">${esc(lirrData.stops[id][0])}${affected.has(id) ? `<small style="color:#c0392b">${kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses replace trains' : 'No trains'}</small>` : ''}<span class="lchips">${lirrBranchesAt(id).map(lirrChip).join('')}</span></div>` }) }).addTo(ring);
+    L.marker(P(id), { interactive: false, zIndexOffset: 2100, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="cm-label lstation" style="transform:translate(-50%,24px)">${esc(D.stops[id][0])}${affected.has(id) ? `<small style="color:#c0392b">${kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses replace trains' : 'No trains'}</small>` : ''}<span class="lchips">${lirrBranchesAt(D, id).map(lirrChip).join('')}</span></div>` }) }).addTo(ring);
     selected = id; sync();
-    map.flyTo(LLL(id), 14.5, { duration: 0.8 });
+    map.flyTo(P(id), 14.5, { duration: 0.8 });
     $('chg-map').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 }
