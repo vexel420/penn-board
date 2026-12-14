@@ -2,29 +2,77 @@
 // The page and its files: network first, so the app is always the latest
 // version, with the last copy kept for when there's no connection.
 // Live data (the relay, the MTA, Amtrak...) is never cached here: the board
-// keeps its own last good copy and says when data is old.
+// keeps its own last good copy and says when data is old (refresh.js, the
+// saved times for no signal).
+// Opens at once on a weak signal (the plan's item 15, Dec 14): if the network
+// hasn't answered within WAIT_MS and there's a saved copy, the saved copy is
+// used, and the network's answer, when it comes, is kept for next time.
 const CACHE = 'penn-board-v2';
+const WAIT_MS = 2500;
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()).then(() => tidy(true)));
 });
+// The boards' type (Google Fonts) is kept too, so a board looks itself with no
+// signal: the font files never change at the same address, so the saved copy
+// comes first; their stylesheet is treated like the site's own files.
+const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com$/;
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
-  e.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    try {
-      const res = await fetch(req);
-      if (res.ok) cache.put(req, res.clone());
+  if (req.method !== 'GET' || (url.origin !== self.location.origin && !FONTS.test(url.origin))) return;
+  if (url.hostname === 'fonts.gstatic.com') {
+    e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(req)) || fetch(req).then((res) => {
+      if (res.ok) e.waitUntil(c.put(req, res.clone()).catch(() => {}));
       return res;
-    } catch (err) {
-      const hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
-      if (hit) return hit;
-      throw err;
-    }
+    })));
+    return;
+  }
+  let stored = null;
+  const net = fetch(req).then((res) => {
+    if (res.ok) { const copy = res.clone(); stored = caches.open(CACHE).then((c) => c.put(req, copy)); }
+    return res;
+  });
+  // (The copy is saved, and old versions cleared, even after a saved copy was used.)
+  e.waitUntil(net.then(() => stored, () => null).then(() => (req.mode === 'navigate' ? tidy() : null)).catch(() => {}));
+  const saved = async () => {
+    const c = await caches.open(CACHE);
+    return (await c.match(req, { ignoreSearch: req.mode === 'navigate' }))
+      // A file of another version (an older page's ?v=): the one kept.
+      || (url.searchParams.has('v') ? c.match(req, { ignoreSearch: true }) : undefined);
+  };
+  e.respondWith((async () => {
+    const slow = new Promise((r) => setTimeout(r, WAIT_MS)).then(saved).then((hit) => hit || net);
+    slow.catch(() => {}); // (no copy and no network: answered below)
+    try { return await Promise.race([net, slow]); } catch {}
+    const hit = await saved();
+    if (hit) return hit;
+    return net;
   })());
 });
+// Each new version of the site is a new ?v= on its files: keep only the files
+// a saved page asks for, and the newest of each, so the copies don't pile up.
+let tidied = 0;
+async function tidy(now = false) {
+  if (!now && Date.now() - tidied < 10 * 60 * 1000) return;
+  tidied = Date.now();
+  const c = await caches.open(CACHE);
+  const keys = await c.keys();
+  const keep = new Set(), newest = new Map();
+  for (const k of keys) {
+    const u = new URL(k.url);
+    const v = u.searchParams.get('v');
+    if (v) { if (!newest.has(u.pathname) || newest.get(u.pathname) < v) newest.set(u.pathname, v); continue; }
+    if (!/(\.html|\/)$/.test(u.pathname)) continue;
+    const res = await c.match(k);
+    const text = res ? await res.text() : '';
+    for (const m of text.matchAll(/(?:src|href)="([^"?#]+\?v=[^"#]+)"/g)) keep.add(new URL(m[1].replace(/&amp;/g, '&'), u).href);
+  }
+  await Promise.all(keys.filter((k) => {
+    const u = new URL(k.url), v = u.searchParams.get('v');
+    return v && v !== newest.get(u.pathname) && !keep.has(u.href);
+  }).map((k) => c.delete(k)));
+}
 
 // Notifications (owner, Dec 8; docs/board/push.js and the relay's /push/*):
 // the relay sends {title, body, tag, url}; a later message about the same

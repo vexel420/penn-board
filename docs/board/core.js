@@ -29,6 +29,9 @@ function setHTML(el, html) {
 let board = null;
 let lastGood = 0;
 let failed = false;
+// The times on screen are the copy saved then (refresh.js, restoreLastBoard), not yet live ones.
+let restoredAt = 0;
+const hasTimes = (b) => !!b && ['departures', 'arrivals', 'subway', 'path'].some((k) => (b[k] || []).length);
 let view = 'departures';
 let carrier = 'all';
 const seenTracks = new Map(); // row id -> track last shown, to animate a newly posted track

@@ -11,7 +11,7 @@ after `config.js`, `hub.js`, `feeds.js` and `flip.js` and before `airport.js`:
 | `maps.js` | the maps: reroutes, service changes, entrances, LIRR changes, PATH (all turned to Manhattan's grid) |
 | `rail-help.js` | other ways when trains are disrupted or late, NJ Transit's last trains, the LIRR / NJ Transit / PATH timetables |
 | `notices.js` | service notices, elevators, events, city events, MTA bus alerts, the bus terminal |
-| `refresh.js` | trains that won't run, loading the data (`refresh`), tabs and filters, the clock tick |
+| `refresh.js` | trains that won't run, loading the data (`refresh`), the last times kept for no signal (`saveLastBoard`, `restoreLastBoard`), tabs and filters, the clock tick |
 | `scroll.js` | holding still while the reader scrolls (`gate`, `gated`, `quietRun`), `?debug=scroll`, keeping the place on reload |
 | `buses.js` | buses near the hub (live first; the timetable's hours from bus-hours.json when nothing is live), the bus map, crowding polls, `?debug=crowd` |
 | `airport-hubs.js` | each hub's part of the airport helper (the shared part is `docs/airport.js`) |

@@ -216,6 +216,37 @@ module.exports = [
     },
   },
   {
+    // The plan's item 15 (Dec 14): "Install as an app: opens instantly and
+    // shows the last times with no signal". A good load is kept on the phone;
+    // with no signal the board opens with it, says when it's from, and goes
+    // live again when the signal's back. (Here every feed fails while the page
+    // itself loads, as it does from the installed app's saved copy.)
+    name: 'No signal: the board opens with its last times, saying when they’re from',
+    async run(h, t) {
+      const p = await h.open('hsq.html', { settle: 3000 });
+      const saved = await p.evaluate(() => { try { const d = JSON.parse(localStorage.getItem('lastBoard:hsq')); return { age: Date.now() - d.at, subway: d.board.subway.length, list: JSON.parse(localStorage.getItem('lastBoards')) }; } catch (e) { return { err: String(e) }; } });
+      t.check(saved.subway > 0 && saved.age < 120000 && (saved.list || [])[0] === 'hsq', `a good load is kept on the phone (${JSON.stringify(saved)})`);
+      const base = new URL(p.url()).origin;
+      await p.context().route('**/*', (r) => (r.request().url().startsWith(base) ? r.continue() : r.abort('internetdisconnected')));
+      await p.reload();
+      await p.waitForFunction(() => typeof board !== 'undefined' && board, null, { timeout: 20000 });
+      const first = await p.evaluate(() => ({ restored: restoredAt > 0, times: hasTimes(board) }));
+      t.check(first.restored && first.times, `it opens at once with the saved times (${JSON.stringify(first)})`);
+      const off = await p.waitForFunction(() => failed === true, null, { timeout: 45000 }).then(() => true, () => false);
+      const shown = await p.evaluate(() => ({ note: document.getElementById('notices').textContent, stamp: document.getElementById('updated').textContent, times: hasTimes(board) }));
+      t.check(off && /No connection\. Showing the times from \d{1,2}:\d{2} [AP]M/.test(shown.note), `no signal: says so, with the time the times are from (${shown.note.slice(0, 110)})`);
+      t.check(shown.times && /Last updated/.test(shown.stamp), `the saved times stay, marked as old (${shown.stamp})`);
+      t.check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scrolling');
+      await p.context().unroute('**/*');
+      await p.evaluate(() => dispatchEvent(new Event('online')));
+      const back = await p.waitForFunction(() => failed === false && restoredAt === 0, null, { timeout: 60000 }).then(() => true, () => false);
+      const note = await p.evaluate(() => document.getElementById('notices').textContent);
+      t.check(back && !/No connection/.test(note), 'the signal back: live times, and the note goes');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // Owner, Dec 13: "Can't we enable MetLife with our weekly schedule
     // checks?" MetLife is listed around its games and NJ Transit's event
     // trains (the weekly timetable, in events.json's "trains"); today's games

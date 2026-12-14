@@ -146,18 +146,69 @@ document.addEventListener('click', (e) => {
   if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); }
 }, true);
 
+// ---------- the last times, kept for no signal (the plan's item 15, Dec 14) ----------
+// Each good load is kept in this browser (localStorage "lastBoard:<board>", for
+// the six boards used last), so a board opens at once with the times it last
+// had, and keeps showing them, marked with when they're from, when there's no
+// connection. Saved copies over 12 hours old aren't shown.
+const LAST_KEY = (id) => `lastBoard:${id}`;
+const LAST_LIST = 'lastBoards', LAST_KEEP = 6, LAST_MAX_AGE_MS = 12 * 3600 * 1000;
+let lastSaved = 0;
+// Every feed this board reads failed (no signal, or the server down). Feeds a
+// board doesn't use, or can't use yet, don't count.
+function nothingLoaded(b) {
+  const s = Object.values((b && b.sources) || {}).filter((x) => x && !x.hidden && (x.ok || x.error));
+  return s.length > 0 && s.every((x) => !x.ok);
+}
+function saveLastBoard(b) {
+  if (Date.now() - lastSaved < 50 * 1000) return;
+  lastSaved = Date.now();
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(LAST_LIST) || '[]').filter((x) => typeof x === 'string' && x !== HUB.id); } catch {}
+  list.unshift(HUB.id);
+  const text = JSON.stringify({ at: lastGood, board: b });
+  try {
+    for (const id of list.splice(LAST_KEEP)) localStorage.removeItem(LAST_KEY(id));
+    localStorage.setItem(LAST_LIST, JSON.stringify(list));
+    try { localStorage.setItem(LAST_KEY(HUB.id), text); } catch {
+      // (Out of room: let the other boards' copies go, then try once more.)
+      for (const id of list.slice(1)) localStorage.removeItem(LAST_KEY(id));
+      localStorage.setItem(LAST_LIST, JSON.stringify([HUB.id]));
+      localStorage.setItem(LAST_KEY(HUB.id), text);
+    }
+  } catch {}
+}
+function restoreLastBoard() {
+  try {
+    const d = JSON.parse(localStorage.getItem(LAST_KEY(HUB.id)) || 'null');
+    if (!d || !d.at || !hasTimes(d.board) || Date.now() - d.at > LAST_MAX_AGE_MS) return false;
+    board = d.board; lastGood = d.at; restoredAt = d.at;
+    return true;
+  } catch { return false; }
+}
+
 let loading = null;
 async function refresh(force = false) {
   if (loading && !force) return loading;
   const run = (async () => {
     try {
       const next = await loadBoard(force);
-      applyTripChanges(next);
-      matchLirrArrivals(next);
-      noteVanished(board, next);
-      board = next;
-      lastGood = Date.now();
-      failed = false;
+      if (nothingLoaded(next)) {
+        // No signal: the times already on screen stay, marked with their time.
+        failed = true;
+        if (!hasTimes(board)) board = next;
+      } else {
+        applyTripChanges(next);
+        matchLirrArrivals(next);
+        // (A saved copy, or a list from before a long spell with no signal, isn't
+        // a train list that just changed: nothing on it "departed" just now.)
+        noteVanished(restoredAt || (failed && Date.now() - lastGood > 5 * 60 * 1000) ? null : board, next);
+        board = next;
+        lastGood = Date.now();
+        failed = false;
+        restoredAt = 0;
+        saveLastBoard(next);
+      }
     } catch { failed = true; }
     render();
   })();

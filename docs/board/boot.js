@@ -27,7 +27,12 @@ document.body.classList.toggle('flipboard', flipMode);
 document.querySelectorAll('.style-seg button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.style === 'flip') === flipMode)));
 renderMastFlip();
 tick(); everySecond();
+// Opens at once with the times this board had last, marked with their time,
+// while the live ones load (refresh.js, the plan's item 15).
+if (restoreLastBoard()) { render(); tick(); }
 refresh(true); setInterval(() => refresh(), REFRESH_MS); everyMinute();
+// The signal's back: live times now, not at the next refresh.
+addEventListener('online', () => refresh(true));
 setInterval(() => { renderRail(); renderSubway(); renderPath(); renderFerries(); renderLightRail(); }, 10000);
 // Rows taking turns between ends of the line move on every few seconds.
 // (Timed to the turn itself, so each end shows for the same few seconds.)

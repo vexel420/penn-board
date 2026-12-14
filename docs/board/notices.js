@@ -759,6 +759,8 @@ document.addEventListener('toggle', (e) => {
 function renderNotices() {
   if (!board) return;
   const s = board.sources, out = [];
+  // No signal, with the times from earlier on screen (refresh, "nothingLoaded").
+  if (failed && lastGood && hasTimes(board)) out.push(`<b>No connection.</b> Showing the times from ${savedWhen(lastGood)}. Trains may have changed since; trying again.`);
   // Not connected yet: a one-line note at the bottom of the page, not a banner.
   $('njt-note').textContent = s.njt.needsServer || s.njt.needsLogin ? 'NJ Transit data not yet available.' : '';
   if (s.njt.error) out.push('NJ Transit data didn’t load. The NJ Transit trains shown may not be real time.');
@@ -770,8 +772,15 @@ function renderNotices() {
   setHTML($('notices'), out.map((m) => `<p>${m}</p>`).join(''));
 }
 
+// When the times on screen are from (the plan's item 15): "6:12 AM, 25 min ago".
+function savedWhen(ms) {
+  const t = clock(ms / 1000), mins = Math.round((Date.now() - ms) / 60000);
+  return `${t.hm} ${t.ap}${mins >= 1 ? `, ${mins < 120 ? `${mins} min` : `${Math.round(mins / 60)} hours`} ago` : ''}`;
+}
 function renderStamp() {
   const el = $('updated');
+  // Opened with the times saved last time, the live ones on their way.
+  if (restoredAt && !failed) { el.className = 'stale'; el.textContent = `Showing the times from ${savedWhen(restoredAt)}. Getting live times…`; return; }
   if (!lastGood) { el.textContent = failed ? 'Can’t reach the train feeds. Trying again.' : 'Connecting…'; return; }
   const age = Math.round((Date.now() - lastGood) / 1000);
   el.className = failed || age > 60 ? 'stale' : '';
