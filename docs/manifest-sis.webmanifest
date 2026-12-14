@@ -1,5 +1,5 @@
 {
-  "name": "Harrison Board",
+  "name": "Harrison · Departures NYC",
   "short_name": "Harrison Board",
   "description": "Live trains and buses at Harrison.",
   "start_url": "./sis.html?app=1",

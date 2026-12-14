@@ -229,6 +229,8 @@ module.exports = [
     // Each board's home-screen manifest (the app's one icon, owner Dec 14: "make
     // sure every board saved to the Home Screen uses that icon") and link
     // preview (Dec 12; scripts/build-board-icons.py), and the notification icons.
+    // The app is Departures NYC (owner, Dec 14): the previews' site name and the
+    // manifests' long names; home-screen labels stay "<board> Board".
     name: 'Board icons, manifests and link previews',
     async run(h, t) {
       const fs = require('fs');
@@ -263,13 +265,20 @@ module.exports = [
         if (!og || !og.endsWith(`/og/${base}.png`) || !/^https:\/\//.test(og) || size(path.join(DOCS, 'og', `${base}.png`)) !== '1200x630') bad.push(`${base}: og:image ${og}`);
         const plain = (x) => String(x || '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
         if (!title || plain(ogTitle) !== plain(title)) bad.push(`${base}: og:title "${ogTitle}" vs <title> "${title}"`);
+        if (attr(/<meta property="og:site_name" content="([^"]+)"/) !== 'Departures NYC') bad.push(`${base}: og:site_name`);
         if ((html.match(/<link rel="manifest"/g) || []).length !== 1 || (html.match(/<link rel="icon"/g) || []).length !== 1) bad.push(`${base}: more than one manifest or icon tag`);
         if (!penn && !html.includes(`<meta name="apple-mobile-web-app-title" content="${hub.title || hub.short || hub.name} Board">`)) bad.push(`${base}: home-screen title`);
+        if (penn) {
+          const m = JSON.parse(fs.readFileSync(path.join(DOCS, 'manifest.webmanifest'), 'utf8'));
+          if (!/ · Departures NYC$/.test(m.name) || m.short_name !== 'NYP Board') bad.push(`penn: manifest names ${m.name} / ${m.short_name}`);
+        }
         if (!penn) {
           let m = null;
           try { m = JSON.parse(fs.readFileSync(path.join(DOCS, manifest), 'utf8')); } catch (e) { bad.push(`${base}: manifest unreadable`); continue; }
           if (m.start_url !== `./${hub.page}?app=1` || m.id !== `./${hub.page}`) bad.push(`${base}: manifest opens ${m.start_url}`);
           if (m.theme_color !== hub.tab.bg) bad.push(`${base}: manifest colour ${m.theme_color}`);
+          const label = hub.title || hub.short || hub.name;
+          if (m.name !== `${label} · Departures NYC` || m.short_name !== `${label} Board`) bad.push(`${base}: manifest names ${m.name} / ${m.short_name}`);
           for (const i of m.icons) if (size(path.join(DOCS, i.src)) !== i.sizes || !/^icons\/icon-/.test(i.src)) bad.push(`${base}: ${i.src} is not the app's ${i.sizes} icon`);
           if (!m.icons.some((i) => i.purpose === 'maskable')) bad.push(`${base}: no maskable icon`);
         }

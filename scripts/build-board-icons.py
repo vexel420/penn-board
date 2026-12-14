@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Each board's own icon, home-screen manifest and link preview (owner, Dec 12:
-"icon and link preview"; the app has no name yet).
+"""The app's icon, each board's home-screen manifest and link preview (owner,
+Dec 12: "icon and link preview"). The app is Departures NYC; its icon is the
+D-arrow, gold on navy (owner, Dec 14: "Let's go with departures NYC", logo C).
 
-Every board's home-screen and tab icon is the app's one icon, icons/icon-*.png
-(owner, Dec 14). From each board's switcher tile in docs/hub.js (its code,
-colours and stripe), for every board but Penn, its notification icons:
+Every board's home-screen and tab icon is the app's one icon (owner, Dec 14):
+
+  docs/icons/icon-32.png, icon-192.png, icon-512.png, icon-maskable-512.png,
+      apple-touch-icon.png           (drawn here: app_icon)
+
+From each board's switcher tile in docs/hub.js (its code, colours and stripe),
+for every board but Penn, its notification icons:
 
   docs/icons/<page>/icon-32.png, icon-192.png, icon-512.png,
       icon-maskable-512.png (Android's mask), apple-touch-icon.png (180)
@@ -19,8 +24,10 @@ and writes the tags into each page's head, between the markers below:
 manifest, icons, description, Open Graph and Twitter card. The page's own
 <title> is the card's title. Link previews need full addresses: SITE.
 
-When the app has a name, set APP_NAME and run this again: the cards, the
-manifests' names and the home-screen titles take it ("Court Sq · Name").
+APP_NAME is on the cards ("DEPARTURES NYC" above the board's name), as each
+page's og:site_name, and in each manifest's long name ("Court Sq · Departures
+NYC"). Home-screen labels stay short, "Court Sq Board": iOS cuts off long ones,
+and with one icon for every board the label is what tells them apart.
 
 Fonts: Inter (SIL Open Font License; Debian/Ubuntu package fonts-inter).
 
@@ -35,7 +42,8 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / 'docs'
 SITE = 'https://vexel420.github.io/penn-board/'   # (the relay's PUSH_SUB too: worker/worker.js)
-APP_NAME = ''   # not chosen yet (owner, Dec 12)
+APP_NAME = 'Departures NYC'   # (owner, Dec 14)
+NAVY, GOLD = '#0f1b2d', '#ffb627'   # the D-arrow's colours
 FONTS = Path('/usr/share/fonts/opentype/inter')
 BLACK, BOLD, SEMI, MED = (str(FONTS / f) for f in ('InterDisplay-Black.otf', 'InterDisplay-Bold.otf', 'Inter-SemiBold.otf', 'Inter-Medium.otf'))
 MARK_A = '<!-- board icon and link preview: scripts/build-board-icons.py -->'
@@ -100,6 +108,29 @@ def badge(size, code):
     f = fit(code, BLACK, int(S * 0.94), int(S * 0.6), int(S * 0.7))
     centred(ImageDraw.Draw(out), (0, 0, S, S), code, f, (255, 255, 255, 255))
     return out.resize((size, size), Image.LANCZOS)
+
+
+def app_icon(size, scale=1.0, radius=0.0):
+    """The app's icon: a gold D with a navy arrow cut through it, on navy
+    (logo C, owner Dec 14). Drawn on a 512 grid, 4x over for smooth edges.
+    scale shrinks the mark about the centre (Android's mask needs room);
+    radius rounds the corners (0: a full square, for iOS and the mask)."""
+    S = size * 4
+    img = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    navy, gold = rgb(NAVY) + (255,), rgb(GOLD) + (255,)
+    if radius:
+        d.rounded_rectangle([0, 0, S - 1, S - 1], radius=int(S * radius), fill=navy)
+    else:
+        d.rectangle([0, 0, S, S], fill=navy)
+    k = S / 512
+    P = lambda x, y: ((256 + (x - 256) * scale) * k, (256 + (y - 256) * scale) * k)
+    (x0, y0), (x1, y1) = P(128, 104), P(262, 408)
+    d.rectangle([x0, y0, x1, y1], fill=gold)
+    (cx, cy), r = P(262, 256), 152 * scale * k
+    d.pieslice([cx - r, cy - r, cx + r, cy + r], -90, 90, fill=gold)
+    d.polygon([P(x, y) for x, y in ((178, 226), (282, 226), (282, 178), (364, 256), (282, 334), (282, 286), (178, 286))], fill=navy)
+    return img.resize((size, size), Image.LANCZOS)
 
 
 def save_png(img, path):
@@ -186,7 +217,7 @@ def head_block(h, base, title, app_title, penn):
     # board saved to the Home Screen uses that icon"): icons/, not the board's.
     icon = 'icons'
     manifest = 'manifest.webmanifest' if penn else f'manifest-{base}.webmanifest'
-    og_title = f'{title} · {APP_NAME}' if APP_NAME else title
+    og_title = title
     e = lambda s: s.replace('&', '&amp;').replace('"', '&quot;').replace('<', '&lt;')
     return '\n'.join([
         MARK_A,
@@ -196,6 +227,7 @@ def head_block(h, base, title, app_title, penn):
         f'<meta name="description" content="{e(desc)}">',
         '<meta property="og:type" content="website">',
         f'<meta property="og:title" content="{e(og_title)}">',
+        *([f'<meta property="og:site_name" content="{e(APP_NAME)}">'] if APP_NAME else []),
         f'<meta property="og:description" content="{e(desc)}">',
         f'<meta property="og:url" content="{page_url}">',
         f'<meta property="og:image" content="{SITE}og/{base}.png">',
@@ -209,6 +241,12 @@ def head_block(h, base, title, app_title, penn):
 
 def main():
     done = []
+    # The app's icon, for every board.
+    for size, name, kw in ((32, 'icon-32.png', dict(scale=1.1, radius=0.18)), (192, 'icon-192.png', dict(radius=0.18)),
+                           (512, 'icon-512.png', dict(radius=0.18)), (512, 'icon-maskable-512.png', dict(scale=0.8)),
+                           (180, 'apple-touch-icon.png', {})):
+        img = app_icon(size, **kw)
+        save_png(img.convert('RGB') if not kw.get('radius') else img, DOCS / 'icons' / name)
     for h in hubs():
         base = h['page'].rsplit('.', 1)[0]
         penn = h['id'] == 'nyp'
@@ -217,8 +255,7 @@ def main():
         title = unescape(re.search(r'<title>(.*?)</title>', html, re.S).group(1).strip())
         # The home-screen name: "<board> Board" (Grand Central had said "NYP Board").
         app_title = 'NYP Board' if penn else f'{h.get("title") or h.get("short") or h["name"]} Board'
-        if APP_NAME and not penn:
-            app_title = f'{h.get("title") or h.get("short") or h["name"]} · {APP_NAME}'
+        long_name = f'{h.get("title") or h.get("short") or h["name"]} · {APP_NAME}' if APP_NAME else app_title
         if not penn:
             for size, name, kw in ((32, 'icon-32.png', dict(radius=0.16, safe=0.92, stripe_h=0.14)),
                                    (192, 'icon-192.png', dict(radius=0.18)), (512, 'icon-512.png', dict(radius=0.18)),
@@ -229,7 +266,7 @@ def main():
                     img = img.convert('RGB')  # (full squares: no transparency)
                 save_png(img, DOCS / 'icons' / base / name)
             man = {
-                'name': app_title, 'short_name': app_title,
+                'name': long_name, 'short_name': app_title,
                 'description': f'Live trains and buses at {h["name"]}.',
                 'start_url': f'./{h["page"]}?app=1', 'scope': './', 'id': f'./{h["page"]}',
                 'display': 'standalone', 'background_color': h['tab']['bg'], 'theme_color': h['tab']['bg'], 'orientation': 'any',
