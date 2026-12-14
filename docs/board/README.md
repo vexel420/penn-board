@@ -17,6 +17,7 @@ after `config.js`, `hub.js`, `feeds.js` and `flip.js` and before `airport.js`:
 | `airport-hubs.js` | each hub's part of the airport helper (the shared part is `docs/airport.js`) |
 | `bus-finder.js` | the Buses tab (NJ Transit bus finder) |
 | `push.js` | notifications: the 🔔 on departures, "Notify me" and its sheet, the phone's push sign-up (the relay's `/push/*`) |
+| `trip.js` | My usual trip: a line and direction pinned to the top of the board (`renderUsualTrip`, a timed redraw), "My usual trip" and its sheet; rows say what can be pinned with `pinAttr` (core.js) |
 | `boot.js` | start-up, last: wraps the timed redraws in the scroll gate, then the page setup and the first refresh |
 
 ## Rules (they share one global scope)

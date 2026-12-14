@@ -45,7 +45,7 @@ const BOARDS = [
 ];
 // Timed redraws must go through the scroll gate (app.js "Hold still"): if a
 // file split or a rename leaves one unwrapped, the page jumps on iPhones again.
-const GATED = ['renderRail', 'renderSubway', 'renderPath', 'renderNotices', 'renderServiceNotices', 'renderBuses', 'renderHubBuses', 'renderEvents', 'renderElevators', 'renderAlertsTab'];
+const GATED = ['renderRail', 'renderSubway', 'renderPath', 'renderNotices', 'renderServiceNotices', 'renderBuses', 'renderHubBuses', 'renderEvents', 'renderElevators', 'renderAlertsTab', 'renderUsualTrip'];
 
 module.exports = [
   ...BOARDS.map((b) => ({
@@ -157,6 +157,58 @@ module.exports = [
       t.check(!!menu && menu.href === 'about.html' && menu.role === 'menuitem' && menu.last, `on a computer, the board menu ends with About (${JSON.stringify(menu)})`);
       t.check(!d.errors.length, `no errors on a computer${d.errors.length ? `: ${d.errors[0]}` : ''}`);
       await d.close2();
+    },
+  },
+  {
+    // The plan's item 6 (owner, Dec 4: "I like all 10 ideas"; built Dec 14:
+    // "do all of the ready to build tasks"): pin a line and direction on a
+    // board; its next times stay at the top, whichever tab is open, kept on
+    // this device until unpinned.
+    name: 'My usual trip: pin a line, kept at the top until unpinned',
+    async run(h, t) {
+      const p = await h.open('hsq.html', { settle: 6000 });
+      await p.evaluate(() => { try { localStorage.removeItem('usualTrip'); } catch {} });
+      t.check(await p.evaluate(() => { const b = document.getElementById('trip-btn'); return !!b && !!b.offsetParent && document.getElementById('usual-trip').hidden; }), '"My usual trip" beside "To the airport", and no card until a pin');
+      await p.tap('#trip-btn'); await p.waitForTimeout(300);
+      const pick = await p.evaluate(() => {
+        const d = document.getElementById('trip-pick');
+        return { open: !!d && d.open, heads: [...d.querySelectorAll('h3')].map((x) => x.textContent), q: !!d.querySelector('[data-trip-k="sub|R17|Q|N"]'), path: d.querySelectorAll('[data-trip-k^="path|"]').length, wide: d.scrollWidth <= d.clientWidth + 1 };
+      });
+      t.check(pick.open && pick.q && pick.heads.some((x) => /^Subway · /.test(x)) && pick.heads.includes('PATH') && pick.path > 0 && pick.wide, `the picker: the subway by platform, then PATH (${JSON.stringify(pick)})`);
+      await p.tap('#trip-pick [data-trip-k="sub|R17|Q|N"]'); await p.waitForTimeout(400);
+      const card = () => p.evaluate(() => {
+        const box = document.getElementById('usual-trip');
+        return { shown: !box.hidden && !!box.offsetParent, label: (box.querySelector('.ut-name b') || {}).textContent, bullet: !!box.querySelector('.ut-name .bullet, .ut-name [class*="bullet"]'), rows: box.querySelectorAll('.ut-rows > *').length, keys: box.querySelectorAll('[data-k], [data-pin], [id]').length, btn: !!document.getElementById('trip-btn').offsetParent, kept: JSON.parse(localStorage.getItem('usualTrip') || '{}').hsq, picker: !!(document.getElementById('trip-pick') || {}).open };
+      });
+      const c = await card();
+      t.check(c.shown && !c.picker && /uptown|queens|astoria/i.test(c.label || '') && c.bullet && c.rows > 0 && !c.keys, `pinned: the card shows the uptown Q, its bullet and its next trains (${JSON.stringify(c)})`);
+      t.check(c.kept && c.kept.k === 'sub|R17|Q|N' && !c.btn, 'kept on this device, and the card’s Change replaces the button');
+      await p.tap('[data-view="alerts"]'); await p.waitForTimeout(300);
+      t.check((await card()).shown, 'still at the top with Alerts open');
+      await p.reload(); await p.waitForTimeout(6000);
+      const again = await card();
+      t.check(again.shown && again.label === c.label && again.rows > 0, `still pinned after a reload (${JSON.stringify(again)})`);
+      t.check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scrolling');
+      await p.tap('#usual-trip [data-trip-unpin]'); await p.waitForTimeout(300);
+      const off = await card();
+      t.check(!off.shown && !off.kept && off.btn, `unpinned: the card goes and the button comes back (${JSON.stringify(off)})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
+      await p.close2();
+      // Trains: from the board's data, each with its time, track and status
+      // (at Secaucus, its level too).
+      const s = await h.open('se.html', { settle: 6000 });
+      await s.tap('#trip-btn'); await s.waitForTimeout(300);
+      const rail = await s.evaluate(() => { const o = document.querySelector('#trip-pick [data-trip-k^="rail|njt|"]'); return o && { k: o.dataset.tripK, label: o.dataset.tripLabel }; });
+      t.check(!!rail && /·/.test(rail.label), `Secaucus: NJ Transit's lines, each way, to pin (${JSON.stringify(rail)})`);
+      if (rail) {
+        await s.tap(`#trip-pick [data-trip-k="${rail.k}"]`); await s.waitForTimeout(400);
+        const sc = await s.evaluate(() => { const box = document.getElementById('usual-trip'); const r = box.querySelector('.ut-rail'); return { shown: !box.hidden, plate: !!box.querySelector('.ut-name .plate'), rows: box.querySelectorAll('.ut-rail').length, none: !!box.querySelector('.ut-none'), first: r ? r.textContent : '' }; });
+        t.check(sc.shown && sc.plate && (sc.rows > 0 ? /\d:\d\d/.test(sc.first) && /(Track|track)/.test(sc.first) && /(Upper|Lower) level|Track not posted/.test(sc.first) : sc.none), `the card: NJ Transit's next trains, with time, track and level (${JSON.stringify(sc)})`);
+        t.check(await s.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scrolling at Secaucus');
+      }
+      t.check(!s.errors.length, `no errors at Secaucus${s.errors.length ? `: ${s.errors.slice(0, 3).join(' | ')}` : ''}`);
+      await s.evaluate(() => { try { localStorage.removeItem('usualTrip'); } catch {} });
+      await s.close2();
     },
   },
   {

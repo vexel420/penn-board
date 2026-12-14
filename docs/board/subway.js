@@ -650,7 +650,7 @@ function lineAwayNote(stn, here, line, dir, svc, nowS) {
   const way = /^uptown/i.test(heading) ? 'uptown ' : /^downtown/i.test(heading) ? 'downtown ' : '';
   const otherWay = here.some((x) => x.route === line && x.dir !== dir && x.trains.some((t) => t.time >= nowS - 30));
   const what = otherWay ? `No ${way}${lineName(line)} trains` : `No ${lineName(line)} trains at ${esc(stationName(stn.id))}`;
-  return `<div class="none-row">${bulletHtml(line)}<span>${what}${u ? ` ${esc(u)}` : ''}.${howHtml(suggestionHtml(stn, line, dir, here, nowS, n))}${map}</span></div>`;
+  return `<div class="none-row"${pinAttr(`sub|${stn.id}|${line}|${dir}`)}>${bulletHtml(line)}<span>${what}${u ? ` ${esc(u)}` : ''}.${howHtml(suggestionHtml(stn, line, dir, here, nowS, n))}${map}</span></div>`;
 }
 
 // When a line comes back after a notice ending at `end` (epoch s): `end`
@@ -727,7 +727,7 @@ function suspensionNote(stn, here, line, dir, svc, nowS) {
   if (last && back - last < 10 * 60) return null; // (no real gap after it)
   if (last) return `<p class="svc-line night">${ICON.moon}<span><b>The last ${way}${label} train leaves at ${clockText(last)}, ${inText(last, nowS)}.</b> Then no ${way}${label} trains ${until}${use}</span></p>`;
   if (nowS < s.start) return `<p class="svc-line night">${ICON.moon}<span><b>No ${way}${label} trains from ${clockText(s.start)} ${until}</b>${use}</span></p>`;
-  return `<div class="none-row">${bulletHtml(line)}<span>No ${way}${label} trains ${until}.${howHtml(how)}</span></div>`;
+  return `<div class="none-row"${pinAttr(`sub|${stn.id}|${line}|${dir}`)}>${bulletHtml(line)}<span>No ${way}${label} trains ${until}.${howHtml(how)}</span></div>`;
 }
 
 // Timetable minutes (after today's midnight, may pass 24:00) -> epoch seconds.
@@ -1304,7 +1304,7 @@ function optionBRow(g, stn, dir, upcoming, ends, arriving, nowS) {
   const before = bShown.get(key);
   bShown.set(key, html);
   const body = `<span class="b-wrap">${html}</span>`;
-  return `<div class="sline optb" data-k="${esc(`${stn.id}|${g.route}|${dir}|${g.svc}|b`)}">${rowBullet(g, upcoming[0])}${body}</div>`;
+  return `<div class="sline optb" data-k="${esc(`${stn.id}|${g.route}|${dir}|${g.svc}|b`)}"${pinAttr(`sub|${stn.id}|${g.route}|${dir}`)}>${rowBullet(g, upcoming[0])}${body}</div>`;
 }
 $('sub-toggles').addEventListener('click', (e) => {
   const lp = e.target.closest('[data-latepills]');
@@ -1524,7 +1524,7 @@ function renderSubway() {
       const say = oneWay
         ? `No ${label} trains ${way} until ${svcUntilText(g)}.${howHtml(how)}`
         : `No ${label} trains until ${svcUntilText(g)}.${howHtml(how)}`;
-      return `<div class="none-row">${bulletHtml(line)}<span>${say}</span></div>`;
+      return `<div class="none-row"${pinAttr(`sub|${stn.id}|${line}|${dir}`)}>${bulletHtml(line)}<span>${say}</span></div>`;
     }).join('');
     if (svc === 'express') {
       // Other lines still running express in this direction (the 3 uptown, late at night).
@@ -1557,7 +1557,7 @@ function renderSubway() {
         if (st.phase === 'night' && !expressDue) {
           const say = st.evening ? (otherExpress(line) ? `${label} trains run local until ${svcUntilText(st)}.` : `No express trains until ${svcUntilText(st)}. ${label} trains run local until then.`)
             : otherExpress(line) ? `${label} trains run local late nights, until ${svcUntilText(st)}.` : `No express trains late nights. ${label} trains run local until ${svcUntilText(st)}.`;
-          return `<div class="none-row">${bulletHtml(line)}<span>${say}</span></div>`;
+          return `<div class="none-row"${pinAttr(`sub|${stn.id}|${line}|${dir}`)}>${bulletHtml(line)}<span>${say}</span></div>`;
         }
         return '';
       }).join('');
@@ -1636,11 +1636,11 @@ function renderSubway() {
       const linePills = subwayPills(g.route, dir, svc, stn.id, trains[0]);
       // (A rerouted train under a notice: the notice's pill is already in linePills.)
       if (!rerouted || changeFor(g.route, dir)) {
-        return `<div class="sline" data-k="${esc(rowKey)}">${rowBullet(g, first, rowKey)}<span class="sdest">${destHtml}${trackTag(stn.id, g.route, dir, first)}${pills(pill, linePills)}</span><span class="smins">${minsHtml(firstMin + rest)}</span></div>`;
+        return `<div class="sline" data-k="${esc(rowKey)}"${pinAttr(`sub|${stn.id}|${g.route}|${dir}`)}>${rowBullet(g, first, rowKey)}<span class="sdest">${destHtml}${trackTag(stn.id, g.route, dir, first)}${pills(pill, linePills)}</span><span class="smins">${minsHtml(firstMin + rest)}</span></div>`;
       }
       // Rerouted with no notice behind it: the row itself opens the map.
       const i = subwayShown.push({ route: g.route, dir, svc: g.svc, train: rerouted }) - 1;
-      return `<button type="button" class="sline rerouted" data-k="${esc(rowKey)}" data-reroute="${i}" aria-haspopup="dialog">${rowBullet(g, first, rowKey)}<span class="sdest">${destHtml}${trackTag(stn.id, g.route, dir, first)}${staticPills(pills(pill && LATE_PILL, linePills))}<span class="reroute-tag">Rerouted, see map</span></span><span class="smins">${minsHtml(firstMin + rest)}</span></button>`;
+      return `<button type="button" class="sline rerouted" data-k="${esc(rowKey)}"${pinAttr(`sub|${stn.id}|${g.route}|${dir}`)} data-reroute="${i}" aria-haspopup="dialog">${rowBullet(g, first, rowKey)}<span class="sdest">${destHtml}${trackTag(stn.id, g.route, dir, first)}${staticPills(pills(pill && LATE_PILL, linePills))}<span class="reroute-tag">Rerouted, see map</span></span><span class="smins">${minsHtml(firstMin + rest)}</span></button>`;
     }).join('');
       return lines || notes ? `<div class="svc"><h4>${SVC[svc]}</h4>${notes}${lines}</div>` : '';
     }).join('');

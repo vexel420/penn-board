@@ -796,7 +796,7 @@ function renderPath() {
     const dots = (g.colors.length ? g.colors : ['']).map((c) => `<i${c ? ` style="background:#${c}"` : ''}></i>`).join('');
     const lateP = pathLateNight(dest, nowS + (mins[0] || 0) * 60);
     const pill = lateP ? LATE_PILL : (holidayOn(nowS + (mins[0] || 0) * 60) ? HOLIDAY_PILL : '');
-    return `<div class="sline" data-k="path|${esc(dest)}"><span class="pdots" aria-hidden="true">${dots}</span><span class="sdest">${esc(shown(dest))}${pills(pill, pathTrouble(dest, g.first))}</span><span class="smins">${firstMin}${rest}</span></div>`;
+    return `<div class="sline" data-k="path|${esc(dest)}"${pinAttr(`path|${dest}`, `PATH to ${shown(dest)}`, 'PATH')}><span class="pdots" aria-hidden="true">${dots}</span><span class="sdest">${esc(shown(dest))}${pills(pill, pathTrouble(dest, g.first))}</span><span class="smins">${firstMin}${rest}</span></div>`;
   }).join('') + '<p class="sched-note live-note">Live times from PATH.</p>');
   holdHeights($('path'));
 }
@@ -867,7 +867,7 @@ function renderPathSchedule() {
     const ts = [...g.times, ...g.later].slice(0, 5);
     const gaps = ts.slice(1).map((t, i) => t - ts[i]).sort((a, b) => a - b);
     const every = gaps.length ? `<span class="every-sub">About every ${gaps[Math.floor(gaps.length / 2)]} min</span>` : '';
-    return `<div class="sline"><span class="pdots" aria-hidden="true">${dots}</span><span class="sdest">${esc(dest)}${pills(pill, pathTrouble(dest))}${every}</span><span class="smins"><b>${first}</b>${rest.length ? ', ' + rest.join(', ') : ''}</span></div>`;
+    return `<div class="sline"${pinAttr(`path|${dest}`, `PATH to ${dest}`, 'PATH')}><span class="pdots" aria-hidden="true">${dots}</span><span class="sdest">${esc(dest)}${pills(pill, pathTrouble(dest))}${every}</span><span class="smins"><b>${first}</b>${rest.length ? ', ' + rest.join(', ') : ''}</span></div>`;
   }).join('');
   setHTML($('path'), renderPathPattern() + (lines || '<p class="empty">No PATH trains are scheduled from 33 St in the next hour.</p>') + note);
 }
@@ -951,7 +951,7 @@ function renderFerries() {
     const t0 = ts[0], mins = Math.max(0, Math.round((t0.at - nowS) / 60));
     const how = t0.live ? (t0.late >= 2 ? `live, ${t0.late} min late` : 'live') : 'scheduled';
     const via = r.via.length ? ` via ${r.via.map(esc).join(', ')}` : '';
-    return `<div class="sline ferry" data-k="ferry|${g.ri}"><span class="pdots" aria-hidden="true"><i style="background:#${esc(r.color)}"></i></span>`
+    return `<div class="sline ferry" data-k="ferry|${g.ri}"${pinAttr(`ferry|${op}|${r.to}`, `${op} to ${r.to}`, 'Ferries')}><span class="pdots" aria-hidden="true"><i style="background:#${esc(r.color)}"></i></span>`
       + `<span class="sdest">${esc(r.to)}<span class="every-sub">${esc(op)}${via} · ${mins ? `next in ${mins} min` : 'leaving now'}, ${how}</span></span>`
       + `<span class="smins">${ts.map((x, i) => { const c = clock(x.at); return awayDim(Math.max(0, Math.round((x.at - nowS) / 60)), i ? c.hm : `<b>${c.hm}</b>`); }).join(', ')}</span></div>`;
   }).join('');
@@ -1014,7 +1014,7 @@ function renderSiFerry() {
   const gap = next.length > 1 ? Math.round((next[1].at - next[0].at) / 60) : 0;
   const t0 = next[0], mins = Math.max(0, Math.round((t0.at - nowS) / 60));
   const outdated = sifData.source && sifData.source.validUntil && nyNow().date > sifData.source.validUntil;
-  setHTML(el, `<div class="sline ferry" data-k="siferry"><span class="pdots" aria-hidden="true"><i style="background:#ff8330"></i></span>`
+  setHTML(el, `<div class="sline ferry" data-k="siferry"${pinAttr('siferry', 'Staten Island Ferry to Whitehall', 'Ferries')}><span class="pdots" aria-hidden="true"><i style="background:#ff8330"></i></span>`
     + `<span class="sdest">Whitehall<span class="every-sub">${mins ? `next in ${mins} min` : 'leaving now'} · arrives ${clock(t0.arr).hm} ${clock(t0.arr).ap}${gap ? ` · every ${gap} min` : ''}</span></span>`
     + `<span class="smins">${next.map((x, i) => { const c = clock(x.at); return awayDim(Math.max(0, Math.round((x.at - nowS) / 60)), i ? c.hm : `<b>${c.hm}</b>`); }).join(', ')}</span></div>`
     + `<p class="sched-note">Scheduled times from NYC DOT’s timetable; it publishes no live times, so a late or cancelled boat isn’t shown.${outdated ? ' The timetable has run out, so times may have changed.' : ''}</p>`);
@@ -1070,7 +1070,7 @@ function renderLightRail() {
   const rows = [...groups].map(([dest, ts]) => {
     const mins = Math.max(0, Math.round((ts[0] - nowS) / 60));
     const times = ts.slice(0, 3).map((at, i) => { const c = clock(at).hm, m = Math.max(0, Math.round((at - nowS) / 60)); return awayDim(m, i ? c : `<b>${c}</b>`); }).join(', ');
-    return `<div class="sline lr" data-k="lr|${esc(dest)}"><span class="pdots" aria-hidden="true"><i></i></span>`
+    return `<div class="sline lr" data-k="lr|${esc(dest)}"${pinAttr(`lr|${dest}`, `Light rail to ${dest}`, 'Light rail')}><span class="pdots" aria-hidden="true"><i></i></span>`
       + `<span class="sdest">${esc(dest)}<span class="every-sub">${mins ? `next in ${mins} min` : 'leaving now'}, scheduled</span></span>`
       + `<span class="smins">${times}</span></div>`;
   }).join('');

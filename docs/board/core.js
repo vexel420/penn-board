@@ -333,6 +333,9 @@ function setAway(m) {
 
 // Where the Newark Airport Express boards at Port Authority (its own file says W 41 St).
 const ewrSideText = (k) => { const x = typeof ewrExpress !== 'undefined' && ewrExpress && ewrExpress.stops && ewrExpress.stops[k]; return x && x.side ? ` · boards on the ${esc(x.side)} side` : ''; };
+// A row that can be pinned as "My usual trip" (board/trip.js): its line and
+// direction, and for the picker its name and group ("Buses", "Ferries").
+const pinAttr = (k, label, group) => ` data-pin="${esc(k)}"${label ? ` data-pin-label="${esc(label)}"` : ''}${group ? ` data-pin-group="${esc(group)}"` : ''}`;
 // Secaucus's Level column (owner, Dec 14: the plan's item 8): which level a
 // train leaves from, by its line (hub.js njtLevels; feeds.js puts it in
 // r.where). Its own column on a computer, above the track on a phone; the
