@@ -226,8 +226,9 @@ module.exports = [
     },
   },
   {
-    // Each board's own icon, home-screen manifest and link preview (owner,
-    // Dec 12; scripts/build-board-icons.py), and the notification icons.
+    // Each board's home-screen manifest (the app's one icon, owner Dec 14: "make
+    // sure every board saved to the Home Screen uses that icon") and link
+    // preview (Dec 12; scripts/build-board-icons.py), and the notification icons.
     name: 'Board icons, manifests and link previews',
     async run(h, t) {
       const fs = require('fs');
@@ -253,11 +254,12 @@ module.exports = [
         const og = attr(/<meta property="og:image" content="([^"]+)"/);
         const ogTitle = attr(/<meta property="og:title" content="([^"]+)"/);
         const title = (/<title>([\s\S]*?)<\/title>/.exec(html) || [])[1];
-        const want = penn ? 'icons' : `icons/${base}`;
+        // (Every board's home-screen and tab icon is the app's one icon, Dec 14.)
+        const want = 'icons';
         if (manifest !== (penn ? 'manifest.webmanifest' : `manifest-${base}.webmanifest`)) bad.push(`${base}: manifest ${manifest}`);
         if (icon !== `${want}/icon-32.png` || size(path.join(DOCS, icon)) !== '32x32') bad.push(`${base}: icon ${icon}`);
         if (apple !== `${want}/apple-touch-icon.png` || size(path.join(DOCS, apple)) !== '180x180') bad.push(`${base}: apple-touch-icon ${apple}`);
-        if (size(path.join(DOCS, want, 'badge-96.png')) !== '96x96') bad.push(`${base}: no notification badge`);
+        if (size(path.join(DOCS, penn ? 'icons' : `icons/${base}`, 'badge-96.png')) !== '96x96') bad.push(`${base}: no notification badge`);
         if (!og || !og.endsWith(`/og/${base}.png`) || !/^https:\/\//.test(og) || size(path.join(DOCS, 'og', `${base}.png`)) !== '1200x630') bad.push(`${base}: og:image ${og}`);
         const plain = (x) => String(x || '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
         if (!title || plain(ogTitle) !== plain(title)) bad.push(`${base}: og:title "${ogTitle}" vs <title> "${title}"`);
@@ -268,7 +270,7 @@ module.exports = [
           try { m = JSON.parse(fs.readFileSync(path.join(DOCS, manifest), 'utf8')); } catch (e) { bad.push(`${base}: manifest unreadable`); continue; }
           if (m.start_url !== `./${hub.page}?app=1` || m.id !== `./${hub.page}`) bad.push(`${base}: manifest opens ${m.start_url}`);
           if (m.theme_color !== hub.tab.bg) bad.push(`${base}: manifest colour ${m.theme_color}`);
-          for (const i of m.icons) if (size(path.join(DOCS, i.src)) !== i.sizes) bad.push(`${base}: ${i.src} is not ${i.sizes}`);
+          for (const i of m.icons) if (size(path.join(DOCS, i.src)) !== i.sizes || !/^icons\/icon-/.test(i.src)) bad.push(`${base}: ${i.src} is not the app's ${i.sizes} icon`);
           if (!m.icons.some((i) => i.purpose === 'maskable')) bad.push(`${base}: no maskable icon`);
         }
       }

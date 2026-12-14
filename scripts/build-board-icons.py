@@ -2,9 +2,9 @@
 """Each board's own icon, home-screen manifest and link preview (owner, Dec 12:
 "icon and link preview"; the app has no name yet).
 
-From each board's switcher tile in docs/hub.js (its code, colours and stripe:
-CSQ on sea-glass green with the 7's purple), for every board but Penn, which
-keeps its own drawn icon (icons/icon-*.png, "NYP" in Limelight):
+Every board's home-screen and tab icon is the app's one icon, icons/icon-*.png
+(owner, Dec 14). From each board's switcher tile in docs/hub.js (its code,
+colours and stripe), for every board but Penn, its notification icons:
 
   docs/icons/<page>/icon-32.png, icon-192.png, icon-512.png,
       icon-maskable-512.png (Android's mask), apple-touch-icon.png (180)
@@ -182,7 +182,9 @@ def card(h):
 def head_block(h, base, title, app_title, penn):
     page_url = SITE if penn else f'{SITE}{h["page"]}'
     desc = f'Live trains and buses at {h["name"]}: {h["tab"].get("serves", "")}.'.replace('..', '.')
-    icon = 'icons' if penn else f'icons/{base}'
+    # One app icon on every board's home screen and tab (owner, Dec 14: "every
+    # board saved to the Home Screen uses that icon"): icons/, not the board's.
+    icon = 'icons'
     manifest = 'manifest.webmanifest' if penn else f'manifest-{base}.webmanifest'
     og_title = f'{title} · {APP_NAME}' if APP_NAME else title
     e = lambda s: s.replace('&', '&amp;').replace('"', '&quot;').replace('<', '&lt;')
@@ -231,10 +233,11 @@ def main():
                 'description': f'Live trains and buses at {h["name"]}.',
                 'start_url': f'./{h["page"]}?app=1', 'scope': './', 'id': f'./{h["page"]}',
                 'display': 'standalone', 'background_color': h['tab']['bg'], 'theme_color': h['tab']['bg'], 'orientation': 'any',
+                # (The app's icon; the board's own tiles are for its notifications, sw.js.)
                 'icons': [
-                    {'src': f'icons/{base}/icon-192.png', 'sizes': '192x192', 'type': 'image/png'},
-                    {'src': f'icons/{base}/icon-512.png', 'sizes': '512x512', 'type': 'image/png'},
-                    {'src': f'icons/{base}/icon-maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'},
+                    {'src': 'icons/icon-192.png', 'sizes': '192x192', 'type': 'image/png'},
+                    {'src': 'icons/icon-512.png', 'sizes': '512x512', 'type': 'image/png'},
+                    {'src': 'icons/icon-maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'},
                 ],
             }
             (DOCS / f'manifest-{base}.webmanifest').write_text(json.dumps(man, indent=2, ensure_ascii=False) + '\n')
