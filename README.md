@@ -1,7 +1,12 @@
-# Penn Station board
+# Departures NYC
 
-Live departures, arrivals, tracks and statuses for LIRR, NJ Transit and Amtrak
-at New York Penn Station, plus 1/2/3 and A/C/E subway times.
+Live departure boards for New York's stations: tracks, statuses and times for
+LIRR, Metro-North, NJ Transit, Amtrak, PATH, the subway and buses, one board per
+station (Penn Station, Grand Central, Port Authority, the subway hubs, the New
+Jersey terminals and the stadiums). The app's mark is the D-arrow: a gold D with
+a navy arrow cut through it (`scripts/build-board-icons.py` draws every icon).
+The repository keeps its old name, `penn-board`, so the site's address is
+unchanged.
 
 ## Two ways to run it
 

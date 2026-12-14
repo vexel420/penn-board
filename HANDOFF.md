@@ -1913,3 +1913,10 @@ A live MTA "Express to Local" for the D N R (a stalled work train at 4 Av–9 St
 ## Dec 14: the app is Departures NYC, logo C (the D-arrow)
 
 Owner: "Let's go with departures NYC", then "I like C" (from six logo mockups: a gold D with a navy arrow cut through it, on navy #0f1b2d / gold #ffb627). scripts/build-board-icons.py now draws the app's icon (`app_icon`: docs/icons/icon-32, -192, -512, -maskable-512 (mark at 80% for Android's mask) and apple-touch-icon) and has `APP_NAME = 'Departures NYC'`: on every link-preview card ("DEPARTURES NYC" above the board's name), as each page's `og:site_name`, and in each manifest's long `name` ("Court Sq · Departures NYC"; Penn's hand-kept manifest.webmanifest too). Home-screen labels stay "<board> Board" (`short_name`, apple-mobile-web-app-title): iOS cuts off long labels, and with one icon the label tells boards apart. Page `<title>`s are unchanged. Notification badges are still each board's code (an open question with the owner). departuresnyc.com and .app were unregistered on Dec 14; the owner registers them. A board already on someone's home screen keeps its old icon until it is removed and re-added.
+
+## Dec 14: the move to the new logo (owner: "let's transition to the new logo")
+
+- Notifications: the badge (Android's status bar) is now the app's mark, the D-arrow, white on clear, for every board: one file, docs/icons/badge-96.png (`badge()` in scripts/build-board-icons.py). The per-board code badges are gone. The notification's picture is still the board's own tile, so you can tell which board a message is about; Penn now has one too (docs/icons/nyp/icon-192.png), since Penn's old picture had become the app icon. sw.js `boardIcons`; the default title is "Departures NYC".
+- README now says Departures NYC. The repository and the site's address keep the name penn-board.
+- Test: smoke "Board icons, manifests and link previews" (no per-board badges left; every board's tile; one badge).
+

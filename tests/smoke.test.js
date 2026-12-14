@@ -261,7 +261,8 @@ module.exports = [
         if (manifest !== (penn ? 'manifest.webmanifest' : `manifest-${base}.webmanifest`)) bad.push(`${base}: manifest ${manifest}`);
         if (icon !== `${want}/icon-32.png` || size(path.join(DOCS, icon)) !== '32x32') bad.push(`${base}: icon ${icon}`);
         if (apple !== `${want}/apple-touch-icon.png` || size(path.join(DOCS, apple)) !== '180x180') bad.push(`${base}: apple-touch-icon ${apple}`);
-        if (size(path.join(DOCS, penn ? 'icons' : `icons/${base}`, 'badge-96.png')) !== '96x96') bad.push(`${base}: no notification badge`);
+        if (size(path.join(DOCS, `icons/${penn ? 'nyp' : base}`, 'icon-192.png')) !== '192x192') bad.push(`${base}: no tile for its notifications`);
+        if (fs.existsSync(path.join(DOCS, `icons/${base}`, 'badge-96.png'))) bad.push(`${base}: an old per-board badge`);
         if (!og || !og.endsWith(`/og/${base}.png`) || !/^https:\/\//.test(og) || size(path.join(DOCS, 'og', `${base}.png`)) !== '1200x630') bad.push(`${base}: og:image ${og}`);
         const plain = (x) => String(x || '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&').trim();
         if (!title || plain(ogTitle) !== plain(title)) bad.push(`${base}: og:title "${ogTitle}" vs <title> "${title}"`);
@@ -288,9 +289,10 @@ module.exports = [
       const sw = fs.readFileSync(path.join(DOCS, 'sw.js'), 'utf8');
       const fn = (/function boardIcons[\s\S]*?\n}\n/.exec(sw) || [''])[0];
       const icons = vm.runInNewContext(`${fn}; boardIcons`, {});
-      const cases = [['csq.html', 'icons/csq/icon-192.png'], ['hub149.html', 'icons/hub149/icon-192.png'], ['cf', 'icons/cf/icon-192.png'], ['lex53.html?app=1', 'icons/lex53/icon-192.png'], ['index.html', 'icons/icon-192.png'], ['./', 'icons/icon-192.png'], [undefined, 'icons/icon-192.png']];
-      const wrong = cases.filter(([u, want]) => icons(u).icon !== want).map(([u]) => `${u} → ${icons(u).icon}`);
-      t.check(!wrong.length && icons('csq.html').badge === 'icons/csq/badge-96.png' && icons('').badge === 'icons/badge-96.png', `notifications use the board's icon and badge${wrong.length ? `: ${wrong.join('; ')}` : ''}`);
+      const cases = [['csq.html', 'icons/csq/icon-192.png'], ['hub149.html', 'icons/hub149/icon-192.png'], ['cf', 'icons/cf/icon-192.png'], ['lex53.html?app=1', 'icons/lex53/icon-192.png'], ['index.html', 'icons/nyp/icon-192.png'], ['./', 'icons/nyp/icon-192.png'], [undefined, 'icons/nyp/icon-192.png']];
+      const wrong = cases.filter(([u, want]) => icons(u).icon !== want || icons(u).badge !== 'icons/badge-96.png').map(([u]) => `${u} → ${icons(u).icon} ${icons(u).badge}`);
+      // (The badge is the app's mark, the D-arrow, on every board: owner Dec 14.)
+      t.check(!wrong.length && size(path.join(DOCS, 'icons/badge-96.png')) === '96x96', `notifications: the board's tile, and the app's badge${wrong.length ? `: ${wrong.join('; ')}` : ''}`);
       for (const u of ['csq.html', 'index.html']) { const r = icons(u); if (!fs.existsSync(path.join(DOCS, r.icon)) || !fs.existsSync(path.join(DOCS, r.badge))) t.check(false, `${u}: ${r.icon} or ${r.badge} missing`); }
     },
   },

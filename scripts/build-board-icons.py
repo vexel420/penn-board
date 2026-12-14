@@ -18,7 +18,8 @@ for every board but Penn, its notification icons:
 and for every board, Penn included:
 
   docs/og/<page>.png                 (1200x630, the card a shared link shows)
-  docs/icons/<page>/badge-96.png     (notifications; Penn's: icons/badge-96.png)
+  docs/icons/badge-96.png            (notifications' badge: the app's mark, every board)
+  docs/icons/nyp/icon-192.png        (Penn's tile, for its notifications' picture)
 
 and writes the tags into each page's head, between the markers below:
 manifest, icons, description, Open Graph and Twitter card. The page's own
@@ -99,14 +100,22 @@ def tile(size, tab, radius=0.0, safe=0.78, stripe_h=0.11):
     return out.resize((size, size), Image.LANCZOS)
 
 
-def badge(size, code):
-    """The notification badge: the code alone, white on clear. Android shows
-    only a badge's shape, in the status bar, so a full tile would be a white
-    square there."""
+def badge(size):
+    """The notification badge: the app's mark (the D with the arrow cut
+    through it), white on clear. Android shows only a badge's shape, in the
+    status bar, so a full tile would be a white square there. One for every
+    board (owner Dec 14: "transition to the new logo"); the board's own tile
+    stays as the notification's picture, so you can still tell boards apart."""
     S = size * 4
     out = Image.new('RGBA', (S, S), (255, 255, 255, 0))
-    f = fit(code, BLACK, int(S * 0.94), int(S * 0.6), int(S * 0.7))
-    centred(ImageDraw.Draw(out), (0, 0, S, S), code, f, (255, 255, 255, 255))
+    d = ImageDraw.Draw(out)
+    k, white, clear = S / 512, (255, 255, 255, 255), (255, 255, 255, 0)
+    P = lambda x, y: (x * k, y * k)
+    (x0, y0), (x1, y1) = P(128, 104), P(262, 408)
+    d.rectangle([x0, y0, x1, y1], fill=white)
+    (cx, cy), r = P(262, 256), 152 * k
+    d.pieslice([cx - r, cy - r, cx + r, cy + r], -90, 90, fill=white)
+    d.polygon([P(x, y) for x, y in ((178, 226), (282, 226), (282, 178), (364, 256), (282, 334), (282, 286), (178, 286))], fill=clear)
     return out.resize((size, size), Image.LANCZOS)
 
 
@@ -247,6 +256,8 @@ def main():
                            (180, 'apple-touch-icon.png', {})):
         img = app_icon(size, **kw)
         save_png(img.convert('RGB') if not kw.get('radius') else img, DOCS / 'icons' / name)
+    # The notification badge, the app's mark for every board (docs/sw.js).
+    save_png(badge(96), DOCS / 'icons' / 'badge-96.png')
     for h in hubs():
         base = h['page'].rsplit('.', 1)[0]
         penn = h['id'] == 'nyp'
@@ -278,8 +289,12 @@ def main():
                 ],
             }
             (DOCS / f'manifest-{base}.webmanifest').write_text(json.dumps(man, indent=2, ensure_ascii=False) + '\n')
-        # The notification badge (docs/sw.js picks the board's by the page a message is about).
-        save_png(badge(96, h['tab']['code']), DOCS / 'icons' / ('badge-96.png' if penn else f'{base}/badge-96.png'))
+        # (The notification badge is the app's mark, one for every board: icons/badge-96.png, above.)
+        (DOCS / 'icons' / base / 'badge-96.png').unlink(missing_ok=True)
+        if penn:
+            # Penn's tile for its notifications' picture, like every other board's
+            # (its home-screen icon is the app's, so it needs its own here).
+            save_png(tile(192, h['tab'], radius=0.18), DOCS / 'icons' / 'nyp' / 'icon-192.png')
         save_png(card(h), DOCS / 'og' / f'{base}.png')
         block, _ = head_block(h, base, title, app_title, penn)
         # Out with the old tags (shared manifest and icons, or an earlier block), in with the board's.

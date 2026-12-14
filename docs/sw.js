@@ -29,18 +29,19 @@ self.addEventListener('fetch', (e) => {
 // Notifications (owner, Dec 8; docs/board/push.js and the relay's /push/*):
 // the relay sends {title, body, tag, url}; a later message about the same
 // train (same tag) replaces the last one and alerts again.
-// Each board's own icon and badge (owner, Dec 12; scripts/build-board-icons.py),
+// The picture is the board's own tile (owner, Dec 12; scripts/build-board-icons.py),
 // by the page the message is about: "csq.html" (or "csq") is Court Sq's; Penn's
-// for Penn and anything else.
+// (icons/nyp) for Penn and anything else. The badge (Android's status bar) is the app's
+// mark, the D-arrow, for every board (owner Dec 14: "transition to the new logo").
 function boardIcons(url) {
   const m = /([a-z0-9-]+?)(?:\.html)?(?:[?#].*)?$/.exec(String(url || ''));
-  const dir = m && m[1] !== 'index' ? `icons/${m[1]}` : 'icons';
-  return { icon: `${dir}/icon-192.png`, badge: `${dir}/badge-96.png` };
+  const dir = m && m[1] !== 'index' ? `icons/${m[1]}` : 'icons/nyp';
+  return { icon: `${dir}/icon-192.png`, badge: 'icons/badge-96.png' };
 }
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'NYP Board', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Departures NYC', {
     body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag,
     ...boardIcons(d.url), data: { url: d.url || './' },
   }));
