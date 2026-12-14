@@ -714,8 +714,9 @@ function suspensionNote(stn, here, line, dir, svc, nowS) {
   // line's usual last train of the night ("[C] service ends early", 9:30 to
   // 11:30 PM: the C stops for the night anyway), its first train next morning
   // (owner, Nov 30: "no C trains until 11:30 PM" was wrong).
-  const back = resumesAt(stn.id, line, dir, s.end);
-  const until = back === s.end ? `until ${clockText(s.end)}` : `until about ${clockText(back)} tomorrow`;
+  // (A notice with no end time: "until further notice", Dec 14.)
+  const back = isFinite(s.end) ? resumesAt(stn.id, line, dir, s.end) : s.end;
+  const until = !isFinite(s.end) ? 'until further notice' : back === s.end ? `until ${clockText(s.end)}` : `until about ${clockText(back)} tomorrow`;
   // The last train: once the live feed reaches the start, its last train in
   // this direction before the end (trains already on their way finish their
   // runs: Nov 30, downtown C at 9:45 and 10:02 after a 9:30 start, listed in
@@ -785,6 +786,15 @@ function subwayLateBy(stnId, route, dir, x) {
 const subwayOnTime = (stnId, route, dir, x) => { const d = subwayLateBy(stnId, route, dir, x); return d != null && d <= ON_TIME_S; };
 const clockText = (t) => { const c = clock(t); return `${c.hm} ${c.ap}`; };
 const inText = (t, nowS) => { const m = Math.max(0, Math.round((t - nowS) / 60)); return m < 1 ? 'now' : `in ${m} min`; };
+// " until 2:00 PM" (" until 5:00 AM Monday" on another day) for a notice in
+// effect now; '' when it has no end time (Dec 14: an open-ended "Express to
+// Local" threw "Invalid time value" on Union Sq and Atlantic Terminal).
+function runLocalUntil(n, nowS) {
+  const p = (n.periods || []).find(([a, b]) => a <= nowS + 60 && b > nowS);
+  if (!p || !isFinite(p[1])) return '';
+  const day = (t) => new Date(t * 1000).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'America/New_York' });
+  return ` until ${clockText(p[1])}${day(p[1]) === day(nowS) ? '' : ` ${day(p[1])}`}`;
+}
 // Two or more late-night banners in one section become one box, each still
 // counting down on its own line.
 // Several lines starting daytime service in one section: one banner ("on the 2 and 3").
@@ -1566,11 +1576,8 @@ function renderSubway() {
       if (ofLine('express') || !ofLine('local')) continue;
       const n = subNotices(line, dir, /express to local/i)[0];
       if (!n) continue;
-      const p = (n.periods || []).find(([a, b]) => a <= nowS + 60 && b > nowS);
-      const day = (t) => new Date(t * 1000).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'America/New_York' });
-      const until = p ? ` until ${clockText(p[1])}${day(p[1]) === day(nowS) ? '' : ` ${day(p[1])}`}` : '';
       const label = lineName(line);
-      notes += `<div class="none-row">${bulletHtml(line)}<span>${label} trains run local${until}.</span></div>`;
+      notes += `<div class="none-row">${bulletHtml(line)}<span>${label} trains run local${runLocalUntil(n, nowS)}.</span></div>`;
     }
     notes = mergeDayBanners(mergeNightBanners(notes));
     // Express trains skipping local stops, with no local trains of that line listed.

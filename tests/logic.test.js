@@ -1284,6 +1284,28 @@ module.exports = [
     },
   },
   {
+    name: 'A notice with no end time: no "Invalid time value" (run local, suspensions)',
+    async run(h, t) {
+      // Dec 14: a live "Express to Local" for the D N R with no end time (period
+      // end Infinity) threw "Invalid time value" on Union Sq and Atlantic Terminal.
+      const p = await h.open('usq.html', { settle: 1500 });
+      const r = await p.evaluate(() => {
+        const nowS = Date.now() / 1000;
+        const open = { periods: [[nowS - 3600, Infinity]] };
+        const ends = { periods: [[nowS - 3600, nowS + 7200]] };
+        const out = {};
+        for (const [k, f] of Object.entries({ openLocal: () => runLocalUntil(open, nowS), endsLocal: () => runLocalUntil(ends, nowS), openUntil: () => untilText(open) })) {
+          try { out[k] = f(); } catch (e) { out[k] = `ERR ${e}`; }
+        }
+        return out;
+      });
+      t.check(r.openLocal === '', `run local with no end: no "until" (${JSON.stringify(r.openLocal)})`);
+      t.check(/^ until \d{1,2}:\d\d [AP]M/.test(r.endsLocal), `run local with an end: " until <time>" (${JSON.stringify(r.endsLocal)})`);
+      t.check(r.openUntil === '', `a suspension with no end: no "until" (${JSON.stringify(r.openUntil)})`);
+      await p.close2();
+    },
+  },
+  {
     name: 'Step-free mode: each platform from the MTA station list, one-way stations, elevators out, the airport legs, the switch at the foot',
     async run(h, t) {
       const p = await h.open('csq.html', { settle: 1500 });

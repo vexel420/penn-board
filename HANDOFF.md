@@ -1905,3 +1905,7 @@ Owner: "I cannot make a ticket master API it requires a business email." So no `
 ## Dec 14: "The Hub" board renamed 3 Av–149 St
 
 Owner: "Let's do 3av-149th st." `hub149` keeps its id, page and theme; its name, short, title and tab label are now "3 Av–149 St", the tab code is `149`, and "The Hub" (the shopping district) moved to the kicker ("The Bronx · The Hub") and the page `<title>`, so searching "hub" still finds it. Home-screen title: "3 Av–149 St Board". Anyone who saved the old one keeps "The Hub Board" until they re-add it.
+
+## Dec 14: notices with no end time
+
+A live MTA "Express to Local" for the D N R (a stalled work train at 4 Av–9 St) came with no end time; feeds.js gives such a period the end `Infinity`, and the express section's "N trains run local until …" called `clockText(Infinity)`: "Invalid time value" broke Union Sq and Atlantic Terminal. subway.js `runLocalUntil(n, nowS)` now returns '' for an open end (like `untilText`), and a suspension with no end reads "until further notice". Test: logic "A notice with no end time".
