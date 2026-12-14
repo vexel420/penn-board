@@ -84,6 +84,36 @@ module.exports = [
     },
   },
   {
+    // Dec 14 sweep: notices write "3 Av/149 St" and "4 Av/9 St" for 3 Av-149 St
+    // and 4 Av-9 St (the [F][G]'s had no map), and the [2][5]'s map put
+    // "Problem here" at 149 St-Hostos and E 180 St, where some trains end.
+    name: 'A delay notice\'s problem spot: a station written with a slash; not where trains end, nor a platform',
+    async run(h, t) {
+      const p = await h.open('hub149.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const at = (n) => { const m = delayModel(n); return m ? m.at.join(' ') : null; };
+        return {
+          two: at({ id: 'd25', carrier: 'subway', type: 'Delays', lines: ['2', '5'],
+            text: '[2][5] trains are running with delays in both directions while we perform track maintainence near 3 Av/149 St.',
+            desc: 'Some uptown [5] trains will end at 149 St-Hostos. Some downtown [2][5] trains will end at E 180 St. Wakefield-241 St-bound [2] and Eastchester-Dyre Av-bound [5] trains will arrive on the downtown platform at 3 Av/149 St. Listen for announcements to hear how your train will operate.' }),
+          fg: at({ id: 'dfg', carrier: 'subway', type: 'Delays', lines: ['F', 'G'],
+            text: 'Coney Island-Stillwell Av-bound [F] and Church Av-bound [G] trains are running with delays after we performed track maintenance near 4 Av/9 St.' }),
+          lex: [findStation('Lexington Av/59 St', ['N']), findStation('Lexington Av-59 St', ['N']), findStation('59 St', ['R'])],
+          xfer: [findStations('Lexington Av/59 St', ['N', 'R', 'W']), findStations('3 Av/149 St', ['2', '5']), findStations('42 St-Port Authority/Times Sq-42 St', ['A', 'C', 'E', '1', '2', '3'])],
+        };
+      });
+      t.check(r.two === '221', `[2][5]: the problem spot is 3 Av-149 St alone (${r.two})`);
+      t.check(r.fg === 'F23', `[F][G]: "near 4 Av/9 St" is 4 Av-9 St (${r.fg})`);
+      t.check(r.lex[0] === 'R11' && r.lex[1] === 'R11', `Lexington Av/59 St found written either way (${r.lex.slice(0, 2)})`);
+      t.check(r.lex[2] === 'R41', `"59 St" on the R is still Brooklyn's 59 St (${r.lex[2]})`);
+      t.check(r.xfer[0].join() === 'R11' && r.xfer[1].join() === '221', `a transfer station with a slash in its name is that one station (${r.xfer[0]}; ${r.xfer[1]})`);
+      t.check(r.xfer[2].length === 2, `a complex written with a slash is still both its stations (${r.xfer[2]})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     name: 'Every subway station has entrances (complex stations take the complex\'s)',
     async run(h, t) {
       const fs = require('fs'), path = require('path');

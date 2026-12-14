@@ -1608,6 +1608,51 @@ module.exports = [
     },
   },
   {
+    // Dec 14 sweep: ShortLine's 2:45 PM to Newburgh leaves from 405 and 408,
+    // and both rows had one id.
+    name: 'Port Authority: two buses at one minute to one place from two gates are two rows; a trip listed twice is one',
+    async run(h, t) {
+      const p = await h.open('pabt.html', { settle: 1500 });
+      const r = await p.evaluate(() => {
+        const F = PennFeeds, t0 = F.now(), p = {};
+        new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(t0 * 1000)).forEach((x) => { p[x.type] = x.value; });
+        const mins = Math.round((t0 - F.nyToEpoch(+p.year, +p.month, +p.day, 0, 0, 0)) / 60) + 30, who = 'Test Coach Lines';
+        const tt = { days: { [`${p.year}${p.month}${p.day}`]: [0, 1, 2] }, trips: [[who, '', 'Newburgh', '405', mins], [who, '', 'Newburgh', '408', mins], [who, '', 'Newburgh', '408', mins]], kinds: {} };
+        return F.busTerminalRows([], tt).map((x) => ({ id: x.id, gate: x.track }));
+      });
+      t.check(r.length === 2, `two rows (${r.length})`);
+      t.check(new Set(r.map((x) => x.id)).size === r.length, `each its own id (${r.map((x) => x.id).join(' | ')})`);
+      t.check(r.map((x) => x.gate).sort().join() === '405,408', `gates 405 and 408 (${r.map((x) => x.gate)})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    // Dec 14 sweep: at UBS Arena the skip notice came from TrainTime alone,
+    // without the stations it affects, and had no map.
+    name: 'A rail notice from both TrainTime and the MTA shows once, with the MTA\'s stations, so it has a map',
+    async run(h, t) {
+      const p = await h.open('ubs.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof lirrData !== 'undefined' && lirrData, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const text = 'Westbound trains skip Elmont-UBS Arena, Queens Village, and Hollis';
+        const list = PennFeeds.mergeRailNotices([
+          { id: 'tt-lirr-a', carrier: 'lirr', type: 'Planned - Stops Skipped', text },
+          { id: 'tt-lirr-b', carrier: 'lirr', type: 'Delays', text: 'Train 1234 is 10 minutes late' },
+          { id: 'lmm:planned_work:1', carrier: 'lirr', type: 'Planned - Stops Skipped', text, desc: 'Elmont-UBS Arena riders should use Bellerose station instead.', affected: { 2: ['359', '175', '89'] } },
+          { id: 'lmm:planned_work:2', carrier: 'lirr', type: 'Planned - Stops Skipped', text: text.toUpperCase() },
+        ]);
+        return { ids: list.map((n) => n.id), map: !!lirrModel(list[0]), desc: list[0].desc || '' };
+      });
+      t.check(r.ids.length === 2, `two notices (${r.ids.join(' | ')})`);
+      t.check(r.ids[0] === 'lmm:planned_work:1' && r.ids[1] === 'tt-lirr-b', 'the shared one first, as the MTA\'s');
+      t.check(r.map, 'it has a map');
+      t.check(/Bellerose/.test(r.desc), 'with the MTA\'s details');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // Owner, Dec 14: "There is a bug with seacacus, it's only showing upper
     // platforms." NJ Transit lists Secaucus's levels as two stations, SE
     // (upper) and TS (lower), and the board asked for SE alone; the Hoboken

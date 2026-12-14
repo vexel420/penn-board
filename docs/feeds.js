@@ -912,6 +912,10 @@ function busTerminalRows(live, tt) {
       load: String(x.passload || '').toUpperCase() }); // NJ Transit's own load level (EMPTY, HALF_EMPTY, FULL…)
   }
   if (tt && tt.days) {
+    // (Two buses can leave at the same minute for the same place from two
+    // gates, as ShortLine's 2:45 PM to Newburgh from 405 and 408: the gate is
+    // part of a row's id, and the same trip listed twice shows once.)
+    const seen = new Set();
     for (const k of [-1, 0, 1]) {
       const [y, mo, d] = nyYmd(t + k * 86400);
       const day = `${y}${String(mo).padStart(2, '0')}${String(d).padStart(2, '0')}`;
@@ -924,7 +928,10 @@ function busTerminalRows(live, tt) {
         const at = midnight + mins * 60;
         if (at < t - 60 || at > until) continue;
         const kind = (tt.kinds && tt.kinds[who]) || 'commuter';
-        rows.push({ id: `bus-${who}-${route}-${at}-${dest}`, carrier: 'bus', bus: true, group: kind, plate: route ? `${route}` : who.replace(/ \(.*\)$/, '').replace(/ (Transit|Coaches|Lines)$/, ''),
+        const id = `bus-${who}-${route}-${at}-${dest}${gate ? `-${gate}` : ''}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        rows.push({ id, carrier: 'bus', bus: true, group: kind, plate: route ? `${route}` : who.replace(/ \(.*\)$/, '').replace(/ (Transit|Coaches|Lines)$/, ''),
           plateClass: BUS_KIND_PLATE[kind], time: at, leaves: at, place: dest,
           meta: `${who}${route ? `, route ${route}` : ''}${!gate && who === 'Greyhound' ? ` · ${GREYHOUND_GATES}` : ''}`,
           track: gate, gateUsual: !!gate, status: 'Scheduled', tone: 'ok',
@@ -935,6 +942,19 @@ function busTerminalRows(live, tt) {
   return rows.sort((a, b) => a.time - b.time);
 }
 
+// TrainTime's own notices, then the MTA's, without repeats. A notice in both
+// keeps TrainTime's place with the MTA's details, the stations it affects
+// among them, which its map needs (Dec 14: at UBS Arena, "Westbound trains
+// skip Elmont-UBS Arena…" came from TrainTime alone and had no map; Penn's,
+// the MTA's, had one).
+function mergeRailNotices(list) {
+  const rail = [], at = new Map();
+  for (const n of list) {
+    const k = String(n.text || '').toLowerCase().slice(0, 80), i = at.get(k);
+    if (i === undefined) { at.set(k, rail.length); rail.push(n); } else if (/^tt-/.test(rail[i].id) && !/^tt-/.test(n.id)) rail[i] = { ...rail[i], ...n };
+  }
+  return rail;
+}
 async function hubBoard(force, extra = {}) {
   const fastAlerts = force && FAST_ALERTS;
   const has = (c) => (HUBX.rails || []).includes(c);
@@ -952,10 +972,7 @@ async function hubBoard(force, extra = {}) {
   const live = (r) => r.time > t - 20 * 60;
   const byTime = (x, y) => (x.leaves ?? x.time) - (y.leaves ?? y.time);
   const pick = (k) => [...(m.data ? m.data[k] : []), ...(l.data ? l.data[k] : []), ...(k === 'departures' && nj.data ? nj.data.rows : [])];
-  // TrainTime's own notices, then the MTA's, without repeats.
-  const seen = new Set();
-  const rail = [...pick('alerts'), ...(ma.data || []).map((x) => ({ ...x, carrier: 'mnr' })), ...(la.data || []).map((x) => ({ ...x, carrier: 'lirr' }))]
-    .filter((n) => { const k = n.text.toLowerCase().slice(0, 80); if (seen.has(k)) return false; seen.add(k); return true; });
+  const rail = mergeRailNotices([...pick('alerts'), ...(ma.data || []).map((x) => ({ ...x, carrier: 'mnr' })), ...(la.data || []).map((x) => ({ ...x, carrier: 'lirr' }))]);
   if (nj.data) rail.push(...nj.data.notices);
   const off = { ok: true, error: null, hidden: true };
   return {
@@ -1097,7 +1114,7 @@ async function upcomingNotices(feed) {
   return parseAlerts(raw, () => true).map((n) => ({ ...n, id: `preview-${n.id}`, carrier: feed === 'lirr' ? 'lirr' : 'subway', preview: true }));
 }
 
-return { board, busTerminalRows, njtActiveNow, upcomingNotices, weekendNotices, parsePathAlerts, relayPathAlerts, parseNjt, njtNotices, reachableFromPenn, source, get, now, nyToEpoch, parsePath, relayPath,
+return { board, busTerminalRows, mergeRailNotices, njtActiveNow, upcomingNotices, weekendNotices, parsePathAlerts, relayPathAlerts, parseNjt, njtNotices, reachableFromPenn, source, get, now, nyToEpoch, parsePath, relayPath,
   // Shared with the Grand Central page (docs/gct.js).
   parseTripUpdates, parseRtAlerts, parseAlerts, alertUrl, subwayRules: () => subwayRules, serviceAt, trackKind, patternOf, diamondTrain, expressAfter, specialRun, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
 });

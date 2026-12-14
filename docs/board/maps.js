@@ -202,10 +202,12 @@ const LL = (id) => [subwayData.stops[id][1], subwayData.stops[id][2]];
 const bulletsIn = (t) => [...new Set([...String(t).matchAll(/\[([A-Z0-9]{1,2})\]/g)].map((m) => m[1].replace(/^([67F])X$/, '$1')))].filter((l) => subwayData.routes[l]); // ("[7X]": the 7's express run)
 
 // A station name as the MTA writes it in a notice -> a station id. Names are
-// compared loosely ("Hoyt-Schermerhorn Sts" = "Hoyt–Schermerhorn Sts"); when
+// compared loosely ("Hoyt-Schermerhorn Sts" = "Hoyt–Schermerhorn Sts", and a
+// slash is a dash: notices write "3 Av/149 St" and "4 Av/9 St" for 3 Av-149 St
+// and 4 Av-9 St; Dec 14 sweep, two delay maps missing their problem spot); when
 // several stations share a name (14 St), the one served by the lines the
 // notice mentions wins.
-const normName = (s) => String(s).toLowerCase().replace(/[‐-―-]/g, ' ').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+const normName = (s) => String(s).toLowerCase().replace(/[‐-―\/-]/g, ' ').replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
 function findStation(name, prefer = []) {
   const q = normName(name);
   if (!q) return null;
@@ -218,7 +220,14 @@ function findStation(name, prefer = []) {
   return hits[0][0];
 }
 // "42 St-Port Authority/Times Sq-42 St" names a station complex: one id per part.
-const findStations = (name, prefer) => [...new Set(String(name).split('/').map((p) => findStation(p, prefer)).filter(Boolean))];
+// But a slash can be part of one station's name ("Lexington Av/59 St", and
+// "3 Av/149 St" for 3 Av-149 St): a whole name that is a station's is that
+// station (Dec 14 sweep: "Lexington Av/59 St" read as Brooklyn's 59 St).
+const findStations = (name, prefer) => {
+  const q = normName(name);
+  if (Object.values(subwayData.stops).some((s) => normName(s[0]) === q)) return [findStation(name, prefer)];
+  return [...new Set(String(name).split('/').map((p) => findStation(p, prefer)).filter(Boolean))];
+};
 
 // Where a rerouted line runs instead, read from the notice: "[C] runs via the
 // [F] from Jay St-MetroTech to 34 St-Herald Sq and via the [D] to 59 St-
@@ -404,7 +413,7 @@ function changeModel(n) {
 // then nothing is added.)
 // A name as its parts ("Woodside-61 St" = "61 St-Woodside"; "103 St" is part of
 // "103 St-Corona Plaza").
-const nameParts = (x) => String(x).split(/\s*[-\u2013\u2014]\s*/).map(normName).filter(Boolean);
+const nameParts = (x) => String(x).split(/\s*[-\u2013\u2014/]\s*/).map(normName).filter(Boolean);
 function skipNamed(n, ids) {
   const m = /\bskips?\b([^.\n]*)/i.exec(String(n.text || ''));
   if (!m) return new Set();
@@ -475,7 +484,11 @@ function delayPlaces(n, lines) {
   const txt = `${n.text || ''}\n${n.desc || ''}`.replace(/\[[^\]]*\]/g, ' ');
   const names = [];
   for (const m of txt.matchAll(/\bbetween\s+([A-Z0-9][^.,;\n]*?)\s+and\s+([A-Z0-9][^.,;\n]*?)(?=[.,;\n]|$)/g)) names.push(m[1], m[2]);
-  for (const m of txt.matchAll(/\b(?:near|at|approaching|outside|by)\s+(?:the\s+)?([A-Z0-9][^.,;\n]*?)(?=\s+(?:station|stop|in|on|and|due|because|while|after)\b|[.,;\n]|$)/g)) names.push(m[1]);
+  // (Not where trains end or turn, or a platform: "Some uptown [5] trains will
+  // end at 149 St-Hostos", "… arrive on the downtown platform at 3 Av/149 St";
+  // Dec 14 sweep: the [2][5]'s map put "Problem here" at both ends of its
+  // short runs.)
+  for (const m of txt.matchAll(/(?<!\b(?:end|ends|ending|terminate|terminates|terminating|turn|turns|platform)\s+)\b(?:near|at|approaching|outside|by)\s+(?:the\s+)?([A-Z0-9][^.,;\n]*?)(?=\s+(?:station|stop|in|on|and|due|because|while|after)\b|[.,;\n]|$)/g)) names.push(m[1]);
   const ids = [];
   for (const raw of names) {
     const name = raw.replace(/\s+station$/i, '').trim();
