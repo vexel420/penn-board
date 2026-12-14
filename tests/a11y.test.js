@@ -71,6 +71,13 @@ module.exports = [
       await axeCheck(ctx, t, 'Home, editing');
       await ctx.click('#home-done'); await ctx.click('[data-sw-open]'); await ctx.waitForTimeout(500);
       await axeCheck(ctx, t, 'Home, "Add a board"');
+      await ctx.goto(ctx.url().replace(/[^/]*$/, 'map.html'));
+      await ctx.waitForFunction(() => document.querySelectorAll('.mp-chip, .mp-clu').length > 3, null, { timeout: 60000 }); await ctx.waitForTimeout(1200);
+      await axeCheck(ctx, t, 'the map of the boards');
+      await ctx.click('.mp-row[data-key="gct"]'); await ctx.waitForTimeout(2500);
+      await axeCheck(ctx, t, 'the map, a board tapped');
+      await ctx.keyboard.press('Escape'); await ctx.click('[data-f="venue"]'); await ctx.waitForTimeout(800);
+      await axeCheck(ctx, t, 'the map, Stadiums');
       await ctx.close2();
     },
   },

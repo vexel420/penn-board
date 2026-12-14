@@ -180,6 +180,109 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 14 ("Mockups to decide", item 5: "Build as shown"): every
+    // board on a map, crowds as numbers until you zoom in, a board tapped shows
+    // its next departures with Open board and Save to Home; Near me lists the
+    // nearest by straight-line distance; Stadiums lists today's games first.
+    name: 'Map of the boards: by place, a board tapped, the filters, search, Near me',
+    async run(h, t) {
+      const soon = new Date(Date.now() + 3600e3).toISOString();
+      const evs = { events: [{ venue: 'Barclays Center', kind: 'basketball', title: 'Brooklyn Nets vs. Boston Celtics', start: soon }], trains: {} };
+      const p = await h.open('stg.html', { settle: 300, routes: [[/events\.json/, (r) => r.fulfill({ json: evs })], [/\/events(\?|$)/, (r) => r.fulfill({ json: { events: [] } })]] });
+      await p.evaluate(() => { try { localStorage.removeItem('myBoards'); localStorage.removeItem('mapNear'); } catch {} });
+      // "Change board" on a phone has the map, from this board.
+      const link = await p.evaluate(() => { swOpenSheet('Change board'); const a = document.querySelector('#sw-sheet .sw-maplink'); const r = a && a.getAttribute('href'); swCloseSheet(); return r; });
+      t.check(link === 'map.html?from=stg', `"Change board" links to the map, from St. George (${link})`);
+      const base = p.url().replace(/[^/]*$/, '');
+      await p.goto(base + 'map.html');
+      await p.waitForFunction(() => document.querySelectorAll('.mp-chip, .mp-clu').length > 3, null, { timeout: 60000 });
+      await p.waitForTimeout(1000);
+      const onMap = () => p.evaluate(() => document.querySelectorAll('.mp-chip').length + [...document.querySelectorAll('.mp-clu')].reduce((s, c) => s + parseInt(c.textContent, 10), 0));
+      const keys = () => p.evaluate(() => [...document.querySelectorAll('.mp-row')].map((r) => r.dataset.key).join());
+      const top = await p.evaluate(() => {
+        const g = (k) => SWITCH_GROUPS.find((x) => x.kind === k);
+        return {
+          chips: [...document.querySelectorAll('.mp-chips [data-f]')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).join(' | '),
+          want: `All ${SWITCH_HUBS.length} | Rail & bus ${g('rail').hubs.length} | Subway ${g('subway').hubs.length} | Stadiums ${g('venue').hubs.length + g('venue').also.length}`,
+          all: SWITCH_HUBS.length, clusters: document.querySelectorAll('.mp-clu').length, hint: !document.getElementById('mp-hint').hidden && document.getElementById('mp-hint').textContent,
+          rows: document.querySelectorAll('.mp-row').length, head: document.getElementById('mp-sh-t').textContent,
+          back: `${document.getElementById('mp-back').getAttribute('href')} ${document.getElementById('mp-back').textContent}`,
+          osm: /OpenStreetMap/.test((document.querySelector('.leaflet-control-attribution') || {}).textContent || ''),
+          sheet: (() => { const r = document.getElementById('mp-sheet').getBoundingClientRect(); return Math.round(r.bottom) === innerHeight && r.top > innerHeight * 0.4; })(),
+        };
+      });
+      t.check(top.chips === top.want, `the filters, with their counts (${top.chips})`);
+      t.check(await onMap() === top.all && top.clusters > 0 && top.hint === 'Tap a number to zoom in', `every board on the map, crowds as numbers (${await onMap()} of ${top.all}, ${top.clusters} numbers; hint: ${top.hint})`);
+      t.check(top.rows === top.all && top.head === 'All boards' && top.sheet, `the list in a sheet over the bottom of the map (${top.rows} rows, "${top.head}")`);
+      t.check(top.back === 'home.html ‹ Home' && top.osm, `back to Home; OpenStreetMap credited (${top.back})`);
+      // A number tapped: zoomed in to its boards.
+      const before = await p.evaluate(() => document.querySelectorAll('.mp-chip').length);
+      await p.evaluate(() => [...document.querySelectorAll('.mp-clu')].sort((a, b) => parseInt(b.textContent, 10) - parseInt(a.textContent, 10))[0].click());
+      await p.waitForTimeout(1500);
+      const after = await p.evaluate(() => document.querySelectorAll('.mp-chip').length);
+      t.check(after > before && await onMap() === top.all, `a number tapped zooms in: more boards as their own chips (${before} → ${after})`);
+      // A board on the map tapped: its card.
+      const k1 = await p.evaluate(() => { const c = document.querySelector('.mp-chip'); c.click(); return c.dataset.key; });
+      await p.waitForTimeout(600);
+      t.check(await p.evaluate((k) => !!document.querySelector('.mp-card') && !!document.querySelector(`.mp-chip.sel[data-key="${k}"]`) && document.getElementById('mp-sh-t').textContent === swName(swHub(k)), k1), `a chip tapped: its card, the chip marked (${k1})`);
+      await p.tap('[data-close]'); await p.waitForTimeout(400);
+      // Grand Central from the list: its next departures, Open board, Save to Home.
+      await p.tap('.mp-row[data-key="gct"]');
+      await p.waitForFunction(() => document.querySelector('.mp-card .hc-dep, .mp-card .hc-line'), null, { timeout: 60000 }).catch(() => {});
+      const card = await p.evaluate(() => { const s = document.querySelector('[data-map-star]'); return { name: document.getElementById('mp-sh-t').textContent, focus: document.activeElement && document.activeElement.id, open: document.querySelector('.mp-card .mp-btn.pri').getAttribute('href'), star: `${s.getAttribute('aria-pressed')} ${s.textContent}`, live: !!document.querySelector('.mp-card .hc-dep'), sel: !!document.querySelector('.mp-chip.sel[data-key="gct"]'), fine: /may not be real-time/.test(document.querySelector('.mp-fine').textContent) }; });
+      t.check(card.name === 'Grand Central' && card.focus === 'mp-sh-t' && card.open === 'gct.html' && card.sel && card.live && card.fine, `Grand Central from the list: its card, live, with Open board (${JSON.stringify(card)})`);
+      const favs = () => p.evaluate(() => swFavs().join());
+      t.check(card.star === 'true ★ On Home', `it's on Home already: "★ On Home" (${card.star})`);
+      await p.tap('[data-map-star]'); await p.waitForTimeout(200);
+      t.check(await favs() === 'nyp,tsq' && await p.evaluate(() => document.querySelector('[data-map-star]').textContent === '☆ Save to Home'), `tapped: off Home (${await favs()})`);
+      await p.tap('[data-map-star]'); await p.waitForTimeout(200);
+      t.check(await favs() === 'nyp,tsq,gct', `tapped again: on Home, last (${await favs()})`);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+      t.check(await p.evaluate(() => !document.querySelector('.mp-card') && !!document.activeElement && document.activeElement.dataset.key === 'gct'), 'Escape: back to the list, at Grand Central');
+      // The filters.
+      await p.tap('[data-f="subway"]'); await p.waitForTimeout(700);
+      const sub = await p.evaluate(() => ({ n: SWITCH_GROUPS.find((x) => x.kind === 'subway').hubs.length, rows: document.querySelectorAll('.mp-row').length, head: document.getElementById('mp-sh-t').textContent, on: document.querySelector('[data-f="subway"]').getAttribute('aria-pressed') }));
+      t.check(sub.rows === sub.n && await onMap() === sub.n && sub.head === 'Subway stations' && sub.on === 'true', `Subway: the ${sub.n} subway boards, on the map and listed (${sub.rows}, "${sub.head}")`);
+      await p.tap('[data-f="venue"]'); await p.waitForTimeout(700);
+      const ven = await p.evaluate(() => ({ head: document.querySelector('.mp-sh-h').innerText.replace(/\s+/g, ' '), first: document.querySelector('.mp-row').innerText.replace(/\s+/g, ' '), key: document.querySelector('.mp-row').dataset.key, star: !!document.querySelector('.mp-chip[data-key="atl-venue"] .mp-ev'), msg: !!document.querySelector('.mp-row[data-key="nyp-venue"]') }));
+      t.check(ven.head === 'Today at the venues 1 with something on' && ven.key === 'atl-venue' && /^ATL Barclays Center Brooklyn Nets vs\. Boston Celtics · Atlantic Terminal board \d/.test(ven.first) && ven.star && ven.msg, `Stadiums: today's game first, starred on the map, Madison Square Garden listed (${JSON.stringify(ven)})`);
+      // Search: every board, best first.
+      await p.tap('#mp-q'); await p.keyboard.type('34'); await p.waitForTimeout(700);
+      t.check(await keys() === 'hsq,nyp,jav' && await p.evaluate(() => document.querySelector('[data-f="all"]').getAttribute('aria-pressed') === 'true') && await onMap() === 3, `"34": Herald Sq, Penn, Hudson Yards, from every board (${await keys()})`);
+      await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+      t.check(await p.evaluate(() => document.getElementById('mp-sh-t').textContent === '34 St–Herald Sq'), '↵ opens the first one’s card');
+      await p.keyboard.press('Escape');
+      await p.fill('#mp-q', ''); await p.waitForTimeout(500);
+      // Near me (a spot on W 28 St): the nearest boards, by straight-line distance.
+      await p.context().grantPermissions(['geolocation']);
+      await p.context().setGeolocation({ latitude: 40.7465, longitude: -73.9941 });
+      await p.tap('#mp-loc');
+      await p.waitForFunction(() => document.getElementById('mp-sh-t').textContent === 'Near you', null, { timeout: 15000 }).catch(() => {});
+      const near = await p.evaluate(() => ({ rows: [...document.querySelectorAll('.mp-row')].slice(0, 3).map((r) => `${r.dataset.key} ${r.querySelector('.mp-ds').textContent}`).join(', '), you: !!document.querySelector('.mp-you, .mp-clu.mine'), on: document.getElementById('mp-loc').getAttribute('aria-pressed'), kept: localStorage.getItem('mapNear') }));
+      t.check(near.rows === 'st23 0.3 mi, nyp 0.3 mi, hsq 0.4 mi' && near.you && near.on === 'true' && near.kept === '1', `Near me: 23 St, Penn, Herald Sq nearest, you on the map (${JSON.stringify(near)})`);
+      await p.reload(); await p.waitForTimeout(3000);
+      t.check(await p.evaluate(() => document.getElementById('mp-loc').getAttribute('aria-pressed') === 'true' && document.getElementById('mp-sh-t').textContent === 'Near you'), 'next time: Near me on again by itself (the browser still allows it)');
+      await p.tap('#mp-loc'); await p.waitForTimeout(300);
+      t.check(await p.evaluate(() => document.getElementById('mp-loc').getAttribute('aria-pressed') === 'false' && !document.querySelector('.mp-you') && localStorage.getItem('mapNear') === ''), 'tapped again: off');
+      // From a board (the rail's link) and from Find a board (?q=).
+      await p.goto(base + 'map.html?from=hsq&q=34'); await p.waitForTimeout(2500);
+      const fr = await p.evaluate(() => ({ back: `${document.getElementById('mp-back').getAttribute('href')} ${document.getElementById('mp-back').textContent}`, q: document.getElementById('mp-q').value, rows: document.querySelectorAll('.mp-row').length, here: !!document.querySelector('.mp-chip.here[data-key="hsq"]') }));
+      t.check(fr.back === 'hsq.html ‹ Herald Sq' && fr.q === '34' && fr.rows === 3 && fr.here, `from Herald Sq with "34": back to Herald Sq, the search kept, Herald Sq marked (${JSON.stringify(fr)})`);
+      t.check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+      // A computer: the list on the left, the map beside it; from the rail.
+      const d = await h.open('hsq.html', { desktop: true, settle: 300 });
+      await d.click('#sw-rail .sw-rail-foot a[href^="map.html"]');
+      await d.waitForFunction(() => document.querySelectorAll('.mp-chip, .mp-clu').length > 3, null, { timeout: 60000 });
+      await d.waitForTimeout(800);
+      const dl = await d.evaluate(() => { const s = document.getElementById('mp-sheet').getBoundingClientRect(), m = document.getElementById('mp-map').getBoundingClientRect(); return { url: location.search, sheet: [Math.round(s.left), Math.round(s.width)], map: Math.round(m.left), zoom: !!document.querySelector('.leaflet-control-zoom'), here: !!document.querySelector('.mp-chip.here[data-key="hsq"]'), grab: getComputedStyle(document.getElementById('mp-grab')).display }; });
+      t.check(dl.url === '?from=hsq' && dl.sheet[0] === 0 && dl.sheet[1] === 416 && dl.map === 416 && dl.zoom && dl.here && dl.grab === 'none', `computer: the list on the left, the map beside it, Herald Sq marked (${JSON.stringify(dl)})`);
+      t.check(!d.errors.length, `computer: no errors${d.errors.length ? `: ${d.errors[0]}` : ''}`);
+      await d.close2();
+    },
+  },
+  {
     // On a computer (owner, Dec 14: "Build as shown"): the boards in a rail on
     // the left, your boards with their next departure or alert, every board in
     // three groups that fold open in place; Find a board (⌘K); the ▾ menu gone.

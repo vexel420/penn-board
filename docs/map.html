@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121d18">
+<link rel="manifest" href="manifest-home.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="description" content="Every Departures NYC board on a map: pick a station by place, see its next departures, and find the boards nearest you.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Map of the boards · Departures NYC">
+<meta property="og:site_name" content="Departures NYC">
+<meta property="og:description" content="Every board on a map: pick a station by place and see its next departures.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Departures">
+<title>Map of the boards · Departures NYC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link crossorigin href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css?v=202612141556">
+<!-- The map of the boards (owner, Dec 14, "Mockups to decide", item 5: "Build
+     as shown"). Every board on a map, in its own colours, gathered into a
+     number where they crowd together; tap one for its next departures, Open
+     board and Save to Home. map.js draws it. -->
+</head>
+<body class="map-page">
+<div class="mp">
+  <header class="mp-top">
+    <div class="mp-tb"><a class="mp-back" id="mp-back" href="home.html">‹ Home</a><h1>Map of the boards</h1></div>
+    <div class="mp-srch" role="search">
+      <span aria-hidden="true">⌕</span>
+      <input id="mp-q" type="search" placeholder="A board, a line or an area" aria-label="Search the boards" autocomplete="off" spellcheck="false">
+      <button type="button" class="mp-loc" id="mp-loc" aria-pressed="false">◎ Near me</button>
+    </div>
+    <div class="mp-chips" role="group" aria-label="Show">
+      <button type="button" data-f="all" aria-pressed="true">All <i></i></button>
+      <button type="button" data-f="rail" aria-pressed="false">Rail &amp; bus <i></i></button>
+      <button type="button" data-f="subway" aria-pressed="false">Subway <i></i></button>
+      <button type="button" data-f="venue" aria-pressed="false">Stadiums <i></i></button>
+    </div>
+  </header>
+  <main class="mp-main">
+    <section class="mp-sheet" id="mp-sheet" aria-labelledby="mp-sh-t">
+      <button type="button" class="mp-grab" id="mp-grab" aria-expanded="true" aria-controls="mp-sh" aria-label="Make the list smaller"><span aria-hidden="true"></span></button>
+      <div class="mp-sh" id="mp-sh"></div>
+    </section>
+    <div class="mp-mapwrap">
+      <div class="mp-map" id="mp-map"></div>
+      <p class="mp-hint" id="mp-hint" hidden></p>
+      <p class="mp-nomap" id="mp-nomap" hidden>The map didn’t load (no connection?). Every board is in the list.</p>
+    </div>
+    <p class="sr" id="mp-live" aria-live="polite"></p>
+  </main>
+</div>
+<script src="config.js?v=202612141556"></script>
+<script>window.SW_PAGE = 'map';</script>
+<script src="hub.js?v=202612141556"></script>
+<script src="feeds.js?v=202612141556"></script>
+<script src="summary.js?v=202612141556"></script>
+<script src="boards.js?v=202612141556"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="map.js?v=202612141556"></script>
+<script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

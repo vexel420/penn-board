@@ -168,6 +168,7 @@ function swSheetHtml(title) {
   const top = `<div class="sw-sec" data-top><h3>★ Your boards · ${f.length} of ${SW_MAX}</h3><div class="sw-grid">${f.length ? f.map((id) => swTile(swHub(id), true)).join('') : ''}<p class="sw-note">${f.length ? 'They’re the cards on Home. ' : ''}${title === 'Add a board' ? 'Tap a board to add it' : 'Tap ☆ on a board to add it to Home'} (up to ${SW_MAX === 6 ? 'six' : SW_MAX}).</p></div><p class="sw-full" role="status" hidden></p></div>`;
   return `<div class="sw-sheet-h"><b id="sw-sheet-t">${swEsc(title)}</b><button type="button" class="sw-done" data-sw-close>Done</button></div>
     <input type="search" class="sw-search" placeholder="Search a station or a line (L, 7, PATH…)" aria-label="Search boards" autocomplete="off">
+    ${title === 'Change board' ? `<a class="sw-maplink" href="map.html${SW_HERE ? `?from=${SW_HERE}` : ''}">${SW_MAP_ICON}<span>Map of the boards</span></a>` : ''}
     <div class="sw-list">${top}${SW_SECTIONS.map(([k, hs]) => {
       if (!k.startsWith('Stadiums')) return `<div class="sw-sec"><h3>${swEsc(k)} · ${hs.length}</h3><div class="sw-grid">${hs.map((h) => swTile(h, true)).join('')}</div></div>`;
       // The venues: today's games and events first, by start time.
