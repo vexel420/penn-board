@@ -1934,3 +1934,9 @@ Owner: "Let's go with departures NYC", then "I like C" (from six logo mockups: a
 - Linked from every board's footer (`.foot-about`, after the "independent project" line), the foot of the phone's "Change board" sheet (`.sw-about`: the app's name and mark) and the end of the computer's board menu (`.hub-about`). Both come from core.js `appAbout`, with the mark as an inline SVG (`APP_MARK`).
 - When a source changes, update the table there too.
 - Test: smoke "About and data sources: one page, linked from every board".
+
+## Dec 14: Secaucus's Level column (the plan's item 8)
+
+- Secaucus rows have a Level column between Status and Track: "▲ Upper" (teal: the New York lines) or "▼ Lower" (amber: the Hoboken lines and the Meadowlands), from the train's line as before (hub.js `njtLevels`, feeds.js `where`). An unknown line shows "–". On a phone (or a narrow train column) the badge sits above the track number. The line under the destination no longer repeats the level ("Northeast Corrdr Line, train 3851").
+- core.js `levelCell` and `LEVEL_COLUMN` (on for any hub with `njtLevels`; only Secaucus today); `whereLead` keeps other boards' "where" (Grand Central's "Grand Central Madison, …"). The heading is in se.html's `.cols`; the column widths are under `.hub-se` in style.css.
+- Test: logic "Secaucus: a Level column".

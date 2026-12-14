@@ -333,6 +333,22 @@ function setAway(m) {
 
 // Where the Newark Airport Express boards at Port Authority (its own file says W 41 St).
 const ewrSideText = (k) => { const x = typeof ewrExpress !== 'undefined' && ewrExpress && ewrExpress.stops && ewrExpress.stops[k]; return x && x.side ? ` · boards on the ${esc(x.side)} side` : ''; };
+// Secaucus's Level column (owner, Dec 14: the plan's item 8): which level a
+// train leaves from, by its line (hub.js njtLevels; feeds.js puts it in
+// r.where). Its own column on a computer, above the track on a phone; the
+// line under the destination then leaves it out. A plain badge, not flip
+// tiles (it's fixed by the line, like the railroad's plate).
+const LEVEL_COLUMN = !!HUB.njtLevels;
+function levelCell(r) {
+  if (!LEVEL_COLUMN) return '';
+  const m = /^(upper|lower) level$/i.exec(String(r.where || '').trim());
+  if (!m) return '<div class="level none" aria-label="Level not known"><b>–</b></div>';
+  const up = /^upper$/i.test(m[1]);
+  return `<div class="level ${up ? 'up' : 'down'}" aria-label="${up ? 'Upper' : 'Lower'} level"><b><i aria-hidden="true">${up ? '▲' : '▼'}</i>${up ? 'Upper' : 'Lower'}</b></div>`;
+}
+// The row's "where" before its line ("Grand Central Madison, …"), unless it's
+// the level, which has its own column.
+const whereLead = (r) => (r.where && !LEVEL_COLUMN ? `${esc(r.where)}, ` : '');
 function trackCell(r, extra = '') {
   if (r.track) {
     const fresh = seenTracks.has(r.id) && seenTracks.get(r.id) !== r.track;
@@ -630,7 +646,7 @@ function viaHtml(r) {
     last = r.continuesTo || 'Penn Station';
     if (r.continuesTo) tail = ', Penn Station';
   }
-  return `<details class="via" data-id="${esc(r.id)}"${open ? ' open' : ''}><summary>${r.where ? `${esc(r.where)}, ` : ''}${esc(r.line)}, train ${esc(r.train)}, <u>${r.via.length} stop${r.via.length === 1 ? '' : 's'}</u>${where}${fareTag(r)}</summary><p>${names}${tail}</p><p class="last-stop">Last stop: <b>${esc(last)}</b></p>${checking}</details>`;
+  return `<details class="via" data-id="${esc(r.id)}"${open ? ' open' : ''}><summary>${whereLead(r)}${esc(r.line)}, train ${esc(r.train)}, <u>${r.via.length} stop${r.via.length === 1 ? '' : 's'}</u>${where}${fareTag(r)}</summary><p>${names}${tail}</p><p class="last-stop">Last stop: <b>${esc(last)}</b></p>${checking}</details>`;
 }
 
 // ---------- How full it is (owner, Nov 28-30) ----------
@@ -861,7 +877,7 @@ function rowHtml(r) {
   if (view === 'arrivals' && r.continuesTo) notes.push(`continues to ${esc(r.continuesTo)}, leaves ${clock(r.departsAt).hm}`);
   if (view === 'departures' && !gone && r.tone !== 'stop') for (const x of [usuallyLate(r), lateRecord(r)]) if (x) notes.push(x);
   const sched = notes.length ? `<small>${notes.join(', ')}</small>` : '';
-  const via = r.meta ? `<div class="meta">${esc(r.meta)}${r.gateUsual ? ' · usual gate' : ''}${r.boardAt && typeof ewrWhereBtn === 'function' ? `${ewrSideText(r.boardAt)}${ewrWhereBtn(r.boardAt)}` : ''}</div>` : r.via && r.via.length ? viaHtml(r) : `<div class="meta">${r.where ? `${esc(r.where)}, ` : ''}${esc(r.line)}, train ${esc(r.train)}${fareTag(r)}</div>`;
+  const via = r.meta ? `<div class="meta">${esc(r.meta)}${r.gateUsual ? ' · usual gate' : ''}${r.boardAt && typeof ewrWhereBtn === 'function' ? `${ewrSideText(r.boardAt)}${ewrWhereBtn(r.boardAt)}` : ''}</div>` : r.via && r.via.length ? viaHtml(r) : `<div class="meta">${whereLead(r)}${esc(r.line)}, train ${esc(r.train)}${fareTag(r)}</div>`;
   // Departures never fade by the clock: only a train its railroad reports
   // gone ("Departed") is dimmed. (Arrivals past their time still fade.)
   // A cancelled train keeps full colour until its last 30 s on the board.
@@ -878,7 +894,7 @@ function rowHtml(r) {
     <div class="carrier"><span class="plate ${r.plateClass || r.carrier}">${esc(r.plate || CARRIERS[r.carrier])}</span></div>
     <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${exitToHtml(r)}${gateAccessHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${railSpecialHtml(r)}${railAttrsHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
     <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}${leaveByHtml(r)}${typeof watchBtnHtml === 'function' ? watchBtnHtml(r) : ''}</div>
-    ${trackCell(r, r.tone === 'final' ? ' ring' : '')}
+    ${levelCell(r)}${trackCell(r, r.tone === 'final' ? ' ring' : '')}
   </li>`;
 }
 

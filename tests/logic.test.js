@@ -1540,4 +1540,63 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    // Owner, Dec 14: "do all of the ready to build tasks" (the plan's item 8,
+    // a Level column at Secaucus; each row already named its level).
+    name: 'Secaucus: a Level column (upper for the New York lines, lower for the Hoboken lines and the Meadowlands)',
+    async run(h, t) {
+      // NJ Transit's own trains, as its board sends them: the level by the line.
+      const fake = () => {
+        const d = new Date(Date.now() + 20 * 60e3);
+        const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).formatToParts(d).map((x) => [x.type, x.value]));
+        const when = `${p.day}-${p.month}-${p.year} ${p.hour}:${p.minute}:${p.second} ${p.dayPeriod}`;
+        const it = (id, code, line, dest, track) => ({ TRAIN_ID: id, LINECODE: code, LINE: line, DESTINATION: dest, SCHED_DEP_DATE: when, TRACK: track, STATUS: '', SEC_LATE: '0', STOPS: [] });
+        return [it('3851', 'NE', 'Northeast Corrdr Line', 'Trenton', '3'), it('1611', 'MA', 'Main Line', 'Suffern', '1'), it('1863', 'PV', 'Pascack Valley Line', 'Spring Valley', '2'), it('7001', 'ML', 'Meadowlands Rail Line', 'Meadowlands', '4'), it('5401', 'RV', 'Raritan Valley Line', 'Raritan', 'B'), it('9999', 'XX', 'Special', 'Somewhere', '')];
+      };
+      const p = await h.open('se.html', { settle: 800 });
+      const r = await p.evaluate((items) => {
+        const rows = PennFeeds.parseNjt(items, 'SE');
+        const ul = document.getElementById('rows');
+        ul.innerHTML = rows.map(rowHtml).join('');
+        const lis = [...ul.children];
+        const cell = (li) => li.querySelector('.level');
+        return {
+          levels: lis.map((li) => cell(li) && cell(li).getAttribute('aria-label')),
+          words: lis.map((li) => cell(li) && cell(li).textContent.replace(/[▲▼]/g, '').trim()),
+          meta: lis.map((li) => (li.querySelector('.meta, summary') || {}).textContent || ''),
+          order: lis.map((li) => [...li.children].map((c) => c.className.split(' ')[0]).join(' ')),
+          // On a phone: the level above the track, in the same column.
+          phone: lis.slice(0, 2).map((li) => { const a = cell(li).getBoundingClientRect(), b = li.querySelector('.track').getBoundingClientRect(); return a.bottom <= b.top + 2 && a.left < b.right && b.left < a.right; }),
+          wide: document.documentElement.scrollWidth <= innerWidth + 1,
+        };
+      }, fake());
+      t.check(JSON.stringify(r.levels) === JSON.stringify(['Upper level', 'Lower level', 'Lower level', 'Lower level', 'Upper level', 'Level not known']),
+        `the Northeast Corridor and Raritan Valley upper, the Main, Pascack Valley and Meadowlands lower, an unknown line "–" (${JSON.stringify(r.levels)})`);
+      t.check(r.words[0] === 'Upper' && r.words[1] === 'Lower' && r.words[5] === '–', `the badge says Upper or Lower (${JSON.stringify(r.words)})`);
+      t.check(r.meta.every((m) => !/level/i.test(m)) && /^Northeast Corrdr Line, train 3851/.test(r.meta[0]), `the line under the destination no longer repeats the level (${JSON.stringify(r.meta.slice(0, 2))})`);
+      t.check(r.order.every((o) => /status level track$/.test(o)), `the level comes between the status and the track (${r.order[0]})`);
+      t.check(r.phone.every(Boolean) && r.wide, `on a phone the level sits above the track, nothing runs off the side (${JSON.stringify(r.phone)})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+      // On a computer: its own column, headed "Level", between Status and Track.
+      const d = await h.open('se.html', { desktop: true, settle: 800 });
+      const c = await d.evaluate((items) => {
+        const ul = document.getElementById('rows');
+        ul.innerHTML = PennFeeds.parseNjt(items, 'SE').map(rowHtml).join('');
+        const x = (el) => { const b = el.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; };
+        const head = [...document.querySelectorAll('.cols span')].map((s) => s.textContent);
+        const li = ul.children[1];
+        return { head, st: x(li.querySelector('.status')), lv: x(li.querySelector('.level')), tk: x(li.querySelector('.track')), hd: x(document.querySelector('.cols .col-level')) };
+      }, fake());
+      t.check(c.head.join('|') === 'Time||To|Status|Level|Track', `the heading: Time, To, Status, Level, Track (${c.head.join('|')})`);
+      t.check(c.st[1] <= c.lv[0] && c.lv[1] <= c.tk[0] && c.hd[0] <= c.lv[0] + 4 && c.lv[1] <= c.hd[1] + 4, `the badge sits under "Level", between the status and the track (${JSON.stringify(c)})`);
+      t.check(!d.errors.length, `no errors on a computer${d.errors.length ? `: ${d.errors[0]}` : ''}`);
+      await d.close2();
+      // Other boards: no Level column; Grand Central's LIRR still says Grand Central Madison.
+      const g = await h.open('gct.html', { settle: 800 });
+      const o = await g.evaluate(() => ({ col: LEVEL_COLUMN, cell: levelCell({ where: 'Upper level' }), lead: whereLead({ where: 'Grand Central Madison' }) }));
+      t.check(o.col === false && o.cell === '' && o.lead === 'Grand Central Madison, ', `other boards: no Level column, the LIRR's "Grand Central Madison" stays (${JSON.stringify(o)})`);
+      await g.close2();
+    },
+  },
 ];
