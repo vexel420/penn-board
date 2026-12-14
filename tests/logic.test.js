@@ -1306,6 +1306,30 @@ module.exports = [
     },
   },
   {
+    name: 'Staten Island Ferry: NYC DOT timetable at St. George (weekday, weekend, holiday; next boats; airport guide)',
+    async run(h, t) {
+      // Dec 14 (owner: "Get the Staten Island ferry data needed"): docs/siferry-data.json.
+      const p = await h.open('stg.html', { settle: 2500 });
+      const r = await p.evaluate(async () => {
+        for (let i = 0; i < 40 && sifData === undefined; i++) await new Promise((res) => setTimeout(res, 100));
+        const nowS = Date.now() / 1000, next = siFerryNext('stgeorge', 4, nowS), back = siFerryNext('whitehall', 2, nowS);
+        return {
+          ok: !!sifData, mon: sifServices('2026-12-14'), sat: sifServices('2026-12-19'), xmas: sifServices('2026-12-25'), thanks: sifServices('2027-11-25'),
+          next: next.map((x) => [x.at - nowS, x.arr - x.at]), back: back.length,
+          card: (document.getElementById('si-ferry') || {}).innerText || '',
+          guide: typeof sifNextText === 'function' ? sifNextText() : '',
+        };
+      });
+      t.check(r.ok, 'the ferry timetable loads');
+      t.check(r.mon.join() === 'weekday' && r.sat.join() === 'weekend' && r.xmas.join() === 'holiday' && r.thanks.join() === 'holiday', `services: Mon ${r.mon}, Sat ${r.sat}, Dec 25 ${r.xmas}, Thanksgiving 2027 ${r.thanks}`);
+      const asc = r.next.every((x, i) => i === 0 || x[0] > r.next[i - 1][0]);
+      t.check(r.next.length === 4 && asc && r.next[0][0] >= -30 && r.next[0][0] <= 31 * 60 && r.next.every((x) => x[1] === 25 * 60) && r.back === 2, `next four boats, in order, within half an hour, 25 min across (${JSON.stringify(r.next.map((x) => Math.round(x[0] / 60)))})`);
+      t.check(/Whitehall/.test(r.card) && /arrives \d{1,2}:\d\d [AP]M/.test(r.card) && /NYC DOT/.test(r.card) && !/aren’t on this board/.test(r.card), `the ferry card shows the next boats (${r.card.replace(/\s+/g, ' ').slice(0, 120)})`);
+      t.check(/^Next boats from St\. George: \d{1,2}:\d\d/.test(r.guide), `the airport guide names the next boats (${r.guide.slice(0, 80)})`);
+      await p.close2();
+    },
+  },
+  {
     name: 'Step-free mode: each platform from the MTA station list, one-way stations, elevators out, the airport legs, the switch at the foot',
     async run(h, t) {
       const p = await h.open('csq.html', { settle: 1500 });

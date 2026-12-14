@@ -99,6 +99,9 @@ def data_checks(today):
     ahead('NJ Transit timetable (njt-timetable.json)', last_key('njt-timetable.json', 'dates'), 7)
     ahead('Port Authority bus departures (pabt-departures.json)', last_key('pabt-departures.json', 'days'), 5)
     ahead('Ferries at WTC (ferry-data.json)', (last_key('ferry-data.json', 'days') or '').replace('-', '') or None, 7)
+    # The Staten Island Ferry (NYC DOT's timetable, a whole feed at a time): a month's warning.
+    sif = json.loads((DOCS / 'siferry-data.json').read_text())
+    ahead('Staten Island Ferry (siferry-data.json)', ((sif.get('source') or {}).get('validUntil') or '').replace('-', '') or None, 30)
     # Light rail (built daily by light-rail.yml): NJ Transit's file reaches only a
     # few days ahead, so two days left is the warning.
     lr = DOCS / 'lightrail-data.json'

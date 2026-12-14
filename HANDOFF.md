@@ -1920,3 +1920,10 @@ Owner: "Let's go with departures NYC", then "I like C" (from six logo mockups: a
 - README now says Departures NYC. The repository and the site's address keep the name penn-board.
 - Test: smoke "Board icons, manifests and link previews" (no per-board badges left; every board's tile; one badge).
 
+## Dec 14: Staten Island Ferry times (owner: "Get the Staten Island ferry data needed")
+
+- **Source:** NYC DOT's own Staten Island Ferry GTFS (feed version 18, Jan 1 2026 to Jan 17 2028), the file nyc.gov publishes as siferry-gtfs.zip. nyc.gov still refuses automated downloads (Akamai, 403), so it comes from the Mobility Database's mirror of the same file (feed `mdb-518`, `https://files.mobilitydatabase.org/mdb-518/latest.zip`). The earlier try at that mirror (Dec 10) was stopped by the session's safety check; with the owner's ask it went through.
+- **Build:** `scripts/build-siferry.py siferry.zip` writes `docs/siferry-data.json` (2.5 KB): each service's departures from each terminal (weekday every 15–30 min, weekend and holidays every 30, round the clock), the calendar and its holiday exceptions, and the crossing (25 min). The board works out any date the feed covers, so it doesn't need weekly rebuilds, but the weekly rebuild (rebuild-data.yml) refreshes it from the mirror anyway; the health check warns a month before the feed runs out. The raw zip isn't committed.
+- **St. George:** the ferry card shows the next four boats to Whitehall with the arrival time and how often they run (`#si-ferry`, rail-help.js `renderSiFerry`, called from `renderFerries`), marked as NYC DOT's scheduled times (no live feed exists). The airport helper's guide now names the next three boats ("Next boats from St. George: 1:30, 2:00 and 2:30 AM"); the trains after the ferry still aren't timed (airport.js `sifNextText`).
+- Test: logic "Staten Island Ferry: NYC DOT timetable at St. George".
+

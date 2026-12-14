@@ -937,6 +937,7 @@ function ferryAlertsHere() {
     && (!a.periods.length || a.periods.some(([s, e]) => (!s || s <= Date.now() / 1000) && (!e || e >= Date.now() / 1000))));
 }
 function renderFerries() {
+  renderSiFerry();
   if (!HUB.ferries || !$('ferries')) return;
   if (ferryData === undefined) { loadFerries(); return; }
   if (!ferryData) { setHTML($('ferries'), '<p class="empty">Ferry times aren’t available right now.</p>'); return; }
@@ -964,6 +965,59 @@ function renderFerries() {
   const note = `<p class="sched-note">NYC Ferry: live where its boats report, otherwise scheduled. NY Waterway: scheduled times, not live.${outdated ? ' A timetable has run out, so times may have changed.' : ''}</p>`;
   setHTML($('ferries'), al + (rows || empty) + note);
   holdHeights($('ferries'));
+}
+
+// ---------- The Staten Island Ferry (St. George; owner, Dec 14) ----------
+// docs/siferry-data.json (scripts/build-siferry.py): NYC DOT's timetable, each
+// service's departures from each terminal plus the service calendar and its
+// holidays, so every day the feed covers is worked out here. Scheduled times:
+// NYC DOT publishes no live ferry feed. Shown in St. George's ferry card
+// (#si-ferry) and, for the airport helper, siFerryNext().
+let sifData, sifLoading = null;
+function loadSiFerry() {
+  if (sifData !== undefined || sifLoading) return;
+  sifLoading = fetch(`siferry-data.json?v=${BOARD_V}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    .then((d) => { sifData = d; sifLoading = null; renderSiFerry(); });
+}
+// The services running on a date ("2026-12-14"): the calendar's weekdays, then the date's exceptions.
+function sifServices(date) {
+  if (!sifData) return [];
+  const wd = (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7; // Monday 0
+  const on = new Set();
+  for (const [s, c] of Object.entries(sifData.calendar || {})) if (c.days[wd] === '1' && date >= c.start && date <= c.end) on.add(s);
+  for (const [s, k] of Object.entries((sifData.exceptions || {})[date] || {})) { if (k === 1) on.add(s); else if (k === 2) on.delete(s); }
+  return [...on];
+}
+// The next boats from a terminal ('stgeorge' or 'whitehall'): [{ at, arr }] in epoch seconds.
+function siFerryNext(from = 'stgeorge', n = 4, nowS = Date.now() / 1000) {
+  if (!sifData) return [];
+  const today = nyNow();
+  const midnight = Math.floor((nowS - today.mins * 60) / 60) * 60;
+  const out = [];
+  for (const k of [0, 1]) {
+    const date = nyNow(k).date, mid = midnight + k * 86400;
+    const mins = [...new Set(sifServices(date).flatMap((s) => (sifData.services[s] || {})[from] || []))].sort((a, b) => a - b);
+    for (const m of mins) {
+      const at = mid + m * 60;
+      if (at >= nowS - 30) out.push({ at, arr: at + (sifData.ride || 25) * 60 });
+    }
+  }
+  return out.slice(0, n);
+}
+function renderSiFerry() {
+  const el = $('si-ferry');
+  if (!el) return;
+  if (sifData === undefined) { loadSiFerry(); return; }
+  if (!sifData) { setHTML(el, '<p class="empty">Ferry times aren’t available right now.</p>'); return; }
+  const nowS = Date.now() / 1000, next = siFerryNext('stgeorge', 4, nowS);
+  if (!next.length) { setHTML(el, '<p class="empty">No ferry times for today in NYC DOT’s timetable.</p>'); return; }
+  const gap = next.length > 1 ? Math.round((next[1].at - next[0].at) / 60) : 0;
+  const t0 = next[0], mins = Math.max(0, Math.round((t0.at - nowS) / 60));
+  const outdated = sifData.source && sifData.source.validUntil && nyNow().date > sifData.source.validUntil;
+  setHTML(el, `<div class="sline ferry" data-k="siferry"><span class="pdots" aria-hidden="true"><i style="background:#ff8330"></i></span>`
+    + `<span class="sdest">Whitehall<span class="every-sub">${mins ? `next in ${mins} min` : 'leaving now'} · arrives ${clock(t0.arr).hm} ${clock(t0.arr).ap}${gap ? ` · every ${gap} min` : ''}</span></span>`
+    + `<span class="smins">${next.map((x, i) => { const c = clock(x.at); return awayDim(Math.max(0, Math.round((x.at - nowS) / 60)), i ? c.hm : `<b>${c.hm}</b>`); }).join(', ')}</span></div>`
+    + `<p class="sched-note">Scheduled times from NYC DOT’s timetable; it publishes no live times, so a late or cancelled boat isn’t shown.${outdated ? ' The timetable has run out, so times may have changed.' : ''}</p>`);
 }
 
 // ---------- Light rail (Hoboken, Newark Penn; owner, Dec 12) ----------

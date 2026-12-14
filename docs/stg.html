@@ -66,10 +66,12 @@
       <div id="events-note"></div>
       <div id="rail-notices"></div>
       <!-- The Staten Island Ferry (NYC DOT: free, every day, about 25 min each way;
-           siferry.com: 24 hours a day). No times: its timetable isn't on the board yet. -->
+           siferry.com: 24 hours a day). Times from NYC DOT's timetable
+           (docs/siferry-data.json, rail-help.js renderSiFerry; Dec 14). -->
       <section class="ferry-card" aria-labelledby="ferry-h">
         <h2 id="ferry-h">Staten Island Ferry <span>to Whitehall Terminal, Manhattan</span></h2>
-        <p class="walk">Free, every day, around the clock, from the St. George Ferry Terminal. About 25 min across. Ferry times aren’t on this board yet: <a href="https://www.nyc.gov/html/dot/html/ferrybus/siferryschedule.shtml" rel="noopener">the ferry’s schedule (NYC DOT) →</a></p>
+        <div id="si-ferry"><p class="empty">Loading ferry times…</p></div>
+        <p class="walk">Free, every day, around the clock, from the St. George Ferry Terminal. About 25 min across. <a href="https://www.nyc.gov/html/dot/html/ferrybus/siferryschedule.shtml" rel="noopener">The ferry’s schedule (NYC DOT) →</a></p>
       </section>
       <div class="main-sub">
       <h2 id="sub-h" class="main-sub-h">Staten Island Railway <span>St. George</span></h2>

@@ -575,14 +575,15 @@ function renderAirport() {
   const priced = opts.filter((x) => x.fare != null);
   const cheapest = priced.length ? priced.reduce((a, b) => (b.fare < a.fare || (b.fare === a.fare && b.at < a.at) ? b : a)) : null;
   $('chg-top').innerHTML = `<div class="sheet-air five">${AIRPORTS.map(([c, s]) => `<button type="button" data-airport="${c}" aria-pressed="${c === airportPick}">${c}<small>${s}</small></button>`).join('')}</div>${airportPick === 'LGA' ? lgaPickerHtml() : ''}<div class="air-sort" role="group" aria-label="Sort"><span>Sort by</span><button type="button" data-airsort="fast" aria-pressed="${airportSort === 'fast'}">Fastest</button><button type="button" data-airsort="cheap" aria-pressed="${airportSort === 'cheap'}">Cheapest</button></div>`;
-  // St. George (Dec 10): the ferry has no times on the board yet, so the way, step by step.
+  // St. George (Dec 10): the way, step by step. The ferry's next boats come from
+  // NYC DOT's timetable (Dec 14, rail-help.js siFerryNext); the trains after it aren't timed.
   const guide = HUB_AIR.guide && HUB_AIR.guide(airportPick);
   if (guide) {
     $('chg-top').querySelector('.air-sort').hidden = true;
     $('chg-below').innerHTML = `<div class="opt-card guide-card"><div class="top"><span><span class="tagx tag-sched">The way to go</span></span></div>
     <ul class="legs">${guide.steps.map((txt, i) => `<li><span>${i + 1}</span><span>${txt}</span></li>`).join('')}<li><span>✓</span><span>Arrive at ${airportPick === 'LGA' && lgaTerminal !== 'any' ? `Terminal ${lgaTerminal}` : 'the airport'}</span></li></ul>
     <div class="air-fare">${guide.fare}</div></div>`
-      + `<p class="cm-live">No times yet: the Staten Island Ferry’s timetable isn’t on this board, so there’s no way to say which boat makes which train. <a href="https://www.nyc.gov/html/dot/html/ferrybus/siferryschedule.shtml" rel="noopener">The ferry’s schedule (NYC DOT) →</a> Subway lines from the MTA’s subway data; fares from the MTA. Check before you travel.</p>`;
+      + `<p class="cm-live">${sifNextText()}The trains after the ferry aren’t timed here: check them when you land at Whitehall. <a href="https://www.nyc.gov/html/dot/html/ferrybus/siferryschedule.shtml" rel="noopener">The ferry’s schedule (NYC DOT) →</a> Subway lines from the MTA’s subway data; fares from the MTA. Check before you travel.</p>`;
     return;
   }
   const lgaT = airportPick === 'LGA' && lgaTerminal !== 'any' ? `Terminal ${lgaTerminal}` : '';
@@ -612,4 +613,14 @@ document.addEventListener('click', (e) => {
 // Keep it current while open.
 setInterval(() => { if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport(); }, 30000);
 
-
+// The Staten Island Ferry's next boats from St. George, for the airport guide
+// ("Next boats: 1:30, 2:00 and 2:30 AM, about 25 min across. "), or nothing.
+function sifNextText() {
+  if (typeof siFerryNext !== 'function') return '';
+  const next = siFerryNext('stgeorge', 3);
+  if (!next.length) return '';
+  const cs = next.map((x) => clock(x.at)), ap = cs[cs.length - 1].ap;
+  const list = cs.map((c, i) => (i < cs.length - 1 && c.ap !== ap ? `${c.hm} ${c.ap}` : c.hm));
+  const words = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0];
+  return `Next boats from St. George: ${words} ${ap} (NYC DOT’s timetable), about 25 min across. `;
+}
