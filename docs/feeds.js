@@ -3,18 +3,39 @@
 // page can run with no server; NJ Transit and PATH need server.js.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.PennFeeds = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  else {
+    root.PennFeeds = factory();
+    // Another board's feeds on the same page (owner, Dec 14: Home's card per
+    // saved board and the computer's rail of boards show each board's next
+    // departures): one reader per board, made when first asked for.
+    const made = new Map();
+    root.PennFeeds.forHub = (hub) => { if (!made.has(hub.id)) made.set(hub.id, factory(hub)); return made.get(hub.id); };
+  }
+})(typeof self !== 'undefined' ? self : this, function (HUB_ARG) {
 
 // The hub this board is for (docs/hub.js); Penn Station when none is set.
-const HUBX = (typeof window !== 'undefined' && window.HUB) || { id: 'nyp', stations: [{ id: '128', lines: ['1', '2', '3'] }, { id: 'A28', lines: ['A', 'C', 'E'] }],
+const HUBX = HUB_ARG || (typeof window !== 'undefined' && window.HUB) || { id: 'nyp', stations: [{ id: '128', lines: ['1', '2', '3'] }, { id: 'A28', lines: ['A', 'C', 'E'] }],
   subwayFeeds: ['gtfs', 'gtfs-ace', 'gtfs-bdfm'], subwayAlerts: 'subway', rails: ['lirr', 'njt', 'amtrak'], lirrCode: 'NYK' };
 const IS_PENN = HUBX.id === 'nyp';
 
-async function get(url, opts = {}) {
+async function fetchOk(url, opts) {
   const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
   return res;
+}
+// Several boards' readers on one page (forHub) often want the same feed (the
+// MTA's subway feeds, its alerts): one download, shared for 15 seconds.
+const SHARED = HUB_ARG && typeof window !== 'undefined' ? (window.__pennFeedShare = window.__pennFeedShare || new Map()) : null;
+async function get(url, opts = {}) {
+  if (!SHARED || (opts.method && opts.method !== 'GET')) return fetchOk(url, opts);
+  const k = `${url}|${JSON.stringify(opts.headers || {})}`;
+  let hit = SHARED.get(k);
+  if (!hit || Date.now() - hit.at > 15000) {
+    hit = { at: Date.now(), res: fetchOk(url, opts) };
+    SHARED.set(k, hit);
+    hit.res.catch(() => { if (SHARED.get(k) === hit) SHARED.delete(k); });
+  }
+  return (await hit.res).clone();
 }
 
 const now = () => Math.floor(Date.now() / 1000);

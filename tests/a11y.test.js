@@ -38,7 +38,7 @@ module.exports = [
       for (const v of ['arrivals', 'subway', 'buses', 'alerts']) if (await tab(p, v)) await axeCheck(p, t, `the ${v} tab`);
       await tab(p, 'departures');
       // (Each sheet from a fresh board, so one left open can't hide the next.)
-      for (const [sel, what] of [['#to-airport', 'the airport sheet'], ['.sw-all', '"Change board"'], ['#trip-btn', '"My usual trip"'], ['#notify-btn', '"Notify me"']]) {
+      for (const [sel, what] of [['#to-airport', 'the airport sheet'], ['.mast h1 .hub-dd', '"Change board"'], ['#trip-btn', '"My usual trip"'], ['#notify-btn', '"Notify me"']]) {
         const b = await p.$(sel);
         if (!b) { if (sel !== '#notify-btn') t.check(false, `${what}: its button is on the board (${sel})`); continue; }
         await b.click(); await p.waitForTimeout(1000);
@@ -64,17 +64,29 @@ module.exports = [
       const ctx = await h.open('stg.html', { settle: 500 });
       await ctx.goto(ctx.url().replace(/[^/]*$/, 'about.html')); await ctx.waitForTimeout(800);
       await axeCheck(ctx, t, 'the About page');
+      await ctx.goto(ctx.url().replace(/[^/]*$/, 'home.html'));
+      await ctx.waitForFunction(() => document.querySelectorAll('.hc .hc-dep, .hc .hc-line, .hc .hc-wait').length >= 3, null, { timeout: 60000 }); await ctx.waitForTimeout(1500);
+      await axeCheck(ctx, t, 'Home');
+      await ctx.click('#home-edit'); await ctx.waitForTimeout(300);
+      await axeCheck(ctx, t, 'Home, editing');
+      await ctx.click('#home-done'); await ctx.click('[data-sw-open]'); await ctx.waitForTimeout(500);
+      await axeCheck(ctx, t, 'Home, "Add a board"');
       await ctx.close2();
     },
   },
   {
-    name: 'Accessibility: on a computer, the board and its station menu',
+    name: 'Accessibility: on a computer, the board, its rail and Find a board',
     async run(h, t) {
       if (!AXE) return;
       const p = await h.open('index.html', { desktop: true, settle: 4000 });
-      await axeCheck(p, t, 'Penn on a computer');
-      await p.click('.hub-dd'); await p.waitForTimeout(500);
-      await axeCheck(p, t, 'the station menu');
+      await axeCheck(p, t, 'Penn on a computer, with the rail of boards');
+      await p.click('#sw-rail details[data-grp="rail"] summary'); await p.waitForTimeout(300);
+      await axeCheck(p, t, 'the rail with a group open');
+      await p.keyboard.press('Control+k'); await p.waitForTimeout(500);
+      await p.keyboard.type('34'); await p.waitForTimeout(300);
+      await axeCheck(p, t, 'Find a board');
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+      await p.evaluate(() => { try { localStorage.removeItem('railGroup:rail'); } catch {} });
       await p.close2();
       const q = await h.open('jam.html', { desktop: true, settle: 4000 });
       await axeCheck(q, t, 'Jamaica on a computer');

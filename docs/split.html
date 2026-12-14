@@ -39,6 +39,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 body.four .two-only { display: none; }
 body:not(.four) .four-only { display: none; }
 .bar .four-only select { max-width: 11rem; }
+.bar .four-only select[hidden] { display: none; }
 @media (max-width: 1350px) { .bar h1 { display: none; } .bar select { max-width: 12rem; } .bar label { display: none; } .bar .grp + .grp { margin-left: .2rem; padding-left: .5rem; } }
 .pane .lab i { display: inline-block; width: .7em; height: .7em; border-radius: 2px; margin-right: .4em; vertical-align: -.05em; }
 .pane { position: relative; overflow: hidden; border-radius: 8px; border: 1px solid var(--line); background: #000; }
@@ -61,6 +62,7 @@ body.too-small .small { display: block; }
   <h1>Side by side</h1>
   <div class="grp" role="group" aria-label="How many boards">
     <button type="button" data-count="2" title="Two boards, any stations">2 boards</button>
+    <button type="button" data-count="3" title="Three boards you choose, at phone size">3 boards</button>
     <button type="button" data-count="4" title="Four boards you choose, at phone size">4 boards</button>
   </div>
   <div class="grp four-only" role="group" aria-label="Which four boards">
@@ -84,7 +86,7 @@ body.too-small .small { display: block; }
 </div>
 <div class="small">
   <h2>Side by side needs a bigger screen</h2>
-  <p>It shows several boards at once, which only fits on a computer or a large tablet. On a phone, switch boards from the bar at the bottom of any board.</p>
+  <p>It shows several boards at once, which only fits on a computer or a large tablet. On a phone, change boards with the ▾ by a board’s name, or from Home.</p>
   <div id="small-links"></div>
 </div>
 <div class="panes" id="panes"></div>
@@ -102,12 +104,18 @@ const DESKTOP_W = 1150, PHONE = [390, 844];
 const store = { get: (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const params = new URLSearchParams(location.search);
 const from = byId[params.get('from')] ? params.get('from') : null;
-let count = store.get('splitCount', '2') === '4' ? 4 : 2;
+// (2, 3 or 4 boards; the rail of boards on a computer opens it with ?n=, and
+// Find a board's "Beside" with ?with=, the board to show beside this one.)
+const COUNTS = [2, 3, 4];
+let count = COUNTS.includes(+params.get('n')) ? +params.get('n') : COUNTS.includes(+store.get('splitCount', '2')) ? +store.get('splitCount', '2') : 2;
+if (params.get('n')) store.set('splitCount', String(count));
 let size = store.get('splitSize', 'desktop');
 // The two boards in "2 boards". Opened from a board: that board on the left.
 let pair = store.get('splitPair', 'nyp,gct').split(',').filter((id) => byId[id]);
 if (pair.length !== 2) pair = HUB_LIST.slice(0, 2).map((h) => h.id);
 if (from && !pair.includes(from)) pair[0] = from;
+const withId = byId[params.get('with')] && params.get('with') !== from ? params.get('with') : null;
+if (from && withId) { pair = [from, withId]; count = 2; store.set('splitPair', pair.join(',')); store.set('splitCount', '2'); }
 const panes = document.getElementById('panes');
 const back = document.getElementById('back');
 const backHub = byId[from] || HUB_LIST[0];
@@ -142,8 +150,8 @@ fourPicks.forEach((sel, i) => {
     build();
   });
 });
-const shown = () => (count === 4 ? four : pair);
-const sizeNow = () => (count === 4 ? 'phone' : size);
+const shown = () => (count >= 3 ? four.slice(0, count) : pair);
+const sizeNow = () => (count >= 3 ? 'phone' : size);
 // One frame per board; a board already open keeps its frame (no reload) when
 // the layout changes.
 function build() {
@@ -172,9 +180,10 @@ function build() {
   const dbg = /debug=scroll/.test(location.search) ? '?debug=scroll' : '';
   keep.forEach((p) => { const f = p.querySelector('iframe'); const src = byId[p.dataset.hub].page + dbg; if (!f.getAttribute('src')) f.src = src; });
   panes.style.setProperty('--n', ids.length);
-  document.body.classList.toggle('four', count === 4);
+  document.body.classList.toggle('four', count >= 3);
+  fourPicks[3].hidden = count === 3;
   document.querySelectorAll('[data-count]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.count === count)));
-  document.title = ids.length === 4 ? `${ids.map((id) => byId[id].short || byId[id].name).join(', ')}, side by side` : `${byId[ids[0]].name} and ${byId[ids[1]].name}, side by side`;
+  document.title = ids.length >= 3 ? `${ids.map((id) => byId[id].short || byId[id].name).join(', ')}, side by side` : `${byId[ids[0]].name} and ${byId[ids[1]].name}, side by side`;
   fit();
 }
 const frames = () => [...panes.querySelectorAll('iframe')];
@@ -200,15 +209,15 @@ function fit() {
       f.style.left = '0px'; f.style.top = '0px';
     } else {
       // Four across: fill the column's width, as tall as the screen allows.
-      const pad = count === 4 ? 16 : 24;
+      const pad = count >= 3 ? 16 : 24;
       const s = Math.min(1, (box.width - pad) / PHONE[0]);
-      const h = count === 4 ? Math.max(PHONE[1], (box.height - pad) / s) : PHONE[1];
-      const s2 = count === 4 ? s : Math.min(s, (box.height - 24) / PHONE[1]);
+      const h = count >= 3 ? Math.max(PHONE[1], (box.height - pad) / s) : PHONE[1];
+      const s2 = count >= 3 ? s : Math.min(s, (box.height - 24) / PHONE[1]);
       f.style.width = `${PHONE[0]}px`;
       f.style.height = `${h}px`;
       f.style.transform = `scale(${s2})`;
       f.style.left = `${(box.width - PHONE[0] * s2) / 2}px`;
-      f.style.top = `${count === 4 ? pad / 2 : (box.height - h * s2) / 2}px`;
+      f.style.top = `${count >= 3 ? pad / 2 : (box.height - h * s2) / 2}px`;
     }
   }
 }

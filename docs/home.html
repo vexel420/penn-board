@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1b2d">
+<link rel="manifest" href="manifest-home.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="description" content="Your boards in one place: the next trains and buses, tracks as they post, and alerts, at the stations you use in New York.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Departures NYC">
+<meta property="og:site_name" content="Departures NYC">
+<meta property="og:description" content="Your boards in one place: the next trains and buses, tracks as they post, and alerts.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Departures">
+<title>Departures NYC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link crossorigin href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=202612141556">
+<!-- Home (owner, Dec 14, "Mockups to decide": a card per saved board, "build
+     with changes": "I want the bottom selector to be removed and replaced with
+     the card design"). Each starred board as a card in its own colours, with
+     its next departures, tracks as they post, and the alerts in effect, read
+     live from that board's own feeds (summary.js). home.js draws it. -->
+</head>
+<body class="home-page">
+<header class="home-h">
+  <a class="home-logo" href="home.html" aria-label="Departures NYC, Home"><svg class="app-mark" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="92" fill="#0f1b2d"/><path fill="#ffb627" fill-rule="evenodd" d="M128 104H262A152 152 0 0 1 262 408H128ZM178 226H282V178L364 256L282 334V286H178Z"/></svg><span class="sw-wm" aria-hidden="true">departures<span>nyc</span></span></a>
+  <h1 class="home-title" id="home-title" hidden>Your boards</h1>
+  <p class="home-clk" id="home-clk" aria-label="Time in New York"></p>
+  <button type="button" class="home-done" id="home-done" hidden>Done</button>
+</header>
+<main class="home-main">
+  <h1 class="home-vh" id="home-h1">Your boards</h1>
+  <div class="home-sum" id="home-sum" role="status"></div>
+  <div class="home-cards" id="home-cards"></div>
+  <div class="home-acts" id="home-acts">
+    <button type="button" class="home-btn" data-sw-open="Add a board">+ Add a board</button>
+    <a class="home-btn" href="map.html">Map of the boards</a>
+  </div>
+  <p class="home-note" id="home-note"></p>
+  <p class="home-undo" id="home-undo" role="status" hidden></p>
+</main>
+<footer class="home-foot">
+  <p>Times come from the MTA, NJ Transit, the Port Authority (PATH) and Amtrak (through Amtraker). They are stored on and redistributed from this site’s own server, may not be real-time data, and may be late, incomplete or wrong. Confirm on the station screens.</p>
+  <p>An independent project, not affiliated with or licensed by the MTA, NJ Transit, the Port Authority or Amtrak.</p>
+  <p><a href="about.html">About Departures NYC and where its data comes from</a></p>
+</footer>
+<script src="config.js?v=202612141556"></script>
+<script>window.SW_PAGE = 'home';</script>
+<script src="hub.js?v=202612141556"></script>
+<script src="feeds.js?v=202612141556"></script>
+<script src="summary.js?v=202612141556"></script>
+<script src="boards.js?v=202612141556"></script>
+<script src="home.js?v=202612141556"></script>
+<script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

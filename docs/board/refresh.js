@@ -208,6 +208,8 @@ async function refresh(force = false) {
         failed = false;
         restoredAt = 0;
         saveLastBoard(next);
+        // (This board's line in the rail of boards on a computer: docs/boards.js, summary.js.)
+        if (window.BoardSummary) BoardSummary.put(HUB.id, next);
       }
     } catch { failed = true; }
     render();

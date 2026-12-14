@@ -77,41 +77,173 @@ module.exports = [
     },
   },
   {
-    // The dock (owner, Dec 13: "I want option c", of the Dec 7 beta of four
-    // switchers; the others and the chooser under each board are gone).
-    name: 'Board switcher on a phone: your boards, this one, and All boards',
+    // No dock (owner, Dec 14: "I want the bottom selector to be removed and
+    // replaced with the card design"): on a phone the D-arrow by the board's
+    // name goes Home, and the ▾ after it opens "Change board", the full list
+    // with search and stars (option C's list, Dec 13).
+    name: 'Changing boards on a phone: Home by the name, the ▾ opens the full list',
     async run(h, t) {
       const p = await h.open('jay.html', { settle: 800 });
-      // A phone that tried the beta: its old choice and "Recent" are cleared,
-      // and an old ?switcher= link gets the dock too.
+      // A phone that tried the Dec 7 beta: its old choice and "Recent" are cleared.
       await p.evaluate(() => { try { localStorage.setItem('switcher', 'a'); localStorage.setItem('recentBoards', '["tsq"]'); } catch {} });
       await p.goto(p.url().replace(/\?.*$/, '') + '?switcher=classic'); await p.waitForTimeout(1200);
-      const dock = () => p.evaluate(() => [...document.querySelectorAll('.sw-dock .sw-t[data-hub]')].map((x) => x.dataset.hub).join());
-      t.check(await dock() === 'nyp,gct,tsq,jay', `the dock: Penn, Grand Central, Times Sq and this board (${await dock()})`);
-      const left = await p.evaluate(() => ({ nav: document.querySelectorAll('nav[data-sw]').length, chooser: !!document.querySelector('[data-sw-chooser], [data-swmode], .sw-beta'), switcher: localStorage.getItem('switcher'), recent: localStorage.getItem('recentBoards'), pad: document.body.classList.contains('has-dock') }));
-      t.check(left.nav === 1 && !left.chooser && left.switcher === null && left.recent === null && left.pad, `one switcher, no chooser under the board, the beta's settings cleared (${JSON.stringify(left)})`);
-      await p.tap('.sw-all'); await p.waitForTimeout(400);
+      const left = await p.evaluate(() => ({ dock: !!document.querySelector('.sw-dock, nav[data-sw], .sw-all'), pad: document.body.classList.contains('has-dock'), switcher: localStorage.getItem('switcher'), recent: localStorage.getItem('recentBoards'), bottom: getComputedStyle(document.body).paddingBottom }));
+      t.check(!left.dock && !left.pad && left.switcher === null && left.recent === null, `no dock at the bottom, and the beta's settings cleared (${JSON.stringify(left)})`);
+      const home = await p.evaluate(() => { const a = document.querySelector('.mast-in > a.mast-home'); const r = a && a.getBoundingClientRect(); const dd = document.querySelector('.mast h1 .hub-dd'); return a && { href: a.getAttribute('href'), label: a.getAttribute('aria-label'), shown: r.width > 30 && r.height > 30, mark: !!a.querySelector('svg.app-mark'), dd: !!dd && dd.getBoundingClientRect().width > 10, ddLabel: dd && dd.getAttribute('aria-label') }; });
+      t.check(!!home && home.href === 'home.html' && home.shown && home.mark && /Home/.test(home.label), `the D-arrow by the name goes Home (${JSON.stringify(home)})`);
+      t.check(!!home && home.dd && home.ddLabel === 'Change board', 'the ▾ after the name: "Change board"');
+      await p.tap('.mast h1 .hub-dd'); await p.waitForTimeout(400);
       // (Every board once, plus Penn and Atlantic Terminal again under
       // Stadiums and arenas as Madison Square Garden and Barclays Center.)
       const sheet = await p.evaluate(() => {
         const tiles = [...document.querySelectorAll('#sw-sheet .sw-list .sw-sec:not([data-top]) .sw-t')];
-        return { open: !document.getElementById('sw-sheet').hidden, boards: new Set(tiles.filter((x) => !x.classList.contains('sw-alias')).map((x) => x.dataset.hub)).size, alias: tiles.filter((x) => x.classList.contains('sw-alias')).length, all: SWITCH_HUBS.length, mine: document.querySelectorAll('#sw-sheet [data-top] .sw-t').length };
+        return { open: !document.getElementById('sw-sheet').hidden, title: document.getElementById('sw-sheet-t').textContent, boards: new Set(tiles.filter((x) => !x.classList.contains('sw-alias')).map((x) => x.dataset.hub)).size, alias: tiles.filter((x) => x.classList.contains('sw-alias')).length, all: SWITCH_HUBS.length, mine: document.querySelectorAll('#sw-sheet [data-top] .sw-t').length, here: (document.querySelector('#sw-sheet .sw-t.on[aria-current="page"]') || {}).dataset?.hub, reload: false };
       });
-      t.check(sheet.open && sheet.boards === sheet.all && sheet.alias === 2 && sheet.mine === 3, `All boards: your boards, then every board (${JSON.stringify(sheet)})`);
+      t.check(sheet.open && sheet.title === 'Change board' && sheet.boards === sheet.all && sheet.alias === 2 && sheet.mine === 3 && sheet.here === 'jay', `"Change board": your boards, then every board, this one marked (${JSON.stringify(sheet)})`);
       await p.fill('#sw-sheet .sw-search', 'L'); await p.waitForTimeout(200);
       const l = await p.evaluate(() => [...document.querySelectorAll('#sw-sheet .sw-t')].filter((x) => x.offsetParent).map((x) => x.dataset.hub).sort().join());
       t.check(l === 'av6,av8,bed,bwj,usq', `searching "L": the boards with the L (${l})`);
       await p.fill('#sw-sheet .sw-search', ''); await p.waitForTimeout(200);
+      const mine = () => p.evaluate(() => JSON.parse(localStorage.getItem('myBoards') || 'null'));
       await p.tap('#sw-sheet .sw-sec:not([data-top]) .sw-t[data-hub="tsq"] .sw-star'); await p.waitForTimeout(300);
-      t.check(await dock() === 'nyp,gct,jay', 'unstarring Times Sq takes it off the dock');
+      t.check(String(await mine()) === 'nyp,gct', 'unstarring Times Sq takes it off your boards (and Home)');
       await p.tap('#sw-sheet .sw-sec:not([data-top]) .sw-t[data-hub="cf"] .sw-star'); await p.waitForTimeout(300);
-      t.check(await dock() === 'nyp,gct,cf,jay', 'starring Citi Field puts it on the dock');
+      t.check(String(await mine()) === 'nyp,gct,cf' && await p.evaluate(() => document.querySelectorAll('#sw-sheet [data-top] .sw-t').length === 3), 'starring Citi Field adds it, at the top of the list too');
+      // Up to six: a seventh is refused, with a note.
+      for (const id of ['tsq', 'hsq', 'usq']) { await p.tap(`#sw-sheet .sw-sec:not([data-top]) .sw-t[data-hub="${id}"] .sw-star`); await p.waitForTimeout(250); }
+      await p.tap('#sw-sheet .sw-sec:not([data-top]) .sw-t[data-hub="col"] .sw-star'); await p.waitForTimeout(300);
+      const full = await p.evaluate(() => { const f = document.querySelector('#sw-sheet .sw-full'); return { n: JSON.parse(localStorage.getItem('myBoards')).length, note: f && !f.hidden ? f.textContent : '' }; });
+      t.check(full.n === 6 && /six boards/.test(full.note), `six at most: a seventh star says so (${JSON.stringify(full)})`);
       await p.tap('#sw-sheet .sw-done'); await p.waitForTimeout(200);
       t.check(await p.evaluate(() => document.getElementById('sw-sheet').hidden), 'Done closes it');
       t.check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scrolling');
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.evaluate(() => { try { localStorage.removeItem('myBoards'); } catch {} });
       await p.close2();
+    },
+  },
+  {
+    // Home (owner, Dec 14, "Mockups to decide": "I want the bottom selector to
+    // be removed and replaced with the card design"): a card per starred board,
+    // in its own colours, live from that board's feeds (summary.js).
+    name: 'Home: a card per saved board, live; edit, remove, undo, add',
+    async run(h, t) {
+      const p = await h.open('stg.html', { settle: 300 });
+      await p.evaluate(() => { try { localStorage.removeItem('myBoards'); } catch {} });
+      await p.goto(p.url().replace(/[^/]*$/, 'home.html'));
+      const live = () => p.evaluate(() => [...document.querySelectorAll('.hc')].map((c) => c.dataset.hub + ':' + (c.querySelector('.hc-dep, .hc-line') ? 'live' : (c.querySelector('.hc-wait') || {}).textContent || '')).join(' | '));
+      await p.waitForFunction(() => document.querySelectorAll('.hc').length === 3 && [...document.querySelectorAll('.hc-b')].every((b) => b.querySelector('.hc-dep, .hc-line')), null, { timeout: 90000 }).catch(() => {});
+      const c = await p.evaluate(() => [...document.querySelectorAll('.hc')].map((x) => ({ id: x.dataset.hub, href: x.querySelector('a.hc-h').getAttribute('href'), bg: x.style.getPropertyValue('--hc-bg'), name: x.querySelector('.hc-name b').textContent })));
+      t.check(c.map((x) => x.id).join() === 'nyp,gct,tsq' && c.map((x) => x.href).join() === 'index.html,gct.html,tsq.html' && c.every((x) => /^#[0-9a-f]{6}$/i.test(x.bg)), `the cards: Penn, Grand Central, Times Sq, each in its colours, opening its board (${JSON.stringify(c)})`);
+      t.check(/^nyp:live \| gct:live \| tsq:live$/.test(await live()), `each card live from its board's feeds (${await live()})`);
+      const pennRow = await p.evaluate(() => { const r = document.querySelector('.hc[data-hub="nyp"] .hc-dep'); return r && { plate: !!r.querySelector('.plate'), time: /\d:\d\d/.test(r.querySelector('.hc-t b').textContent), trk: !!r.querySelector('.hc-trk') }; });
+      t.check(!!pennRow && pennRow.plate && pennRow.time && pennRow.trk, `Penn: departures with the railroad, time and track (${JSON.stringify(pennRow)})`);
+      const tsqRow = await p.evaluate(() => { const r = document.querySelector('.hc[data-hub="tsq"] .hc-line'); return r && { bullets: r.querySelectorAll('.bullet').length, label: r.querySelector('.hc-lt b').textContent, times: r.querySelector('.hc-times').textContent }; });
+      t.check(!!tsqRow && tsqRow.bullets > 0 && tsqRow.label.length > 3 && /now|min/.test(tsqRow.times) && !/in now/.test(tsqRow.times), `Times Sq: its lines each way, with the next trains (${JSON.stringify(tsqRow)})`);
+      t.check(await p.evaluate(() => !document.querySelector('.sw-dock, .sw-rail') || getComputedStyle(document.querySelector('.sw-rail')).display === 'none'), 'no dock, and no rail on a phone');
+      // Edit: ≡ and its arrow keys reorder; × removes, with Undo; a swipe left removes.
+      const order = () => p.evaluate(() => JSON.parse(localStorage.getItem('myBoards') || 'null'));
+      await p.tap('#home-edit'); await p.waitForTimeout(300);
+      const ed = await p.evaluate(() => ({ editing: document.body.classList.contains('editing'), bodies: document.querySelectorAll('.hc-b').length, grips: document.querySelectorAll('.hc-grip').length, focus: document.activeElement && document.activeElement.dataset.grip, title: !document.getElementById('home-title').hidden }));
+      t.check(ed.editing && !ed.bodies && ed.grips === 3 && ed.focus === 'nyp' && ed.title, `Edit: the cards as a list, ≡ on each, "Your boards" (${JSON.stringify(ed)})`);
+      await p.keyboard.press('ArrowDown'); await p.waitForTimeout(200);
+      t.check(String(await order()) === 'gct,nyp,tsq' && await p.evaluate(() => document.activeElement.dataset.grip === 'nyp'), `≡ and the down arrow move Penn down one (${await order()})`);
+      await p.tap('[data-remove="tsq"]'); await p.waitForTimeout(300);
+      const un = await p.evaluate(() => { const u = document.getElementById('home-undo'); return { shown: !u.hidden, text: u.textContent }; });
+      t.check(String(await order()) === 'gct,nyp' && un.shown && /Removed Times Square/.test(un.text), `× removes Times Sq, with Undo (${JSON.stringify(un)})`);
+      await p.tap('#home-undo-btn'); await p.waitForTimeout(300);
+      t.check(String(await order()) === 'gct,nyp,tsq', 'Undo puts it back');
+      const box = await p.evaluate(() => { const r = document.querySelector('.hc[data-hub="gct"] .hc-name').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; });
+      await p.mouse.move(box.x + 150, box.y); await p.mouse.down(); await p.mouse.move(box.x + 60, box.y, { steps: 4 }); await p.mouse.move(box.x - 60, box.y, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(500);
+      t.check(String(await order()) === 'nyp,tsq', `a swipe left removes Grand Central (${await order()})`);
+      await p.tap('#home-undo-btn'); await p.waitForTimeout(300);
+      await p.tap('#home-done'); await p.waitForTimeout(400);
+      t.check(await p.evaluate(() => !document.body.classList.contains('editing') && document.querySelectorAll('.hc-b').length === 3 && [...document.querySelectorAll('.hc')].map((x) => x.dataset.hub).join() === 'gct,nyp,tsq'), 'Done: the cards again, in the new order');
+      // Hold a card to edit.
+      const hb = await p.evaluate(() => { const b = document.querySelector('.hc[data-hub="tsq"] .hc-b'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 20 }; });
+      await p.mouse.move(hb.x, hb.y); await p.mouse.down(); await p.waitForTimeout(800); await p.mouse.up(); await p.waitForTimeout(300);
+      t.check(await p.evaluate(() => document.body.classList.contains('editing') && /home\.html/.test(location.href)), 'holding a card starts Edit (and doesn’t open the board)');
+      await p.tap('#home-done'); await p.waitForTimeout(300);
+      // "+ Add a board": a board tapped is added.
+      await p.tap('[data-sw-open]'); await p.waitForTimeout(400);
+      const sh = await p.evaluate(() => ({ title: document.getElementById('sw-sheet-t').textContent, open: !document.getElementById('sw-sheet').hidden }));
+      t.check(sh.open && sh.title === 'Add a board', `"+ Add a board" opens the full list (${JSON.stringify(sh)})`);
+      await p.tap('#sw-sheet .sw-sec:not([data-top]) .sw-t[data-hub="hsq"]'); await p.waitForTimeout(600);
+      t.check(String(await order()) === 'gct,nyp,tsq,hsq' && await p.evaluate(() => document.getElementById('sw-sheet').hidden && !!document.querySelector('.hc[data-hub="hsq"]') && /home\.html/.test(location.href)), `tapping Herald Sq adds its card (${await order()})`);
+      t.check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scrolling');
+      // No boards: says how to add one.
+      await p.evaluate(() => localStorage.setItem('myBoards', '[]')); await p.reload(); await p.waitForTimeout(800);
+      t.check(await p.evaluate(() => !document.querySelector('.hc') && /No boards yet/.test(document.querySelector('.home-empty').textContent)), 'no boards: how to add one');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.evaluate(() => { try { localStorage.removeItem('myBoards'); } catch {} });
+      await p.close2();
+    },
+  },
+  {
+    // On a computer (owner, Dec 14: "Build as shown"): the boards in a rail on
+    // the left, your boards with their next departure or alert, every board in
+    // three groups that fold open in place; Find a board (⌘K); the ▾ menu gone.
+    name: 'Computer: the rail of boards, and Find a board (Ctrl K)',
+    async run(h, t) {
+      const d = await h.open('hsq.html', { desktop: true, settle: 1500 });
+      await d.evaluate(() => { try { localStorage.removeItem('myBoards'); localStorage.removeItem('railOff'); } catch {} });
+      await d.reload(); await d.waitForFunction(() => typeof board !== 'undefined' && board, null, { timeout: 60000 }); await d.waitForTimeout(1500);
+      const r = await d.evaluate(() => {
+        const rail = document.getElementById('sw-rail'), rr = rail.getBoundingClientRect(), dd = document.querySelector('.hub-dd'), mh = document.querySelector('.mast-home');
+        return { left: rr.left, w: Math.round(rr.width), pad: parseFloat(getComputedStyle(document.body).paddingLeft), dd: !dd || !dd.getClientRects().length, mh: !mh || !mh.getClientRects().length, menu: !!document.getElementById('hub-menu'),
+          here: (rail.querySelector('.sw-rail-here .sw-rb[aria-current="page"]') || {}).dataset?.hub, mine: [...rail.querySelectorAll('.sw-rail-scroll > .sw-rail-mine > li')].map((x) => x.dataset.hub).join(), groups: [...rail.querySelectorAll('details.sw-rail-grp')].map((x) => x.dataset.grp).sort().join() };
+      });
+      t.check(r.left === 0 && r.w > 250 && r.pad >= r.w - 2 && r.dd && r.mh && !r.menu, `the rail on the left, the board beside it; no ▾ menu (${JSON.stringify(r)})`);
+      t.check(r.here === 'hsq' && r.mine === 'nyp,gct,tsq' && r.groups === 'rail,subway,venue', `This board (not starred), your boards, and the three groups (${JSON.stringify(r)})`);
+      await d.waitForFunction(() => ['nyp', 'gct', 'tsq'].every((id) => /\d/.test((document.querySelector(`#sw-rail [data-sub="${id}"]`) || {}).textContent || '')), null, { timeout: 90000 }).catch(() => {});
+      const lines = await d.evaluate(() => ['nyp', 'gct', 'tsq', 'hsq'].map((id) => `${id}: ${(document.querySelector(`#sw-rail [data-sub="${id}"]`) || {}).textContent}`));
+      t.check(lines.every((x) => /\d/.test(x)), `each board's next departure or train, live (${lines.join(' | ')})`);
+      await d.click('#sw-rail details[data-grp="subway"] summary'); await d.waitForTimeout(200);
+      const sub = await d.evaluate(() => { const g = document.querySelector('#sw-rail details[data-grp="subway"]'); return { open: g.open, n: g.querySelectorAll('.sw-rb').length, count: +g.querySelector('em').textContent, kept: localStorage.getItem('railGroup:subway') }; });
+      t.check(sub.open && sub.n === sub.count && sub.n >= 20 && sub.kept === '1', `Subway stations folds open in place, every one listed (${JSON.stringify(sub)})`);
+      await d.click('#sw-rail details[data-grp="subway"] summary'); await d.waitForTimeout(100);
+      // Edit: ↑ ↓ ×.
+      const order = () => d.evaluate(() => JSON.parse(localStorage.getItem('myBoards') || 'null'));
+      await d.click('#sw-rail [data-rail-edit]'); await d.waitForTimeout(200);
+      await d.click('#sw-rail li[data-hub="nyp"] [data-rail-move="1"]'); await d.waitForTimeout(200);
+      t.check(String(await order()) === 'gct,nyp,tsq', `Edit: ↓ moves Penn down (${await order()})`);
+      await d.click('#sw-rail li[data-hub="tsq"] .sw-rb-x'); await d.waitForTimeout(200);
+      t.check(String(await order()) === 'gct,nyp', 'and × takes Times Sq off');
+      await d.click('#sw-rail [data-rail-edit]'); await d.waitForTimeout(200);
+      await d.click('#sw-rail .sw-rail-here .sw-star'); await d.waitForTimeout(300);
+      t.check(String(await order()) === 'gct,nyp,hsq' && await d.evaluate(() => !document.querySelector('#sw-rail .sw-rail-here') && !!document.querySelector('#sw-rail .sw-rail-mine li[data-hub="hsq"] .sw-rb.on')), 'starring This board moves it into your boards');
+      // Folding away, kept after a reload.
+      await d.click('#sw-rail [data-rail-fold]'); await d.waitForTimeout(300);
+      const slim = await d.evaluate(() => ({ off: document.body.classList.contains('sw-rail-off'), w: Math.round(document.getElementById('sw-rail').getBoundingClientRect().width), tiles: [...document.querySelectorAll('#sw-rail .sw-rail-tiles a')].map((a) => (a.getAttribute('href'))).join() }));
+      t.check(slim.off && slim.w < 90 && slim.tiles === 'gct.html,index.html,hsq.html', `« folds it to a strip: Home, Find and your boards' tiles (${JSON.stringify(slim)})`);
+      await d.reload(); await d.waitForTimeout(1500);
+      t.check(await d.evaluate(() => document.body.classList.contains('sw-rail-off')), 'kept folded after a reload');
+      await d.click('#sw-rail [data-rail-fold]'); await d.waitForTimeout(300);
+      t.check(await d.evaluate(() => !document.body.classList.contains('sw-rail-off') && localStorage.getItem('railOff') === ''), '» shows it again');
+      // Find a board.
+      await d.keyboard.press('Control+k'); await d.waitForTimeout(300);
+      const f0 = await d.evaluate(() => ({ open: !document.getElementById('sw-pal').hidden, focus: document.activeElement && document.activeElement.classList.contains('sw-pal-q'), mine: [...document.querySelectorAll('#sw-pal .sw-pr[data-hub]')].map((x) => x.dataset.hub).join() }));
+      t.check(f0.open && f0.focus && f0.mine === 'gct,nyp,hsq', `Ctrl K opens Find a board, your boards first (${JSON.stringify(f0)})`);
+      await d.keyboard.type('34'); await d.waitForTimeout(300);
+      const f1 = await d.evaluate(() => ({ res: [...document.querySelectorAll('#sw-pal .sw-pr[data-hub]')].map((x) => x.dataset.hub), on: (document.querySelector('#sw-pal .sw-pr.on') || {}).dataset?.hub, map: (document.querySelector('#sw-pal .sw-pr-map a') || {}).getAttribute?.('href'), beside: (document.querySelector('#sw-pal .sw-pr[data-hub="nyp"] .sw-pr-beside') || {}).getAttribute?.('href') }));
+      t.check(f1.res.slice(0, 3).join() === 'hsq,nyp,jav' && f1.on === 'hsq', `"34": Herald Sq first, then Penn (34 St–Penn Station) and Javits (${JSON.stringify(f1)})`);
+      t.check(f1.map === 'map.html?q=34' && f1.beside === 'split.html?from=hsq&with=nyp', `"Show 34 on the map", and Beside Herald Sq (${JSON.stringify(f1)})`);
+      await d.click('#sw-pal .sw-pr[data-hub="jav"] .sw-star'); await d.waitForTimeout(300);
+      t.check(String(await order()) === 'gct,nyp,hsq,jav', 'its ☆ stars Javits');
+      await d.keyboard.press('Escape'); await d.waitForTimeout(200);
+      t.check(await d.evaluate(() => document.getElementById('sw-pal').hidden), 'Escape closes it');
+      // ↓ then Alt ↵: Penn beside this board.
+      await d.keyboard.press('Control+k'); await d.keyboard.type('34'); await d.waitForTimeout(200);
+      await d.keyboard.press('ArrowDown'); await d.waitForTimeout(100);
+      t.check(await d.evaluate(() => document.querySelector('#sw-pal .sw-pr.on').dataset.hub === 'nyp'), '↓ chooses the next one');
+      t.check(!d.errors.length, `no errors${d.errors.length ? `: ${d.errors[0]}` : ''}`);
+      await Promise.all([d.waitForNavigation(), d.keyboard.press('Alt+Enter')]); await d.waitForTimeout(1500);
+      const sp = await d.evaluate(() => ({ url: location.pathname.split('/').pop() + location.search, panes: [...document.querySelectorAll('#panes .pane')].map((x) => x.dataset.hub).join() }));
+      t.check(sp.url === 'split.html?from=hsq&with=nyp' && sp.panes === 'hsq,nyp', `Alt ↵: side by side, Herald Sq and Penn (${JSON.stringify(sp)})`);
+      await d.goto(d.url().replace(/split\.html.*$/, 'split.html?from=hsq&n=3')); await d.waitForTimeout(1500);
+      t.check(await d.evaluate(() => document.querySelectorAll('#panes .pane').length === 3 && document.body.classList.contains('four')), 'side by side with three boards (the rail’s 3)');
+      await d.evaluate(() => { try { localStorage.removeItem('myBoards'); localStorage.removeItem('splitCount'); localStorage.removeItem('splitPair'); localStorage.removeItem('railGroup:subway'); } catch {} });
+      await d.close2();
     },
   },
   {
@@ -131,7 +263,7 @@ module.exports = [
       const missing = pages.filter((pg) => !/<footer class="foot">[\s\S]*<a href="about\.html">[\s\S]*<\/footer>/.test(fs.readFileSync(path.join(DOCS, pg), 'utf8')));
       t.check(pages.length >= 42 && !missing.length, `every board's footer links the About page (${pages.length} boards${missing.length ? `; not: ${missing.join(', ')}` : ''})`);
       const p = await h.open('stg.html', { settle: 800 });
-      await p.tap('.sw-all'); await p.waitForTimeout(300);
+      await p.tap('.mast h1 .hub-dd'); await p.waitForTimeout(300);
       const sheet = await p.evaluate(() => { const a = document.querySelector('#sw-sheet .sw-list a.sw-about'); return a && { href: a.getAttribute('href'), text: a.textContent, mark: !!a.querySelector('svg.app-mark'), last: a === document.querySelector('#sw-sheet .sw-list').lastElementChild }; });
       t.check(!!sheet && sheet.href === 'about.html' && /Departures NYC/.test(sheet.text) && /About and data sources/.test(sheet.text) && sheet.mark && sheet.last, `the "Change board" sheet ends with the app's name, its mark and About (${JSON.stringify(sheet)})`);
       await p.tap('#sw-sheet .sw-done'); await p.waitForTimeout(200);
@@ -156,9 +288,8 @@ module.exports = [
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
       const d = await h.open('gct.html', { desktop: true, settle: 800 });
-      await d.click('.hub-dd'); await d.waitForTimeout(300);
-      const menu = await d.evaluate(() => { const a = document.querySelector('#hub-menu a.hub-about'); return a && { href: a.getAttribute('href'), role: a.getAttribute('role'), last: a === [...document.querySelectorAll('#hub-menu a')].pop() }; });
-      t.check(!!menu && menu.href === 'about.html' && menu.role === 'menuitem' && menu.last, `on a computer, the board menu ends with About (${JSON.stringify(menu)})`);
+      const menu = await d.evaluate(() => { const a = document.querySelector('#sw-rail a.sw-rail-about'); const r = a && a.getBoundingClientRect(); return a && { href: a.getAttribute('href'), text: a.textContent, shown: r.width > 0 && r.bottom <= innerHeight, last: a === [...document.querySelectorAll('#sw-rail a')].pop() }; });
+      t.check(!!menu && menu.href === 'about.html' && /About and data sources/.test(menu.text) && menu.shown && menu.last, `on a computer, the rail of boards ends with About (${JSON.stringify(menu)})`);
       t.check(!d.errors.length, `no errors on a computer${d.errors.length ? `: ${d.errors[0]}` : ''}`);
       await d.close2();
     },
@@ -286,12 +417,18 @@ module.exports = [
       t.check(!(await venues()).shown.includes('mls'), 'and clearing the search leaves it out again');
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
-      // A computer's ▾ menu (no search box): MetLife stays, today's game first.
+      // A computer's rail (no search box there): the stadiums on top with
+      // today's game, which is first when they fold open; MetLife listed.
       const d = await h.open('gct.html', { settle: 1500, desktop: true });
       await d.evaluate(() => { allEvents = [{ venue: 'Barclays Center', kind: 'basketball', title: 'Brooklyn Nets vs. Boston Celtics', start: new Date(Date.now() - 1800000).toISOString() }]; eventTrains = {}; });
-      await d.click('.hub-dd'); await d.waitForTimeout(200);
-      const menu = await d.evaluate(() => { const items = [...document.querySelectorAll('#hub-menu > *')]; const i = items.findIndex((x) => /Stadiums/.test(x.textContent) && x.classList.contains('hub-menu-head')); const after = items.slice(i + 1); return { first: after[0].innerText.replace(/\s+/g, ' '), mls: after.some((x) => /mls\.html$/.test(x.getAttribute('href') || '')) }; });
-      t.check(/^ATL Barclays Center Atlantic Terminal board On now · Brooklyn Nets/.test(menu.first) && menu.mls, `the menu: today's game first, MetLife listed (${JSON.stringify(menu)})`);
+      await d.waitForTimeout(3500);
+      const grp = () => d.evaluate(() => { const g = [...document.querySelectorAll('#sw-rail details.sw-rail-grp')]; const v = g.find((x) => x.dataset.grp === 'venue'); return { firstGrp: g[0] && g[0].dataset.grp, ev: (v.querySelector('.sw-grp-ev') || {}).textContent || '', first: v.querySelector('.sw-rail-list li') ? v.querySelector('.sw-rail-list li').innerText.replace(/\s+/g, ' ') : '', mls: !!v.querySelector('a[href="mls.html"]') }; });
+      const g1 = await grp();
+      t.check(g1.firstGrp === 'venue' && /^On now: Nets at Barclays Center/.test(g1.ev), `the stadiums on top of All boards, with the game on now (${JSON.stringify(g1)})`);
+      await d.click('#sw-rail details[data-grp="venue"] summary'); await d.waitForTimeout(200);
+      const g2 = await grp();
+      t.check(/^ATL Barclays Center On now · Brooklyn Nets/.test(g2.first) && g2.mls, `folded open: today's game first, MetLife listed (${JSON.stringify(g2)})`);
+      await d.evaluate(() => { try { localStorage.removeItem('railGroup:venue'); } catch {} });
       t.check(!d.errors.length, `no errors on a computer${d.errors.length ? `: ${d.errors[0]}` : ''}`);
       await d.close2();
     },
