@@ -42,7 +42,13 @@ module.exports = [
       const jh = await h.open('jh.html', { settle: 5000 });
       await jh.evaluate(() => openAirport());
       const lga = await cards(jh, 'LGA');
-      t.check(lga.some((c) => /Q70/.test(c) && /Free \(the Q70/.test(c) && !/Jackson Hts-Roosevelt Av\b.*Q70/.test(c)), `LaGuardia: the Q70 from right here, free (${(lga[0] || '').slice(0, 90)})`);
+      // (Dec 14, 12:37 AM: the next live Q70 was 46 min off, and the 7 to the
+      // Q72 or Q90 rightly came first. The sheet shows the quickest two, so a
+      // late-night Q70 a long wait away need not be one of them.)
+      const q70Wait = await jh.evaluate(() => { const lb = mtaBusLive.get('551576'); const n = lb && lb.buses ? lb.buses.filter((b) => /^Q70/i.test(b.line) && b.at).map((b) => Date.parse(b.at)).sort((x, y) => x - y)[0] : null; return n ? (n - Date.now()) / 60000 : null; });
+      const q70Card = lga.find((c) => /Q70/.test(c));
+      if (!q70Card && q70Wait != null && q70Wait > 25) t.check(true, `(the next Q70 is ${Math.round(q70Wait)} min off: other buses are quicker now)`);
+      else t.check(q70Card && /Free \(the Q70/.test(q70Card) && !/Jackson Hts-Roosevelt Av\b.*Q70/.test(q70Card), `LaGuardia: the Q70 from right here, free (${(lga[0] || '').slice(0, 90)})`);
       t.check(!lga.some((c) => /LIRR/.test(c)), 'no LIRR back through Penn to Woodside');
       const jfk = await cards(jh, 'JFK');
       t.check(jfk.some((c) => /E to Sutphin Blvd/.test(c)), 'JFK: the E to Sutphin Blvd');
