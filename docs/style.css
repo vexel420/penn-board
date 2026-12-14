@@ -132,7 +132,7 @@ h1 {
 .row { padding: .7rem .9rem; border-bottom: 1px solid var(--line); border-left: 4px solid transparent; }
 .row.go { background: var(--enamel-2); border-left-color: var(--gold); }
 .row.stop .place { text-decoration: line-through; text-decoration-thickness: 2px; }
-.row.gone { opacity: .5; }
+.row.gone { opacity: .72; } /* (dimmed, but its grey text still 4.5:1 on every board's colours; accessibility pass, Dec 14) */
 .row.departed .place, .row.departed .time b { color: var(--dim); }
 .row.departed .track b { background: none; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; }
 .status.departed { color: var(--dim); font-weight: 700; }
@@ -740,6 +740,9 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 .bus-al-h { flex: 1; font-size: .95rem; line-height: 1.35; }
 .bus-al-h small { display: block; color: var(--dim); font-size: .82rem; margin-top: .15rem; }
 .bus-al p { margin: 0; padding: 0 .7rem .65rem; font-size: .9rem; line-height: 1.4; color: var(--dim); }
+/* Each route's map and schedule, under the alert (links can't sit in the summary line you tap to open it). */
+.bus-al .bus-al-maps { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.bus-al-maps a.bus-pl { min-height: 26px; }
 .bus-chg { display: inline-block; margin-left: .35rem; padding: 0 .4rem; border-radius: 99px; background: #4a2c10; color: #ffc27a; font-size: .72rem; font-weight: 700; vertical-align: .1em; }
 
 /* ---------- elevator and escalator outages ---------- */
@@ -781,9 +784,9 @@ details.ene-box { display: block; padding: 0; }
 #gct-buses .sline, #hub-buses .sline, #bus-card .sline { grid-template-columns: 3.6rem minmax(0, 1fr) auto; gap: .6rem; }
 #gct-buses .bus-pl, #hub-buses .bus-pl { flex: none; align-self: start; margin-top: .1rem; }
 .bus-pl small { display: block; font-size: .6rem; letter-spacing: .06em; line-height: 1; }
-.plate.hu { background: #009b3a; }
+.plate.hu { background: #008733; } /* (a shade under the Hudson Line's #009b3a, and the New Haven's #ee0034: */
 .plate.ha { background: #0039a6; }
-.plate.nh { background: #ee0034; }
+.plate.nh { background: #e00030; }   /* white small type on them needs 4.5:1; accessibility pass, Dec 14) */
 .plate.mnr { background: #3d5a99; }
 
 /* ---------- Grand Central: the "Celestial" theme (owner, Nov 25) ----------
@@ -1867,8 +1870,9 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 /* Buses: the timetable's next bus when none is live, and routes not running. */
 #hub-buses .smins .sb-dim small, #bus-card .smins .sb-dim small { display: block; font-size: .72rem; }
 #hub-buses .smins .bus-off, #bus-card .smins .bus-off { white-space: normal; display: inline-block; max-width: 8.5rem; text-align: right; line-height: 1.25; }
-/* Express buses (owner, Dec 4): the MTA's express green, under their own heading. */
-.bus-pl.exp { background: #00933c; }
+/* Express buses (owner, Dec 4): the MTA's express green, under their own heading
+   (a shade darker than #00933c, for 4.5:1 behind white type; accessibility pass, Dec 14). */
+.bus-pl.exp { background: #00853a; }
 #hub-buses .exp-buses .bus-pl { font-size: .8rem; padding-inline: .2rem; } /* (six characters: "SIM33C") */
 #hub-buses .bus-sub-h { margin: 1.1rem 0 .4rem; font-size: .78rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 /* Buses: List | Map (owner, Dec 7, option B). Pins: minutes to the stop's next bus. */

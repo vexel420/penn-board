@@ -670,7 +670,9 @@ function busAlertWhen(a, nowS = Date.now() / 1000) {
   return a.start <= nowS ? `Now, ${until}` : `${dayTime(a.start, nowS)} ${isFinite(a.end) ? `to ${dayTime(a.end, nowS)}` : 'on'}`;
 }
 function busAlertsHtml(cls = 'bus-al') {
-  return busAlerts.map((a) => `<details class="${cls}" data-k="bal-${esc(a.id)}" data-nid="bus-${esc(a.id)}"><summary><span class="bus-al-lines">${a.mine.map(busBadge).join(' ')}</span><span class="bus-al-h">${esc(a.head)}<small>${esc(busAlertWhen(a))}</small></span></summary>${a.desc ? `<p>${esc(a.desc).replace(/\n+/g, '<br>')}</p>` : ''}</details>`).join('');
+  // (The summary's badges are text: links inside it would be a control inside a control.
+  // The links to each route's map and schedule are inside, under the details.)
+  return busAlerts.map((a) => `<details class="${cls}" data-k="bal-${esc(a.id)}" data-nid="bus-${esc(a.id)}"><summary><span class="bus-al-lines">${a.mine.map(busBadgeText).join(' ')}</span><span class="bus-al-h">${esc(a.head)}<small>${esc(busAlertWhen(a))}</small></span></summary>${a.desc ? `<p>${esc(a.desc).replace(/\n+/g, '<br>')}</p>` : ''}<p class="bus-al-maps">Route map and schedule: ${a.mine.map(busBadge).join(' ')}</p></details>`).join('');
 }
 const busChanged = (ln, nowS = Date.now() / 1000) => busAlerts.some((a) => a.start <= nowS && a.mine.includes(ln));
 loadBusAlerts();

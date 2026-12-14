@@ -3,12 +3,13 @@
 //   node tests/run.js              every test
 //   node tests/run.js scroll maps  only the files named
 //   QUICK=1 node tests/run.js      shorter scroll soak
-// Needs the `playwright` package and its Chromium (CI installs both; see
-// .github/workflows/tests.yml). Uses HTTPS_PROXY when set.
+// Needs the `playwright` package and its Chromium, and `axe-core` for the
+// accessibility checks (CI installs them; see .github/workflows/tests.yml).
+// Uses HTTPS_PROXY when set.
 const { chromium, devices } = require('playwright');
 const { serve, makeHelpers, Report } = require('./lib');
 
-const FILES = ['smoke', 'logic', 'scroll', 'airport', 'maps', 'push'];
+const FILES = ['smoke', 'logic', 'scroll', 'airport', 'maps', 'push', 'a11y'];
 const PORT = +process.env.TEST_PORT || 8099;
 
 (async () => {

@@ -1556,7 +1556,7 @@
     // Pelham express (the <6>) starts its express run in rush hours and some
     // locals end; the Bx4, Bx11, Bx36, Bx39 and Q44 SBS, and the BxM6.
     pkc: {
-      tab: { code: 'PKC', serves: 'Subway 6', label: 'Parkchester', bg: '#c8643c', ink: '#fff4e8', stripe: '#00933c' },
+      tab: { code: 'PKC', serves: 'Subway 6', label: 'Parkchester', bg: '#b15632', ink: '#fff4e8', stripe: '#00933c' },
       platCols: [['608']],
       id: 'pkc', page: 'pkc.html', name: 'Parkchester', short: 'Parkchester', kicker: 'The Bronx · Parkchester', title: 'Parkchester', subwayTab: 'subway',
       ll: [40.833226, -73.860816],

@@ -1,0 +1,84 @@
+// Accessibility (the plan's item 16, "an accessibility pass"; owner, Dec 14:
+// "do all of the ready to build tasks"): axe-core's WCAG 2.2 A and AA rules
+// on the boards as people see them, phone and computer: the main tabs, the
+// sheets (to the airport, change board, my usual trip, notify me), the
+// computer's station menu and the About page.
+//
+// Needs the axe-core package (CI installs it beside Playwright; see
+// .github/workflows/tests.yml). Live data changes what's on screen, so each
+// check names the rule and the first element it found, to fix from there.
+const fs = require('fs');
+
+let AXE = null;
+try { AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch {}
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+async function axeCheck(p, t, what) {
+  if (!(await p.evaluate(() => !!window.axe))) await p.addScriptTag({ content: AXE });
+  // (Not text in the middle of its half-second change animation, `.changing`.)
+  const v = await p.evaluate(async (tags) => (await axe.run({ exclude: [['.changing']] }, { runOnly: { type: 'tag', values: tags }, resultTypes: ['violations'] })).violations
+    .map((x) => `${x.id} ×${x.nodes.length} (${x.nodes[0].target.join(' ').slice(0, 90)})`), TAGS);
+  t.check(!v.length, `${what}: no WCAG A/AA problems${v.length ? `: ${v.join('; ')}` : ''}`);
+}
+
+async function tab(p, view) {
+  const b = await p.$(`.seg button[data-view="${view}"]`);
+  if (!b || !(await b.isVisible())) return false;
+  await b.click(); await p.waitForTimeout(900);
+  return true;
+}
+
+module.exports = [
+  {
+    name: 'Accessibility: Penn on a phone, its tabs and its sheets',
+    async run(h, t) {
+      if (!t.check(!!AXE, 'axe-core is installed (npm install axe-core)')) return;
+      const p = await h.open('index.html', { settle: 4000 });
+      await axeCheck(p, t, 'Departures');
+      for (const v of ['arrivals', 'subway', 'buses', 'alerts']) if (await tab(p, v)) await axeCheck(p, t, `the ${v} tab`);
+      await tab(p, 'departures');
+      // (Each sheet from a fresh board, so one left open can't hide the next.)
+      for (const [sel, what] of [['#to-airport', 'the airport sheet'], ['.sw-all', '"Change board"'], ['#trip-btn', '"My usual trip"'], ['#notify-btn', '"Notify me"']]) {
+        const b = await p.$(sel);
+        if (!b) { if (sel !== '#notify-btn') t.check(false, `${what}: its button is on the board (${sel})`); continue; }
+        await b.click(); await p.waitForTimeout(1000);
+        await axeCheck(p, t, what);
+        await p.reload(); await p.waitForFunction(() => typeof board !== 'undefined' && board, null, { timeout: 60000 }); await p.waitForTimeout(2500);
+      }
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    name: 'Accessibility: a board of each kind on a phone, and About',
+    async run(h, t) {
+      if (!AXE) return;
+      // Metro-North and LIRR; subway first; New Jersey; the ferry; a venue; the newest board.
+      for (const [page, tabs] of [['gct.html', ['arrivals', 'alerts']], ['tsq.html', ['buses', 'alerts']], ['se.html', []], ['stg.html', []], ['yst.html', []], ['pkc.html', ['alerts']]]) {
+        const p = await h.open(page, { settle: 4000 });
+        await axeCheck(p, t, page);
+        for (const v of tabs) if (await tab(p, v)) await axeCheck(p, t, `${page}, the ${v} tab`);
+        t.check(!p.errors.length, `${page}: no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+        await p.close2();
+      }
+      const ctx = await h.open('stg.html', { settle: 500 });
+      await ctx.goto(ctx.url().replace(/[^/]*$/, 'about.html')); await ctx.waitForTimeout(800);
+      await axeCheck(ctx, t, 'the About page');
+      await ctx.close2();
+    },
+  },
+  {
+    name: 'Accessibility: on a computer, the board and its station menu',
+    async run(h, t) {
+      if (!AXE) return;
+      const p = await h.open('index.html', { desktop: true, settle: 4000 });
+      await axeCheck(p, t, 'Penn on a computer');
+      await p.click('.hub-dd'); await p.waitForTimeout(500);
+      await axeCheck(p, t, 'the station menu');
+      await p.close2();
+      const q = await h.open('jam.html', { desktop: true, settle: 4000 });
+      await axeCheck(q, t, 'Jamaica on a computer');
+      await q.close2();
+    },
+  },
+];

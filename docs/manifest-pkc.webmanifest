@@ -6,8 +6,8 @@
   "scope": "./",
   "id": "./pkc.html",
   "display": "standalone",
-  "background_color": "#c8643c",
-  "theme_color": "#c8643c",
+  "background_color": "#b15632",
+  "theme_color": "#b15632",
   "orientation": "any",
   "icons": [
     {

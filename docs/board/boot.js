@@ -9,12 +9,12 @@ for (const name of ['renderRail', 'renderSubway', 'renderPath', 'renderNotices',
 }
 
 // Tapping "Penn Station" reloads the page (fresh data and the newest version).
+// (It stays a heading for screen readers, not a button: on a computer the ▾
+// station menu is a button inside it, and a heading read as a button is no
+// heading at all. Accessibility pass, Dec 14.)
 const mastTitle = document.querySelector('.mast h1');
-mastTitle.setAttribute('role', 'button');
-mastTitle.tabIndex = 0;
 mastTitle.title = 'Reload the board';
 mastTitle.addEventListener('click', (e) => { if (!e.target.closest('.hub-dd')) location.reload(); });
-mastTitle.addEventListener('keydown', (e) => { if (e.target.closest('.hub-dd')) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.reload(); } });
 // The side-by-side page opens with this board on the left, and its Back link returns here.
 document.querySelectorAll('.split-btn').forEach((a) => { a.href = `split.html?from=${HUB.id}`; });
 // Inside the side-by-side view (split.html) the page knows it's framed.

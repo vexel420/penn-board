@@ -61,6 +61,9 @@ function busUntilText(at, nowMins) {
 const busRouteUrl = (ln) => `https://www.mta.info/schedules/bus/${encodeURIComponent(String(ln).toLowerCase())}`;
 const EXPRESS_BUS = /^(SIM|BXM|QM|BM|X)\d/i;
 const busBadge = (ln) => `<a class="bus-pl${EXPRESS_BUS.test(ln) ? ' exp' : ''}" href="${busRouteUrl(ln)}" target="_blank" rel="noopener" title="${esc(ln)} route map and schedule (MTA, opens in a new tab)">${esc(ln.replace('-SBS', ''))}${/SBS/.test(ln) ? '<small>SBS</small>' : ''}</a>`;
+// The same badge as plain text, for inside a button or an alert's summary line
+// (a link inside something you tap is two controls in one; accessibility pass, Dec 14).
+const busBadgeText = (ln) => `<span class="bus-pl${EXPRESS_BUS.test(ln) ? ' exp' : ''}">${esc(ln.replace('-SBS', ''))}${/SBS/.test(ln) ? '<small>SBS</small>' : ''}</span>`;
 // ---------- NJ Transit buses at a New Jersey hub (owner, Dec 8: Secaucus, Newark Penn, Hoboken) ----------
 // NJ Transit's own departure screens at the hub's stops (relay /njt-bus-stop:
 // getBusDV, cached 30 s; hub.js njtBusStops), shown as sent: route,

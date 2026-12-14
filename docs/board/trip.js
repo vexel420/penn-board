@@ -58,7 +58,11 @@ function tripBadge(k) {
   if (kind === 'sub') return bulletHtml(b, 'small');
   if (kind === 'rail') { const r = tripDeps().find((x) => tripRailKey(x) === k); return r ? tripPlate(r) : `<span class="plate ${esc(a)}">${esc(CARRIERS[a] || a)}</span>`; }
   const row = tripBoardRows(k)[0], mark = row && row.firstElementChild;
-  return mark && !mark.matches('.sdest') ? tripClean(mark) : '';
+  if (!mark || mark.matches('.sdest')) return '';
+  // (A bus's badge is a link to its route page on the board; here it's text,
+  // as it sits in the picker's buttons: a link in a button is two controls in one.)
+  if (mark.matches('a')) { const s = document.createElement('span'); s.className = mark.className; s.innerHTML = mark.innerHTML; return tripClean(s); }
+  return tripClean(mark);
 }
 // A copy of a board row for the card: plain text for flip tiles, and without
 // the keys the board finds its own rows by.
@@ -155,7 +159,7 @@ function tripPickHtml() {
   }
   const btn = (o) => {
     const mark = o.rail ? tripPlate(o.rail) : tripBadge(o.k);
-    const on = pin && pin.k === o.k;
+    const on = !!pin && pin.k === o.k;
     return `<button type="button" class="tp-opt${on ? ' on' : ''}" data-trip-k="${esc(o.k)}" data-trip-label="${esc(o.label)}" aria-pressed="${on}">${mark}<span>${esc(o.label)}</span></button>`;
   };
   return `<div class="tp-head"><h2 id="tp-h">${PIN_IC}Pin your usual trip</h2><button type="button" class="tp-close" data-trip-close>Close</button></div>`
