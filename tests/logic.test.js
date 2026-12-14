@@ -605,10 +605,12 @@ module.exports = [
           Object.defineProperty(board, 'subway', { get: () => mock, set: () => {}, configurable: true });
           renderSubway();
         }, [mins, firstIn]);
-        // (Redraws can be held a moment, by the scroll gate: wait for this one.)
+        // (Redraws can be held a moment, by the scroll gate: wait for this one.
+        // Up to 10 s: on Dec 14 a busy full run once had none of the M's
+        // lines on screen for the 4.8 s this waited then.)
         const text = () => p.evaluate(() => [...document.querySelectorAll('#subway .svc-line, #subway .none-row')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).filter((x) => /\bM\b/.test(x)).join(' | '));
         let x = '';
-        for (let i = 0; i < 12; i++) { await p.waitForTimeout(400); x = await text(); if (x && x !== lastRead) break; }
+        for (let i = 0; i < 25; i++) { await p.waitForTimeout(400); x = await text(); if (x && x !== lastRead) break; }
         lastRead = x;
         return x;
       };
