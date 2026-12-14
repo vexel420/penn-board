@@ -1545,19 +1545,25 @@ module.exports = [
   {
     // Owner, Dec 14: "do all of the ready to build tasks" (the plan's item 8,
     // a Level column at Secaucus; each row already named its level).
-    name: 'Secaucus: a Level column (upper for the New York lines, lower for the Hoboken lines and the Meadowlands)',
+    // (Dec 14, owner: "it's only showing upper platforms": NJ Transit lists
+    // the two levels as two stations, SE and TS, and a train's level is the
+    // one it's listed at.)
+    name: 'Secaucus: a Level column (upper for trains NJ Transit lists at SE, lower for those at TS)',
     async run(h, t) {
-      // NJ Transit's own trains, as its board sends them: the level by the line.
+      // NJ Transit's own trains, as its two Secaucus boards send them; the
+      // last, listed at a station with no level known, shows "–".
       const fake = () => {
         const d = new Date(Date.now() + 20 * 60e3);
         const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).formatToParts(d).map((x) => [x.type, x.value]));
         const when = `${p.day}-${p.month}-${p.year} ${p.hour}:${p.minute}:${p.second} ${p.dayPeriod}`;
         const it = (id, code, line, dest, track) => ({ TRAIN_ID: id, LINECODE: code, LINE: line, DESTINATION: dest, SCHED_DEP_DATE: when, TRACK: track, STATUS: '', SEC_LATE: '0', STOPS: [] });
-        return [it('3851', 'NE', 'Northeast Corrdr Line', 'Trenton', '3'), it('1611', 'MA', 'Main Line', 'Suffern', '1'), it('1863', 'PV', 'Pascack Valley Line', 'Spring Valley', '2'), it('7001', 'ML', 'Meadowlands Rail Line', 'Meadowlands', '4'), it('5401', 'RV', 'Raritan Valley Line', 'Raritan', 'B'), it('9999', 'XX', 'Special', 'Somewhere', '')];
+        return { SE: [it('3851', 'NE', 'Northeast Corrdr Line', 'Trenton', 'B'), it('5401', 'RV', 'Raritan Valley Line', 'Raritan', 'B')],
+          TS: [it('1611', 'ML', 'Main Line', 'Suffern', 'F'), it('1863', 'PV', 'Pascack Valley Line', 'Spring Valley', 'H'), it('1157', 'BC', 'Bergen Co. Line ', 'Suffern', 'H')],
+          XX: [it('9999', 'XX', 'Special', 'Somewhere', '')] };
       };
       const p = await h.open('se.html', { settle: 800 });
       const r = await p.evaluate((items) => {
-        const rows = PennFeeds.parseNjt(items, 'SE');
+        const rows = Object.entries(items).flatMap(([code, list]) => PennFeeds.parseNjt(list, code));
         const ul = document.getElementById('rows');
         ul.innerHTML = rows.map(rowHtml).join('');
         const lis = [...ul.children];
@@ -1572,9 +1578,9 @@ module.exports = [
           wide: document.documentElement.scrollWidth <= innerWidth + 1,
         };
       }, fake());
-      t.check(JSON.stringify(r.levels) === JSON.stringify(['Upper level', 'Lower level', 'Lower level', 'Lower level', 'Upper level', 'Level not known']),
-        `the Northeast Corridor and Raritan Valley upper, the Main, Pascack Valley and Meadowlands lower, an unknown line "–" (${JSON.stringify(r.levels)})`);
-      t.check(r.words[0] === 'Upper' && r.words[1] === 'Lower' && r.words[5] === '–', `the badge says Upper or Lower (${JSON.stringify(r.words)})`);
+      t.check(JSON.stringify(r.levels) === JSON.stringify(['Upper level', 'Upper level', 'Lower level', 'Lower level', 'Lower level', 'Level not known']),
+        `SE's Northeast Corridor and Raritan Valley upper, TS's Main, Pascack Valley and Bergen County lower, a station with no level "–" (${JSON.stringify(r.levels)})`);
+      t.check(r.words[0] === 'Upper' && r.words[2] === 'Lower' && r.words[5] === '–', `the badge says Upper or Lower (${JSON.stringify(r.words)})`);
       t.check(r.meta.every((m) => !/level/i.test(m)) && /^Northeast Corrdr Line, train 3851/.test(r.meta[0]), `the line under the destination no longer repeats the level (${JSON.stringify(r.meta.slice(0, 2))})`);
       t.check(r.order.every((o) => /status level track$/.test(o)), `the level comes between the status and the track (${r.order[0]})`);
       t.check(r.phone.every(Boolean) && r.wide, `on a phone the level sits above the track, nothing runs off the side (${JSON.stringify(r.phone)})`);
@@ -1584,7 +1590,7 @@ module.exports = [
       const d = await h.open('se.html', { desktop: true, settle: 800 });
       const c = await d.evaluate((items) => {
         const ul = document.getElementById('rows');
-        ul.innerHTML = PennFeeds.parseNjt(items, 'SE').map(rowHtml).join('');
+        ul.innerHTML = Object.entries(items).flatMap(([code, list]) => PennFeeds.parseNjt(list, code)).map(rowHtml).join('');
         const x = (el) => { const b = el.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; };
         const head = [...document.querySelectorAll('.cols span')].map((s) => s.textContent);
         const li = ul.children[1];
@@ -1599,6 +1605,70 @@ module.exports = [
       const o = await g.evaluate(() => ({ col: LEVEL_COLUMN, cell: levelCell({ where: 'Upper level' }), lead: whereLead({ where: 'Grand Central Madison' }) }));
       t.check(o.col === false && o.cell === '' && o.lead === 'Grand Central Madison, ', `other boards: no Level column, the LIRR's "Grand Central Madison" stays (${JSON.stringify(o)})`);
       await g.close2();
+    },
+  },
+  {
+    // Owner, Dec 14: "There is a bug with seacacus, it's only showing upper
+    // platforms." NJ Transit lists Secaucus's levels as two stations, SE
+    // (upper) and TS (lower), and the board asked for SE alone; the Hoboken
+    // lines' trains name their Secaucus stop TS, so Hoboken's and the
+    // Meadowlands' changes at Secaucus never showed either. The relay's
+    // boards are faked here, NJ Transit's fields as it sends them.
+    name: 'Secaucus: both levels on the board (NJ Transit\'s SE and TS); Hoboken and the Meadowlands change at Secaucus',
+    async run(h, t) {
+      const when = (min) => {
+        const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).formatToParts(new Date(Date.now() + min * 60e3)).map((x) => [x.type, x.value]));
+        return `${p.day}-${p.month}-${p.year} ${p.hour}:${p.minute}:${p.second} ${p.dayPeriod}`;
+      };
+      const stop = (code, name, min) => ({ STATION_2CHAR: code, STATIONNAME: name, TIME: when(min), DEP_TIME: when(min), DEPARTED: 'NO' });
+      const it = (id, code, line, dest, track, min, stops) => ({ TRAIN_ID: id, LINECODE: code, LINE: line, DESTINATION: dest, SCHED_DEP_DATE: when(min), TRACK: track, STATUS: '', SEC_LATE: '0', STOPS: stops });
+      const boards = {
+        SE: [it('3847', 'NE', 'Northeast Corrdr', 'Trenton &#9992', 'B', 22, [stop('SE', 'Secaucus Upper Lvl', 22), stop('NP', 'Newark Penn Station', 32), stop('NA', 'Newark Airport', 36), stop('TR', 'Trenton', 80)]),
+          it('3844', 'NE', 'Northeast Corrdr', 'New York', 'A', 30, [stop('SE', 'Secaucus Upper Lvl', 30), stop('NY', 'New York Penn Station', 40)])],
+        TS: [it('1157', 'BC', 'Bergen Co. Line ', 'Suffern', 'H', 12, [stop('TS', 'Secaucus Lower Lvl', 12), stop('SF', 'Suffern', 70)]),
+          it('1116', 'ML', 'Main Line', 'Hoboken', 'E', 26, [stop('TS', 'Secaucus Lower Lvl', 26), stop('HB', 'Hoboken', 36)])],
+        HB: [it('1213', 'ML', 'Main Line', 'Waldwick -SEC', '5', 6, [stop('HB', 'Hoboken', 6), stop('TS', 'Secaucus Lower Lvl', 13), stop('WK', 'Waldwick', 50)])],
+        XU: [it('7001', 'MW', 'Meadowlands Rail', 'Secaucus', '1', 5, [stop('XU', 'Meadowlands Sports Complex', 5), stop('TS', 'Secaucus Lower Lvl', 15)])],
+      };
+      const asked = [];
+      const routes = [[/\/njt\?station=[A-Z0-9]{2}\b/, (route) => {
+        const code = /station=(\w+)/.exec(route.request().url())[1];
+        asked.push(code);
+        route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ STATION: code, ITEMS: boards[code] || [], MESSAGES: [], ARRIVALS: [] }) });
+      }]];
+      const p = await h.open('se.html', { settle: 2000, routes });
+      const r = await p.evaluate(() => ({
+        rows: board.departures.filter((x) => x.carrier === 'njt').map((x) => `${x.train} ${x.where} ${x.track} ${x.at}`),
+        shown: [...document.querySelectorAll('#rows > li')].map((li) => `${(li.querySelector('.level') || {}).textContent || ''} ${li.innerText}`.replace(/\s+/g, ' ')),
+        watch: pushWatchable(board.departures.find((x) => x.train === '1157')),
+      }));
+      t.check(asked.includes('SE') && asked.includes('TS'), `the board asks NJ Transit for both levels (${[...new Set(asked)].join(', ')})`);
+      t.check(r.rows.join(' | ') === '1157 Lower level H TS | 3847 Upper level B SE | 1116 Lower level E TS | 3844 Upper level A SE',
+        `both levels' trains, in time order, each with its own level and track (${r.rows.join(' | ')})`);
+      t.check(r.shown.some((x) => /Lower.*Suffern/.test(x)) && r.shown.some((x) => /Upper.*Trenton/.test(x)), `the board shows the lower level's Suffern train and the upper level's Trenton train (${r.shown.slice(0, 3).join(' | ').slice(0, 220)})`);
+      t.check(r.watch && r.watch.st === 'TS' && r.watch.k === 'njt-TS-1157', `a watch on a lower-level train asks NJ Transit's TS for it (${JSON.stringify(r.watch && { st: r.watch.st, k: r.watch.k })})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+      // Hoboken: a Main Line train to Secaucus's lower level, then the upper
+      // level's train to Newark Airport (Secaucus's own board, SE).
+      const hb = await h.open('hb.html', { settle: 2000, routes });
+      await hb.evaluate(() => loadNjtSe());
+      await hb.waitForFunction(() => njtSe.length > 0, null, { timeout: 15000 }).catch(() => {});
+      const ewr = await hb.evaluate(() => njHubAirportOptions('EWR', Date.now() / 1000).map((o) => o.legs.map((l) => l[1].replace(/<[^>]+>/g, '')).join(' / ')));
+      t.check(ewr.some((x) => /train 1213 to Secaucus Junction/.test(x) && /Change at Secaucus for NJ Transit train 3847 to Newark Airport \(upper level\), track B/.test(x)),
+        `Hoboken to Newark Airport: train 1213 to Secaucus, then train 3847 from the upper level (${ewr.join(' || ').slice(0, 300)})`);
+      t.check(!hb.errors.length, `no errors at Hoboken${hb.errors.length ? `: ${hb.errors[0]}` : ''}`);
+      await hb.close2();
+      // The Meadowlands on an event day: its train to Secaucus, then the upper
+      // level's train to New York.
+      const ml = await h.open('mls.html', { settle: 2000, routes });
+      await ml.evaluate(() => loadNjtSe());
+      await ml.waitForFunction(() => njtSe.length > 0, null, { timeout: 15000 }).catch(() => {});
+      const ny = await ml.evaluate(() => njIntoCity(Date.now() / 1000).map((o) => o.legs.map((l) => l[1].replace(/<[^>]+>/g, '')).join(' / ')));
+      t.check(ny.some((x) => /train 7001 to Secaucus Junction/.test(x) && /Change at Secaucus for NJ Transit train 3844 to New York Penn Station \(upper level\), track A/.test(x)),
+        `the Meadowlands to New York: train 7001 to Secaucus, then train 3844 from the upper level (${ny.join(' || ').slice(0, 300)})`);
+      t.check(!ml.errors.length, `no errors at the Meadowlands${ml.errors.length ? `: ${ml.errors[0]}` : ''}`);
+      await ml.close2();
     },
   },
 ];

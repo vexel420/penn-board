@@ -470,6 +470,10 @@ const PATH_RIDE = { HOB_33S: 15, HOB_WTC: 11, HOB_EXP: 7, HOB_JSQ: 13, EXP_NWK: 
 const NJ_HUB = !!HUB.njtStation || !!HUB.pathMain;
 const NJ_SUB_WAIT = 5; // the first subway train after you get to the platform (no live subway times here)
 const SE_CHANGE_MIN = 8; // Secaucus: from a lower-level train to the upper level
+// When a train gets to Secaucus, either level: NJ Transit lists each as its own
+// station, SE upper and TS lower, and the Hoboken lines' trains stop at TS
+// (Dec 14: these connections looked only for SE, so never showed from Hoboken).
+const atSecaucus = (x) => (x.stopAt && (x.stopAt.SE || x.stopAt.TS)) || 0;
 const njNight = () => nyNow().mins < 6 * 60 || nyNow().mins >= 23 * 60;
 const njRows = (nowS) => ((board && board.departures) || []).filter((r) => r.carrier === 'njt' && r.tone !== 'stop' && !r.departed && (r.leaves ?? r.time) >= nowS + 60)
   .sort((a, b) => (a.leaves ?? a.time) - (b.leaves ?? b.time));
@@ -484,8 +488,8 @@ function njIntoCity(nowS) {
   // New York leave from the upper level (both NJ Transit's own times).
   if (!r && HUB.njtStation === 'XU') {
     loadNjtSe();
-    for (const m of njRows(nowS).filter((x) => x.stopAt && x.stopAt.SE).slice(0, 3)) {
-      const atSe = m.stopAt.SE;
+    for (const m of njRows(nowS).filter(atSecaucus).slice(0, 3)) {
+      const atSe = atSecaucus(m);
       const s = njtSe.filter((x) => !x.departed && (x.leaves ?? x.time) >= atSe + SE_CHANGE_MIN * 60 && x.stopAt && x.stopAt.NY > (x.leaves ?? x.time)).sort((a, b) => a.stopAt.NY - b.stopAt.NY)[0];
       if (!s) continue;
       out.push({ to: 'penn', at: s.stopAt.NY + AIR_MIN.change * 60, legs: [njtLeg(m, 'Secaucus Junction'), [s.leaves ?? s.time, `Change at Secaucus for ${airPl('NJ Transit', 'p-njt')} train ${esc(s.train)} to New York Penn Station (upper level)${s.track ? `, track ${esc(s.track)}` : ''}`]],
@@ -636,8 +640,8 @@ function njHubAirportOptions(code, nowS) {
     // (both NJ Transit's own times: this board's, and Secaucus's). (Hoboken, and
     // the Meadowlands on event days.)
     loadNjtSe();
-    for (const r of njRows(nowS).filter((x) => x.stopAt && x.stopAt.SE).slice(0, 3)) {
-      const atSe = r.stopAt.SE;
+    for (const r of njRows(nowS).filter(atSecaucus).slice(0, 3)) {
+      const atSe = atSecaucus(r);
       const s = njtSe.filter((x) => !x.departed && (x.leaves ?? x.time) >= atSe + SE_CHANGE_MIN * 60 && x.airportAt > (x.leaves ?? x.time)).sort((a, b) => a.airportAt - b.airportAt)[0];
       if (!s) continue;
       const at = s.airportAt + AIR_MIN.change * 60;

@@ -32,8 +32,11 @@ function makeHelpers(browser, base, devices) {
   // A board page, loaded and with its data in. Collects page errors and
   // failed loads of the site's own scripts and styles.
   async function open(page, opts = {}) {
-    const ctx = await browser.newContext(opts.desktop ? { viewport: { width: 1440, height: 900 } } : { ...phone, deviceScaleFactor: 1 });
+    // (opts.routes: [[url pattern, handler]], answers faked for those requests;
+    // service workers blocked then, so none can answer them first.)
+    const ctx = await browser.newContext({ ...(opts.desktop ? { viewport: { width: 1440, height: 900 } } : { ...phone, deviceScaleFactor: 1 }), ...(opts.routes ? { serviceWorkers: 'block' } : {}) });
     const p = await ctx.newPage();
+    for (const [re, fn] of opts.routes || []) await p.route(re, fn);
     p.errors = [];
     p.on('pageerror', (e) => p.errors.push(e.message));
     p.on('response', (r) => { const u = r.url(); if (u.startsWith(base) && /\.(js|css)(\?|$)/.test(u) && r.status() >= 400) p.errors.push(`${r.status()} ${u}`); });

@@ -773,8 +773,11 @@ function parseNjt(items, here = 'NY') {
       // When NJ Transit expects it at each stop ahead (by station code): New
       // York Penn and Secaucus, for the airport helper's connections (Dec 8).
       stopAt: here === 'NY' ? null : Object.fromEntries(ahead.filter((y) => y.STATION_2CHAR).map((y) => [y.STATION_2CHAR, njtTime(y.TIME) || njtTime(y.DEP_TIME) || null])),
-      // Secaucus: which level the train leaves from, by its line (hub.js njtLevels).
-      where: HUBX.njtLevels ? (HUBX.njtLevels.find(([re]) => re.test(`${it.LINECODE || ''} ${it.LINE || ''}`)) || [, ''])[1] : '',
+      // Secaucus: which level the train leaves from, by the NJ Transit station
+      // it's listed at (hub.js njtLevels: SE upper, TS lower).
+      where: (HUBX.njtLevels && HUBX.njtLevels[here]) || '',
+      // That station's code, for a watch on the train (push.js pushWatchable).
+      at: here,
       capacity: Array.isArray(it.CAPACITY) && it.CAPACITY.length ? it.CAPACITY : null, // NJ Transit's car loads, when it sends them (owner, Nov 30)
     };
   });
@@ -845,8 +848,8 @@ const relayNjt = source('relay-njt', 20, async () => {
 
 // A New Jersey hub's own NJ Transit board (Secaucus, Newark Penn, Hoboken:
 // hub.js njtStation), through the relay's ?station=. Departures only.
-const relayNjtHere = source('relay-njt-here', 30, async () => {
-  const url = `${relayBase()}/njt?station=${encodeURIComponent(HUBX.njtStation)}`;
+async function relayNjtBoard(code) {
+  const url = `${relayBase()}/njt?station=${encodeURIComponent(code)}`;
   // The Meadowlands (hub.js venue.eventOnly, Dec 8): trains only for events, so
   // "NJ Transit sent no departures" is the usual answer there, not a failure.
   if (HUBX.venue && HUBX.venue.eventOnly) {
@@ -854,10 +857,23 @@ const relayNjtHere = source('relay-njt-here', 30, async () => {
     if (!r.ok && /no departures/i.test(await r.clone().text().catch(() => ''))) return { rows: [], notices: [], staleSince: 0 };
     if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
     const d = await r.json();
-    return { rows: parseNjt(d.ITEMS, HUBX.njtStation), notices: njtNotices(d.MESSAGES), staleSince: d.STALE ? d.STALE.since : 0 };
+    return { rows: parseNjt(d.ITEMS, code), notices: njtNotices(d.MESSAGES), staleSince: d.STALE ? d.STALE.since : 0 };
   }
   const d = await (await get(url)).json();
-  return { rows: parseNjt(d.ITEMS, HUBX.njtStation), notices: njtNotices(d.MESSAGES), staleSince: d.STALE ? d.STALE.since : 0 };
+  return { rows: parseNjt(d.ITEMS, code), notices: njtNotices(d.MESSAGES), staleSince: d.STALE ? d.STALE.since : 0 };
+}
+// Secaucus is two NJ Transit stations, a level each (hub.js njtLevels): both
+// boards as one, in time order, each message once; the older copy's age if
+// the relay could only send its last good copy of either.
+const relayNjtHere = source('relay-njt-here', 30, async () => {
+  const boards = await Promise.all((HUBX.njtLevels ? Object.keys(HUBX.njtLevels) : [HUBX.njtStation]).map(relayNjtBoard));
+  if (boards.length === 1) return boards[0];
+  const seen = new Set(), said = new Set(), stale = boards.map((b) => b.staleSince).filter(Boolean);
+  return {
+    rows: boards.flatMap((b) => b.rows).filter((r) => !seen.has(r.id) && seen.add(r.id)).sort((a, b) => a.time - b.time),
+    notices: boards.flatMap((b) => b.notices).filter((n) => !said.has(n.text) && said.add(n.text)),
+    staleSince: stale.length ? Math.min(...stale) : 0,
+  };
 });
 
 // Combine the sources into the document the page renders. `njt` and `path`

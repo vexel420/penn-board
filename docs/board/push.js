@@ -42,7 +42,8 @@ function pushWatchable(r) {
   if (!r || r.bus || r.tone === 'departed' || r.tone === 'stop' || !r.train) return null;
   const rr = r.carrier === 'lirr' || r.carrier === 'mnr' ? r.carrier : /^njt-/.test(String(r.id)) ? 'njt' : null;
   if (!rr || (r.leaves ?? r.time) < Date.now() / 1000 + 60) return null;
-  const st = rr === 'lirr' ? HUB.lirrCode || 'NYK' : rr === 'mnr' ? HUB.mnrCode || '0NY' : HUB.njtStation || 'NY';
+  // (NJ Transit: the station the train is listed at; Secaucus has one a level, SE and TS.)
+  const st = rr === 'lirr' ? HUB.lirrCode || 'NYK' : rr === 'mnr' ? HUB.mnrCode || '0NY' : r.at || HUB.njtStation || 'NY';
   const train = rr === 'njt' ? String(r.id).replace(/^njt-/, '') : String(r.train);
   const who = r.carrier === 'amtrak' ? 'Amtrak' : rr === 'lirr' ? 'LIRR' : rr === 'mnr' ? 'Metro-North' : 'NJ Transit';
   return { k: `${rr}-${st}-${train}`, rr, st, train, dep: Math.round(r.sched || r.time), place: String(r.place || '').slice(0, 50), who, page: PUSH_PAGE, hub: HUB.short || HUB.name };

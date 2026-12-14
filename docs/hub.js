@@ -1101,10 +1101,14 @@
       directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Secaucus+Junction+NJ&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Secaucus+Junction+NJ&dirflg=r' },
       stations: [], dirs: {}, subwayFeeds: [], subwayName: '', noSubway: true,
       rails: ['njt'], njtStation: 'SE', through: true,
-      // Two levels: the upper for the lines to and from New York Penn, the
-      // lower for the Hoboken lines (Main, Bergen County, Pascack Valley, Port
-      // Jervis) and the Meadowlands trains. [NJ Transit line code or name, level]
-      njtLevels: [[/^(NE|NC|ME|GS|MC|BO|RV)\b|Northeast|Jersey Coast|Morris|Morristown|Gladstone|Montclair|Raritan/i, 'Upper level'], [/^(MA|BC|PV|SL|MS|ML)\b|Main|Bergen|Pascack|Port Jervis|Meadowlands/i, 'Lower level']],
+      // Two levels, and NJ Transit lists each as a station of its own: SE,
+      // "Secaucus Upper Lvl" (tracks A and B), for the lines to and from New
+      // York Penn; TS, "Secaucus Lower Lvl" (tracks E to H), for the Hoboken
+      // lines (Main, Bergen County, Pascack Valley, Port Jervis). The board
+      // shows both, each train's level by the station it's listed at (owner,
+      // Dec 14: "it's only showing upper platforms": it asked for SE alone).
+      // { NJ Transit station code: level }
+      njtLevels: { SE: 'Upper level', TS: 'Lower level' },
       path: false, buses: true, busStops: [],
       njtBusStops: ['32472', '32471', '32470', '32469', '32468'], njtBusHere: /^Secaucus Junction$/i, njtBusGate: 'Lane',
       elevatorStations: [],
