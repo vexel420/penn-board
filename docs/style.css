@@ -283,6 +283,8 @@ button.sline.rerouted:hover { background: rgba(230, 183, 81, .16); }
 .foot .njt-note { color: var(--ivory); }
 .foot .njt-note:empty { display: none; }
 .foot .stale { color: var(--late); }
+.foot .foot-about { margin-top: .7rem; }
+.foot .foot-about a { color: inherit; font-weight: 600; text-underline-offset: 2px; }
 
 /* ---------- narrow screens ---------- */
 @media (max-width: 960px) {
@@ -1423,6 +1425,15 @@ body.has-dock { padding-bottom: calc(5.6rem + env(safe-area-inset-bottom)); }
 .sw-star { position: absolute; right: .15rem; top: .05rem; font-size: 1.15rem; line-height: 1; padding: .25rem; color: rgba(255, 255, 255, .75); background: none; border: 0; cursor: pointer; text-shadow: 0 1px 2px #000; }
 .sw-star.is { color: var(--gold); }
 .sw-note, .sw-none { grid-column: 1 / -1; color: #a3b0a4; font-size: .9rem; margin: .2rem; }
+/* The app's name and mark (the D-arrow), with the About page: the foot of the
+   "Change board" sheet and of the computer's board menu (Dec 14). */
+.sw-about, .hub-menu a.hub-about { display: flex; align-items: center; gap: .75rem; text-decoration: none; }
+.sw-about { margin: 1.4rem .1rem .4rem; padding: .7rem .8rem; border-radius: 12px; background: #0f1b2d; color: #eef2f8; border: 1px solid #2a4063; }
+.app-mark { width: 2.4rem; height: 2.4rem; flex: none; border-radius: 9px; }
+.sw-about b, .hub-about b { display: block; font-weight: 850; font-size: 1rem; letter-spacing: -.005em; }
+.sw-about small { display: block; color: #ffb627; font-size: .85rem; font-weight: 600; margin-top: .1rem; }
+.hub-menu a.hub-about { margin-top: .35rem; border-top: 1px solid #e4dfd2; border-radius: 0 0 9px 9px; padding-top: .7rem; }
+.hub-menu a.hub-about .app-mark { width: 2rem; height: 2rem; border-radius: 7px; }
 html.sw-open, html.sw-open body { overflow: hidden; }
 @media (min-width: 961px) { .sw-dock, .sw-sheet-wrap { display: none !important; } }
 @media print { .sw-dock, .sw-sheet-wrap { display: none; } }

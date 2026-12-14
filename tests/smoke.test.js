@@ -111,6 +111,55 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 14: "do all of the ready to build tasks" (the plan's item
+    // 17, About and data sources) and "transition to the new logo": one page
+    // for every board, linked from each footer, the foot of "Change board"
+    // (with the app's name and mark) and the computer's board menu.
+    name: 'About and data sources: one page, linked from every board',
+    async run(h, t) {
+      const fs = require('fs');
+      const path = require('path');
+      const vm = require('vm');
+      const DOCS = path.resolve(__dirname, '..', 'docs');
+      const ctx = { window: {} };
+      vm.runInNewContext(fs.readFileSync(path.join(DOCS, 'hub.js'), 'utf8'), ctx);
+      const pages = Object.values(ctx.window.HUBS).map((x) => x.page);
+      const missing = pages.filter((pg) => !/<footer class="foot">[\s\S]*<a href="about\.html">[\s\S]*<\/footer>/.test(fs.readFileSync(path.join(DOCS, pg), 'utf8')));
+      t.check(pages.length >= 42 && !missing.length, `every board's footer links the About page (${pages.length} boards${missing.length ? `; not: ${missing.join(', ')}` : ''})`);
+      const p = await h.open('stg.html', { settle: 800 });
+      await p.tap('.sw-all'); await p.waitForTimeout(300);
+      const sheet = await p.evaluate(() => { const a = document.querySelector('#sw-sheet .sw-list a.sw-about'); return a && { href: a.getAttribute('href'), text: a.textContent, mark: !!a.querySelector('svg.app-mark'), last: a === document.querySelector('#sw-sheet .sw-list').lastElementChild }; });
+      t.check(!!sheet && sheet.href === 'about.html' && /Departures NYC/.test(sheet.text) && /About and data sources/.test(sheet.text) && sheet.mark && sheet.last, `the "Change board" sheet ends with the app's name, its mark and About (${JSON.stringify(sheet)})`);
+      await p.tap('#sw-sheet .sw-done'); await p.waitForTimeout(200);
+      await Promise.all([p.waitForNavigation(), p.tap('.foot-about a')]);
+      await p.waitForTimeout(500);
+      const about = await p.evaluate(() => ({
+        h1: (document.querySelector('h1') || {}).textContent,
+        logo: !!document.querySelector('.brand svg path[fill-rule="evenodd"]'),
+        rows: [...document.querySelectorAll('tbody th')].map((x) => x.textContent),
+        text: document.body.innerText,
+        back: (document.getElementById('back') || {}).href,
+        wide: document.documentElement.scrollWidth <= innerWidth + 1,
+      }));
+      const ops = ['MTA subway', 'LIRR and Metro-North', 'MTA buses', 'NJ Transit', 'PATH', 'Amtrak', 'NYC Ferry', 'NY Waterway', 'Staten Island Ferry'];
+      t.check(about.h1 === 'About and data sources' && about.logo, 'the About page: its heading and the D-arrow');
+      t.check(ops.every((o) => about.rows.includes(o)), `a source for every operator on the boards (${about.rows.join(', ')})`);
+      t.check(/may not be real-time data/.test(about.text) && /Confirm on the station screens/.test(about.text) && /not affiliated with or licensed by/.test(about.text), 'the disclaimer: may not be real-time, confirm on the screens, not affiliated');
+      t.check(/No accounts, no ads and no analytics/.test(about.text) && /Turning notifications off deletes them/.test(about.text), 'privacy: no accounts, and notifications deleted when turned off');
+      t.check(/OpenStreetMap/.test(about.text) && /Jason Gibbs/.test(about.text) && /Moynihan Train Hall/.test(about.text), 'credits: OpenStreetMap, Moynihan Train Hall’s map, Jason Gibbs’s guides');
+      t.check(/\/stg\.html$/.test(about.back || ''), `"Back to the boards" goes back to St. George (${about.back})`);
+      t.check(about.wide, 'no sideways scrolling on a phone');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+      const d = await h.open('gct.html', { desktop: true, settle: 800 });
+      await d.click('.hub-dd'); await d.waitForTimeout(300);
+      const menu = await d.evaluate(() => { const a = document.querySelector('#hub-menu a.hub-about'); return a && { href: a.getAttribute('href'), role: a.getAttribute('role'), last: a === [...document.querySelectorAll('#hub-menu a')].pop() }; });
+      t.check(!!menu && menu.href === 'about.html' && menu.role === 'menuitem' && menu.last, `on a computer, the board menu ends with About (${JSON.stringify(menu)})`);
+      t.check(!d.errors.length, `no errors on a computer${d.errors.length ? `: ${d.errors[0]}` : ''}`);
+      await d.close2();
+    },
+  },
+  {
     // Owner, Dec 13: "Can't we enable MetLife with our weekly schedule
     // checks?" MetLife is listed around its games and NJ Transit's event
     // trains (the weekly timetable, in events.json's "trains"); today's games

@@ -143,6 +143,11 @@ function swOn(h, alias, nowS = Date.now() / 1000) {
 // Listed only around its events: MetLife (eventOnly), unless starred or this board.
 const swQuiet = (h, on) => !!(h.venue && h.venue.eventOnly && !on && h.id !== HUB.id && !swFavs().includes(h.id));
 const swTile = (h, stars, alias, on, quiet) => `<a href="${h.page}" class="sw-t${h.id === HUB.id ? ' on' : ''}${alias ? ' sw-alias' : ''}${on && on.today ? ' sw-today' : ''}" data-hub="${h.id}"${quiet ? ' data-quiet hidden' : ''}${h.id === HUB.id ? ' aria-current="page"' : ''}${alias || on ? ` title="${esc(alias ? `${alias}: the ${h.tab.label} board` : h.tab.label)}${on ? esc(`. ${on.when}${on.title ? `: ${on.title}` : ''}`) : ''}"` : ''}>${hubTile(h)}<span>${esc(alias || h.tab.label)}${alias ? `<small>${esc(h.tab.label)} board</small>` : ''}${on ? `<small class="sw-when">${esc(on.when)}</small>${on.title ? `<small class="sw-ev">${esc(on.title)}</small>` : ''}` : ''}</span>${stars ? `<button type="button" class="sw-star${swFavs().includes(h.id) ? ' is' : ''}" data-star="${h.id}" aria-pressed="${swFavs().includes(h.id)}" aria-label="${swFavs().includes(h.id) ? 'Remove' : 'Add'} ${esc(h.tab.label)} ${swFavs().includes(h.id) ? 'from' : 'to'} your boards">${swFavs().includes(h.id) ? '★' : '☆'}</button>` : ''}</a>`;
+// The app's mark, the D-arrow (owner Dec 14: "transition to the new logo"),
+// and the About and data sources page, at the foot of the "Change board"
+// sheet and of the computer's board menu.
+const APP_MARK = '<svg class="app-mark" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="92" fill="#0f1b2d"/><path fill="#ffb627" fill-rule="evenodd" d="M128 104H262A152 152 0 0 1 262 408H128ZM178 226H282V178L364 256L282 334V286H178Z"/></svg>';
+const appAbout = (cls, role) => `<a class="${cls}" href="about.html"${role ? ` role="${role}"` : ''}>${APP_MARK}<span><b>Departures NYC</b><small>About and data sources</small></span></a>`;
 // The full list ("All boards"): your boards, then every board, each with its star.
 function swSheetHtml() {
   const top = `<div class="sw-sec" data-top><h3>★ Your boards</h3><div class="sw-grid">${swFavs().length ? swFavs().map((id) => swTile(swHub(id), true)).join('') : '<p class="sw-note">Tap ☆ on a board to put it in your dock (up to four).</p>'}</div></div>`;
@@ -157,7 +162,7 @@ function swSheetHtml() {
       const quiet = vs.filter((v) => v.quiet);
       return `<div class="sw-sec"><h3>${esc(k)} · ${vs.length - quiet.length}</h3><div class="sw-grid">${vs.map((v) => swTile(v.h, !!v.star, v.alias, v.on, v.quiet)).join('')}${quiet.length ? `<p class="sw-note" data-quiet-note>${esc(quiet.map((v) => v.h.venue.name).join(' and '))} shows here on event days. Search to open it any day.</p>` : ''}</div></div>`;
     }).join('')}
-    <p class="sw-none" hidden>No board matches.</p></div>`;
+    <p class="sw-none" hidden>No board matches.</p>${appAbout('sw-about')}</div>`;
 }
 function swOpenSheet() {
   let sh = document.getElementById('sw-sheet');
@@ -238,7 +243,7 @@ if (CAN_SWITCH) {
     const vs = swAll(g).map((v) => ({ ...v, on: swOn(v.h, v.alias) }));
     return vs.sort((a, b) => (a.on && a.on.today ? a.on.s : Infinity) - (b.on && b.on.today ? b.on.s : Infinity));
   };
-  const fillMenu = () => { menu.innerHTML = SWITCH_GROUPS.map((g) => `<div class="hub-menu-head">${esc(g.label)}</div>` + menuGroup(g).map(menuItem).join('')).join(''); };
+  const fillMenu = () => { menu.innerHTML = SWITCH_GROUPS.map((g) => `<div class="hub-menu-head">${esc(g.label)}</div>` + menuGroup(g).map(menuItem).join('')).join('') + appAbout('hub-about', 'menuitem'); };
   fillMenu();
   document.body.appendChild(menu);
   const btn = () => document.querySelector('.hub-dd');

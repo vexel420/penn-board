@@ -1927,3 +1927,10 @@ Owner: "Let's go with departures NYC", then "I like C" (from six logo mockups: a
 - **St. George:** the ferry card shows the next four boats to Whitehall with the arrival time and how often they run (`#si-ferry`, rail-help.js `renderSiFerry`, called from `renderFerries`), marked as NYC DOT's scheduled times (no live feed exists). The airport helper's guide now names the next three boats ("Next boats from St. George: 1:30, 2:00 and 2:30 AM"); the trains after the ferry still aren't timed (airport.js `sifNextText`).
 - Test: logic "Staten Island Ferry: NYC DOT timetable at St. George".
 
+
+## Dec 14: About and data sources (the plan's item 17), and the app's name on the boards
+
+- `docs/about.html`: one page for every board, in the app's own colours (gold on navy, the D-arrow): what the app is, how far to trust the times (the "may not be real-time … Confirm on the station screens" wording the NJ Transit agreement asks for), a table of every operator's data and where it comes from, the station guides and map credits (Moynihan Train Hall's map, Jason Gibbs's guides, OpenStreetMap, Leaflet), and privacy (no accounts, ads or analytics; settings stay on the device; notifications keep the push address and choices on the relay until they're turned off). No contact details on purpose. "Back to the boards" returns to the board you came from.
+- Linked from every board's footer (`.foot-about`, after the "independent project" line), the foot of the phone's "Change board" sheet (`.sw-about`: the app's name and mark) and the end of the computer's board menu (`.hub-about`). Both come from core.js `appAbout`, with the mark as an inline SVG (`APP_MARK`).
+- When a source changes, update the table there too.
+- Test: smoke "About and data sources: one page, linked from every board".

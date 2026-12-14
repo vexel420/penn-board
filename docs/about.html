@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1b2d">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="description" content="Departures NYC: where its times come from, how far to trust them, and what it keeps about you.">
+<title>About Departures NYC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<!-- About and data sources (owner, Dec 14: "do all of the ready to build
+     tasks"; the plan doc's item 17). One page for every board: the app's own
+     colours (the D-arrow: gold on navy), not any board's theme. Linked from
+     each board's footer, the "Change board" sheet and the computer's menu. -->
+<style>
+  :root {
+    --navy: #0f1b2d; --navy-2: #16253b; --navy-3: #1f3250; --rule: #2a4063;
+    --gold: #ffb627; --ink: #eef2f8; --dim: #a9b7cc;
+    color-scheme: dark;
+    font-family: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--navy); color: var(--ink); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  a { color: var(--gold); text-underline-offset: 2px; }
+  a:hover { color: #ffd27a; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 2px; }
+  .wrap { max-width: 46rem; margin: 0 auto; padding: 0 1rem; }
+  .top { padding-top: max(1rem, env(safe-area-inset-top)); }
+  .back { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; text-decoration: none; padding: .4rem 0; }
+  .brand { display: flex; align-items: center; gap: .9rem; margin: 1.4rem 0 .4rem; }
+  .brand svg { width: 3.5rem; height: 3.5rem; flex: none; }
+  .brand b { display: block; font-size: clamp(1.7rem, 7vw, 2.4rem); font-weight: 850; font-stretch: 80%; letter-spacing: -.01em; line-height: 1; }
+  .brand b span { color: var(--gold); }
+  .brand small { display: block; color: var(--dim); font-size: 1rem; margin-top: .3rem; }
+  h1 { font-size: 1rem; font-weight: 600; color: var(--dim); margin: 0 0 1.6rem; }
+  h2 { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); margin: 2.2rem 0 .6rem; }
+  p, li { max-width: 68ch; }
+  p { margin: 0 0 .8rem; }
+  ul { padding-left: 1.2rem; margin: 0 0 .8rem; }
+  li { margin-bottom: .35rem; }
+  .lead { font-size: 1.12rem; }
+  .note { background: var(--navy-2); border-left: 4px solid var(--gold); padding: .8rem 1rem; border-radius: 0 6px 6px 0; margin-bottom: 1rem; }
+  .note p:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: .4rem 0 1rem; font-size: .95rem; }
+  th, td { text-align: left; vertical-align: top; padding: .6rem .5rem; border-bottom: 1px solid var(--rule); }
+  thead th { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  tbody th { font-weight: 700; width: 24%; }
+  td small { display: block; color: var(--dim); }
+  .src { color: var(--dim); }
+  /* Phones: each operator a block of its own. */
+  @media (max-width: 600px) {
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    table, tbody, tr, th, td { display: block; }
+    tr { padding: .7rem 0; border-bottom: 1px solid var(--rule); }
+    th, td { border: 0; padding: .1rem 0; }
+    tbody th { white-space: normal; font-size: 1.02rem; }
+    td.src::before { content: "Source: "; color: var(--ink); }
+  }
+  footer { margin: 2.5rem 0 0; padding: 1rem 0 max(2rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--rule); color: var(--dim); font-size: .9rem; }
+</style>
+</head>
+<body>
+<div class="wrap top">
+  <a class="back" id="back" href="./"><span aria-hidden="true">←</span> Back to the boards</a>
+  <header class="brand">
+    <svg viewBox="0 0 512 512" role="img" aria-label="Departures NYC logo"><rect width="512" height="512" rx="92" fill="#0f1b2d" stroke="#2a4063" stroke-width="8"/><path fill="#ffb627" fill-rule="evenodd" d="M128 104H262A152 152 0 0 1 262 408H128ZM178 226H282V178L364 256L282 334V286H178Z"/></svg>
+    <div><b>Departures <span>NYC</span></b><small>Live departures for New York’s big stations</small></div>
+  </header>
+  <h1>About and data sources</h1>
+
+  <main>
+    <p class="lead">Departures NYC shows what’s leaving next from New York’s big stations: trains, the subway, PATH, buses and ferries, one board for each station. It’s free, it has no ads, and you don’t need an account.</p>
+    <p>It’s an independent project. It isn’t affiliated with or licensed by the MTA, NJ Transit, the Port Authority, Amtrak, NYC DOT or any other operator named on this page.</p>
+
+    <h2>How far to trust the times</h2>
+    <div class="note">
+      <p>The times come from each operator’s own data, listed below. They are stored on and redistributed from this site’s own server. They may not be real-time data, and may be late, incomplete or wrong. <b>Confirm on the station screens.</b></p>
+    </div>
+    <p>Where an operator publishes no live times, such as the Staten Island Ferry and most long-distance buses, the board shows the published timetable and says so.</p>
+    <p>NJ Transit data is shown as NJ Transit sends it. Destinations and line names appear exactly as they are sent.</p>
+    <p>Fares come only from each operator’s or airport’s own published fares.</p>
+
+    <h2>Where the data comes from</h2>
+    <table>
+      <thead><tr><th scope="col">Operator</th><th scope="col">On the boards</th><th scope="col">Source</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">MTA subway</th><td>Live arrivals, service changes, alerts, elevators and escalators<small>Also timetables, stations, entrances and step-free access</small></td><td class="src">MTA real-time feeds; MTA timetables (GTFS); MTA open data on data.ny.gov</td></tr>
+        <tr><th scope="row">LIRR and Metro-North</th><td>Departures, arrivals and tracks; timetables; “usually N min late”</td><td class="src">MTA TrainTime; MTA timetables (GTFS); MTA Delay Verification on data.ny.gov</td></tr>
+        <tr><th scope="row">MTA buses</th><td>Live bus times; when each bus runs</td><td class="src">MTA Bus Time; MTA timetables (GTFS)</td></tr>
+        <tr><th scope="row">NJ Transit</th><td>Trains, buses at Port Authority, light rail, timetables</td><td class="src">NJ Transit’s developer data</td></tr>
+        <tr><th scope="row">PATH</th><td>Train times, alerts and schedules</td><td class="src">The Port Authority (panynj.gov)</td></tr>
+        <tr><th scope="row">Amtrak</th><td>Amtrak trains</td><td class="src">Amtraker, an independent service built on Amtrak’s train map data</td></tr>
+        <tr><th scope="row">NYC Ferry</th><td>Live and scheduled boats</td><td class="src">NYC Ferry’s published data (GTFS and GTFS-realtime)</td></tr>
+        <tr><th scope="row">NY Waterway</th><td>Scheduled boats</td><td class="src">NY Waterway’s timetable (GTFS)</td></tr>
+        <tr><th scope="row">Staten Island Ferry</th><td>Scheduled boats</td><td class="src">NYC DOT’s timetable (GTFS), from the Mobility Database</td></tr>
+        <tr><th scope="row">Long-distance and airport buses</th><td>Departures and usual gates at Port Authority; Newark Airport Express; the bus to MacArthur Airport</td><td class="src">The bus companies’ own timetables (GTFS): Coach USA and megabus, Greyhound (FlixBus), Adirondack Trailways (511NY), Suffolk County Transit</td></tr>
+        <tr><th scope="row">Games and events</th><td>Crowds and game-day trains at the stadiums and arenas</td><td class="src">The NHL’s and MLB’s published schedules; ESPN’s public schedules (unofficial)</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Station guides and maps</h2>
+    <ul>
+      <li>Where to board each track and the way out at Penn Station: Moynihan Train Hall’s official map (2023) and Jason Gibbs’s unofficial guide to Penn Station (<a href="https://jasongibbs.com" rel="noopener">jasongibbs.com</a>, 2022). Penn may have changed since.</li>
+      <li>Where to board each track and the way out at Grand Central: Jason Gibbs’s unofficial guide to Grand Central (<a href="https://jasongibbs.com" rel="noopener">jasongibbs.com</a>, 2026).</li>
+      <li>Maps: © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors, drawn with <a href="https://leafletjs.com" rel="noopener">Leaflet</a> and turned to match the street grid with leaflet-rotate. Subway lines and entrances are from the MTA.</li>
+      <li>Type: Archivo and the boards’ display faces, from Google Fonts.</li>
+    </ul>
+
+    <h2>Privacy</h2>
+    <ul>
+      <li>No accounts, no ads and no analytics.</li>
+      <li>Your boards and settings stay in this browser on this device. That includes your starred boards, the board style, step-free mode and how far away you are.</li>
+      <li>Notifications are off until you turn them on. While they’re on, this site’s server keeps your browser’s push address and what you asked to hear about, such as lines, venues and the trains you’re watching, so it can send the alerts. Turning notifications off deletes them. A watched train is dropped within 3 hours of leaving.</li>
+      <li>Live times are fetched through this site’s server, which doesn’t save who asks.</li>
+      <li>The pages are hosted on GitHub Pages and the server runs on Cloudflare. Fonts load from Google Fonts and maps from OpenStreetMap’s tile servers. Like any website, these services see your connection.</li>
+    </ul>
+  </main>
+
+  <footer>
+    <p>Departures NYC · An independent project, not affiliated with or licensed by the MTA, NJ Transit, the Port Authority, Amtrak or NYC DOT.</p>
+  </footer>
+</div>
+<script>
+  // Back to the board you came from (same site), else Penn.
+  try {
+    const r = document.referrer && new URL(document.referrer);
+    if (r && r.origin === location.origin && /\.html$|\/$/.test(r.pathname) && !/about\.html$/.test(r.pathname)) {
+      const a = document.getElementById('back');
+      a.href = r.href;
+      a.addEventListener('click', (e) => { if (history.length > 1) { e.preventDefault(); history.back(); } });
+    }
+  } catch {}
+</script>
+</body>
+</html>
