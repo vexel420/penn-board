@@ -1516,7 +1516,8 @@
         { stop: '350260', ll: [40.631608, -73.946878], dir: '0', lines: ['Q35'], label: 'To the Rockaways over the Marine Pkwy Bridge (a Rush route: fewer stops)', where: 'Avenue H at Nostrand Av' },
         { stop: '300541', ll: [40.633953, -73.947823], dir: '0', lines: ['B6'], label: 'East to Canarsie and East New York', where: 'Glenwood Rd at Nostrand Av' },
         { stop: '300635', ll: [40.634055, -73.947662], dir: '1', lines: ['B6'], label: 'West to Bensonhurst', where: 'Glenwood Rd at Nostrand Av' },
-        { stop: '350027', ll: [40.631852, -73.946005], express: true, dir: '1', lines: ['BM2'], label: 'Express to Manhattan', where: 'Avenue H at E 32 St' },
+        { stop: '350027', ll: [40.631852, -73.946005], express: true, dir: '1', lines: ['BM2'], label: 'Express to Manhattan', where: 'Avenue H at E 32 St',
+          to: { BM2: 'Midtown, 57 St, via Church St and Madison Av' } },
       ],
     },
     // Kew Gardens-Union Tpke, Queens (Dec 14): the E and F express stop at
@@ -1549,7 +1550,7 @@
         { stop: '502490', ll: [40.714421, -73.831749], dir: '0', lines: ['Q60'], label: 'East on Queens Blvd, to Jamaica', where: 'Queens Blvd at Union Tpke' },
         { stop: '551666', ll: [40.714121, -73.830107], dir: '1', lines: ['Q60'], label: 'West on Queens Blvd, to Manhattan', where: 'Queens Blvd at Union Tpke' },
         { stop: '505194', ll: [40.715411, -73.832102], express: true, dir: '1', lines: ['QM18', 'QM63', 'QM64', 'QM65', 'QM68'], label: 'Express to Manhattan', where: 'Queens Blvd at 78 Av',
-          to: { QM65: 'Express to Lower Manhattan' } },
+          to: { QM18: 'Midtown, 57 St, via 6 Av', QM63: 'Midtown via Madison Av', QM64: 'Midtown via Madison Av', QM65: 'Downtown', QM68: 'Midtown via Madison Av' } },
       ],
     },
     // Parkchester, the Bronx (Dec 14): the 6 at Hugh J. Grant Circle, where the
@@ -1583,7 +1584,8 @@
           to: { Bx39: 'North to Wakefield, 241 St', Bx36: 'West to Washington Hts via Tremont Av' } },
         { stop: '102394', ll: [40.833064, -73.862876], lines: ['Bx39', 'Bx36'], label: 'From White Plains Rd at Westchester Av', where: 'White Plains Rd at Westchester Av',
           to: { Bx39: 'South to Clason Point', Bx36: 'East to Soundview' } },
-        { stop: '103037', ll: [40.833748, -73.861047], express: true, dir: '1', lines: ['BxM6'], label: 'Express to Manhattan', where: 'Hugh J. Grant Circle at Metropolitan Av' },
+        { stop: '103037', ll: [40.833748, -73.861047], express: true, dir: '1', lines: ['BxM6'], label: 'Express to Manhattan', where: 'Hugh J. Grant Circle at Metropolitan Av',
+          to: { BxM6: 'Midtown, 23 St, via 5 Av' } },
       ],
     },
   };
