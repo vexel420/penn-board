@@ -45,6 +45,13 @@ module.exports = [
         await axeCheck(p, t, what);
         await p.reload(); await p.waitForFunction(() => typeof board !== 'undefined' && board, null, { timeout: 60000 }); await p.waitForTimeout(2500);
       }
+      // Where to (Dec 15): the search, the stations found, the ways to one.
+      await p.click('#where-btn'); await p.waitForTimeout(1000);
+      await axeCheck(p, t, 'the Where to sheet');
+      await p.fill('#wt-q', 'bedford'); await p.waitForTimeout(600);
+      await axeCheck(p, t, 'Where to, the stations found');
+      await p.click('#wt-results .wt-res'); await p.waitForTimeout(2500);
+      await axeCheck(p, t, 'Where to, the ways to a station');
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
     },
