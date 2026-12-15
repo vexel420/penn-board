@@ -721,6 +721,27 @@ Subway notices that close or reroute part of a line ("Planned - Part Suspended",
   rebuilding ("Layerize") was most of the cost before. Tiles use
   `contain: layout paint style`. On a 4x-slowed phone, stutters (>34 ms
   frames) in a 40-field change went from 15 to 1.
+- **Dec 15 (owner: "The flip board animation is a little choppy"):**
+  - Flips were cut short. `patchRows` compared each row's markup with the
+    tiles in it, and the tiles show what a field showed before, which changes
+    the moment it starts turning (`flipShown`). So the next redraw (every
+    10 s, after each refresh, at each minute, when other data came in) took
+    every row still turning, or waiting its turn, for a changed one and
+    rebuilt it, and its tiles jumped to the end. Measured on Penn's Arrivals
+    (CPU 4x slower): 106 rows rebuilt mid-flip in 9 s; now only the tab's
+    own. Rows now compare by what each field is to show (`flipSig`:
+    `flipText` writes the text alone), and a row rebuilt for anything else
+    (the minutes left, a note) takes over the tiles of each field still
+    turning to the same text in the same colour.
+  - The flaps: 200 ms each (was 150: four or five frames a half at 60 a
+    second, which read as a flicker), at most two a tile (was three:
+    starting a flap is what costs, and the board settles about as fast), and
+    each darkens toward the hinge (`--sh`, `FLAP_SHADE`). A controlled flip
+    (every destination on screen at once), CPU 2x slower: 95% of frames
+    within 16.8 ms (before, 33.3); 4x: frames over 34 ms down from a median
+    of 11 to 1.
+  - Test: logic "Flip board: a redraw while a destination turns over …"
+    (on the code before, the row is rebuilt and the flip cut short).
 - Subway rows: a line's trains to its main last stops (10%+ of its trips) share one
   row (`mergeScheduled`, subway-data.json "terminals"), named by the next
   train's last stop; the name slides to the next one when it changes

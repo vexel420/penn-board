@@ -1730,4 +1730,60 @@ module.exports = [
       await ml.close2();
     },
   },
+  {
+    // Owner, Dec 15: "The flip board animation is a little choppy". A redraw
+    // (every 10 s, and after each refresh) compared rows by their tiles, which
+    // change as soon as a field starts turning, so it rebuilt every row that
+    // was turning and its flip jumped to the end. Rows now compare by what
+    // they are to show, and a row rebuilt for another reason keeps the tiles
+    // still turning.
+    name: 'Flip board: a redraw while a destination turns over leaves it turning; a row rebuilt mid-flip keeps the turning tiles',
+    async run(h, t) {
+      // (A tall screen, so the rows are on it: rows off screen don't animate.)
+      const p = await h.open('index.html', { viewport: { width: 390, height: 2400 }, settle: 2500 });
+      // (The Board style button, pressed without scrolling down to it.)
+      await p.evaluate(() => document.querySelector('.style-seg button[data-style="flip"]').click());
+      await p.waitForFunction(() => flipMode && document.querySelectorAll('#rows .f').length > 20 && !flapsMoving.size && !flipRunning && !flipQueue.length, null, { timeout: 30000 });
+      const r = await p.evaluate(async () => {
+        // (No refreshes meanwhile: a refresh swaps in a new board.)
+        refresh = () => Promise.resolve();
+        try { await loading; } catch {}
+        const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+        const rowEl = (id) => [...document.querySelectorAll('#rows > li[data-rid]')].find((x) => x.dataset.rid === id);
+        // A timed redraw, run now (as the scroll gate runs them once the page is still).
+        const draw = () => { gate.running = true; try { renderRail(); } finally { gate.running = false; } };
+        // A train in the feed (not one kept after it left it), on the screen.
+        let li0 = null, row = null;
+        for (const x of visibleRows(board[view], view)) {
+          if (!board[view].includes(x) || x.tone === 'departed' || x.tone === 'stop') continue;
+          const el = rowEl(String(x.id)), b = el && el.getBoundingClientRect();
+          if (el && el.querySelector('.place .fl') && b.top >= 0 && b.bottom < innerHeight - 50) { li0 = el; row = x; break; }
+        }
+        if (!li0) return { none: true };
+        const id = li0.dataset.rid;
+        row.place = /montauk/i.test(row.place) ? 'Babylon' : 'Montauk';
+        draw(); // the change: the destination starts turning over
+        const li1 = rowEl(id), fl1 = li1.querySelector('.place .fl');
+        await wait(150);
+        const turning = flapsMoving.size + flipQueue.length + flipRunning;
+        draw(); // a redraw while it turns
+        const li2 = rowEl(id);
+        row.changeStatus = 'Test note'; // something else in the row changes: it is rebuilt
+        draw();
+        const li3 = rowEl(id), fl3 = li3.querySelector('.place .fl');
+        const stillTurning = [...flapsMoving].some((m) => m.ft.isConnected) || flipQueue.length > 0;
+        for (let i = 0; i < 80 && (flapsMoving.size || flipRunning || flipQueue.length); i++) await wait(100);
+        const shown = [...fl3.querySelectorAll('.f > .t b')].map((b) => b.textContent).join('').trim();
+        return { turning, kept: li2 === li1, rebuilt: li3 !== li1, carried: fl3 === fl1, stillTurning, shown, want: row.place.toUpperCase(), note: /Test note/.test(li3.textContent) };
+      });
+      if (!t.check(!r.none, 'a row with a destination on the screen')) { await p.close2(); return; }
+      t.check(r.turning > 0, `the new destination turns over (${r.turning} flaps moving or waiting)`);
+      t.check(r.kept, 'a redraw while it turns keeps the row (and its flip)');
+      t.check(r.rebuilt && r.carried && r.note, `a row rebuilt mid-flip (a note added) keeps the destination's turning tiles (rebuilt ${r.rebuilt}, carried ${r.carried})`);
+      t.check(r.stillTurning, 'still turning after both redraws');
+      t.check(r.shown === r.want, `it lands on the new name (${r.shown} / ${r.want})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
 ];

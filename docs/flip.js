@@ -6,7 +6,7 @@
 // clock and each train's time, destination, status and track are drawn as
 // split-flap tiles. Rows are redrawn often, so the page remembers what each
 // field last showed (`flipShown`) and, after a redraw, turns over only the
-// tiles whose character changed, stepping through a few letters between as a
+// tiles whose character changed, stepping through a letter between as a
 // real board does. (It flips even with the device's Reduce Motion setting on:
 // the owner's choice, since flipping is the point of this style.)
 let flipMode = false;
@@ -19,9 +19,17 @@ const FLIP_CHARS = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:';
 const tileHtml = (c) => `<span class="f"><span class="t"><b>${esc(c)}</b></span><span class="bt"><b>${esc(c)}</b></span><span class="ft"><b></b></span><span class="fb"><b></b></span></span>`;
 // Tiles for `text`, showing what the field showed before; runFlips() turns them.
 const flipLook = new Map(); // field key -> its colour state (e.g. 'final'), so a colour change flips too
+// While the train list compares rows (`patchRows`), each field is written as
+// its text alone, without the tiles: the tiles show what the field showed
+// before, which changes as soon as it starts flipping, so every redraw (every
+// 10 s) took the row for a changed one and rebuilt it, and its flip, or the
+// flips still waiting their turn, jumped straight to the end (owner, Dec 15:
+// "a little choppy").
+let flipSig = false;
 function flipText(key, text, cls = '') {
   const to = String(text ?? '').toUpperCase();
   if (!flipMode) return esc(text);
+  if (flipSig) return `<span class="fl ${cls}" data-k="${esc(key)}">${esc(to)}</span>`;
   const from = flipShown.has(key) ? flipShown.get(key) : '';
   const n = Math.max(from.length, to.length, 1);
   const cells = [...from.padEnd(n)].slice(0, n);
@@ -92,7 +100,10 @@ function pumpFlips() {
 // flat (2D) folds. Nothing is handed to the graphics layers, so tiles
 // starting and stopping never make the browser rebuild them (that was what
 // made earlier versions stutter on phones).
-const FLAP_MS = 150;
+// (200 ms a flap, Dec 15, "a little choppy": at 150 each half had four or five
+// frames on a phone's 60 a second, and read as a flicker more than a fold.)
+const FLAP_MS = 200;
+const FLAP_SHADE = 0.4; // how dark a flap gets as it turns edge-on (style.css `--sh`)
 const flapsMoving = new Set();
 let flapLoop = 0;
 function flapFrame(now) {
@@ -100,9 +111,12 @@ function flapFrame(now) {
     const t = Math.min(1, (now - m.start) / FLAP_MS);
     if (t < 0) continue;
     // First half: the old top folds down to the hinge. Second: the new bottom unfolds from it.
+    // Each darkens toward the hinge, where it is edge-on, so the fold reads as a turn.
     const fall = Math.min(1, t * 2), rise = Math.max(0, t * 2 - 1);
     m.ft.style.transform = `scaleY(${(1 - fall * fall).toFixed(3)})`;          // speeds up as it falls
+    m.ft.style.setProperty('--sh', (fall * FLAP_SHADE).toFixed(3));
     m.fb.style.transform = `scaleY(${(1 - (1 - rise) * (1 - rise)).toFixed(3)})`; // slows as it lands
+    m.fb.style.setProperty('--sh', ((1 - rise) * FLAP_SHADE).toFixed(3));
     if (t >= 1) { flapsMoving.delete(m); m.done(); }
   }
   flapLoop = flapsMoving.size ? requestAnimationFrame(flapFrame) : 0;
@@ -115,6 +129,7 @@ function turnTile(f, from, to, at) {
     ftb.textContent = from; fbb.textContent = to;
     up.textContent = to; // revealed behind the falling flap
     ft.style.transform = 'scaleY(1)'; fb.style.transform = 'scaleY(0)';
+    ft.style.setProperty('--sh', '0'); fb.style.setProperty('--sh', String(FLAP_SHADE));
     ft.style.visibility = fb.style.visibility = 'visible';
     flapsMoving.add({ ft, fb, start: at ?? performance.now(), done: () => {
       low.textContent = to; ft.style.visibility = fb.style.visibility = 'hidden'; done();
@@ -122,13 +137,15 @@ function turnTile(f, from, to, at) {
     if (!flapLoop) flapLoop = requestAnimationFrame(flapFrame);
   });
 }
-// Each change turns the tile over a few times, stepping through letters on
-// the way, flap after flap with no pause between.
+// Each change turns the tile over once or twice, stepping through a letter on
+// the way, flap after flap with no pause between. (Up to three flaps before
+// Dec 15: with the slower flaps, a third made more work for the phone, as
+// starting a flap is what costs, and left the board turning longer.)
 async function flipTile(f, from, ch, delay) {
   const a = FLIP_CHARS.indexOf(from), b = FLIP_CHARS.indexOf(ch);
   const steps = [];
   if (a >= 0 && b >= 0) {
-    const dist = (b - a + FLIP_CHARS.length) % FLIP_CHARS.length, n = Math.min(3, dist);
+    const dist = (b - a + FLIP_CHARS.length) % FLIP_CHARS.length, n = Math.min(2, dist);
     for (let k = 1; k < n; k++) steps.push(FLIP_CHARS[(a + Math.round((k * dist) / n)) % FLIP_CHARS.length]);
   }
   steps.push(ch);

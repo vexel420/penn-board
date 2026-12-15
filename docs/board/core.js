@@ -704,15 +704,29 @@ function patchRows(rows) {
   const ul = $('rows');
   const old = new Map([...ul.children].filter((li) => li.dataset.rid).map((li) => [li.dataset.rid, li]));
   const want = rows.map((r) => {
-    const sig = rowHtml(r);
+    // (Compared by what each field is to show, not by the tiles: flip.js `flipSig`.)
+    let sig;
+    flipSig = true;
+    try { sig = rowHtml(r); } finally { flipSig = false; }
     const li = old.get(r.id);
     if (li && li.dataset.sig === sig) { old.delete(r.id); return li; }
     const t = document.createElement('template');
-    t.innerHTML = sig.trim();
+    t.innerHTML = rowHtml(r).trim();
     const n = t.content.firstElementChild;
     n.dataset.rid = r.id; n.dataset.sig = sig;
-    // An open list of stops stays open.
-    if (li) { const d = li.querySelector('details[open]'); const nd = n.querySelector('details'); if (d && nd) nd.open = true; old.delete(r.id); li.remove(); }
+    if (li) {
+      // An open list of stops stays open.
+      const d = li.querySelector('details[open]'); const nd = n.querySelector('details'); if (d && nd) nd.open = true;
+      // A field still turning over to the same text, in the same colour, keeps
+      // turning: its tiles move to the new row (a row is rebuilt when anything
+      // in it changes, such as the minutes left).
+      for (const nf of n.querySelectorAll('.fl[data-to]')) {
+        const k = nf.dataset.k;
+        const of = [...li.querySelectorAll('.fl[data-k]')].find((e) => e.dataset.k === k);
+        if (of && !of.dataset.to && flipShown.get(k) === nf.dataset.to && flipLook.get(k) === nf.dataset.look) nf.replaceWith(of);
+      }
+      old.delete(r.id); li.remove();
+    }
     return n;
   });
   for (const li of old.values()) li.remove();

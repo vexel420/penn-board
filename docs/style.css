@@ -420,6 +420,8 @@ button.sline.rerouted:hover { background: rgba(230, 183, 81, .16); }
 .f > .ft b { top: 0; }
 .f > .fb { bottom: 0; background: var(--tile); border-radius: 0 0 .14em .14em; transform-origin: 50% 0; }
 .f > .fb b { bottom: 0; }
+/* a moving flap darkens toward the hinge, where it is edge-on (flip.js sets --sh) */
+.f > .ft::after, .f > .fb::after { content: ''; position: absolute; inset: 0; background: #000; opacity: var(--sh, 0); }
 .f::after { content: ''; position: absolute; left: 0; right: 0; top: calc(50% - .5px); height: 1px; background: var(--seam); z-index: 3; }
 /* in the train list */
 .flipboard .time b { color: var(--gold); }
