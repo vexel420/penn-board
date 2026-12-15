@@ -294,7 +294,9 @@ document.addEventListener('change', (e) => {
   const say = document.createElement('p');
   say.id = 'lf-say'; say.className = 'sr'; say.setAttribute('aria-live', 'polite');
   box.after(say);
-  // (Each second: the minute it turns to "Leave now" shows at once. The card
-  // is only redrawn when its text changes.)
-  setInterval(() => renderLeaveFor(), 1000);
+  // (Each second while there's a card to show or to take away: the minute it
+  // turns to "Leave now" shows at once. The card is only redrawn when its
+  // text changes. No card, no redraw: each one waits on the scroll gate,
+  // which lets go of a tapped button first, board/scroll.js.)
+  setInterval(() => { if (lfShown || (leaveStyle === 'b' && lfGet())) renderLeaveFor(); }, 1000);
 })();

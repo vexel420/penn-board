@@ -44,6 +44,7 @@ function flushGate() {
 // Run redraws and keep the reader where they were: by the first keyed row
 // (a train, a direction) at the top of the screen; failing that, the same
 // scroll position. Never a move of more than a screen.
+const TAP_FOCUS = matchMedia('(hover: none)');
 function quietRun(jobs) {
   const y0 = window.scrollY;
   // The anchor row's place on the page (not the screen): a browser that
@@ -60,9 +61,11 @@ function quietRun(jobs) {
   // A button left focused by a tap (Take turns, All late trains): iPhone
   // Safari can scroll the page back to it when the board redraws (owner,
   // Nov 30: a 1,762 px jump to the toggles, no touch). Timed redraws let go of
-  // it first. (Not text boxes or menus someone is using.)
+  // it first. (Not text boxes or menus someone is using; only on a touch
+  // screen, where a tap leaves it there: on a computer the focus is where the
+  // keyboard is, and the boards' rail and Find a board aren't redrawn.)
   const f = document.activeElement;
-  if (f && f !== document.body && f.matches('button, a, summary') && !f.closest('dialog')) f.blur();
+  if (f && f !== document.body && TAP_FOCUS.matches && f.matches('button, a, summary') && !f.closest('dialog, #sw-rail, #sw-pal')) f.blur();
   gate.running = true;
   try { for (const [, j] of jobs) { try { j(); } catch (e) { setTimeout(() => { throw e; }); } } } finally { gate.running = false; }
   gate.lastRun = { at: performance.now(), names: jobs.map(([n]) => n), y0, key, h0: before, h1: document.documentElement.scrollHeight, focus: f && f !== document.body ? `${f.tagName.toLowerCase()} ${(f.textContent || '').trim().slice(0, 20)}` : '' };
