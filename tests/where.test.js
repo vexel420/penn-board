@@ -425,8 +425,8 @@ module.exports = [
       t.check(ed.focus === 'wt-fq' && ed.label === 'From: a station' && ed.here === 'Times Sq–42 StThis board' && !ed.to && ed.map, `Change: the From box ready to type in, this board first (${JSON.stringify(ed)})`);
       await p.tap('[data-wt-from-cancel]');
       await p.waitForTimeout(300);
-      const back = await p.evaluate(() => ({ from: (document.querySelector('.wt-from b') || {}).textContent, q: !!document.getElementById('wt-q'), fq: !!document.getElementById('wt-fq'), focus: document.activeElement && document.activeElement.dataset.wtFromEdit !== undefined }));
-      t.check(back.from === 'Times Sq–42 St' && back.q && !back.fq && back.focus, `Cancel: from this board still, the search for where to (${JSON.stringify(back)})`);
+      const back = await p.evaluate(() => ({ from: (document.querySelector('.wt-from b') || {}).textContent, q: !!document.getElementById('wt-q'), fq: !!document.getElementById('wt-fq'), focus: document.activeElement && document.activeElement.dataset.wtFromEdit !== undefined, board: !!document.querySelector('.wt-from .wt-board') }));
+      t.check(back.from === 'Times Sq–42 St' && back.q && !back.fq && back.focus && !back.board, `Cancel: from this board still (no link to it), the search for where to (${JSON.stringify(back)})`);
       await p.tap('.wt-from [data-wt-from-edit]');
       await p.fill('#wt-fq', 'kings hwy');
       await p.waitForTimeout(200);
@@ -463,6 +463,9 @@ module.exports = [
       t.check(ways.first && ways.first.route === 'Q' && ways.first.live && ways.first.s === ways.kh.s && ways.first.dep === ways.kh.dep && c0.tags.includes('Live') && /^\d{1,2}:\d\d [AP]MQ toward /.test(c0.first) && / · live/.test(c0.first), `the first train: the Q from Kings Hwy, live, at its time (${c0.first})`);
       t.check(ways.cards.every((c) => /\$3\.00 one way/.test(c.fare)) && /^Start here: take/.test(ways.start || ''), `the subway fare; the map's first label "Start here" (${ways.start})`);
       t.check(/live from the MTA’s feed at Kings Hwy where marked live/.test(ways.note), 'where the first train comes from');
+      // (Route me, step 3: each end's own board, a hub's or a board for any station.)
+      const boards = await p.evaluate(() => [...document.querySelectorAll('.wt-from .wt-board, .wt-to .wt-board')].map((a) => `${a.closest('.wt-from') ? 'from' : 'to'} ${a.getAttribute('href')} ${a.getAttribute('aria-label')}`));
+      t.check(boards.length === 2 && boards[0] === 'from station.html?s=D35 Kings Hwy: its board' && /^to usq\.html .*Union Sq: its board$/.test(boards[1]), `Board: each end's own (${boards.join('; ')})`);
       // The same station: where this trip starts.
       await p.tap('.wt-to [data-wt-search]');
       await p.fill('#wt-q', 'kings hwy');

@@ -1595,6 +1595,90 @@
   };
   const id = (typeof window !== 'undefined' && window.HUB_ID) || 'nyp';
   const root = typeof window !== 'undefined' ? window : globalThis;
+  // A board for any subway or Staten Island Railway station (owner, Dec 15:
+  // "non hub boards can exist if you are seeking directions"; route me, step
+  // 3): station.html?s=<stop id>, the station and the rest of its complex,
+  // from the MTA's list of stations (docs/subway-stations.js,
+  // scripts/build-subway-stations.py: names, the official words for each
+  // direction, lines) and each station's own timetable tables
+  // (docs/stations/<stop id>.json, scripts/build-subway-data.py). Not in HUBS:
+  // it isn't one of the boards in the lists, the menu or side by side. A
+  // station that's on a board already opens that board; an unknown one, Home.
+  function stationHub() {
+    const list = root.SUBWAY_STATIONS && root.SUBWAY_STATIONS.stops;
+    let s = '';
+    try { s = String(new URLSearchParams(root.location.search).get('s') || '').trim().toUpperCase(); } catch { s = ''; }
+    const me = list && Object.prototype.hasOwnProperty.call(list, s) ? list[s] : null;
+    if (!me) return { go: 'home.html' };
+    const boardOf = (stop) => Object.values(HUBS).find((h) => (h.stations || []).some((x) => x.id === stop));
+    if (boardOf(s)) return { go: boardOf(s).page };
+    const [name, boro, lat, lon, , , , complex, line] = me;
+    const ids = [s, ...Object.keys(list).filter((k) => k !== s && list[k][7] === complex)];
+    const BORO = { M: 'Manhattan', Bk: 'Brooklyn', Q: 'Queens', Bx: 'The Bronx', SI: 'Staten Island' };
+    const dash = (x) => String(x).replace(/\s*-\s*/g, '–');
+    const lineText = (x) => `${dash(x)} line`;
+    // (Platforms named only where the complex has more than one, as the hubs
+    // do; one with another name says which station it's in.)
+    const stations = ids.map((k) => {
+      const x = list[k];
+      return { id: k, lines: x[4].split(' ').filter(Boolean), platform: ids.length < 2 ? '' : x[0] === name ? lineText(x[8]) : `${dash(x[0])}, ${lineText(x[8])}` };
+    });
+    const lines = [...new Set(stations.flatMap((x) => x.lines))];
+    // The station's own signs' words for each way ("Manhattan", "Coney
+    // Island"); "Last Stop" is the way no train leaves in.
+    const words = (w, d) => (!w || /^last stop$/i.test(w) ? (d === 'N' ? 'Northbound' : 'Southbound') : w);
+    const dirs = Object.fromEntries(ids.map((k) => [k, { N: words(list[k][5], 'N'), S: words(list[k][6], 'S') }]));
+    const FEED = { 1: 'gtfs', 2: 'gtfs', 3: 'gtfs', 4: 'gtfs', 5: 'gtfs', 6: 'gtfs', 7: 'gtfs', GS: 'gtfs', A: 'gtfs-ace', C: 'gtfs-ace', E: 'gtfs-ace', H: 'gtfs-ace', FS: 'gtfs-ace',
+      B: 'gtfs-bdfm', D: 'gtfs-bdfm', F: 'gtfs-bdfm', M: 'gtfs-bdfm', G: 'gtfs-g', J: 'gtfs-jz', Z: 'gtfs-jz', L: 'gtfs-l', N: 'gtfs-nqrw', Q: 'gtfs-nqrw', R: 'gtfs-nqrw', W: 'gtfs-nqrw', SI: 'gtfs-si' };
+    const feeds = ['gtfs', 'gtfs-ace', 'gtfs-bdfm', 'gtfs-g', 'gtfs-jz', 'gtfs-l', 'gtfs-nqrw', 'gtfs-si'].filter((f) => lines.some((l) => FEED[l] === f));
+    // (The MTA's notices name the shuttles "S" too, and the railway "SIR".)
+    const alertLines = [...lines, ...(lines.some((l) => /^(GS|FS|H)$/.test(l)) ? ['S'] : []), ...(lines.includes('SI') ? ['SIR'] : [])];
+    // The MTA's elevator feed names stations as its list of stations does;
+    // a name more than one station has (Kings Hwy: the B Q, the F, the N)
+    // with the station's lines, as the feed writes them.
+    const shared = Object.values(list).some((x) => x[0] === name && x[7] !== complex);
+    const label = dash(name);
+    const onBoards = new Set(Object.values(HUBS).flatMap((h) => (h.stations || []).map((x) => x.id)));
+    const tablesAt = ids.filter((k) => !onBoards.has(k)).map((k) => `stations/${k}.json`);
+    let tables = null;
+    const show = (l) => ({ GS: 'S', FS: 'S', H: 'S', SI: 'SIR' }[l] || l);
+    // Its tile (Home, the rail): the station's initials ("KH"), or its number
+    // ("86"), on its first line's colour (the MTA's, as in subway-data.json).
+    const LINE = { A: '#0062CF', C: '#0062CF', E: '#0062CF', B: '#EB6800', D: '#EB6800', F: '#EB6800', M: '#EB6800', G: '#799534', J: '#8E5C33', Z: '#8E5C33', L: '#7C858C',
+      N: '#F6BC26', Q: '#F6BC26', R: '#F6BC26', W: '#F6BC26', GS: '#7C858C', FS: '#7C858C', H: '#7C858C', 1: '#D82233', 2: '#D82233', 3: '#D82233', 4: '#009952', 5: '#009952', 6: '#009952', 7: '#9A38A1', SI: '#08179C' };
+    const num = /^\d+/.exec(name);
+    const code = num ? num[0].slice(0, 3) : name.split(/[\s\-\u2013/]+/).filter((w) => /^[A-Za-z]/.test(w) && !/^(St|Sts|Av|Avs)$/i.test(w)).map((w) => w[0]).join('').slice(0, 3).toUpperCase();
+    // (Its letters white or near-black, whichever reads better on that colour at a
+    // tile's small size: white on the B's orange, the G's green or the L's grey is too faint.)
+    const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .reduce((a, v, i) => a + (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i], 0);
+    const bg = LINE[lines[0]] || '#6b7a70', ink = 1.05 / (lum(bg) + 0.05) >= (lum(bg) + 0.05) / (lum('#111111') + 0.05) ? '#ffffff' : '#111111';
+    const stripe = lines.map((l) => LINE[l]).find((c) => c && c !== bg) || '';
+    return { hub: {
+      id: `s-${s}`, page: `station.html?s=${encodeURIComponent(s)}`, kind: 'station', stop: s,
+      name: label, short: label, title: label, kicker: [BORO[boro], lineText(line)].filter(Boolean).join(' · '), subwayTab: 'subway',
+      tab: { code: code || show(lines[0]), serves: `${lines.includes('SI') ? 'Staten Island Railway' : 'Subway'} ${[...new Set(lines.filter((l) => l !== 'SI').map(show))].join(' ')}`.trim(), label, bg, ink, stripe, lines: lines.map(show), colors: [...new Set(lines.map((l) => LINE[l]).filter(Boolean))] },
+      ll: [lat, lon],
+      directions: { google: `https://www.google.com/maps/dir/?api=1&origin=${lat},${lon}&travelmode=transit`, apple: `https://maps.apple.com/?saddr=${lat},${lon}&dirflg=r` },
+      layout: 'subway', mainLabel: 'subway', stations, subwayName: label, dirs,
+      subwayFeeds: feeds, subwayAlerts: `subway-lines?lines=${alertLines.join(',')}&stops=${ids.join(',')}`,
+      rails: [], path: false, buses: false, airport: false, busStops: [],
+      elevatorStations: [shared ? `${name}|${lines.map(show).join('/')}` : name],
+      eventVenues: /^$/,
+      // Its stations' timetable tables, beside the hubs' (the hubs' own stations are in those already).
+      stationData: tablesAt,
+      // One download for the board's readers (feeds.js: express or local;
+      // board/subway.js: late nights, and on time or late), merged.
+      stationTables: () => tables || (tables = Promise.all(tablesAt.map((u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null))).then((docs) => {
+        const out = { switches: {}, nightGaps: {}, night: {}, runDays: {}, expressDays: {}, times: {}, localNext: {}, usual: {} };
+        for (const d of docs) if (d) for (const k of Object.keys(out)) Object.assign(out[k], d[k] || {});
+        if (docs.some((d) => !d)) tables = null; // (one didn't load: asked again next time)
+        return out;
+      })),
+    } };
+  }
+  const STATION = id === 'station' && typeof window !== 'undefined' ? stationHub() : null;
+  if (STATION && STATION.go) root.STATION_GO = STATION.go;
   // Two groups in every list of stations (owner, Dec 4: "organize subway only
   // and heavy rail intermodal hubs"): a hub with railroad departures (or its
   // own `kind: 'rail'`, Port Authority) is a rail and bus terminal; the rest
@@ -1607,5 +1691,5 @@
   for (const h of Object.values(HUBS)) h.kind = h.kind || ((h.rails || []).length ? 'rail' : 'subway');
   root.HUB_GROUPS = GROUPS.map((g) => ({ ...g, hubs: Object.values(HUBS).filter((h) => h.kind === g.kind), also: g.kind === 'venue' ? Object.values(HUBS).filter((h) => h.venueAlias) : [] }));
   root.HUBS = HUBS;
-  root.HUB = HUBS[id] || HUBS.nyp;
+  root.HUB = (STATION && STATION.hub) || HUBS[id] || HUBS.nyp;
 })();

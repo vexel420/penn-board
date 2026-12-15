@@ -122,6 +122,16 @@ const backHub = byId[from] || HUB_LIST[0];
 back.href = backHub.page;
 back.textContent = `← ${backHub.short || backHub.name}`;
 back.title = `Back to the ${backHub.name} board`;
+// (From a board for any station, station.html?s=<stop>: back to that board,
+// by its name when it's starred on this device.)
+const fromStation = !from && /^s-([A-Z0-9]{2,5})$/.exec(params.get('from') || '');
+if (fromStation) {
+  let nm = '';
+  try { nm = String((JSON.parse(localStorage.getItem('myStations') || '{}')[fromStation[0]] || {}).short || ''); } catch {}
+  back.href = `station.html?s=${fromStation[1]}`;
+  back.textContent = `← ${nm || 'Back'}`;
+  back.title = nm ? `Back to the ${nm} board` : 'Back to the station board';
+}
 document.getElementById('small-links').innerHTML = HUB_LIST.map((h) => `<a href="${h.page}" style="background:${h.tab ? h.tab.bg : '#1b2520'};color:${h.tab ? h.tab.ink : '#f2ead8'}">${h.name}</a>`).join('');
 const picks = [document.getElementById('pick0'), document.getElementById('pick1')];
 picks.forEach((sel, i) => {

@@ -168,14 +168,22 @@ def service_rules(calls, trips, trip_line, day_of):
     7X, FX in the timetable) runs between without stopping while its local
     trains call in between. A live train going from a to b is a diamond train.
     """
-    hubs = set(HUB_STATIONS)
+    local_next = local_next_rules(calls, trips, day_of, set(HUB_STATIONS))
+    return {'localNext': local_next, **line_rules(calls, trips, trip_line, day_of)}
+
+
+def local_next_rules(calls, trips, day_of, stations):
+    """localNext (service_rules) for these stations: the hubs' stations for
+    docs/subway-rules.json, every other station for docs/stations/ (a board
+    for any station, owner Dec 15). Each station's rule depends on its own
+    trains only, so a hub station's is the same either way."""
     seen = defaultdict(lambda: defaultdict(int))     # station|dir -> next-stop window -> trips
     for tid, cs in calls.items():
         if day_of.get(trips[tid]['service_id']) != 'weekday':
             continue
         names = [c[1] for c in cs]
         for i, c in enumerate(cs):
-            if c[1] in hubs and i + 1 < len(cs):
+            if c[1] in stations and i + 1 < len(cs):
                 seen[f'{c[1]}|{c[2]}'][tuple(names[i + 1:])] += 1
     local_next = {}
     for key, paths in seen.items():
@@ -198,6 +206,12 @@ def service_rules(calls, trips, trip_line, day_of):
                     found.add(x)
         if found:
             local_next[key] = sorted(found)
+    return local_next
+
+
+def line_rules(calls, trips, trip_line, day_of):
+    """The rest of service_rules: each line's diamond pairs, their hours and
+    its express pairs (the same for every station)."""
     # Diamond pairs: consecutive stops of the express variant with local stops between.
     # Judged against the line's usual daytime trips (the F runs local in
     # Queens only overnight: its express run there is no diamond).
@@ -271,7 +285,7 @@ def service_rules(calls, trips, trip_line, day_of):
             for j in range(i + 2, min(len(p), i + 10)):
                 for line in hops.get((p[i], p[j]), ()):
                     express_pairs[line].add(f'{p[i]}|{p[j]}')
-    return {'localNext': local_next, 'diamond': {k: sorted(v) for k, v in diamond.items() if v}, 'diamondHours': hours,
+    return {'diamond': {k: sorted(v) for k, v in diamond.items() if v}, 'diamondHours': hours,
             'expressPairs': {k: sorted(v) for k, v in sorted(express_pairs.items())}}
 
 
@@ -402,7 +416,7 @@ def night_window(trips_at_penn):
     return {'from': frm, 'to': to, 'trips': sorted(set(near))}
 
 
-def official_nights(at_penn):
+def official_nights(at_penn, prefer=frozenset()):
     """One official first and last late-night train per line, direction and
     day (owner, Dec 5 and 7: "I want to have a train be the official end to
     the service on every line"; "the morning and the night to follow the same
@@ -410,7 +424,10 @@ def official_nights(at_penn):
     station most of its trips pass); every other station takes the same trips
     as late-night trains, so the pill turns on and off on the same train all
     along the line. A trip that doesn't pass the reference station (a branch,
-    a short run) goes by that station's own rule."""
+    a short run) goes by that station's own rule.
+    prefer: for every station's tables (docs/stations/), the hub stations
+    still give the reference where the line has one, so a station's board
+    and a hub's board turn the pill on and off on the same trains."""
     by_line = defaultdict(dict)
     for (station, line, d, day), ts in at_penn.items():
         if not night_gap(ts):
@@ -419,7 +436,7 @@ def official_nights(at_penn):
     ev = lambda m: m if m >= 12 * 60 else m + 1440  # evening-continuous minutes
     for (line, d, day), st_ts in by_line.items():
         codes = {s: {t[3] for t in ts if t[3]} for s, ts in st_ts.items()}
-        ref = max(st_ts, key=lambda s: (len(codes[s]), s))
+        ref = max(st_ts, key=lambda s: (s in prefer, len(codes[s]), s))
         w_ref = night_window(st_ts[ref])
         if not w_ref:
             for s, ts in st_ts.items():
@@ -442,6 +459,116 @@ def official_nights(at_penn):
             to = here[dawn] if dawn in here else own['to']
             out[(s, line, d, day)] = {'from': frm, 'to': to, 'trips': trips}
     return out
+
+
+def trips_at(calls, trips, trip_line, day_of, local_next, stations):
+    """Every timetable trip's call at these stations, by station, line,
+    direction and day: [(minutes there, minutes it set off, express from
+    there?, its live-feed code, first stop, last stop)], and the last stops of
+    those trips: (line, direction) -> stop -> trips."""
+    at = defaultdict(list)
+    ends = defaultdict(lambda: defaultdict(int))
+    for tid, cs in calls.items():
+        names = [c[1] for c in cs]
+        day = day_of.get(trips[tid]['service_id'])
+        if not day:
+            continue
+        for i, c in enumerate(cs):
+            # (Any trip with a stop left: the shuttle makes just one more.)
+            if c[1] in stations and i + 1 < len(cs):
+                ln = local_next.get(f'{c[1]}|{c[2]}', set())
+                express = bool(ln) and not any(n in ln for n in names[i + 1:i + 4])
+                # The trip's id in the MTA's live feed starts with its scheduled
+                # start in hundredths of a minute ("033750_1..N03R"); the
+                # timetable's trip id carries the same number.
+                code = re.search(r'_(\d{6})_', tid)
+                ends[(trip_line[tid], c[2])][names[-1]] += 1
+                at[(c[1], trip_line[tid], c[2], day)].append((minutes(c[3]), minutes(cs[0][3]), express, code.group(1) if code else '', names[0], names[-1]))
+    return at, ends
+
+
+def station_tables(at, prefer=frozenset()):
+    """From trips_at, by station: the late-night switches (switches), breaks
+    (nightGaps) and official late-night trains (night), the days a line runs
+    there at all or express (runDays, expressDays), each trip's time there
+    (subway-times.json) and each line's usual section (usual)."""
+    switches, gaps, nights = {}, {}, {}
+    for (station, line, d, day), w in official_nights(at, prefer).items():
+        nights.setdefault(station, {}).setdefault(line, {}).setdefault(d, {})[day] = w
+    for (station, line, d, day), ts in at.items():
+        sw = switch_times(ts)
+        if sw:
+            switches.setdefault(station, {}).setdefault(line, {}).setdefault(d, {})[day] = sw
+        gap = night_gap(ts)
+        if gap:
+            # The section it's shown in: how the line usually runs from Penn.
+            express = sum(t[2] for t in ts) * 2 > len(ts)
+            gap.update(svc='express' if express else 'local')
+            gaps.setdefault(station, {}).setdefault(line, {}).setdefault(d, {})[day] = gap
+    # The days a line runs here at all (runDays) and runs express (expressDays),
+    # for the lines above that skip a day: the W on weekends, the 5's Bronx
+    # express. A day missing from nightGaps or switches can mean "no trains"
+    # or "no break"; these say which, so a Friday night reads "No W trains
+    # until Mon 7:42 AM" (Dec 12: it said "until 7:42 AM", Monday's time).
+    all_days = {'weekday', 'saturday', 'sunday'}
+    runs_on, express_on = defaultdict(set), defaultdict(set)
+    for (station, line, d, day), ts in at.items():
+        runs_on[(station, line, d)].add(day)
+        if any(t[2] for t in ts):
+            express_on[(station, line, d)].add(day)
+    run_days, express_days = {}, {}
+    for (station, line, d), days in runs_on.items():
+        if days != all_days and d in gaps.get(station, {}).get(line, {}):
+            run_days.setdefault(station, {}).setdefault(line, {})[d] = sorted(days)
+        ex = express_on.get((station, line, d), set())
+        if ex != all_days and d in switches.get(station, {}).get(line, {}):
+            express_days.setdefault(station, {}).setdefault(line, {})[d] = sorted(ex)
+    # Each scheduled trip's time at Penn, by its live-feed id, so the board
+    # can tell a train running on time from a late one (a delay pill comes
+    # off an on-time train). "code:minutes" pairs, minutes after the service
+    # day's midnight (past 1440 after midnight).
+    times = {}
+    for (station, line, d, day), ts in at.items():
+        pairs = sorted({(t[3], t[0]) for t in ts if t[3]})
+        times.setdefault(station, {}).setdefault(line, {}).setdefault(d, {})[day] = ','.join(f'{c}:{m}' for c, m in pairs)
+    # Each line's usual section (express or local), for when a live train
+    # has too few stops left to tell.
+    usual = defaultdict(lambda: [0, 0])
+    for (station, line, d, day), ts in at.items():
+        if day == 'weekday':
+            u = usual[f'{station}|{line}|{d}']
+            u[0] += sum(1 for t in ts if t[2])
+            u[1] += len(ts)
+    return {'switches': switches, 'nightGaps': gaps, 'night': nights, 'runDays': run_days, 'expressDays': express_days, 'times': times,
+            'usual': {k: 'express' if e * 2 > n else 'local' for k, (e, n) in sorted(usual.items())}}
+
+
+def write_station_tables(calls, trips, trip_line, day_of, version):
+    """docs/stations/<station>.json for every station that isn't on a hub's
+    board (owner, Dec 15: a board for any station, from Where to): the same
+    tables the hubs' stations have in subway-data.json, subway-rules.json and
+    subway-times.json, under the same keys, for station.html to add to them.
+    A station's late-night trains follow the same reference station as the
+    hubs' (official_nights prefer), so they match the boards along the line."""
+    every = {c[1] for cs in calls.values() for c in cs}
+    local_next = local_next_rules(calls, trips, day_of, every)
+    at, _ = trips_at(calls, trips, trip_line, day_of, {k: set(v) for k, v in local_next.items()}, every)
+    t = station_tables(at, HUB_STATIONS)
+    out_dir = OUT.with_name('stations')
+    out_dir.mkdir(exist_ok=True)
+    for old in out_dir.glob('*.json'):
+        old.unlink()
+    served = {k[0] for k in at}
+    own = lambda d, s: {s: d[s]} if s in d else {}
+    for s in sorted(served - HUB_STATIONS):
+        doc = {'version': version, 'station': s,
+               'switches': own(t['switches'], s), 'nightGaps': own(t['nightGaps'], s), 'night': own(t['night'], s),
+               'runDays': own(t['runDays'], s), 'expressDays': own(t['expressDays'], s), 'times': own(t['times'], s),
+               'localNext': {k: v for k, v in local_next.items() if k.split('|')[0] == s},
+               'usual': {k: v for k, v in t['usual'].items() if k.split('|')[0] == s}}
+        (out_dir / f'{s}.json').write_text(json.dumps(doc, separators=(',', ':')))
+    size = sum(f.stat().st_size for f in out_dir.glob('*.json'))
+    print(f'Wrote {out_dir}: {len(served - HUB_STATIONS)} stations, {size // 1024} KB')
 
 
 def rows(z, name):
@@ -546,56 +673,10 @@ def main(zip_path):
     rules['regularRuns'] = regular_runs(calls, trips, trip_line, day_of, rules['afterVenue'])
     local_next = {k: set(v) for k, v in rules['localNext'].items()}
     # Late-night switches at Penn, per station, line, direction and day.
-    at_penn = defaultdict(list)  # (station, line, dir, day) -> [(penn min, start min, express?)]
-    ends = defaultdict(lambda: defaultdict(int))  # (line, dir) -> last stop -> trips from Penn
-    for tid, cs in calls.items():
-        cs.sort()
-        names = [c[1] for c in cs]
-        day = day_of.get(trips[tid]['service_id'])
-        if not day:
-            continue
-        for i, c in enumerate(cs):
-            # (Any trip with a stop left: the shuttle makes just one more.)
-            if c[1] in HUB_STATIONS and i + 1 < len(cs):
-                ln = local_next.get(f'{c[1]}|{c[2]}', set())
-                express = bool(ln) and not any(n in ln for n in names[i + 1:i + 4])
-                # The trip's id in the MTA's live feed starts with its scheduled
-                # start in hundredths of a minute ("033750_1..N03R"); the
-                # timetable's trip id carries the same number.
-                code = re.search(r'_(\d{6})_', tid)
-                ends[(trip_line[tid], c[2])][names[-1]] += 1
-                at_penn[(c[1], trip_line[tid], c[2], day)].append((minutes(c[3]), minutes(cs[0][3]), express, code.group(1) if code else '', names[0], names[-1]))
-    switches, gaps, nights = {}, {}, {}
-    for (station, line, d, day), w in official_nights(at_penn).items():
-        nights.setdefault(station, {}).setdefault(line, {}).setdefault(d, {})[day] = w
-    for (station, line, d, day), ts in at_penn.items():
-        sw = switch_times(ts)
-        if sw:
-            switches.setdefault(station, {}).setdefault(line, {}).setdefault(d, {})[day] = sw
-        gap = night_gap(ts)
-        if gap:
-            # The section it's shown in: how the line usually runs from Penn.
-            express = sum(t[2] for t in ts) * 2 > len(ts)
-            gap.update(svc='express' if express else 'local')
-            gaps.setdefault(station, {}).setdefault(line, {}).setdefault(d, {})[day] = gap
-    # The days a line runs here at all (runDays) and runs express (expressDays),
-    # for the lines above that skip a day: the W on weekends, the 5's Bronx
-    # express. A day missing from nightGaps or switches can mean "no trains"
-    # or "no break"; these say which, so a Friday night reads "No W trains
-    # until Mon 7:42 AM" (Dec 12: it said "until 7:42 AM", Monday's time).
-    all_days = {'weekday', 'saturday', 'sunday'}
-    runs_on, express_on = defaultdict(set), defaultdict(set)
-    for (station, line, d, day), ts in at_penn.items():
-        runs_on[(station, line, d)].add(day)
-        if any(t[2] for t in ts):
-            express_on[(station, line, d)].add(day)
-    run_days, express_days = {}, {}
-    for (station, line, d), days in runs_on.items():
-        if days != all_days and d in gaps.get(station, {}).get(line, {}):
-            run_days.setdefault(station, {}).setdefault(line, {})[d] = sorted(days)
-        ex = express_on.get((station, line, d), set())
-        if ex != all_days and d in switches.get(station, {}).get(line, {}):
-            express_days.setdefault(station, {}).setdefault(line, {})[d] = sorted(ex)
+    at_penn, ends = trips_at(calls, trips, trip_line, day_of, local_next, HUB_STATIONS)
+    tables = station_tables(at_penn)
+    switches, gaps, nights = tables['switches'], tables['nightGaps'], tables['night']
+    run_days, express_days, times = tables['runDays'], tables['expressDays'], tables['times']
     # Each line's stations in the order its trains run, so "the station before"
     # and "the station after" mean what they say (owner, Dec 4: sorted by stop
     # id, the D's 125 St and 59 St came first, and its map lost the stretch
@@ -627,23 +708,7 @@ def main(zip_path):
         total = sum(counts.values())
         main = {k for k, n in counts.items() if n >= 0.1 * total} | set(SHARE_ROW.get((line, d), []))
         terminals.setdefault(line, {})[d] = sorted(main & set(counts))
-    # Each scheduled trip's time at Penn, by its live-feed id, so the board
-    # can tell a train running on time from a late one (a delay pill comes
-    # off an on-time train). "code:minutes" pairs, minutes after the service
-    # day's midnight (past 1440 after midnight).
-    times = {}
-    for (station, line, d, day), ts in at_penn.items():
-        pairs = sorted({(t[3], t[0]) for t in ts if t[3]})
-        times.setdefault(station, {}).setdefault(line, {}).setdefault(d, {})[day] = ','.join(f'{c}:{m}' for c, m in pairs)
-    # Each hub line's usual section (express or local), for when a live train
-    # has too few stops left to tell.
-    usual = defaultdict(lambda: [0, 0])
-    for (station, line, d, day), ts in at_penn.items():
-        if day == 'weekday':
-            u = usual[f'{station}|{line}|{d}']
-            u[0] += sum(1 for t in ts if t[2])
-            u[1] += len(ts)
-    rules['usual'] = {k: 'express' if e * 2 > n else 'local' for k, (e, n) in sorted(usual.items())}
+    rules['usual'] = tables['usual']
     RULES_OUT = OUT.with_name('subway-rules.json')
     RULES_OUT.write_text(json.dumps(rules, separators=(',', ':')))
     print(f'Wrote {RULES_OUT}: local-only next stops {rules["localNext"]}, diamond lines {sorted(rules["diamond"])}')
@@ -664,6 +729,7 @@ def main(zip_path):
             for d, days in ds.items():
                 print(f'No {line} {d} from {station} late nights:', {k: (v['after'], v['until']) for k, v in days.items()})
     print(f'Late-night switches: {sum(len(d) for ls in switches.values() for l in ls.values() for d in l.values())} line/direction/day combinations')
+    write_station_tables(calls, trips, trip_line, day_of, info.get('feed_version', ''))
 
 
 if __name__ == '__main__':

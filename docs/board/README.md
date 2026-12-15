@@ -1,7 +1,7 @@
 # The board engine, in parts
 
 `docs/app.js` was split into these files on Dec 1, 2026, without changing what
-they do. Every board page (index, gct, pabt, tsq, hsq, col, usq, jh, atl, can, w4, av8, av6, st23, fl, wtc, rock, lex53, lex59, e86, jay, bwj, jam, hlm, fdm, wds, stg, se, np, hb, jav, ci, yst, cf, fhs, ubs, mls, pru, sis, csq, hub149, bhl, bed, fbc, kew, pkc) loads them in this order,
+they do. Every board page (index, gct, pabt, tsq, hsq, col, usq, jh, atl, can, w4, av8, av6, st23, fl, wtc, rock, lex53, lex59, e86, jay, bwj, jam, hlm, fdm, wds, stg, se, np, hb, jav, ci, yst, cf, fhs, ubs, mls, pru, sis, csq, hub149, bhl, bed, fbc, kew, pkc, and station, the board for any station: `station.html?s=<stop id>`, which loads `subway-stations.js` before `hub.js`) loads them in this order,
 after `config.js`, `hub.js`, `feeds.js`, `summary.js`, `boards.js` and `flip.js` and before `airport.js`.
 (`summary.js` and `boards.js` are shared with Home, `home.html`: a board's
 next departures and alerts, `BoardSummary`; and going between the boards,

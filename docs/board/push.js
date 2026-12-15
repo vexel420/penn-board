@@ -14,7 +14,8 @@ const PUSH_KEY = 'pb-push';
 const PUSH_OK = typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!window.PENN_RELAY;
 const PUSH_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const PUSH_STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-const PUSH_PAGE = location.pathname.split('/').pop() || 'index.html';
+// (A board for any station is its page and its station: station.html?s=D35.)
+const PUSH_PAGE = (location.pathname.split('/').pop() || 'index.html') + (HUB.kind === 'station' ? `?s=${encodeURIComponent(HUB.stop)}` : '');
 const PUSH_LINES = ['1', '2', '3', '4', '5', '6', '7', 'A', 'C', 'E', 'B', 'D', 'F', 'M', 'G', 'J', 'Z', 'L', 'N', 'Q', 'R', 'W', 'GS', 'FS', 'H', 'SI'];
 // (The same choices as "I'm … away", core.js AWAY_CHOICES; a new watch starts from that setting.)
 const PUSH_LEAVE = typeof AWAY_CHOICES !== 'undefined' ? AWAY_CHOICES : [0, 5, 10, 15, 20, 30];

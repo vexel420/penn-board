@@ -94,7 +94,8 @@ async function tidy(now = false) {
 // mark, the D-arrow, for every board (owner Dec 14: "transition to the new logo").
 function boardIcons(url) {
   const m = /([a-z0-9-]+?)(?:\.html)?(?:[?#].*)?$/.exec(String(url || ''));
-  const dir = m && m[1] !== 'index' ? `icons/${m[1]}` : 'icons/nyp';
+  // (A board for any station, station.html?s=…, has the app's own picture.)
+  const dir = !m || m[1] === 'index' ? 'icons/nyp' : m[1] === 'station' ? 'icons' : `icons/${m[1]}`;
   return { icon: `${dir}/icon-192.png`, badge: 'icons/badge-96.png' };
 }
 self.addEventListener('push', (e) => {
@@ -109,7 +110,9 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
-    const open = cs.find((c) => c.url.split(/[?#]/)[0] === url.split(/[?#]/)[0]);
+    // (The same board: the same page, and for a board for any station the same station.)
+    const key = (u) => { const x = new URL(u, self.registration.scope); return x.origin + x.pathname + (/\/station\.html$/.test(x.pathname) ? `?s=${x.searchParams.get('s') || ''}` : ''); };
+    const open = cs.find((c) => key(c.url) === key(url));
     return open ? open.focus() : self.clients.openWindow(url);
   }));
 });

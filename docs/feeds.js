@@ -162,9 +162,18 @@ const LINE_ORDER = new Map(HUBX.stations.flatMap((x) => x.lines).map((l, i) => [
 // Grand Central) all trains are local. Too few stops left to tell: the line's
 // usual section there. Works for night service (the 2 and 3 go local) and for
 // rerouted trains.
-let subwayRules = null;
-const loadSubwayRules = () => (subwayRules ? Promise.resolve() : get('subway-rules.json').then((r) => r.json())
-  .then((d) => { subwayRules = d; }).catch(() => { subwayRules = { localNext: {}, diamond: {}, usual: {} }; }));
+// A board for any station (station.html) adds its stations' own rules
+// (docs/stations/, hub.js stationTables).
+let subwayRules = null, rulesLoading = null;
+const loadSubwayRules = () => (subwayRules ? Promise.resolve() : rulesLoading || (rulesLoading = Promise.all([
+  get('subway-rules.json').then((r) => r.json()).catch(() => null),
+  HUBX.stationTables ? HUBX.stationTables().catch(() => null) : null,
+]).then(([d, t]) => {
+  d = d || { localNext: {}, diamond: {}, usual: {} };
+  if (t) { d.localNext = { ...d.localNext, ...t.localNext }; d.usual = { ...d.usual, ...t.usual }; }
+  subwayRules = d;
+  rulesLoading = null;
+})));
 function serviceAt(station, dir, route, stops) {
   const ln = subwayRules.localNext[`${station}|${dir}`];
   if (!ln) return 'local';

@@ -13,11 +13,14 @@ function loadSubwayData() {
   if (subwayData !== undefined || subwayDataLoading) return;
   // (If it doesn't load, say on a weak phone connection, it's tried again in
   // 20 s rather than never: line badges and maps depend on it.)
-  subwayDataLoading = fetch(`subway-data.json?v=${BOARD_V}`)
-    .then((r) => (r.ok ? r.json() : null)).catch(() => null)
-    .then((d) => {
+  subwayDataLoading = Promise.all([fetch(`subway-data.json?v=${BOARD_V}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    HUB.stationTables ? HUB.stationTables().catch(() => null) : null])
+    .then(([d, t]) => {
       subwayDataLoading = null;
       if (!d) { setTimeout(loadSubwayData, 20000); return; }
+      // A board for any station (station.html): its stations' own late-night
+      // tables beside the hubs' (docs/stations/, hub.js stationTables).
+      if (t) for (const k of ['switches', 'nightGaps', 'night', 'runDays', 'expressDays']) d[k] = { ...(d[k] || {}), ...t[k] };
       for (const r of Object.values(d.routes)) r.normalSet = new Set(r.normal);
       subwayData = d; renderSubway(); renderServiceNotices(); if (typeof renderEvents === "function") renderEvents();
       // (Where to, if it's open and was waiting for the stations: where.js loads later.)
@@ -758,7 +761,12 @@ function liveLastOnly(groups, line, dir, svc, sched, nowS) {
 let subwayTimes, subwayTimesLoading = null;
 function loadSubwayTimes() {
   if (subwayTimes !== undefined || subwayTimesLoading) return;
-  subwayTimesLoading = fetch('subway-times.json').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
+  // (A board for any station: its stations' own times; the hubs' file only
+  // when one of its stations is on a hub's board too.)
+  const own = HUB.stationTables && (HUB.stationData || []).length === HUB.stations.length;
+  subwayTimesLoading = Promise.all([own ? null : fetch('subway-times.json').then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    HUB.stationTables ? HUB.stationTables().catch(() => null) : null]).then(([d, t]) => {
+    if (t && Object.keys(t.times).length) d = { ...(d || {}), penn: { ...((d && d.penn) || {}), ...t.times } };
     subwayTimes = null;
     if (d && d.penn) {
       subwayTimes = new Map();

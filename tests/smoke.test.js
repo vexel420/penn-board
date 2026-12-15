@@ -180,6 +180,65 @@ module.exports = [
     },
   },
   {
+    // Route me, step 3 (owner, Dec 15: "non hub boards can exist if you are seeking
+    // directions"): a board for any subway station, station.html?s=<stop id>, made from
+    // the MTA's list of stations (subway-stations.js) and that station's own timetable
+    // tables (docs/stations/<stop>.json). Kings Hwy (B Q): the B express, the Q local.
+    name: 'A board for any station: Kings Hwy from its own tables; starred, on Home; a stop with no board goes Home, a hub’s stop to its board',
+    async run(h, t) {
+      const p = await h.open('station.html?s=D35', { settle: 6000 });
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
+      const s = await p.evaluate(() => ({
+        title: document.title, h1: document.querySelector('.mast h1').textContent, kicker: (document.querySelector('.mast-kicker') || {}).textContent,
+        id: HUB.id, kind: HUB.kind, code: HUB.tab.code, serves: HUB.tab.serves, dirs: JSON.stringify(HUB.dirs.D35), stations: HUB.stations.map((x) => `${x.id}:${x.lines.join('')}`).join(),
+        cards: [...document.querySelectorAll('#subway section.stn')].map((c) => c.getAttribute('aria-label')),
+        heads: [...document.querySelectorAll('#subway section.stn .dir h3')].map((x) => x.textContent.trim()),
+        files: [...new Set(performance.getEntriesByType('resource').map((e) => e.name.split('/').pop().split('?')[0]).filter((n) => /^(D35|subway-(times|rules|data))\.json$/.test(n)))].sort().join(),
+        stripe: getComputedStyle(document.documentElement).getPropertyValue('--stn-stripe'),
+        airport: getComputedStyle(document.getElementById('to-airport')).display, buses: !!document.querySelector('.seg [data-view="buses"]'),
+      }));
+      t.check(s.title === 'Kings Hwy subway' && /Kings Hwy/.test(s.h1) && /^Brooklyn · Broadway–Brighton line$/.test(s.kicker) && s.id === 's-D35' && s.kind === 'station' && s.code === 'KH' && s.serves === 'Subway B Q', `Kings Hwy, Brooklyn, the B and Q (${JSON.stringify(s)})`);
+      t.check(s.stations === 'D35:BQ' && s.dirs === '{"N":"Manhattan","S":"Southbound"}' && s.cards.join() === 'B, Q trains' && s.heads.join() === 'Manhattan,Southbound', `one card, each way in the MTA’s words (${s.heads.join(', ')})`);
+      t.check(s.files === 'D35.json,subway-data.json,subway-rules.json', `its own tables, not the hubs’ times file (${s.files})`);
+      t.check(/gradient/.test(s.stripe) && s.airport === 'none' && !s.buses, `the lines’ colours under the name; no airport or buses yet (${s.stripe.slice(0, 60)})`);
+      // Its own tables: the B express here, the Q local (the hubs' rules don't know Kings Hwy).
+      const svc = await p.evaluate(() => { const R = PennFeeds.subwayRules(); return R && { ln: JSON.stringify(R.localNext['D35|S']), b: PennFeeds.serviceAt('D35', 'S', 'B', ['D35', 'D39', 'D40']), q: PennFeeds.serviceAt('D35', 'S', 'Q', ['D35', 'D37', 'D38']), end: PennFeeds.serviceAt('D35', 'N', 'B', ['D35']), days: JSON.stringify(subwayData.runDays.D35) }; });
+      t.check(!!svc && svc.ln === '["D37","D38"]' && svc.b === 'express' && svc.q === 'local' && svc.end === 'express' && svc.days === '{"B":{"S":["weekday"],"N":["weekday"]}}', `the B express and weekdays only, the Q local (${JSON.stringify(svc)})`);
+      t.check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scrolling');
+      // Starred from Change board (its borough's list): kept on this device, a card on Home.
+      await p.evaluate(() => { try { localStorage.removeItem('myBoards'); localStorage.removeItem('myStations'); } catch {} swOpenSheet('Change board'); });
+      await p.waitForTimeout(300);
+      await p.tap('#sw-sheet .sw-sec:not([data-top]) [data-star="s-D35"]');
+      await p.waitForTimeout(300);
+      const kept = await p.evaluate(() => ({ favs: JSON.parse(localStorage.getItem('myBoards') || '[]').join(), st: JSON.parse(localStorage.getItem('myStations') || '{}')['s-D35'] }));
+      t.check(kept.favs === 'nyp,gct,tsq,s-D35' && kept.st && kept.st.name === 'Kings Hwy' && kept.st.page === 'station.html?s=D35' && !('stationTables' in kept.st), `★ keeps it on this device (${kept.favs}; ${kept.st && kept.st.name})`);
+      const base = p.url().replace(/[^/]*$/, '');
+      await p.goto(`${base}home.html`);
+      await p.waitForFunction(() => document.querySelector('.hc[data-hub="s-D35"] .hc-line, .hc[data-hub="s-D35"] .hc-wait:not(:empty)'), null, { timeout: 60000 }).catch(() => {});
+      await p.waitForFunction(() => document.querySelector('.hc[data-hub="s-D35"] .hc-line'), null, { timeout: 60000 }).catch(() => {});
+      const card = await p.evaluate(() => { const c = document.querySelector('.hc[data-hub="s-D35"]'); return c && { href: c.querySelector('a.hc-h').getAttribute('href'), name: c.querySelector('.hc-name b').textContent, lines: [...c.querySelectorAll('.hc-line .hc-bul .bullet')].map((b) => b.textContent).join('') }; });
+      t.check(!!card && card.href === 'station.html?s=D35' && card.name === 'Kings Hwy' && /^(BQ)+$/.test(card.lines), `Home: its card, live, opening its board (${JSON.stringify(card)})`);
+      // Side by side and the map, opened from it: back to it.
+      await p.goto(`${base}split.html?from=s-D35`);
+      const back = await p.evaluate(() => { const b = document.getElementById('back'); return `${b.getAttribute('href')} ${b.textContent}`; });
+      t.check(back === 'station.html?s=D35 ← Kings Hwy', `Side by side: back to it (${back})`);
+      await p.goto(`${base}map.html?from=s-D35`);
+      await p.waitForTimeout(1500);
+      const mb = await p.evaluate(() => { const b = document.getElementById('mp-back'); return `${b.getAttribute('href')} ${b.textContent}`; });
+      t.check(mb === 'station.html?s=D35 ‹ Kings Hwy', `the map: back to it (${mb})`);
+      // A stop the MTA doesn't list: Home. A stop on a hub's board: that board. (Any case.)
+      await p.goto(`${base}station.html?s=ZZ9`);
+      await p.waitForURL(/home\.html$/, { timeout: 15000 }).catch(() => {});
+      t.check(/\/home\.html$/.test(p.url()), `an unknown stop opens Home (${p.url()})`);
+      await p.goto(`${base}station.html?s=r16`);
+      await p.waitForURL(/tsq\.html$/, { timeout: 15000 }).catch(() => {});
+      t.check(/\/tsq\.html$/.test(p.url()), `Times Sq’s N Q R W platform opens the Times Sq board (${p.url()})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
+      await p.evaluate(() => { try { localStorage.removeItem('myBoards'); localStorage.removeItem('myStations'); } catch {} });
+      await p.close2();
+    },
+  },
+  {
     // Home is the start page (owner, Dec 15: "yes open home for the start page"):
     // the site's own address and every installed app open Home; the board an app
     // was installed from goes on it the first time. index.html stays Penn's board.
@@ -849,11 +908,12 @@ module.exports = [
       const sw = fs.readFileSync(path.join(DOCS, 'sw.js'), 'utf8');
       const fn = (/function boardIcons[\s\S]*?\n}\n/.exec(sw) || [''])[0];
       const icons = vm.runInNewContext(`${fn}; boardIcons`, {});
-      const cases = [['csq.html', 'icons/csq/icon-192.png'], ['hub149.html', 'icons/hub149/icon-192.png'], ['cf', 'icons/cf/icon-192.png'], ['lex53.html?app=1', 'icons/lex53/icon-192.png'], ['index.html', 'icons/nyp/icon-192.png'], ['./', 'icons/nyp/icon-192.png'], [undefined, 'icons/nyp/icon-192.png']];
+      const cases = [['csq.html', 'icons/csq/icon-192.png'], ['hub149.html', 'icons/hub149/icon-192.png'], ['cf', 'icons/cf/icon-192.png'], ['lex53.html?app=1', 'icons/lex53/icon-192.png'], ['index.html', 'icons/nyp/icon-192.png'], ['./', 'icons/nyp/icon-192.png'], [undefined, 'icons/nyp/icon-192.png'], ['station.html?s=D35', 'icons/icon-192.png']];
       const wrong = cases.filter(([u, want]) => icons(u).icon !== want || icons(u).badge !== 'icons/badge-96.png').map(([u]) => `${u} → ${icons(u).icon} ${icons(u).badge}`);
       // (The badge is the app's mark, the D-arrow, on every board: owner Dec 14.)
       t.check(!wrong.length && size(path.join(DOCS, 'icons/badge-96.png')) === '96x96', `notifications: the board's tile, and the app's badge${wrong.length ? `: ${wrong.join('; ')}` : ''}`);
-      for (const u of ['csq.html', 'index.html']) { const r = icons(u); if (!fs.existsSync(path.join(DOCS, r.icon)) || !fs.existsSync(path.join(DOCS, r.badge))) t.check(false, `${u}: ${r.icon} or ${r.badge} missing`); }
+      // (A board for any station: the app's own picture.)
+      for (const u of ['csq.html', 'index.html', 'station.html?s=D35']) { const r = icons(u); if (!fs.existsSync(path.join(DOCS, r.icon)) || !fs.existsSync(path.join(DOCS, r.badge))) t.check(false, `${u}: ${r.icon} or ${r.badge} missing`); }
     },
   },
   {

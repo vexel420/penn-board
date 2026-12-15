@@ -142,6 +142,23 @@ module.exports = [
     },
   },
   {
+    // Route me, step 3: a board for any station (station.html), in station signage colours.
+    name: 'Accessibility: a board for any station (Kings Hwy), on a phone and a computer',
+    async run(h, t) {
+      if (!AXE) return;
+      const p = await h.open('station.html?s=D35', { settle: 4000 });
+      await axeCheck(p, t, 'Kings Hwy, a board for any station');
+      if (await tab(p, 'alerts')) await axeCheck(p, t, 'Kings Hwy, the alerts tab');
+      await p.evaluate(() => swOpenSheet('Change board')); await p.waitForTimeout(400);
+      await axeCheck(p, t, 'Kings Hwy, Change board');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+      const q = await h.open('station.html?s=D35', { desktop: true, settle: 4000 });
+      await axeCheck(q, t, 'Kings Hwy on a computer, with the rail of boards');
+      await q.close2();
+    },
+  },
+  {
     name: 'Accessibility: on a computer, the board, its rail and Find a board',
     async run(h, t) {
       if (!AXE) return;

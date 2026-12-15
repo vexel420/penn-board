@@ -897,6 +897,8 @@ a.bus-pl:hover, a.bus-pl:focus-visible { outline: 2px solid var(--gold); outline
 .wt-to .wt-ln { max-width: none; justify-content: flex-start; }
 .wt-change { font: inherit; font-weight: 700; font-size: .85rem; padding: .3rem .75rem; border-radius: 99px; border: 1px solid var(--gold); background: none; color: var(--gold); cursor: pointer; }
 /* From (route me, step 1): where the ways start, over where to; choosing it, the box and Cancel. */
+/* A station's own board (route me, step 3). */
+.wt-board { flex: none; color: var(--gold); font-weight: 700; font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; padding: .3rem .1rem; }
 .wt-from { display: flex; align-items: center; gap: .6rem; padding: .4rem .7rem; margin: .2rem 0 .45rem; border: 1px solid var(--line); border-radius: 12px; }
 .wt-from .wt-ln { max-width: none; justify-content: flex-start; }
 .wt-from .wt-to-k, .wt-to .wt-to-k { min-width: 2.6em; }
@@ -984,6 +986,18 @@ body.hub-tsq { --gold: #fccc0a; }
 .hub-tsq .mast::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: linear-gradient(90deg, #ee352e 0 22%, #b933ad 22% 34%, #fccc0a 34% 66%, #808183 66% 74%, #0039a6 74% 100%); }
 .hub-tsq .mast h1, .hub-tsq .mast-flip, .hub-tsq .mast .clock { color: #111; text-shadow: none; font-family: "Archivo", sans-serif; font-weight: 900; }
 .hub-tsq .mast-kicker { color: #555; }
+/* A board for any station (station.html, owner Dec 15): the subway's own
+   signage, white, with a stripe of the station's lines' colours under it
+   (--stn-stripe, set by the page). No buses yet: the subway the whole width. */
+body.hub-station { --gold: #fccc0a; }
+.hub-station .mast { background: #fbfaf6; border-bottom: 0; position: relative; }
+.hub-station .mast::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: var(--stn-stripe, #111); }
+.hub-station .mast h1, .hub-station .mast-flip, .hub-station .mast .clock { color: #111; text-shadow: none; font-family: "Archivo", sans-serif; font-weight: 900; }
+.hub-station .mast-kicker { color: #555; }
+.hub-station .clock .secs, .hub-station .clock .ap { color: #555; }
+.hub-station .mast-flip .f, .hub-station.flipboard .clock .f { --tile: #1d1d1b; --tile-top: #262624; --seam: #000; color: #fbfaf6; }
+body.hub-station .layout { grid-template-columns: minmax(0, 1fr); }
+body.hub-station aside.subway { display: none; }
 /* A masthead picture behind the title (Columbus Circle's globe). */
 .mast .motif { position: absolute; inset: 0; pointer-events: none; }
 .mast .motif svg { width: 100%; height: 100%; display: block; }

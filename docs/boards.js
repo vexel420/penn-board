@@ -38,7 +38,23 @@ const SWITCH_GROUPS = (window.HUB_GROUPS || [{ label: 'Stations', hubs: Object.v
 // Venues group: Penn as Madison Square Garden, Atlantic Terminal as Barclays
 // Center). Side by side shows each board once, in its own group.
 const swAll = (g) => [...g.also.map((h) => ({ h, alias: h.venueAlias })), ...g.hubs.map((h) => ({ h }))];
-const SWITCH_HUBS = SWITCH_GROUPS.flatMap((g) => g.hubs);
+// Boards for any station (station.html?s=<stop id>, owner Dec 15: "non hub
+// boards can exist"): listed with their borough's boards on their own page,
+// and everywhere once starred (Home, the rail, Change board, the map). Only
+// their own page has the MTA's list of every station, so a starred one keeps
+// its settings on this device (myStations).
+const swStationsRead = () => { try { const x = JSON.parse(localStorage.getItem('myStations') || '{}'); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
+const SW_HERE_STATION = window.HUB && window.HUB.kind === 'station' ? window.HUB : null;
+const SW_STATIONS = [...(SW_HERE_STATION ? [SW_HERE_STATION] : []), ...Object.values(swStationsRead())
+  .filter((h) => h && h.kind === 'station' && /^s-[A-Z0-9]+$/.test(h.id) && h.tab && Array.isArray(h.stations) && (!SW_HERE_STATION || h.id !== SW_HERE_STATION.id))
+  .map((h) => ({ ...h, page: `station.html?s=${encodeURIComponent(h.id.slice(2))}`, eventVenues: /^$/ }))];
+function swStationKeep(h, on) {
+  const all = swStationsRead();
+  if (on) all[h.id] = JSON.parse(JSON.stringify({ ...h, stationTables: undefined, eventVenues: undefined }));
+  else delete all[h.id];
+  try { localStorage.setItem('myStations', JSON.stringify(all)); } catch {}
+}
+const SWITCH_HUBS = [...SWITCH_GROUPS.flatMap((g) => g.hubs), ...SW_STATIONS];
 // This board: none on Home and the map (they set window.SW_PAGE).
 const SW_HERE = window.SW_PAGE ? null : (window.HUB && window.HUB.id) || null;
 // (Not inside the side-by-side page's frames.)
@@ -63,12 +79,15 @@ const swFavs = () => (swGet('myBoards', null) == null ? ['nyp', 'gct', 'tsq'].fi
 const swSetFavs = (ids) => { swSet('myBoards', JSON.stringify(ids.slice(0, SW_MAX))); window.dispatchEvent(new Event('sw-boards')); };
 // Star or unstar a board; false when six are starred already.
 function swStar(id) {
-  const f = swFavs();
-  if (f.includes(id)) { swSetFavs(f.filter((x) => x !== id)); return true; }
+  const f = swFavs(), h = swHub(id), station = h && h.kind === 'station';
+  if (f.includes(id)) { swSetFavs(f.filter((x) => x !== id)); if (station) swStationKeep(h, false); return true; }
   if (f.length >= SW_MAX) return false;
+  if (station) swStationKeep(h, true);
   swSetFavs([...f, id]);
   return true;
 }
+// (A starred station's own page keeps its settings up to date.)
+if (SW_HERE_STATION && swFavs().includes(SW_HERE_STATION.id)) swStationKeep(SW_HERE_STATION, true);
 // Move a starred board to place i (0 = first).
 function swMove(id, i) {
   const f = swFavs().filter((x) => x !== id);

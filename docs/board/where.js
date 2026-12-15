@@ -535,10 +535,23 @@ async function wtLoadFromLive(f) {
   if (wtFromLiveData.size > 6) wtFromLiveData.delete(wtFromLiveData.keys().next().value);
   if (whereShown() && whereFrom === f.key && !whereFromEdit) renderWhere();
 }
+// A station's own board (owner, Dec 15: "non hub boards can exist if you
+// are seeking directions"; route me, step 3): the board that has all of it,
+// or a board for that station (station.html, hub.js stationHub). None for
+// this board's own station.
+function wtBoardHref(st) {
+  if (!st || !(st.ids || []).length || st.ids.some((id) => HUB_STATION_IDS.has(id))) return '';
+  const boards = Object.values(window.HUBS || {});
+  const all = boards.find((h) => st.ids.every((id) => (h.stations || []).some((x) => x.id === id)));
+  if (all) return all.page;
+  const own = st.ids.find((id) => !boards.some((h) => (h.stations || []).some((x) => x.id === id))) || st.ids[0];
+  return `station.html?s=${encodeURIComponent(own)}`;
+}
+const wtBoardLink = (st) => { const href = wtBoardHref(st); return href ? `<a class="wt-board" href="${esc(href)}" aria-label="${esc(st.name)}: its board">Board</a>` : ''; };
 // The From line over the search, or over the station picked.
 function wtFromRowHtml() {
   const f = wtFromSt();
-  return `<div class="wt-from"><span class="wt-to-k">From</span><span class="wt-to-n"><b>${esc(wtFromName())}</b>${f ? `<span class="wt-ln">${wtBullets(f.lines)}</span>` : ''}<small>${f ? esc(WT_BORO[f.boro] || '') : 'this board'}</small></span><button type="button" class="wt-change" data-wt-from-edit aria-label="Change start">Change</button></div>`;
+  return `<div class="wt-from"><span class="wt-to-k">From</span><span class="wt-to-n"><b>${esc(wtFromName())}</b>${f ? `<span class="wt-ln">${wtBullets(f.lines)}</span>` : ''}<small>${f ? esc(WT_BORO[f.boro] || '') : 'this board'}</small></span>${wtBoardLink(f)}<button type="button" class="wt-change" data-wt-from-edit aria-label="Change start">Change</button></div>`;
 }
 
 // ---------- the sheet ----------
@@ -884,7 +897,7 @@ function renderWhere() {
   if (whereFrom && !wtFromSt()) whereFrom = null; // (a station no longer listed)
   const f = wtFromSt();
   const nowS = Date.now() / 1000;
-  $('chg-top').innerHTML = `${wtFromRowHtml()}<div class="wt-to"><span class="wt-to-k">To</span><span class="wt-to-n"><b>${esc(dest.name)}</b><span class="wt-ln">${wtBullets(dest.lines)}</span><small>${esc(WT_BORO[dest.boro] || '')}</small></span><button type="button" class="wt-change" data-wt-search aria-label="Change destination">Change</button></div>`;
+  $('chg-top').innerHTML = `${wtFromRowHtml()}<div class="wt-to"><span class="wt-to-k">To</span><span class="wt-to-n"><b>${esc(dest.name)}</b><span class="wt-ln">${wtBullets(dest.lines)}</span><small>${esc(WT_BORO[dest.boro] || '')}</small></span>${wtBoardLink(dest)}<button type="button" class="wt-change" data-wt-search aria-label="Change destination">Change</button></div>`;
   if (wtStartIds().some((id) => dest.ids.includes(id))) { say(`<p class="cm-live">${esc(dest.name)} is ${f ? 'where this trip starts' : 'this board’s station: you’re here'}.</p>`); return; }
   const walk = wtWalkFrom(dest);
   if (walk) { say(`<p class="cm-live">${esc(dest.name)} is a ${Math.max(1, Math.round(walk[1]))}-min walk from ${f ? '' : 'this board’s station, '}${esc(stationName(walk[0]))}: the MTA’s time to change between them, no train needed.</p>`); return; }

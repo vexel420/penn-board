@@ -82,12 +82,14 @@
     return out;
   }
 
+  // (A board for any station, starred: boards.js knows it, as it knows them all.)
+  const hubOf = (id) => HUBS[id] || (typeof swHub === 'function' ? swHub(id) : null) || null;
   const state = new Map(); // id -> { data, at, pending }
   const subs = new Set();
   const changed = (id) => subs.forEach((f) => { try { f(id); } catch (e) { setTimeout(() => { throw e; }); } });
   // A board's summary, refreshed when older than maxAge seconds.
   function load(id, maxAge = 45) {
-    const h = HUBS[id];
+    const h = hubOf(id);
     if (!h || !window.PennFeeds || !PennFeeds.forHub) return Promise.resolve(null);
     const s = state.get(id) || {};
     state.set(id, s);
@@ -106,7 +108,7 @@
   }
   // The current board passes its own data in, so it isn't read twice.
   function put(id, b) {
-    const h = HUBS[id];
+    const h = hubOf(id);
     if (!h || !b) return;
     state.set(id, { data: summarize(h, b, Date.now() / 1000), at: Date.now() / 1000, pending: null });
     changed(id);
