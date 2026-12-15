@@ -2032,6 +2032,7 @@ axe-core 4.10.2 (WCAG 2.0, 2.1 and 2.2, levels A and AA) on 24 boards on a phone
 - Filters: All, Rail & bus, Subway, Stadiums (today's games first, starred on the map). Search: a board, a line or an area. Near me lists the nearest boards by straight-line distance; where you are stays in the browser. On a computer the list sits beside the map.
 - Opened from Home, the rail (`?from=` sets the way back), Change board on a phone, and Find a board (`?q=`).
 - Not built: searching by street address, which needs a geocoder (none is used).
+- **Fixed after the full run (Dec 15):** the map's first view is set in the frame after it's made (so the sheet is laid out first). Today's games, or Near me's location, could arrive before that frame on a busy phone, and drawing then threw Leaflet's "Set map center and zoom first" (the full run caught it once). Now nothing is drawn until the first view (`mapReady`), and that first view fits Near me when it's on. A search with no boards on arrival (`?q=zzzz`) fits every board, so the map still has a view, and a search with one board no longer takes its zoom from an unset one. Test: smoke "Map of the boards: nothing drawn before the map has its first view …" holds the map's frames back, so the games and Near me always come first (it fails on the old map.js).
 
 ### Citi Bike (item 2, build with changes: "I want this redesigned to incorporate a map of citi bikes. Like the pills I want you to click on the alert under the train and it pull up a map. I want to map to be very detailed but clean.")
 
@@ -2052,7 +2053,7 @@ axe-core 4.10.2 (WCAG 2.0, 2.1 and 2.2, levels A and AA) on 24 boards on a phone
 
 ### Also
 
-- Asset stamp `?v=202612150335` on all 49 pages: the 46 boards plus home.html, map.html and about.html. The stamp command above now lists those three too.
+- Asset stamp `?v=202612150354` (was 202612150335) on all 49 pages: the 46 boards plus home.html, map.html and about.html. The stamp command above now lists those three too.
 - tests/lib.js: `h.open(page, { viewport })` for other computer sizes (the rail at 1366 px). The step-free test now waits for the subway's lines; it failed once in a busy full run.
 
 ### The relay's day schedule (found by the live check, Dec 15)

@@ -54,6 +54,10 @@
   let query = (P.get('q') || '').trim();
   let sel = null; // the board in the card (its key)
   let you = null; // [lat, lng] while Near me is on
+  // The map's first view is set in the frame after it's made (the sheet laid
+  // out first). Until then nothing is drawn: Leaflet can't place a pin on a
+  // map with no view, and today's games or Near me's location can arrive first.
+  let mapReady = false;
   let say = '';
   // The places in a filter: each board once; under Stadiums the venues, Madison
   // Square Garden and Barclays Center included (at Penn's and Atlantic Terminal's).
@@ -153,7 +157,7 @@
     return m;
   }
   function draw() {
-    if (!map) return;
+    if (!map || !mapReady) return;
     layer.clearLayers();
     clusters = [];
     const list = shown();
@@ -206,7 +210,7 @@
   // A place into view, clear of the sheet on a phone.
   function showAt(ll, z) {
     if (!map) return;
-    z = Math.max(map.getZoom(), z);
+    z = Math.max(map.getZoom() || 0, z);
     const off = DESK.matches ? 0 : Math.min(sheet.offsetHeight, map.getSize().y * 0.6) / 2;
     map.setView(map.unproject(map.project(ll, z).add([0, off]), z), z, { animate: true });
   }
@@ -217,7 +221,7 @@
   }
   // With Near me on: you and the three boards nearest you.
   function fitNear() {
-    if (!map || !you) return;
+    if (!map || !mapReady || !you) return;
     const near = [...shown()].sort((a, b) => miles(you, a.h.ll) - miles(you, b.h.ll)).slice(0, 3);
     map.fitBounds(L.latLngBounds([you, ...near.map((e) => e.h.ll)]), { ...pads(), maxZoom: 15 });
   }
@@ -367,8 +371,11 @@
     // (Laid out first: the sheet's height sets the padding.)
     requestAnimationFrame(() => {
       map.invalidateSize();
+      mapReady = true;
+      // (A search with no boards on arrival: every board, so the map has a view.)
       if (FROM && !query) { map.setView(FROM.ll, 13, { animate: false }); showAt(FROM.ll, 14); }
-      else fitTo(shown());
+      else if (you && !query) fitNear();
+      else fitTo(shown().length ? shown() : entriesFor('all'));
       draw();
     });
   } catch (err) {

@@ -283,6 +283,54 @@ module.exports = [
     },
   },
   {
+    name: 'Map of the boards: nothing drawn before the map has its first view (games and Near me first), a search with no boards or one',
+    async run(h, t) {
+      // Live, the first view waits for a frame; on a busy phone today's games or
+      // Near me's location can come in first, and drawing then threw "Set map
+      // center and zoom first". Frames held back here so they always come first.
+      const evs = { events: [{ venue: 'Barclays Center', kind: 'basketball', title: 'Brooklyn Nets vs. Boston Celtics', start: new Date(Date.now() + 3600e3).toISOString() }], trains: {} };
+      const p = await h.open('stg.html', { settle: 300, routes: [[/events\.json/, (r) => r.fulfill({ json: evs })], [/\/events(\?|$)/, (r) => r.fulfill({ json: { events: [] } })]] });
+      const base = p.url().replace(/[^/]*$/, '');
+      await p.context().grantPermissions(['geolocation']);
+      await p.context().setGeolocation({ latitude: 40.7465, longitude: -73.9941 });
+      await p.evaluate(() => { try { localStorage.setItem('mapNear', '1'); } catch {} });
+      await p.context().addInitScript(() => {
+        if (!/map\.html/.test(location.pathname)) return;
+        const raf = window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame = (cb) => setTimeout(() => raf(cb), 1500);
+      });
+      const look = () => p.evaluate(() => {
+        const m = document.getElementById('mp-map').getBoundingClientRect();
+        const you = document.querySelector('.mp-you');
+        const r = you && you.getBoundingClientRect();
+        return {
+          pins: document.querySelectorAll('.mp-chip, .mp-clu').length,
+          tiles: document.querySelectorAll('img.leaflet-tile').length,
+          rows: document.querySelectorAll('.mp-row').length,
+          z: Math.max(0, ...[...document.querySelectorAll('img.leaflet-tile')].map((i) => +((/\/(\d+)\/\d+\/\d+\.png/.exec(i.src) || [])[1] || 0))),
+          youIn: !!(r && r.left >= m.left && r.right <= m.right && r.top >= m.top && r.bottom <= m.bottom),
+        };
+      });
+      p.errors.length = 0;
+      await p.goto(base + 'map.html');
+      await p.waitForTimeout(4500);
+      let s = await look();
+      t.check(!p.errors.length, `games and Near me in before the first view: no errors${p.errors.length ? ` (${p.errors[0]})` : ''}`);
+      t.check(s.pins > 0 && s.tiles > 0 && s.youIn, `then the boards drawn, around where you are (${JSON.stringify(s)})`);
+      p.errors.length = 0;
+      await p.goto(base + 'map.html?q=zzzz');
+      await p.waitForTimeout(3500);
+      s = await look();
+      t.check(!p.errors.length && s.tiles > 0 && s.rows === 0, `a search with no boards: the map still has a view, no errors (${JSON.stringify(s)}${p.errors.length ? `, ${p.errors[0]}` : ''})`);
+      p.errors.length = 0;
+      await p.goto(base + 'map.html?q=Parkchester');
+      await p.waitForTimeout(3500);
+      s = await look();
+      t.check(!p.errors.length && s.tiles > 0 && s.rows === 1 && s.pins >= 1 && s.z >= 14, `a search with one board: shown at street level, no errors (${JSON.stringify(s)}${p.errors.length ? `, ${p.errors[0]}` : ''})`);
+      await p.close2();
+    },
+  },
+  {
     // On a computer (owner, Dec 14: "Build as shown"): the boards in a rail on
     // the left, your boards with their next departure or alert, every board in
     // three groups that fold open in place; Find a board (⌘K); the ▾ menu gone.
