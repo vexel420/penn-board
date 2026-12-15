@@ -4,7 +4,7 @@
 // see docs/board/README.md before moving code between them.
 
 // (Timed redraws wait while the reader scrolls: see "Hold still" above.)
-for (const name of ['renderRail', 'renderSubway', 'renderPath', 'renderNotices', 'renderServiceNotices', 'renderBuses', 'renderHubBuses', 'renderEvents', 'renderElevators', 'renderAlertsTab', 'renderUsualTrip']) {
+for (const name of ['renderRail', 'renderSubway', 'renderPath', 'renderNotices', 'renderServiceNotices', 'renderBuses', 'renderHubBuses', 'renderEvents', 'renderElevators', 'renderAlertsTab', 'renderUsualTrip', 'renderLeaveFor']) {
   if (typeof window[name] === 'function') window[name] = gated(name, window[name]);
 }
 

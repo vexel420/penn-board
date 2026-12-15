@@ -57,6 +57,54 @@ module.exports = [
     },
   },
   {
+    // Leave-by options B and C (owner, Dec 15: "Can you build B and C for me
+    // to test?"): the sheet, the countdown in each of its looks, and the
+    // usual trip's card with its minutes.
+    name: 'Accessibility: leave-by options B and C (When do I leave?, the countdown, My usual trip\'s minutes)',
+    async run(h, t) {
+      if (!t.check(!!AXE, 'axe-core is installed (npm install axe-core)')) return;
+      const p = await h.open('index.html?leave=b', { settle: 3000 });
+      await p.evaluate(() => { try { localStorage.removeItem('leaveFor'); localStorage.removeItem('usualTrip'); localStorage.removeItem('tripAway'); } catch {} });
+      await axeCheck(p, t, 'Departures with a clock on each train');
+      const id = await p.evaluate(() => { const b = [...document.querySelectorAll('#rows .lf-b')].find((x) => { const r = board.departures.find((o) => String(o.id) === x.dataset.leavefor); return r && (r.leaves ?? r.time) > Date.now() / 1000 + 12 * 60; }); return b ? b.dataset.leavefor : ''; });
+      if (id) {
+        await p.click(`#rows [data-leavefor="${id}"]`); await p.waitForTimeout(500);
+        await p.click('[data-lf-min="5"]'); await p.waitForTimeout(200);
+        await axeCheck(p, t, '"When do I leave?"');
+        await p.click('[data-lf-start]'); await p.waitForTimeout(600);
+        await axeCheck(p, t, 'the countdown');
+        // Time to go (gold), then too late.
+        await p.evaluate(() => { const x = lfGet(), r = lfFind(x); x.min = Math.ceil(((r.leaves ?? r.time) - Date.now() / 1000) / 60); lfSet(x); renderLeaveFor(); });
+        await p.waitForTimeout(1200);
+        t.check(await p.evaluate(() => !!document.querySelector('#leave-for .lf-go')), 'the countdown turned gold');
+        await axeCheck(p, t, 'the countdown, time to go');
+        await p.evaluate(() => { const x = lfGet(), r = lfFind(x); x.min = Math.ceil(((r.leaves ?? r.time) - Date.now() / 1000) / 60) + 3; lfSet(x); renderLeaveFor(); });
+        await p.waitForTimeout(1200);
+        await axeCheck(p, t, 'the countdown, too late');
+        await p.evaluate(() => lfStop());
+      } else t.check(true, 'no train far enough off to pick right now (skipped)');
+      // C: the usual trip's card, its minutes open and set.
+      const pinned = await p.evaluate(() => {
+        setLeaveStyle('c');
+        const o = tripOptions().find((x) => x.group === 'Trains') || tripOptions()[0];
+        if (!o) return false;
+        tripSet({ k: o.k, label: o.label });
+        renderUsualTrip();
+        return true;
+      });
+      if (pinned) {
+        await p.waitForTimeout(500);
+        await p.click('#usual-trip [data-trip-away]'); await p.waitForTimeout(300);
+        await axeCheck(p, t, 'My usual trip, its leave-by minutes open');
+        await p.click('#usual-trip [data-trip-away-m="10"]'); await p.waitForTimeout(300);
+        await axeCheck(p, t, 'My usual trip, leave-by times on its trains');
+      } else t.check(true, 'nothing to pin right now (skipped)');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.evaluate(() => { try { localStorage.removeItem('usualTrip'); localStorage.removeItem('tripAway'); } catch {} setLeaveStyle('today'); });
+      await p.close2();
+    },
+  },
+  {
     name: 'Accessibility: a board of each kind on a phone, and About',
     async run(h, t) {
       if (!AXE) return;
