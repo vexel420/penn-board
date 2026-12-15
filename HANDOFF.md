@@ -2073,3 +2073,11 @@ axe-core 4.10.2 (WCAG 2.0, 2.1 and 2.2, levels A and AA) on 24 boards on a phone
 ### Test clock (the same run)
 
 - smoke "Map of the boards: by place …" set its sample game an hour from now. After 11 PM in New York that is tomorrow's game, so Stadiums rightly said "Nothing on today". After 11 PM the game now started half an hour ago ("On now"), and the check takes "On now" as well as a time.
+
+## Dec 15, after midnight: the owner's decisions ("im ok with the terms add citi bike"; Where to: build it; option C; Home as the start page)
+
+### Citi Bike on for everyone
+
+- `docs/config.js` `window.CITIBIKE_GBFS` now holds the feed's address, so every board within about 1,000 ft of a dock shows Citi Bike. `?citibike=0` on a board's address turns it off in that browser (kept in localStorage as `'0'`, so every board stays off there), and `?citibike=1` turns it back on.
+- Tried against the real feed first (gbfs.citibikenyc.com is now allowed in the work environment, at the owner's OK): it answers with `Access-Control-Allow-Origin: *`, so riders' browsers read it directly and the relay isn't needed. Penn 5 docks, Grand Central 7, Times Sq 5, Bedford Av 5, each with its map; Jamaica, St. George, Flatbush Av and Parkchester have no dock within 1,000 ft and show nothing. No errors.
+- Test: smoke "Citi Bike (sample feed): on for everyone, ?citibike=0 off in one browser …" (still the sample feed, for fixed counts).

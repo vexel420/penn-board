@@ -21,16 +21,18 @@
 // Bike publishes them, with their time; distances straight-line from the
 // station. Plain line drawings for the bike and the dock, not Citi Bike's
 // marks. A board with no dock within about 1,000 ft shows none of it.
-// OFF until the owner's OK on the feed's terms: window.CITIBIKE_GBFS in
-// config.js. A board's address with ?citibike=1 turns it on in that browser
-// (to see it first; ?citibike=0 turns it back off).
+// On for everyone since the owner's OK on the feed's terms (Dec 15):
+// window.CITIBIKE_GBFS in config.js (empty turns it off). A board's address
+// with ?citibike=0 turns it off in that browser, ?citibike=1 back on (and on,
+// even with config.js empty, to see it first).
 const CB_FEED = 'https://gbfs.citibikenyc.com/gbfs/en/';
 const CB_BASE = (() => {
   try {
     const q = /[?&]citibike=([01])\b/.exec(location.search);
-    if (q) localStorage.setItem('citibike', q[1] === '1' ? '1' : '');
-    if (window.CITIBIKE_GBFS) return window.CITIBIKE_GBFS;
-    return localStorage.getItem('citibike') === '1' ? CB_FEED : '';
+    if (q) localStorage.setItem('citibike', q[1]);
+    const mine = localStorage.getItem('citibike');
+    if (mine === '0') return '';
+    return window.CITIBIKE_GBFS || (mine === '1' ? CB_FEED : '');
   } catch { return window.CITIBIKE_GBFS || ''; }
 })();
 const CB_NEAR_M = 305; // about 1,000 ft

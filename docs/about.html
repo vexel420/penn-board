@@ -134,8 +134,8 @@
 </div>
 <script src="config.js?v=202612150444"></script>
 <script>
-  // Citi Bike, once it's on (config.js), or in this browser (a board's ?citibike=1).
-  try { if (window.CITIBIKE_GBFS || localStorage.getItem('citibike') === '1') document.getElementById('about-citibike').hidden = false; } catch {}
+  // Citi Bike, when it's on (config.js), or in this browser (a board's ?citibike=1).
+  try { if (window.CITIBIKE_GBFS || localStorage.getItem('citibike') === '1') document.getElementById('about-citibike').hidden = false; } catch { if (window.CITIBIKE_GBFS) document.getElementById('about-citibike').hidden = false; }
   // Back to the board you came from (same site), else Penn.
   try {
     const r = document.referrer && new URL(document.referrer);

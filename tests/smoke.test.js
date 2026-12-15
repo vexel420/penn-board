@@ -745,18 +745,13 @@ module.exports = [
     },
   },
   {
-    name: 'Citi Bike (sample feed): off unless asked; the docks above the buses; a pill under an arriving train; the map',
+    name: 'Citi Bike (sample feed): on for everyone, ?citibike=0 off in one browser; the docks above the buses; a pill under an arriving train; the map',
     async run(h, t) {
       const { citiBikeRoute } = require('./citibike-fake');
-      // Off until the owner's OK (config.js): nothing shown, nothing asked of the feed.
-      const seen0 = [];
-      const off = await h.open('index.html', { settle: 1500, routes: [citiBikeRoute({ seen: seen0 })] });
-      const o = await off.evaluate(() => ({ base: CB_BASE, panel: !!document.getElementById('cb-panel'), pill: !!document.querySelector('.cb-pill') }));
-      t.check(!seen0.length && !o.base && !o.panel && !o.pill, `off: nothing shown, nothing asked of Citi Bike's feed (${JSON.stringify({ ...o, seen: seen0 })})`);
-      await off.close2();
-      // ?citibike=1: on in this browser.
+      // On for everyone (owner, Dec 15: "im ok with the terms add citi bike"): config.js.
       const seen = [];
-      const p = await h.open('index.html?citibike=1', { settle: 1500, routes: [citiBikeRoute({ seen })] });
+      const p = await h.open('index.html', { settle: 1500, routes: [citiBikeRoute({ seen })] });
+      t.check(await p.evaluate(() => CB_BASE === window.CITIBIKE_GBFS && /^https:\/\/gbfs\.citibikenyc\.com\//.test(CB_BASE)), 'on for everyone: config.js has the feed');
       await p.waitForFunction(() => typeof cbSt !== 'undefined' && cbSt && document.querySelectorAll('#cb-panel .cb-card').length, null, { timeout: 20000 });
       const a = await p.evaluate(() => {
         const pick = (track) => { const x = cbForExit(exitToText({ track, carrier: 'njt' })); return x ? `${x.d.id}/${x.score}` : ''; };
@@ -773,7 +768,7 @@ module.exports = [
           noTrack: /cb-pill/.test(r.noTrack), dep: /cb-pill/.test(r.dep),
         };
       });
-      t.check(seen.includes('station_information.json') && seen.includes('station_status.json'), `on with ?citibike=1: where the docks are, and their counts (${[...new Set(seen)].join(', ')})`);
+      t.check(seen.includes('station_information.json') && seen.includes('station_status.json'), `on: where the docks are, and their counts (${[...new Set(seen)].join(', ')})`);
       t.check(a.docks === 'a2,a1,a3,a4,a6,a5,a7', `the docks within about 1,000 ft, nearest first; the one 500 m off left out (${a.docks})`);
       t.check(a.inBus && a.cards.join('|') === '8 Ave & W 33 St:nobikes|8 Ave & W 31 St:ok|W 33 St & 7 Ave:ok|W 31 St & 7 Ave:full', `above the buses: the four nearest, no bikes and full marked (${a.cards.join(' | ')})`);
       t.check(/Map of the docks \(7\)/.test(a.mapBtn) && /^as of \d{1,2}:\d\d [AP]M/.test(a.asof), `"Map of the docks (7)", and the counts' time (${a.asof})`);
@@ -808,7 +803,13 @@ module.exports = [
       // ?citibike=0: off again in this browser.
       await p.goto(p.url().replace(/index\.html.*$/, 'index.html?citibike=0'));
       await p.waitForFunction(() => typeof board !== 'undefined' && board, null, { timeout: 60000 }); await p.waitForTimeout(800);
-      t.check(await p.evaluate(() => !CB_BASE && !document.getElementById('cb-panel') && localStorage.getItem('citibike') === ''), '?citibike=0 turns it off again');
+      t.check(await p.evaluate(() => !CB_BASE && !document.getElementById('cb-panel') && !document.querySelector('.cb-pill') && localStorage.getItem('citibike') === '0'), '?citibike=0 turns it off in this browser');
+      await p.goto(p.url().replace(/index\.html.*$/, 'gct.html'));
+      await p.waitForFunction(() => typeof board !== 'undefined' && board, null, { timeout: 60000 }); await p.waitForTimeout(800);
+      t.check(await p.evaluate(() => !CB_BASE && !document.getElementById('cb-panel')), 'and stays off on its other boards');
+      await p.goto(p.url().replace(/gct\.html.*$/, 'index.html?citibike=1'));
+      await p.waitForFunction(() => typeof board !== 'undefined' && board, null, { timeout: 60000 });
+      t.check(await p.evaluate(() => !!CB_BASE && localStorage.getItem('citibike') === '1'), '?citibike=1 turns it back on');
       await p.close2();
       // The counts can't be had: said so; no pill.
       const d = await h.open('index.html?citibike=1', { settle: 1500, routes: [citiBikeRoute({ down: true })] });
