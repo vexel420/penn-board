@@ -1488,10 +1488,12 @@ html.sw-open, html.sw-open body { overflow: hidden; }
 /* The rail (computers): your boards, every board, the map, side by side. */
 .sw-rail { display: none; }
 @media (min-width: 961px) {
-  body.sw-has-rail { padding-left: 18rem; }
-  body.sw-has-rail.sw-rail-off { padding-left: 4.4rem; }
+  body.sw-has-rail { padding-left: 16.5rem; }
+  /* (Folded; or, on narrower computers, opened over the board: boards.js, SW_RAIL_ROOM.) */
+  body.sw-has-rail.sw-rail-off, body.sw-has-rail.sw-rail-over { padding-left: 4.4rem; }
+  body.sw-rail-over .sw-rail { box-shadow: 16px 0 44px rgba(0, 0, 0, .62); }
   body.sw-has-rail .hub-dd { display: none; }
-  .sw-rail { display: flex; flex-direction: column; position: fixed; left: 0; top: 0; bottom: 0; width: 18rem; z-index: 90; box-sizing: border-box;
+  .sw-rail { display: flex; flex-direction: column; position: fixed; left: 0; top: 0; bottom: 0; width: 16.5rem; z-index: 90; box-sizing: border-box;
     background: #0e1512; border-right: 1px solid #2c3b33; color: #f2ead8; font-family: "Archivo", sans-serif; padding: 1rem .85rem .8rem; }
   .sw-rail-off .sw-rail { width: 4.4rem; padding: .85rem .5rem; align-items: center; gap: .55rem; }
 }

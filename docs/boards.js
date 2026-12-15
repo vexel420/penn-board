@@ -287,7 +287,14 @@ const SW_SPLIT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y
 // three groups that fold open in place, the map, side by side and About.
 const SW_RAIL_MQ = matchMedia('(min-width: 961px)');
 let swRailEdit = false;
-const swRailOff = () => swGet('railOff', '') === '1';
+// Room for the whole rail beside a board's columns: a train list needs about
+// 760 px of its own (style.css, "A narrow train column"), or its rows stack
+// like on a phone. Narrower computers (1280 and 1366 px laptops) get the rail
+// folded to its tiles; opened there, it lies over the board, which keeps its
+// columns, until a board is picked, Escape, or a click or Tab back on the board.
+const SW_RAIL_ROOM = matchMedia('(min-width: 1432px)');
+let swRailOver = false;
+const swRailOff = () => (SW_RAIL_ROOM.matches ? swGet('railOff', '') === '1' : !swRailOver);
 // A board's line: its next departure, then its alerts in amber.
 const swLineHtml = (ln) => (ln.main || ln.alerts ? `${swEsc(ln.main)}${ln.main && ln.alerts ? ' · ' : ''}${ln.alerts ? `<span class="al">${swEsc(ln.alerts)}</span>` : ''}` : '\u00a0');
 function swRailRow(h, opts = {}) {
@@ -365,9 +372,17 @@ function swRailBuild() {
   }
   const off = swRailOff();
   document.body.classList.toggle('sw-rail-off', off);
+  document.body.classList.toggle('sw-rail-over', !off && !SW_RAIL_ROOM.matches);
   const scroll = swRailEl.querySelector('.sw-rail-scroll'), y = scroll ? scroll.scrollTop : 0;
   swRailEl.innerHTML = off ? swRailSlimHtml() : swRailHtml();
   const s2 = swRailEl.querySelector('.sw-rail-scroll'); if (s2) s2.scrollTop = y;
+}
+// The rail lying over the board (no room beside it), folded back.
+function swRailShut(focus) {
+  if (!swRailOver) return;
+  swRailOver = false;
+  swRailBuild(); swRailLoad();
+  if (focus) { const b = swRailEl.querySelector('[data-rail-fold]'); if (b) b.focus(); }
 }
 // Only the sub-lines (each board's next departure), as their data comes in.
 function swRailLines(id) {
@@ -397,6 +412,9 @@ if (CAN_SWITCH) {
     if (window.BoardSummary) BoardSummary.on((id) => swRailLines(id));
     swRailLoad();
     SW_RAIL_MQ.addEventListener('change', () => { swRailLoad(); if (SW_RAIL_MQ.matches) swCloseSheet(); });
+    SW_RAIL_ROOM.addEventListener('change', () => { swRailOver = false; swRailBuild(); swRailLoad(); });
+    // (Tab back onto the board folds the rail lying over it.)
+    document.addEventListener('focusin', (e) => { if (swRailOver && swRailEl && !swRailEl.contains(e.target) && !e.target.closest('#sw-pal')) swRailShut(false); });
     document.addEventListener('visibilitychange', swRailLoad);
     // (The events come in after the rail is drawn: the stadiums row.)
     let evSeen = -1;
@@ -417,6 +435,8 @@ if (CAN_SWITCH) {
     if (document.getElementById('sw-pal') && !document.getElementById('sw-pal').hidden) swPalRender();
   });
   document.addEventListener('click', (e) => {
+    // (The rail lying over the board: a click on the board folds it, and goes on to what it was on.)
+    if (swRailOver && swRailEl && !swRailEl.contains(e.target) && !e.target.closest('#sw-pal')) swRailShut(false);
     const st = e.target.closest('[data-star]');
     if (st) {
       e.preventDefault(); e.stopPropagation();
@@ -449,7 +469,15 @@ if (CAN_SWITCH) {
     if (e.target.closest('[data-sw-close]')) { swCloseSheet(); return; }
     if (e.target.closest('[data-pal-open]')) { swPalOpen(); return; }
     if (e.target.closest('[data-pal-close]')) { swPalClose(); return; }
-    if (e.target.closest('[data-rail-fold]')) { swSet('railOff', swRailOff() ? '' : '1'); swRailBuild(); swRailLoad(); const b = swRailEl.querySelector('[data-rail-fold]'); if (b) b.focus(); window.dispatchEvent(new Event('resize')); return; }
+    if (e.target.closest('[data-rail-fold]')) {
+      // (Where there's room, the choice is kept; where there isn't, the rail opens over the board for now.)
+      const room = SW_RAIL_ROOM.matches;
+      if (room) swSet('railOff', swRailOff() ? '' : '1'); else swRailOver = !swRailOver;
+      swRailBuild(); swRailLoad();
+      const b = swRailEl.querySelector('[data-rail-fold]'); if (b) b.focus();
+      if (room) window.dispatchEvent(new Event('resize'));
+      return;
+    }
     if (e.target.closest('[data-rail-edit]')) { swRailEdit = !swRailEdit; swRailBuild(); const b = swRailEl.querySelector('[data-rail-edit]'); if (b) b.focus(); return; }
     const mv = e.target.closest('[data-rail-move]');
     if (mv) {
@@ -477,6 +505,7 @@ if (CAN_SWITCH) {
       if (h) { e.preventDefault(); if (h.id !== SW_HERE) location.href = h.page; }
       return;
     }
+    if (e.key === 'Escape' && swRailOver && !palOpen) { e.preventDefault(); swRailShut(true); return; }
     if (palOpen) {
       const items = [...pal.querySelectorAll('.sw-pr')];
       if (e.key === 'Escape') { e.preventDefault(); swPalClose(); return; }

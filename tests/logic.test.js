@@ -1370,7 +1370,8 @@ module.exports = [
         const set = document.querySelector('.foot [data-sf-set]');
         res.switch = !!set && set.querySelectorAll('button[data-sf]').length === 2;
         set.querySelector('[data-sf="1"]').click();
-        await new Promise((ok) => setTimeout(ok, 300));
+        // (The lines come with the subway's data, which can still be on its way.)
+        for (let i = 0; i < 100 && !document.querySelector('#subway .sf-line'); i++) await new Promise((ok) => setTimeout(ok, 100));
         res.onClass = document.body.classList.contains('step-free') && localStorage.getItem('stepFree') === '1';
         res.cards = document.querySelectorAll('#subway .sf-line').length;
         set.querySelector('[data-sf="0"]').click();

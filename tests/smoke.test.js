@@ -347,6 +347,27 @@ module.exports = [
       t.check(await d.evaluate(() => document.querySelectorAll('#panes .pane').length === 3 && document.body.classList.contains('four')), 'side by side with three boards (the rail’s 3)');
       await d.evaluate(() => { try { localStorage.removeItem('myBoards'); localStorage.removeItem('splitCount'); localStorage.removeItem('splitPair'); localStorage.removeItem('railGroup:subway'); } catch {} });
       await d.close2();
+      // A 1366 px laptop: no room for the whole rail beside a board's columns.
+      // It starts folded; opened, it lies over the board, which keeps its
+      // columns; Escape, or a click on the board, folds it back.
+      const n = await h.open('index.html', { viewport: { width: 1366, height: 800 }, settle: 1500 });
+      const geo = () => n.evaluate(() => ({ off: document.body.classList.contains('sw-rail-off'), over: document.body.classList.contains('sw-rail-over'), w: Math.round(document.getElementById('sw-rail').getBoundingClientRect().width),
+        left: Math.round(document.querySelector('.layout').getBoundingClientRect().left), cols: getComputedStyle(document.querySelector('.cols')).display !== 'none', kept: localStorage.getItem('railOff'), focus: document.activeElement && document.activeElement.matches('[data-rail-fold]') }));
+      const n0 = await geo();
+      t.check(n0.off && !n0.over && n0.w < 80 && n0.cols, `1366 px: the rail starts folded, the board keeps its columns (${JSON.stringify(n0)})`);
+      await n.click('#sw-rail [data-rail-fold]'); await n.waitForTimeout(300);
+      const n1 = await geo();
+      t.check(!n1.off && n1.over && n1.w > 250 && n1.left === n0.left && n1.cols && n1.focus && n1.kept === null, `» opens it over the board: the board doesn’t move or stack, nothing kept (${JSON.stringify(n1)})`);
+      t.check(await n.evaluate(() => document.querySelectorAll('#sw-rail .sw-rail-mine .sw-rb').length >= 3 && !!document.querySelector('#sw-rail .sw-maplink, #sw-rail a[href^="map.html"]')), 'opened: your boards and the map');
+      await n.keyboard.press('Escape'); await n.waitForTimeout(300);
+      const n2 = await geo();
+      t.check(n2.off && !n2.over && n2.focus, `Escape folds it back, to » (${JSON.stringify(n2)})`);
+      await n.click('#sw-rail [data-rail-fold]'); await n.waitForTimeout(300);
+      await n.mouse.click(1000, 120); await n.waitForTimeout(300);
+      const n3 = await geo();
+      t.check(n3.off && !n3.over && n3.kept === null, `a click on the board folds it back (${JSON.stringify(n3)})`);
+      t.check(!n.errors.length, `no errors at 1366 px${n.errors.length ? `: ${n.errors[0]}` : ''}`);
+      await n.close2();
     },
   },
   {

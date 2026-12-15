@@ -32,9 +32,10 @@ function makeHelpers(browser, base, devices) {
   // A board page, loaded and with its data in. Collects page errors and
   // failed loads of the site's own scripts and styles.
   async function open(page, opts = {}) {
+    // (opts.viewport: { width, height } for a computer of another size.)
     // (opts.routes: [[url pattern, handler]], answers faked for those requests;
     // service workers blocked then, so none can answer them first.)
-    const ctx = await browser.newContext({ ...(opts.desktop ? { viewport: { width: 1440, height: 900 } } : { ...phone, deviceScaleFactor: 1 }), ...(opts.routes ? { serviceWorkers: 'block' } : {}) });
+    const ctx = await browser.newContext({ ...(opts.viewport ? { viewport: opts.viewport } : opts.desktop ? { viewport: { width: 1440, height: 900 } } : { ...phone, deviceScaleFactor: 1 }), ...(opts.routes ? { serviceWorkers: 'block' } : {}) });
     const p = await ctx.newPage();
     for (const [re, fn] of opts.routes || []) await p.route(re, fn);
     p.errors = [];
