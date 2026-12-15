@@ -885,6 +885,9 @@ a.bus-pl:hover, a.bus-pl:focus-visible { outline: 2px solid var(--gold); outline
 .wt-nm { grid-area: nm; min-width: 0; }
 .wt-nm b { font-weight: 700; }
 .wt-nm small { display: block; color: var(--dim); font-size: .78rem; }
+/* An address (route me, step 2): a pin before its name, in the list and in From and To. */
+.wt-pin { width: .95em; height: .95em; vertical-align: -.12em; margin-right: .25em; color: var(--dim); }
+.wt-geo-off { font-size: .8rem; }
 .wt-boro { grid-area: boro; color: var(--dim); font-size: .78rem; }
 .wt-ln { grid-area: ln; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: .15rem; max-width: 9.5rem; }
 .wt-ln .bullet.tiny { display: inline-grid; width: 1.3rem; height: 1.3rem; font-size: .74rem; box-shadow: none; }

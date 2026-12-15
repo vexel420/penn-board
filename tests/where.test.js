@@ -3,6 +3,7 @@
 // docs/subway-net.json). Routes are checked at fixed times against the MTA's
 // timetable, without live trains, so they don't depend on the hour the tests
 // run; the sheet is checked with the board's own live data.
+const { geoRoute } = require('./geosearch-fake');
 const loadAll = (p) => p.evaluate(async () => {
   loadSubwayData();
   await loadSubwayNet();
@@ -422,7 +423,7 @@ module.exports = [
       await p.tap('.wt-from [data-wt-from-edit]');
       await p.waitForTimeout(300);
       const ed = await p.evaluate(() => ({ focus: document.activeElement && document.activeElement.id, here: (document.querySelector('#chg-below [data-wt-from]') || {}).textContent, to: !!document.getElementById('wt-q'), label: $('wt-fq') && $('wt-fq').getAttribute('aria-label'), map: $('chg-map').hidden }));
-      t.check(ed.focus === 'wt-fq' && ed.label === 'From: a station' && ed.here === 'Times Sq–42 StThis board' && !ed.to && ed.map, `Change: the From box ready to type in, this board first (${JSON.stringify(ed)})`);
+      t.check(ed.focus === 'wt-fq' && ed.label === 'From: a station or an address' && ed.here === 'Times Sq–42 StThis board' && !ed.to && ed.map, `Change: the From box ready to type in, this board first (${JSON.stringify(ed)})`);
       await p.tap('[data-wt-from-cancel]');
       await p.waitForTimeout(300);
       const back = await p.evaluate(() => ({ from: (document.querySelector('.wt-from b') || {}).textContent, q: !!document.getElementById('wt-q'), fq: !!document.getElementById('wt-fq'), focus: document.activeElement && document.activeElement.dataset.wtFromEdit !== undefined, board: !!document.querySelector('.wt-from .wt-board') }));
@@ -548,6 +549,155 @@ module.exports = [
       t.check(se.n >= 1 && !se.lead && !se.sort && se.fares.every((x) => /^\$3\.00 one way/.test(x)) && se.s === 'A28', `Secaucus, From 34 St-Penn Station (A C E): the subway from there, its fare alone (${JSON.stringify(se)})`);
       t.check(!s.errors.length, `no errors${s.errors.length ? `: ${s.errors[0]}` : ''}`);
       await s.close2();
+    },
+  },
+  {
+    // Owner, Dec 15 (route me, step 2): "Could we have a way to enter an
+    // address or station name for the route me feature? I think having an
+    // address would be the best way to incorporate all train subway and bus
+    // options across the networks in one place." From and To take a New York
+    // City address, found by NYC GeoSearch: here a stand-in for it
+    // (tests/geosearch-fake.js; real places, where they are). The ways start
+    // or end with a walk, worked out from the distance (about). The timetable
+    // at noon on a weekday, no live trains: the same ways whenever the tests run.
+    name: 'Where to: addresses (route me, step 2): to and from an address, the walk at each end, on the map; too far; close enough to walk; GeoSearch down',
+    async run(h, t) {
+      const asked = [];
+      const p = await h.open('tsq.html', { settle: 2000, routes: [geoRoute(asked)] });
+      await loadAll(p);
+      await p.evaluate(() => {
+        try { localStorage.removeItem('whereRecent'); } catch {}
+        const orig = wtCtx;
+        wtCtx = (nowS) => ({ ...orig(nowS), nowM: 12 * 60, day: () => 'weekday', live: { ok: false, by: new Map() }, closed: new Map() });
+      });
+      await p.evaluate(() => openWhere());
+      await p.waitForFunction(() => document.getElementById('wt-q'), null, { timeout: 20000 });
+      // The labels on the map: none over another, over the map's buttons and credits, or off it.
+      const clash = () => p.evaluate(() => {
+        const box = $('chg-map').getBoundingClientRect();
+        const ls = [...document.querySelectorAll('#chg-map .cm-label')].map((e) => [e.textContent.replace(/\s+/g, ' ').trim(), e.getBoundingClientRect()]);
+        const cs = [...document.querySelectorAll('#chg-map .leaflet-control')].map((e) => e.getBoundingClientRect()).filter((b) => b.width && b.height);
+        const over = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+        const bad = [];
+        ls.forEach(([n, a], i) => {
+          for (const [m, b] of ls.slice(i + 1)) if (over(a, b)) bad.push(`${n} over ${m}`);
+          if (cs.some((c) => over(a, c))) bad.push(`${n} over a button or the credits`);
+          if (a.left < box.left - 1 || a.right > box.right + 1 || a.top < box.top - 1 || a.bottom > box.bottom + 1) bad.push(`${n} off the map`);
+        });
+        return bad;
+      });
+      // To an address: "350 5", the Empire State Building.
+      await p.fill('#wt-q', '350 5');
+      await p.waitForFunction(() => document.querySelector('.wt-places [data-wt]'), null, { timeout: 10000 });
+      const list = await p.evaluate(() => ({
+        h: [...document.querySelectorAll('#wt-results .wt-h')].map((x) => x.textContent),
+        rows: [...document.querySelectorAll('.wt-places [data-wt]')].map((b) => ({ key: b.dataset.wt, name: b.querySelector('.wt-nm b').textContent, small: b.querySelector('.wt-nm small').textContent, boro: b.querySelector('.wt-boro').textContent, pin: !!b.querySelector('.wt-pin') })),
+      }));
+      const r0 = list.rows[0] || {};
+      t.check(list.h.join() === 'Addresses' && list.rows.length === 1 && r0.name === '350 5 Avenue' && r0.small === 'Address' && r0.boro === 'Manhattan' && r0.pin && r0.key === 'a:40.74844,-73.98566:Manhattan:350 5 Avenue', `"350 5": GeoSearch's 350 5 AVENUE under Addresses, as "350 5 Avenue", Manhattan (${JSON.stringify(list)})`);
+      await p.tap('.wt-places [data-wt]');
+      await p.waitForFunction(() => typeof changeMap !== 'undefined' && changeMap && changeMap._loaded && [...document.querySelectorAll('#chg-map .cm-label')].some((x) => /Where you’re going/.test(x.textContent)), null, { timeout: 30000 });
+      await p.waitForTimeout(800);
+      const to = await p.evaluate(() => ({
+        to: (document.querySelector('.wt-to b') || {}).textContent, boro: (document.querySelector('.wt-to small') || {}).textContent, pin: !!document.querySelector('.wt-to .wt-pin'), board: !!document.querySelector('.wt-to .wt-board'),
+        legs: [...document.querySelectorAll('#chg-below .wt-card')].map((c) => [...c.querySelectorAll('.legs li')].map((li) => li.lastElementChild.textContent)), same: [...document.querySelectorAll('#chg-below .wt-same')].map((x) => x.textContent),
+        make: !!document.querySelector('.wt-make'), note: [...document.querySelectorAll('#chg-below .cm-live')].map((x) => x.textContent).join(' '),
+        trips: whereTrips.map((x) => ({ off: stationName(x.dest), walk: x.endWalk, to: x.toPlace && x.toPlace.name })),
+        recent: JSON.parse(localStorage.getItem('whereRecent') || '[]'),
+        labels: [...document.querySelectorAll('#chg-map .cm-label')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()),
+        aria: $('chg-map').getAttribute('aria-label'), key: [...document.querySelectorAll('#wt-under .wt-key li')].map((x) => x.textContent),
+      }));
+      const fast = to.legs[0] || [];
+      const walkAll = +((to.same.join(' ').match(/Or walk: about (\d+) min\./) || [])[1] || 0);
+      t.check(to.to === '350 5 Avenue' && to.boro === 'Manhattan' && to.pin && !to.board, `To: 350 5 Avenue, Manhattan, an address (no board of its own) (${JSON.stringify([to.to, to.boro])})`);
+      t.check(to.trips.length >= 1 && to.trips.every((x) => x.to === '350 5 Avenue' && x.walk >= 1 && x.walk <= 20) && to.trips[0].off === '34 St-Herald Sq' && to.trips[0].walk <= 6, `the ways: by train to a station near it, then a walk; the fastest to 34 St-Herald Sq (${to.trips.map((x) => `${x.off}, then ${x.walk} min`).join('; ')})`);
+      t.check(/^Get off at 34 St-Herald Sq, then walk to 350 5 Avenue \(about \d+ min\)$/.test(fast[fast.length - 2] || '') && fast[fast.length - 1] === 'Arrive at 350 5 Avenue (estimated)', `its last steps: get off, walk there (about), arrive (${fast.slice(-2).join(' | ')})`);
+      t.check(walkAll >= 8 && walkAll <= 16, `or walk all the way, about ${walkAll} min (${to.same.join(' | ')})`);
+      t.check(!to.make && /Walks to and from an address are worked out from the distance \(about\): allow longer\./.test(to.note), 'no board made to an address; the walks: about, from the distance');
+      t.check(to.recent[0] === r0.key, `kept as a recent place (${to.recent[0]})`);
+      t.check(to.labels.some((x) => /^34 St–Herald Sq ?Get off, walk about \d+ min$/.test(x)) && to.labels.some((x) => /^350 5 Avenue ?Where you’re going$/.test(x)) && to.key.includes('Walk'), `the map: where to get off and walk, and the address (${to.labels.join(' | ')})`);
+      t.check(/^Map of this way to 350 5 Avenue: the .+, then a walk to 350 5 Avenue\.$/.test(to.aria || ''), `the map in words (${to.aria})`);
+      const c1 = await clash();
+      t.check(!c1.length, `its labels: none over another, the map's buttons or credits, or off it (${c1.join('; ')})`);
+      // Under Recent, the address again.
+      await p.tap('.wt-to [data-wt-search]');
+      await p.waitForTimeout(300);
+      const rec = await p.evaluate(() => [...document.querySelectorAll('#wt-results .wt-place')].map((b) => `${b.querySelector('.wt-nm b').textContent}|${b.dataset.wt}`));
+      t.check(rec.length === 1 && rec[0] === `350 5 Avenue|${r0.key}`, `under Recent: the address (${rec.join()})`);
+      await p.tap('#wt-results .wt-place');
+      await p.waitForTimeout(400);
+      // From an address: "eastern", 200 Eastern Parkway (the Brooklyn Museum).
+      await p.tap('.wt-from [data-wt-from-edit]');
+      await p.fill('#wt-fq', 'eastern');
+      await p.waitForFunction(() => document.querySelector('.wt-places [data-wt-from]'), null, { timeout: 10000 });
+      const fk = await p.evaluate(() => {
+        const k = document.querySelector('.wt-places [data-wt-from]').dataset.wtFrom;
+        // (The feed near it, read: nothing in it, so the first trains are from the timetable too.)
+        wtFromLiveData.set(k, { at: Date.now() + 3600e3, ok: true, by: new Map(), lines: new Set() });
+        return k;
+      });
+      await p.tap(`.wt-places [data-wt-from="${fk}"]`);
+      await p.waitForFunction(() => [...document.querySelectorAll('#chg-map .cm-label')].some((x) => /Start here: walk to the train/.test(x.textContent)), null, { timeout: 30000 });
+      await p.waitForTimeout(800);
+      const fr = await p.evaluate(() => ({
+        from: (document.querySelector('.wt-from b') || {}).textContent, boro: (document.querySelector('.wt-from small') || {}).textContent, pin: !!document.querySelector('.wt-from .wt-pin'), board: !!document.querySelector('.wt-from .wt-board'),
+        legs: [...document.querySelectorAll('#chg-below .wt-card')].map((c) => [...c.querySelectorAll('.legs li')].map((li) => li.lastElementChild.textContent)), note: [...document.querySelectorAll('#chg-below .cm-live')].map((x) => x.textContent).join(' '),
+        trips: whereTrips.map((x) => ({ from: x.fromPlace && x.fromPlace.name, walk: x.startWalk, to: x.toPlace && x.toPlace.name })),
+        labels: [...document.querySelectorAll('#chg-map .cm-label')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()),
+        aria: $('chg-map').getAttribute('aria-label'), sig: whereMapSig, wf: whereFrom,
+      }));
+      const f0 = fr.legs[0] || [];
+      t.check(fr.from === '200 Eastern Parkway' && fr.boro === 'Brooklyn' && fr.pin && !fr.board && fr.wf === fk, `From: 200 Eastern Parkway, Brooklyn (${JSON.stringify([fr.from, fr.boro])})`);
+      t.check(fr.trips.length >= 1 && fr.trips.every((x) => x.from === '200 Eastern Parkway' && x.to === '350 5 Avenue' && x.walk >= 1 && x.walk <= 20), `the ways: a walk to a station near it, the trains, a walk to 350 5 Avenue (${fr.trips.map((x) => `walk ${x.walk} min first`).join('; ')})`);
+      t.check(/^Walk to .+ \(about \d+ min\), then the /.test(f0[0] || '') && /, then walk to 350 5 Avenue \(about \d+ min\)$/.test(f0[f0.length - 2] || ''), `the fastest: the walk to the train first, the walk at the end (${f0.join(' | ')})`);
+      t.check(/First train: live from the MTA’s feed near 200 Eastern Parkway where marked live\./.test(fr.note), 'the first train: live from the feed near it, where marked live');
+      t.check(fr.labels.some((x) => /^★ 200 Eastern Parkway ?Start here: walk to the train$/.test(x)) && fr.labels.some((x) => /^350 5 Avenue ?Where you’re going$/.test(x)) && fr.sig.startsWith(`${fk}>`), `the map: from the address to the address (${fr.labels.join(' | ')})`);
+      t.check(/^Map of this way to 350 5 Avenue: a walk from 200 Eastern Parkway to .+, then a walk to 350 5 Avenue\.$/.test(fr.aria || ''), `the map in words (${fr.aria})`);
+      const c2 = await clash();
+      t.check(!c2.length, `its labels: none over another, the map's buttons or credits, or off it (${c2.join('; ')})`);
+      // From the address to a station: the board made is the station the first way starts at.
+      await p.tap('.wt-to [data-wt-search]');
+      await p.fill('#wt-q', 'union sq');
+      await p.waitForTimeout(200);
+      await p.press('#wt-q', 'Enter');
+      await p.waitForTimeout(800);
+      const mk = await p.evaluate(() => {
+        const a = document.querySelector('.wt-make a'), x = whereTrips[0], s = a && new URLSearchParams(a.getAttribute('href').split('?')[1]).get('s');
+        return { href: a && a.getAttribute('href'), s, near: wtFromSt().ids.includes(s), first: x && (x.chain[0].walk ? x.chain[0].walk.from : x.chain[0].s), small: (document.querySelector('.wt-make small') || {}).textContent, name: s && stationName(s) };
+      });
+      t.check(!!mk.href && /^station\.html\?s=[^&]+&to=c\d+/.test(mk.href) && mk.near && mk.s === mk.first && (mk.small || '').startsWith(`${mk.name} to `), `Make this a board: from the station the first way starts at, by the address (${mk.href}; ${mk.small})`);
+      // Too far from any station: Breezy Point.
+      await p.tap('.wt-from [data-wt-from-edit]');
+      await p.fill('#wt-fq', 'breezy');
+      await p.waitForFunction(() => document.querySelector('.wt-places [data-wt-from]'), null, { timeout: 10000 });
+      await p.tap('.wt-places [data-wt-from]');
+      await p.waitForTimeout(500);
+      const far = await p.evaluate(() => ({ text: $('chg-below').textContent.trim(), map: $('chg-map').hidden, n: document.querySelectorAll('#chg-below .wt-card').length }));
+      t.check(far.text === 'No subway or Staten Island Railway station is within a 20-minute walk of Breezy Point.' && far.map && !far.n, `Breezy Point: no station within a 20-minute walk, and it says so (${far.text})`);
+      // Close enough to walk: from 1 Times Square to Times Sq-42 St.
+      await p.tap('.wt-to [data-wt-search]');
+      await p.fill('#wt-q', 'times sq');
+      await p.waitForTimeout(200);
+      await p.tap('#wt-results .wt-list:not(.wt-places) [data-wt]');
+      await p.waitForTimeout(300);
+      await p.tap('.wt-from [data-wt-from-edit]');
+      await p.fill('#wt-fq', 'times sq');
+      await p.waitForFunction(() => document.querySelector('.wt-places [data-wt-from]'), null, { timeout: 10000 });
+      await p.tap('.wt-places [data-wt-from]');
+      await p.waitForTimeout(500);
+      const close = await p.evaluate(() => ({ text: $('chg-below').textContent.trim(), map: $('chg-map').hidden }));
+      t.check(/^Times Sq-42 St is about a [1-8]-min walk from 1 Times Square: no train needed\.$/.test(close.text) && close.map, `1 Times Square to Times Sq-42 St: a walk, no train needed (${close.text})`);
+      // GeoSearch down: stations only, and it says so.
+      await p.tap('.wt-to [data-wt-search]');
+      await p.fill('#wt-q', 'fail here');
+      await p.waitForFunction(() => document.querySelector('#chg-below .wt-geo-off'), null, { timeout: 10000 });
+      const down = await p.evaluate(() => $('chg-below').textContent);
+      t.check(/No station by that name\./.test(down) && /Addresses can’t be looked up right now \(NYC GeoSearch didn’t answer\): stations only\./.test(down), `GeoSearch down: stations only, and it says so (${down})`);
+      // GeoSearch: asked once for each thing typed (then remembered), only that.
+      const typed = ['350 5', 'eastern', 'union sq', 'breezy', 'times sq', 'fail here'];
+      t.check(asked.every((x) => typed.includes(x)) && ['350 5', 'eastern', 'breezy', 'times sq', 'fail here'].every((x) => asked.filter((y) => y === x).length === 1), `GeoSearch asked once for each, only what was typed (${asked.join(' | ')})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
     },
   },
   {

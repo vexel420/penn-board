@@ -26,6 +26,7 @@ function serve(port) {
 // Safari has no scroll anchoring; Chromium does. Tests turn it off so they see
 // what an iPhone sees (the board turns it off itself too).
 const NO_ANCHOR = '*{overflow-anchor:none!important}';
+const GEOSEARCH = /^https:\/\/geosearch\.planninglabs\.nyc\//;
 
 function makeHelpers(browser, base, devices) {
   const phone = devices['iPhone 13'];
@@ -37,6 +38,10 @@ function makeHelpers(browser, base, devices) {
     // service workers blocked then, so none can answer them first.)
     const ctx = await browser.newContext({ ...(opts.viewport ? { viewport: opts.viewport } : opts.desktop ? { viewport: { width: 1440, height: 900 } } : { ...phone, deviceScaleFactor: 1 }), ...(opts.routes ? { serviceWorkers: 'block' } : {}) });
     const p = await ctx.newPage();
+    // NYC GeoSearch (Where to's addresses): nothing found, unless a test
+    // answers for it (opts.routes, which come after and so go first), so no
+    // test depends on the network or on what GeoSearch knows today.
+    await p.route(GEOSEARCH, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"type":"FeatureCollection","features":[]}' }));
     for (const [re, fn] of opts.routes || []) await p.route(re, fn);
     p.errors = [];
     p.on('pageerror', (e) => p.errors.push(e.message));
@@ -67,4 +72,4 @@ class Report {
   }
 }
 
-module.exports = { serve, makeHelpers, Report, NO_ANCHOR };
+module.exports = { serve, makeHelpers, Report, NO_ANCHOR, GEOSEARCH };

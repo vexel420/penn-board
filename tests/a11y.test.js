@@ -8,6 +8,7 @@
 // .github/workflows/tests.yml). Live data changes what's on screen, so each
 // check names the rule and the first element it found, to fix from there.
 const fs = require('fs');
+const { geoRoute } = require('./geosearch-fake');
 
 let AXE = null;
 try { AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch {}
@@ -181,6 +182,38 @@ module.exports = [
       await ways(q);
       await axeCheck(q, t, 'a board made from a route, on a computer');
       await q.close2();
+    },
+  },
+  {
+    // Route me, step 2: addresses in Where to (a stand-in for NYC GeoSearch,
+    // tests/geosearch-fake.js): found, the ways to one and from one, GeoSearch down.
+    name: 'Accessibility: Where to with addresses (found, the ways to one and from one, GeoSearch down)',
+    async run(h, t) {
+      if (!AXE) return;
+      const p = await h.open('tsq.html', { settle: 3000, routes: [geoRoute()] });
+      await p.evaluate(() => openWhere());
+      await p.waitForFunction(() => typeof wtStationList === 'function' && wtStationList() && document.getElementById('wt-q'), null, { timeout: 60000 });
+      await p.fill('#wt-q', '350 5');
+      await p.waitForFunction(() => document.querySelector('.wt-places [data-wt]'), null, { timeout: 10000 }).catch(() => {});
+      await axeCheck(p, t, 'Where to, an address found');
+      await p.click('.wt-places [data-wt]');
+      await p.waitForFunction(() => document.querySelector('#chg-below .wt-card') && document.querySelector('#chg-map .cm-label.wt-l'), null, { timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(800);
+      await axeCheck(p, t, 'Where to, the ways to an address, and its map');
+      await p.click('.wt-from [data-wt-from-edit]');
+      await p.fill('#wt-fq', 'eastern');
+      await p.waitForFunction(() => document.querySelector('.wt-places [data-wt-from]'), null, { timeout: 10000 }).catch(() => {});
+      await p.evaluate(() => { const b = document.querySelector('.wt-places [data-wt-from]'); if (b) wtFromLiveData.set(b.dataset.wtFrom, { at: Date.now() + 3600e3, ok: true, by: new Map(), lines: new Set() }); });
+      await p.click('.wt-places [data-wt-from]');
+      await p.waitForFunction(() => [...document.querySelectorAll('#chg-map .cm-label')].some((x) => /Start here: walk to the train/.test(x.textContent)), null, { timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(800);
+      await axeCheck(p, t, 'Where to, the ways from an address, and its map');
+      await p.click('.wt-to [data-wt-search]');
+      await p.fill('#wt-q', 'fail here');
+      await p.waitForFunction(() => document.querySelector('#chg-below .wt-geo-off'), null, { timeout: 10000 }).catch(() => {});
+      await axeCheck(p, t, 'Where to, GeoSearch down');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
     },
   },
   {

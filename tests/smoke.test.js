@@ -702,6 +702,8 @@ module.exports = [
       t.check(ops.every((o) => about.rows.includes(o)), `a source for every operator on the boards (${about.rows.join(', ')})`);
       t.check(/may not be real-time data/.test(about.text) && /Confirm on the station screens/.test(about.text) && /not affiliated with or licensed by/.test(about.text), 'the disclaimer: may not be real-time, confirm on the screens, not affiliated');
       t.check(/No accounts, no ads and no analytics/.test(about.text) && /Turning notifications off deletes them/.test(about.text), 'privacy: no accounts, and notifications deleted when turned off');
+      // (Route me, step 2: addresses in Where to, found by NYC GeoSearch.)
+      t.check(about.rows.includes('Addresses') && /NYC GeoSearch, from the NYC Department of City Planning/.test(about.text) && /What you type in Where to is also sent from your browser to NYC GeoSearch/.test(about.text), 'addresses: NYC GeoSearch named as the source, and what\'s sent to it');
       t.check(/OpenStreetMap/.test(about.text) && /Jason Gibbs/.test(about.text) && /Moynihan Train Hall/.test(about.text), 'credits: OpenStreetMap, Moynihan Train Hall’s map, Jason Gibbs’s guides');
       t.check(/\/stg\.html$/.test(about.back || ''), `"Back to the boards" goes back to St. George (${about.back})`);
       t.check(about.wide, 'no sideways scrolling on a phone');
