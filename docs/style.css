@@ -133,6 +133,13 @@ h1 {
 .row.go { background: var(--enamel-2); border-left-color: var(--gold); }
 .row.stop .place { text-decoration: line-through; text-decoration-thickness: 2px; }
 .row.gone { opacity: .72; } /* (dimmed, but its grey text still 4.5:1 on every board's colours; accessibility pass, Dec 14) */
+/* A cancelled train in its last 30 s fades too, and its red "Cancelled" at
+   72% was about 4:1 (CI's axe check on Penn's arrivals, Dec 15): a lighter
+   red, 5.5:1 or more on every board's colours. A faded row also loses the
+   boarding highlight: on Grand Central's lighter ground, orange "Delayed"
+   in a faded row fell to 4.2:1. (tests/a11y.test.js fades rows on each.) */
+.row.gone .status.stop { color: #ffb3a8; }
+.row.go.gone { background: none; }
 /* A faded arrival's carrier plate is drawn as an outline: white on a filled plate
    falls under 4.5:1 once the row is dimmed (axe, Dec 14). */
 .rows .row.gone .plate { background: none; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); }

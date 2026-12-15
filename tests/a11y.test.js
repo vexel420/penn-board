@@ -108,6 +108,69 @@ module.exports = [
     },
   },
   {
+    // A row fades (.row.gone, 72%) as a cancelled train leaves the board and
+    // once an arrival is past its time. Live data seldom has one on screen
+    // when the check runs: CI met a cancelled train in its last 30 s on
+    // Dec 15, its red at 4:1. So these rows are made here and checked on
+    // every board's colours (each body.hub-… that sets --enamel, and Penn's).
+    name: 'Accessibility: rows as they fade (a cancelled train, arrivals past their time), on every board\'s colours',
+    async run(h, t) {
+      if (!AXE) return;
+      const p = await h.open('index.html', { settle: 2500 });
+      await tab(p, 'arrivals');
+      await p.addScriptTag({ content: AXE });
+      const themes = await p.evaluate(async () => {
+        // (No refreshes meanwhile: a full render could take the rows away.)
+        refresh = () => Promise.resolve();
+        try { await loading; } catch {}
+        lastGood = Date.now(); // (not stale: a stale board greys a boarding train)
+        const now = Date.now() / 1000;
+        const ul = document.createElement('ul');
+        ul.className = 'rows'; ul.id = 'a11y-fade';
+        ul.innerHTML = [
+          // Cancelled, in its last 30 s on the board.
+          { id: 'fa1', carrier: 'njt', train: '3867', place: 'Trenton', time: now - CANCELLED_SHOWN_S + 10, track: '', status: 'Cancelled', tone: 'stop' },
+          // Past its time, 5 min late ("Delayed", "Now …" in orange).
+          { id: 'fa2', carrier: 'lirr', train: '1234', place: 'Babylon', time: now - 90, sched: now - 390, lateMin: 5, track: '19', status: 'Arrived', tone: 'late' },
+          // Through train boarding after it arrived, late: the boarding highlight.
+          { id: 'fa3', carrier: 'amtrak', train: '171', place: 'Washington', time: now - 60, sched: now - 360, lateMin: 5, track: '9', status: 'Boarding', tone: 'go', continuesTo: 'Boston', departsAt: now + 900 },
+          // Past its time, on time.
+          { id: 'fa4', carrier: 'njt', train: '3911', place: 'Long Branch', time: now - 45, track: '4', status: 'Arrived', tone: 'ok' },
+        ].map(rowHtml).join('');
+        document.getElementById('rows').after(ul);
+        const hubs = [];
+        for (const s of document.styleSheets) {
+          let rules = [];
+          try { rules = [...s.cssRules]; } catch {}
+          for (const r of rules) {
+            const m = /^body\.(hub-[\w-]+)$/.exec(r.selectorText || '');
+            if (m && r.style.getPropertyValue('--enamel').trim()) hubs.push(m[1]);
+          }
+        }
+        return ['', ...new Set(hubs)];
+      });
+      const faded = await p.evaluate(() => [...document.querySelectorAll('#a11y-fade > li')].map((li) => li.className));
+      t.check(faded.length === 4 && faded.every((c) => / gone$/.test(c)) && /^row stop /.test(faded[0]) && /^row go /.test(faded[2]),
+        `the four rows are faded, one cancelled and one boarding (${JSON.stringify(faded)})`);
+      t.check(themes.length >= 40, `every board's colours (${themes.length})`);
+      const bad = [];
+      for (const hub of themes) {
+        const v = await p.evaluate(async (hub) => {
+          document.body.classList.remove(...[...document.body.classList].filter((c) => c.startsWith('hub-')));
+          if (hub) document.body.classList.add(hub);
+          const ul = document.getElementById('a11y-fade');
+          if (!ul || !ul.getBoundingClientRect().height) return ['the rows are not on screen'];
+          return (await axe.run('#a11y-fade', { runOnly: { type: 'rule', values: ['color-contrast'] }, resultTypes: ['violations'] })).violations
+            .flatMap((x) => x.nodes.map((n) => `${n.target.join(' ').slice(0, 60)}${n.any[0] && n.any[0].data ? ` ${n.any[0].data.contrastRatio}:1` : ''}`));
+        }, hub);
+        if (v.length) bad.push(`${hub || 'Penn'}: ${v.slice(0, 2).join(', ')}`);
+      }
+      t.check(!bad.length, `faded rows keep 4.5:1 (3:1 for the big times) on every board's colours${bad.length ? `: ${bad.slice(0, 4).join('; ')}` : ''}`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     name: 'Accessibility: Citi Bike (sample feed), the docks, a pill under an arriving train, the map',
     async run(h, t) {
       if (!AXE) return;
