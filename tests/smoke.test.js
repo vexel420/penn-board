@@ -693,4 +693,79 @@ module.exports = [
       for (const u of ['csq.html', 'index.html']) { const r = icons(u); if (!fs.existsSync(path.join(DOCS, r.icon)) || !fs.existsSync(path.join(DOCS, r.badge))) t.check(false, `${u}: ${r.icon} or ${r.badge} missing`); }
     },
   },
+  {
+    name: 'Citi Bike (sample feed): off unless asked; the docks above the buses; a pill under an arriving train; the map',
+    async run(h, t) {
+      const { citiBikeRoute } = require('./citibike-fake');
+      // Off until the owner's OK (config.js): nothing shown, nothing asked of the feed.
+      const seen0 = [];
+      const off = await h.open('index.html', { settle: 1500, routes: [citiBikeRoute({ seen: seen0 })] });
+      const o = await off.evaluate(() => ({ base: CB_BASE, panel: !!document.getElementById('cb-panel'), pill: !!document.querySelector('.cb-pill') }));
+      t.check(!seen0.length && !o.base && !o.panel && !o.pill, `off: nothing shown, nothing asked of Citi Bike's feed (${JSON.stringify({ ...o, seen: seen0 })})`);
+      await off.close2();
+      // ?citibike=1: on in this browser.
+      const seen = [];
+      const p = await h.open('index.html?citibike=1', { settle: 1500, routes: [citiBikeRoute({ seen })] });
+      await p.waitForFunction(() => typeof cbSt !== 'undefined' && cbSt && document.querySelectorAll('#cb-panel .cb-card').length, null, { timeout: 20000 });
+      const a = await p.evaluate(() => {
+        const pick = (track) => { const x = cbForExit(exitToText({ track, carrier: 'njt' })); return x ? `${x.d.id}/${x.score}` : ''; };
+        const row = (o) => rowHtml({ carrier: 'njt', train: '3867', place: 'Trenton', time: Date.now() / 1000 + 300, status: 'On time', tone: 'ok', ...o });
+        const v = view; view = 'arrivals';
+        const r = { t7: pick('7'), t20: pick('20'), t3: pick('3'), arr: row({ id: 'x1', track: '7' }), noTrack: row({ id: 'x2', track: '' }) };
+        view = 'departures'; r.dep = row({ id: 'x3', track: '7' }); view = v;
+        return {
+          docks: cbDocks.map((d) => d.id).join(), inBus: !!document.querySelector('#bus-panel > #cb-panel'),
+          cards: [...document.querySelectorAll('#cb-panel .cb-card')].map((c) => `${c.querySelector('b').textContent}:${c.className.replace('cb-card ', '')}`),
+          mapBtn: (document.querySelector('#cb-panel .cb-mapbtn') || {}).textContent, asof: (document.querySelector('#cb-panel .cb-asof') || {}).textContent,
+          t7: r.t7, t20: r.t20, t3: r.t3,
+          pill: (/<button type="button" class="late-pill cb-pill[^"]*"[^>]*>/.exec(r.arr) || [''])[0], said: (/class="late-pill cb-pill[\s\S]*?<\/svg><span>([^<]*)/.exec(r.arr) || [])[1],
+          noTrack: /cb-pill/.test(r.noTrack), dep: /cb-pill/.test(r.dep),
+        };
+      });
+      t.check(seen.includes('station_information.json') && seen.includes('station_status.json'), `on with ?citibike=1: where the docks are, and their counts (${[...new Set(seen)].join(', ')})`);
+      t.check(a.docks === 'a2,a1,a3,a4,a6,a5,a7', `the docks within about 1,000 ft, nearest first; the one 500 m off left out (${a.docks})`);
+      t.check(a.inBus && a.cards.join('|') === '8 Ave & W 33 St:nobikes|8 Ave & W 31 St:ok|W 33 St & 7 Ave:ok|W 31 St & 7 Ave:full', `above the buses: the four nearest, no bikes and full marked (${a.cards.join(' | ')})`);
+      t.check(/Map of the docks \(7\)/.test(a.mapBtn) && /^as of \d{1,2}:\d\d [AP]M/.test(a.asof), `"Map of the docks (7)", and the counts' time (${a.asof})`);
+      t.check(a.t7 === 'a1/3' && a.t20 === 'a1/3' && a.t3 === 'a1/1', `the dock for each way out: tracks 5–8 and 17–21 "8th Av & 31st", the closed one at 7th Av & 34th passed over; tracks 1–4 the nearest with bikes on 7th or 8th Av (${a.t7}, ${a.t20}, ${a.t3})`);
+      t.check(a.said === '12 Citi Bikes by the way out' && /data-cb-dock="a1"/.test(a.pill) && /aria-label="12 Citi Bikes by the way out: 8 Ave &amp; W 31 St, 12 bikes \(3 e-bikes\), 26 open docks\. Opens the map/.test(a.pill), `the pill under an arriving train (${a.said}; ${a.pill.slice(0, 160)})`);
+      t.check(!a.noTrack && !a.dep, 'no pill before the track is posted, nor under a departure');
+      // The pill: the map, at its dock.
+      await p.click('.seg button[data-view="arrivals"]'); await p.waitForTimeout(400);
+      await p.evaluate(() => { document.getElementById('rows').innerHTML = rowHtml({ id: 'x1', carrier: 'njt', train: '3867', place: 'Trenton', time: Date.now() / 1000 + 300, track: '7', status: 'On time', tone: 'ok' }); document.querySelector('#rows .cb-pill').click(); });
+      await p.waitForFunction(() => document.getElementById('cb-map')?.open && document.querySelectorAll('#cb-map .cbm-pin').length === 7, null, { timeout: 30000 }); await p.waitForTimeout(500);
+      const m = await p.evaluate(() => ({ sel: (document.querySelector('#cbm-sel b') || {}).textContent, walk: (document.querySelector('#cbm-sel .cbm-walk') || {}).href || '', on: (document.querySelector('.cbm-row.on') || {}).dataset?.cbmDock, cur: document.querySelectorAll('.cbm-row[aria-current="true"]').length,
+        rows: document.querySelectorAll('#cbm-list .cbm-row').length, pinSel: (document.querySelector('#cb-map .cbm-pin.sel .cbm-nm') || {}).textContent, stn: !!document.querySelector('#cb-map .cbm-stn'), note: document.getElementById('cbm-note').textContent }));
+      t.check(m.sel === '8 Ave & W 31 St' && m.on === 'a1' && m.cur === 1 && m.pinSel === '8 Ave & W 31 St', `the pill opens the map at its dock (${JSON.stringify(m).slice(0, 200)})`);
+      t.check(/40\.7497,-73\.995/.test(m.walk) && /travelmode=walking|dirflg=w/.test(m.walk), `"Walk there": walking directions to it, in Apple Maps on an iPhone (${m.walk})`);
+      t.check(m.rows === 7 && m.stn && /^7 docks within about 1,000 ft\. Bikes and open docks as of \d/.test(m.note), `every dock on the map and in its list; the station (${m.note})`);
+      await p.click('#cbm-list .cbm-row[data-cbm-dock="a3"]'); await p.waitForTimeout(800);
+      t.check(await p.evaluate(() => document.querySelector('#cbm-sel b').textContent === 'W 33 St & 7 Ave' && document.querySelectorAll('#cb-map .cbm-pin.sel').length === 1), 'a dock from the list: chosen on the map');
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+      t.check(await p.evaluate(() => !document.getElementById('cb-map').open), 'Escape closes it');
+      // A dock above the buses: the map at that dock.
+      await p.click('.seg button[data-view="buses"]'); await p.waitForTimeout(500);
+      await p.click('#cb-panel .cb-card[data-cb-dock="a4"]'); await p.waitForTimeout(1200);
+      t.check(await p.evaluate(() => document.getElementById('cb-map').open && /W 31 St & 7 Ave/.test(document.querySelector('#cbm-sel').textContent) && /full now: no open docks/.test(document.querySelector('#cbm-sel').textContent)), 'a dock above the buses opens the map at it (full: no open docks)');
+      await p.click('#cb-map [data-cbm-close]'); await p.waitForTimeout(300);
+      // "Map of the docks": all of them, none chosen; zoomed out, a dot each.
+      await p.click('#cb-panel .cb-mapbtn'); await p.waitForTimeout(1500);
+      const all = await p.evaluate(() => ({ open: document.getElementById('cb-map').open, sel: document.getElementById('cbm-sel').innerHTML, pins: document.querySelectorAll('#cb-map .cbm-pin').length, z: cbMap.getZoom(), mini: document.querySelectorAll('#cb-map .cbm-pin.mini').length }));
+      t.check(all.open && !all.sel && all.pins === 7 && (all.z >= 17 || all.mini === 7), `"Map of the docks": every dock, none chosen (${JSON.stringify(all)})`);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+      t.check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'nothing runs off the side');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      // ?citibike=0: off again in this browser.
+      await p.goto(p.url().replace(/index\.html.*$/, 'index.html?citibike=0'));
+      await p.waitForFunction(() => typeof board !== 'undefined' && board, null, { timeout: 60000 }); await p.waitForTimeout(800);
+      t.check(await p.evaluate(() => !CB_BASE && !document.getElementById('cb-panel') && localStorage.getItem('citibike') === ''), '?citibike=0 turns it off again');
+      await p.close2();
+      // The counts can't be had: said so; no pill.
+      const d = await h.open('index.html?citibike=1', { settle: 1500, routes: [citiBikeRoute({ down: true })] });
+      await d.waitForFunction(() => document.querySelector('#cb-panel .cb-down'), null, { timeout: 20000 });
+      const dn = await d.evaluate(() => { const v = view; view = 'arrivals'; const r = rowHtml({ id: 'x1', carrier: 'njt', train: '3867', place: 'Trenton', time: Date.now() / 1000 + 300, track: '7', status: 'On time', tone: 'ok' }); view = v; return { text: document.querySelector('#cb-panel').textContent, pill: /cb-pill/.test(r) }; });
+      t.check(/Citi Bike counts aren’t available right now\./.test(dn.text) && !dn.pill, `the feed down: said so, and no pill (${dn.text.replace(/\s+/g, ' ').slice(0, 120)})`);
+      t.check(!d.errors.length, `no errors with the feed down${d.errors.length ? `: ${d.errors[0]}` : ''}`);
+      await d.close2();
+    },
+  },
 ];

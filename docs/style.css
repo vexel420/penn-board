@@ -2241,3 +2241,106 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 /* "Change board" (phones): the map of the boards, under the search. */
 .sw-maplink { display: inline-flex; align-items: center; gap: .4rem; margin: .55rem 0 0; font: 700 .9rem "Archivo", sans-serif; color: #e6b751; text-decoration: none; padding: .2rem 0; }
 .sw-maplink svg { width: 1.15rem; height: 1.15rem; flex: none; }
+
+/* ---------- Citi Bike (board/citibike.js; owner Dec 14: "a map of citi bikes ... very detailed but clean") ---------- */
+.cb-part { margin: 0 0 1.3rem; }
+.cb-ic { width: 1.15rem; height: 1.15rem; flex: none; vertical-align: -.2em; }
+.cb-bolt { width: .8em; height: .8em; vertical-align: -.05em; }
+.cb-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr)); gap: .5rem; }
+.cb-card { display: flex; flex-direction: column; gap: .45rem; min-width: 0; text-align: left; padding: .55rem .55rem .6rem; border: 1px solid var(--line); border-radius: 10px; background: var(--enamel-2); color: var(--ivory); font: inherit; cursor: pointer; }
+.cb-card:hover { border-color: var(--gold); }
+.cb-cn b { display: block; font-weight: 750; font-size: .9rem; line-height: 1.2; }
+.cb-cn small { color: var(--dim); font-size: .76rem; }
+.cb-nums { display: flex; gap: .65rem; }
+.cb-nums > span { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: .3rem; }
+.cb-nums b { font-size: 1.3rem; font-weight: 800; line-height: 1; }
+.cb-nums small { grid-column: 1 / -1; font-size: .7rem; color: var(--dim); line-height: 1.3; white-space: nowrap; } /* (one line each, in a computer's side panel too) */
+.cb-nums small em { display: block; font-style: normal; color: var(--late); }
+.cb-bk .cb-ic, .cb-dk .cb-ic { color: var(--gold); }
+.cb-card.nobikes .cb-bk b, .cb-card.nobikes .cb-bk small, .cb-card.full .cb-dk b, .cb-card.full .cb-dk small { color: var(--late); }
+.cb-bar { display: flex; height: .4rem; border-radius: 3px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.cb-bar i { display: block; height: 100%; }
+.cb-bar .c { background: var(--ivory); }
+.cb-bar .e { background: var(--late); }
+.cb-bar .o { box-shadow: inset 0 0 0 1px #77857a; border-radius: 2px; }
+.cb-card.closed { border-style: dashed; }
+.cb-closed { color: var(--dim); font-size: .8rem; }
+.cb-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .8rem; margin-top: .55rem; }
+.cb-mapbtn { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .9rem; border: 1px solid var(--gold); border-radius: 999px; background: none; color: var(--gold); font-weight: 700; font-size: .85rem; }
+.cb-asof { color: var(--dim); font-size: .74rem; }
+.cb-asof.old { color: var(--late); }
+.cb-down { color: var(--dim); margin: .2rem 0 0; }
+/* Under an arriving train: the dock by the way out, a pill like the board's
+   others (owner: "Like the pills"); tap it for the map. In the board's own
+   neutral colours, not an alert's amber or blue, nor Citi Bike's. */
+.cb-pills { margin-top: .3rem; }
+.late-pill.cb-pill { width: auto; max-width: 100%; border: 0; background: #1d2a24; color: var(--ivory); box-shadow: inset 0 0 0 1px #3a4d43; font: inherit; font-size: .74rem; font-weight: 700; line-height: 1.3; text-align: left; cursor: pointer; padding: .12rem .55rem .12rem .45rem; border-radius: 12px; }
+.late-pill.cb-pill:hover { box-shadow: inset 0 0 0 1px var(--gold); }
+.cb-pill .cb-ic { width: 1.05rem; height: 1.05rem; color: var(--gold); }
+.late-pill.cb-pill { white-space: normal; } /* (pills don't wrap; this one may, inside its row) */
+.late-pill.cb-pill > span:not(.chev) { min-width: 0; }
+.cb-pill .chev { color: var(--gold); }
+.cb-pill.none { color: var(--dim); }
+.cb-pill .cb-at { font-weight: 600; color: #c7cfc5; }
+@container rail (max-width: 759px) { .cb-pill .cb-at { display: none; } }
+@media (max-width: 640px) { .cb-pill .cb-at { display: none; } }
+/* The map of the docks. */
+.cbm { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0 0 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--enamel-2); color: var(--ivory); overscroll-behavior: contain; }
+.cbm::backdrop { background: rgba(5, 10, 8, .7); }
+.cbm .rr-head h2 .cb-ic { width: 1.5rem; height: 1.5rem; color: var(--gold); }
+.cbm-note.old { color: var(--late); }
+.cbm-map { height: min(52vh, 26rem); background: var(--enamel); border-block: 1px solid var(--line); }
+.cbm-map.unavailable { display: none; }
+.cbm .leaflet-control-attribution { background: rgba(18, 29, 24, .85); color: var(--dim); }
+.cbm .leaflet-control-attribution a { color: var(--gold); }
+.cbm-pin { --pin: #f2ead8; position: absolute; left: 0; bottom: 0; transform: translate(-50%, -7px); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 3px 6px 4px; border-radius: 8px; background: var(--pin); color: #121d18; box-shadow: 0 2px 7px rgba(0, 0, 0, .55); font: 800 13px/1 "Archivo", sans-serif; white-space: nowrap; cursor: pointer; }
+.cbm-pin::after { content: ""; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 6px solid transparent; border-bottom: 0; border-top-color: var(--pin); }
+.cbm-n { display: flex; align-items: center; gap: 3px; }
+.cbm-n .cb-ic { width: 15px; height: 15px; }
+.cbm-n em { font-style: normal; font-size: 11px; color: #9a5200; }
+.cbm-bar { display: flex; width: 36px; height: 4px; border-radius: 2px; overflow: hidden; box-shadow: inset 0 0 0 1px #8c948d; }
+.cbm-bar i { display: block; height: 100%; }
+.cbm-bar .c { background: #121d18; }
+.cbm-bar .e { background: #d97a00; }
+.cbm-pin.nobikes { --pin: #3d2b10; color: #ffb35c; box-shadow: 0 0 0 1.5px #ffb35c, 0 2px 7px rgba(0, 0, 0, .55); }
+.cbm-pin.nobikes .cbm-bar { box-shadow: inset 0 0 0 1px #ffb35c; }
+.cbm-pin.full { box-shadow: 0 0 0 2px #f0a94a, 0 2px 7px rgba(0, 0, 0, .55); }
+.cbm-pin.closed, .cbm-pin.unknown { --pin: #3a423d; color: #c9cfca; }
+.cbm-pin.sel { transform: translate(-50%, -7px) scale(1.25); transform-origin: 50% 100%; box-shadow: 0 0 0 3px var(--gold), 0 3px 10px rgba(0, 0, 0, .6); z-index: 2; }
+/* (Zoomed out: a dot with the bikes.) */
+.cbm-pin.mini { flex-direction: row; justify-content: center; gap: 0; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; transform: translate(-50%, -50%); font-size: 12px; }
+.cbm-pin.mini::after { display: none; }
+.cbm-nm { position: absolute; top: calc(100% + 9px); left: 50%; transform: translateX(-50%) scale(.8); padding: 3px 7px; border-radius: 6px; background: rgba(18, 29, 24, .92); color: var(--ivory); font: 700 12px "Archivo", sans-serif; }
+.cbm-stn { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 5px; pointer-events: none; }
+.cbm-stn i { display: grid; place-items: center; padding: 3px 5px; border-radius: 5px; font: 900 11px/1 "Archivo", sans-serif; font-style: normal; box-shadow: 0 0 0 2px #f2ead8, 0 2px 6px rgba(0, 0, 0, .5); }
+.cbm-stn span { padding: 2px 6px; border-radius: 5px; background: rgba(18, 29, 24, .9); color: var(--ivory); font: 700 12px "Archivo", sans-serif; white-space: nowrap; }
+.cbm-key { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .55rem 1.1rem 0; color: var(--dim); font-size: .76rem; }
+.cbm-key span { display: inline-flex; align-items: center; gap: .35rem; }
+.cbm-key i { display: inline-block; width: .9rem; height: .5rem; border-radius: 2px; }
+.cbm-key .c { background: var(--ivory); }
+.cbm-key .e { background: var(--late); }
+.cbm-key .o { box-shadow: inset 0 0 0 1px #8c948d; }
+.cbm-key .ring { width: .85rem; height: .85rem; border-radius: 50%; border: 1.5px dashed var(--gold); }
+.cbm-sel { margin: .6rem 1.1rem 0; }
+.cbm-sel:empty { display: none; }
+.cbm-d { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; padding: .65rem .75rem; border: 1px solid var(--gold); border-radius: 10px; }
+.cbm-dn { flex: 1 1 12rem; min-width: 0; }
+.cbm-dn b { display: block; font-weight: 750; }
+.cbm-dn small, .cbm-rn small { color: var(--dim); font-size: .78rem; }
+.cbm-dc { flex: 1 1 14rem; font-size: .88rem; }
+.cbm-d.nobikes .cbm-dc, .cbm-d.full .cbm-dc { color: var(--late); }
+.cbm-walk { flex: none; padding: .45rem .85rem; border-radius: 999px; background: var(--gold); color: #121d18; font-weight: 800; font-size: .85rem; text-decoration: none; }
+.cbm-list { list-style: none; margin: .2rem 1.1rem 0; padding: 0; }
+.cbm-row { display: flex; align-items: center; gap: .8rem; width: 100%; padding: .55rem .2rem; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ivory); font: inherit; text-align: left; cursor: pointer; }
+.cbm-list li:first-child .cbm-row { border-top: 0; }
+.cbm-row.on { background: var(--enamel-3); }
+.cbm-rn { flex: 1; min-width: 0; }
+.cbm-rn b { display: block; font-weight: 700; font-size: .92rem; }
+.cbm-rc { display: flex; align-items: center; gap: .8rem; flex: none; }
+.cbm-rc > span { display: inline-flex; align-items: center; gap: .25rem; }
+.cbm-rc b { font-size: 1.05rem; font-weight: 800; min-width: 1.2em; }
+.cbm-rc em { font-style: normal; font-size: .75rem; color: var(--late); margin-left: .15rem; }
+.cbm-rc .cb-ic { color: var(--gold); }
+.cbm-row.nobikes .cbm-b b, .cbm-row.full .cbm-o b { color: var(--late); }
+.cbm-x { color: var(--dim); font-size: .82rem; }
+.cbm .rr-small { margin-top: .8rem; }

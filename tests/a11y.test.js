@@ -100,4 +100,23 @@ module.exports = [
       await q.close2();
     },
   },
+  {
+    name: 'Accessibility: Citi Bike (sample feed), the docks, a pill under an arriving train, the map',
+    async run(h, t) {
+      if (!AXE) return;
+      const { citiBikeRoute } = require('./citibike-fake');
+      const p = await h.open('index.html?citibike=1', { settle: 2500, routes: [citiBikeRoute()] });
+      await p.waitForFunction(() => document.querySelectorAll('#cb-panel .cb-card').length, null, { timeout: 20000 });
+      await tab(p, 'buses');
+      await axeCheck(p, t, 'the Citi Bike docks above the buses');
+      await tab(p, 'arrivals');
+      await p.evaluate(() => { document.getElementById('rows').innerHTML = rowHtml({ id: 'x1', carrier: 'njt', train: '3867', place: 'Trenton', time: Date.now() / 1000 + 300, track: '7', status: 'On time', tone: 'ok' }); });
+      await axeCheck(p, t, 'an arriving train with its Citi Bike pill');
+      await p.evaluate(() => document.querySelector('#rows .cb-pill').click());
+      await p.waitForFunction(() => document.querySelectorAll('#cb-map .cbm-pin').length === 7, null, { timeout: 30000 }); await p.waitForTimeout(800);
+      await axeCheck(p, t, 'the map of the Citi Bike docks');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
 ];

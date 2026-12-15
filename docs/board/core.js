@@ -596,14 +596,19 @@ function boardFromHtml(r) {
 // The way out from an arriving train's track (owner, Dec 13: "track to exit
 // was supposed to be enabled a long time ago"): hub.js exitTo, the street
 // exits printed on the same maps as boardFrom (credited in the footer).
-// Arrivals only, once the track is posted; not for a cancelled train.
-function exitToHtml(r) {
+// Arrivals only, once the track is posted; not for a cancelled train. Under
+// it, the Citi Bike dock by that way out (citibike.js, cbLineHtml).
+function exitToText(r) {
   if (!HUB.exitTo || view !== 'arrivals' || !r.track || r.bus || r.tone === 'stop') return '';
   const n = parseInt(r.track, 10);
   const hit = Number.isFinite(n) && HUB.exitTo.find(([a, b]) => n >= a && n <= b);
   if (!hit) return '';
   const c = HUB.boardFromClosed, m = nyNow().mins, alt = HUB.exitToClosed && HUB.exitToClosed[hit[0]];
-  return `<div class="board-from exit-to">${esc(c && alt && m >= c.from && m < c.to ? alt : hit[2])}</div>`;
+  return c && alt && m >= c.from && m < c.to ? alt : hit[2];
+}
+function exitToHtml(r) {
+  const t = exitToText(r);
+  return t ? `<div class="board-from exit-to">${esc(t)}</div>` : '';
 }
 if (HUB.boardFromCredit) { const f = document.querySelector('.foot'); if (f) { const p = document.createElement('p'); p.textContent = HUB.boardFromCredit; f.append(p); } }
 // How often a LIRR or Metro-North train has arrived late lately (owner, Dec
@@ -686,7 +691,7 @@ function rowHtml(r) {
   return `<li class="row ${r.tone}${fading ? ' gone' : ''}" data-k="rail|${esc(String(r.id))}">
     <div class="time"><b>${struck ? `<del>${flipText(`${r.id}|t`, t.hm)}</del>` : flipText(`${r.id}|t`, t.hm)}<small>${t.ap}</small></b>${under}<span>${due ? 'due' : r.tone === 'final' ? finalLeft(r) : left === 'gone' ? '' : left}</span></div>
     <div class="carrier"><span class="plate ${r.plateClass || r.carrier}">${esc(r.plate || CARRIERS[r.carrier])}</span></div>
-    <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${exitToHtml(r)}${gateAccessHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${railSpecialHtml(r)}${railAttrsHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
+    <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${exitToHtml(r)}${typeof cbLineHtml === 'function' ? cbLineHtml(r) : ''}${gateAccessHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${railSpecialHtml(r)}${railAttrsHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
     <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}${leaveByHtml(r)}${typeof watchBtnHtml === 'function' ? watchBtnHtml(r) : ''}</div>
     ${levelCell(r)}${trackCell(r, r.tone === 'final' ? ' ring' : '')}
   </li>`;

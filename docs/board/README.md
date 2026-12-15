@@ -17,6 +17,7 @@ the ▾ and "Change board" on a phone, the rail and Find a board on a computer.)
 | `refresh.js` | trains that won't run, loading the data (`refresh`), the last times kept for no signal (`saveLastBoard`, `restoreLastBoard`), tabs and filters, the clock tick |
 | `scroll.js` | holding still while the reader scrolls (`gate`, `gated`, `quietRun`), `?debug=scroll`, keeping the place on reload |
 | `buses.js` | buses near the hub (live first; the timetable's hours from bus-hours.json when nothing is live), the bus map, crowding polls, `?debug=crowd` |
+| `citibike.js` | Citi Bike (off until `CITIBIKE_GBFS` in config.js, or `?citibike=1`): the docks within about 1,000 ft above the buses, the dock by the way out under an arriving train (`cbLineHtml`, core.js's rows), and the map of the docks |
 | `airport-hubs.js` | each hub's part of the airport helper (the shared part is `docs/airport.js`) |
 | `bus-finder.js` | the Buses tab (NJ Transit bus finder) |
 | `push.js` | notifications: the 🔔 on departures, "Notify me" and its sheet, the phone's push sign-up (the relay's `/push/*`) |
