@@ -48,7 +48,7 @@ const railFareText = (f, peak, rr, to) => (f ? `${money(railCost(f, peak))} ${rr
 const AIR_MIN = {
   lirrJamaica: 20, lirrWoodside: 11, njtEwr: 24, amtrakEwr: 18,
   airtrainJfkWait: 4, airtrainJfkRide: 8, airtrainEwrWait: 3, airtrainEwrRide: 10,
-  q70Wait: 5, q70FromJacksonHts: 12, q70FromWoodside: 16, change: 3,
+  q70FromJacksonHts: 12, q70FromWoodside: 16, change: 3, // (the Q70's wait: board/airport-hubs.js legBus)
   // PATH: Penn to the 33 St station, 33 St to Journal Square (direct / via
   // Hoboken at night and weekends), Journal Square to Newark; then a NJ
   // Transit train (one stop) or the 62 bus from Newark Penn.

@@ -2344,3 +2344,27 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .cbm-row.nobikes .cbm-b b, .cbm-row.full .cbm-o b { color: var(--late); }
 .cbm-x { color: var(--dim); font-size: .82rem; }
 .cbm .rr-small { margin-top: .8rem; }
+
+/* ---- Changing boards: the split-flap (owner, Dec 15, "I like C"; switch.js) ----
+   switch.js turns view transitions between pages on, for the pages that load
+   it (the boards, Home and the map), and draws the 16 strips with masks on the
+   two screens. These rules hold the strips' layers and the dark of the board
+   between them, keep the rail of boards still on a computer, and make Reduce
+   Motion a quick cross-fade. */
+html.flap::view-transition { background: #0b120f; }
+html.flap::view-transition-old(root), html.flap::view-transition-new(root) {
+  animation: none; mix-blend-mode: normal;
+  mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0),
+    linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0),
+    linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0),
+    linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+  mask-repeat: no-repeat;
+}
+html.flap::view-transition-new(root) { mask-size: 100% 0%; }
+/* (The rail is only drawn on a computer; hidden, it isn't part of the change.) */
+.sw-rail { view-transition-name: sw-rail; }
+::view-transition-group(sw-rail), ::view-transition-old(sw-rail), ::view-transition-new(sw-rail) { animation: none; }
+::view-transition-old(sw-rail) { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .15s; }
+}

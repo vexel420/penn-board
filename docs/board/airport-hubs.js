@@ -39,6 +39,47 @@ function lirrArrivalAt(r, station) {
   const penn = trip && trip.calls.find(([sid]) => sid === ttFrom(lirrTT));
   return at && penn ? at[1] + ((r.leaves ?? r.time) - penn[1]) : null;
 }
+// The Q70 and the M60 where the rail-and-bus ways to LaGuardia meet them
+// (docs/airport-bus-legs.json, scripts/build-airport-buses.py): by day about
+// every `gap` min, the wait half that; at night (9 PM to 6 AM, by when you reach
+// the stop) the timetable's next bus, and no way at all when none leaves within
+// the hour. The ride to your terminal is the timetable's. (Dec 15: these said
+// "about every 10 min" at any hour; the Q70 runs about every 20 min at night,
+// the M60 about every 30 between 1 and 3 AM.)
+const Q70_WOODSIDE = 'Q70-SBS|553332', Q70_74ST = 'Q70-SBS|551576', M60_LEX = 'M60-SBS|405421';
+let airLegBuses;          // undefined: not loaded; null: couldn't load
+let airLegBusesLoading = null;
+const loadAirLegBuses = () => airLegBusesLoading || (airLegBusesLoading = fetch('airport-bus-legs.json').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => { airLegBuses = d; if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport(); }));
+// The bus `key` for someone at its stop at `ready` (epoch s): { at, text, ride }
+// (ride: to the LaGuardia terminal picked, else the nearer; `ride` if unknown),
+// or null: none within the hour, or the timetable not in yet (drawn again when
+// it is). If it can't load: by day the bus's usual gap, at night no way to say.
+function legBus(key, ready, ride) {
+  loadAirLegBuses();
+  if (airLegBuses === undefined) return null;
+  const p = airLegBuses && airLegBuses[key];
+  if (!p) {
+    const m = nyDayAt(ready).mins, gap = /^M60/.test(key) ? 5 : 7;
+    return m < 360 || m >= 1260 ? null : { at: ready + Math.round(gap / 2) * 60, text: `about every ${gap} min`, ride };
+  }
+  const s = lateBusAt(p, ready);
+  if (s === null) return null;
+  const to = p.to || {}, mine = typeof lgaTerminal === 'string' ? to[`Terminal ${lgaTerminal}`] : undefined;
+  const r = mine ?? Math.min(...Object.values(to));
+  return { at: s || ready + Math.round(p.gap / 2) * 60, text: s ? 'by the timetable' : `about every ${p.gap} min`, ride: Number.isFinite(r) ? r : ride };
+}
+// How often it runs, for a guide with no clock times (St. George): by day, and
+// late at night (the timetable's usual gap between 9 PM and 6 AM on a weekday).
+function legEvery(key) {
+  loadAirLegBuses();
+  const p = airLegBuses && airLegBuses[key];
+  if (!p) return 'less often late at night';
+  const n = ((p.late && p.late.weekday) || []).filter((m) => m >= 1260 || m < 360).sort((a, b) => a - b);
+  const g = n.slice(1).map((m, i) => m - n[i]).filter((d) => d > 0 && d < 120).sort((a, b) => a - b);
+  const night = g.length ? g[Math.floor(g.length / 2)] : null;
+  return `about every ${p.gap} min${night && night > p.gap ? `, every ${night} late at night` : ''}`;
+}
+const q70Leg = (q, from) => `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free)${from ? ` from ${from}` : ''}, ${q.text}`;
 // Penn's own routes (JFK, LaGuardia, Newark); airport.js adds the shared ones.
 function pennAirportOptions(code, nowS) {
   const o = [];
@@ -55,8 +96,9 @@ function pennAirportOptions(code, nowS) {
       o.push({ at, fare: FARES.subway + FARES.airtrainJfk, legs: [[a.time, `${lineName('A')} to Howard Beach-JFK`], [a.time + (ride + AIR_MIN.change) * 60, `${airPl('AirTrain', 'p-air')} to your terminal`]] }); }
   } else if (code === 'LGA') {
     const l = railTo(['lirr'], 'Woodside', nowS)[0];
-    if (l) { const dep = l.leaves ?? l.time, at = dep + (AIR_MIN.lirrWoodside + AIR_MIN.change + AIR_MIN.q70Wait + AIR_MIN.q70FromWoodside) * 60;
-      o.push({ at, fare: lirrFare(l), legs: [[dep, `${airPl('LIRR', 'p-lirr')} to Woodside${l.track ? `, track ${esc(l.track)}` : ''}`], [dep + (AIR_MIN.lirrWoodside + AIR_MIN.change) * 60, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free), about every 10 min`]] }); }
+    const q = l && legBus(Q70_WOODSIDE, (l.leaves ?? l.time) + (AIR_MIN.lirrWoodside + AIR_MIN.change) * 60, AIR_MIN.q70FromWoodside);
+    if (q) { const dep = l.leaves ?? l.time;
+      o.push({ at: q.at + q.ride * 60, fare: lirrFare(l), legs: [[dep, `${airPl('LIRR', 'p-lirr')} to Woodside${l.track ? `, track ${esc(l.track)}` : ''}`], [q.at, q70Leg(q)]] }); }
   } else if (code === 'EWR') {
     const n = railTo(['njt'], 'Newark Airport', nowS)[0];
     if (n) { const dep = n.leaves ?? n.time, at = dep + (AIR_MIN.njtEwr + AIR_MIN.change + AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60;
@@ -188,48 +230,53 @@ function gctAirportOptions(code, nowS) {
     const l = railTo(['lirr'], 'Woodside', nowS)[0];
     if (l) {
       const arr = lirrArrivalAt(l, 'Woodside') || (l.leaves ?? l.time) + 12 * 60;
-      const bus = arr + (AIR_MIN.change + AIR_MIN.q70Wait) * 60;
-      o.push({ at: bus + AIR_MIN.q70FromWoodside * 60, fare: lirrFare(l),
-        legs: [[l.leaves ?? l.time, lirrLeg(l, 'Woodside')], [bus, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free), about every 10 min`]] });
+      const q = legBus(Q70_WOODSIDE, arr + AIR_MIN.change * 60, AIR_MIN.q70FromWoodside);
+      if (q) o.push({ at: q.at + q.ride * 60, fare: lirrFare(l),
+        legs: [[l.leaves ?? l.time, lirrLeg(l, 'Woodside')], [q.at, q70Leg(q)]] });
     }
     // To 125 St, then the M60-SBS from E 125 St/Lexington Av (owner, Nov 26:
     // "Metro-North to Harlem-125th St to the M60" can beat the rest at some hours).
-    // The bus is live from MTA Bus Time; its ride is the timetable's for that hour.
+    // The bus is live from MTA Bus Time, else its usual wait (at night the
+    // timetable's next bus: legBus); its ride is the timetable's for that hour.
     const m60 = (ready) => {
       loadMtaBusStop(M60_125);
       const lb = mtaBusLive.get(M60_125);
       const next = lb && lb.buses ? lb.buses.filter((b) => /^M60/i.test(String(b.line)) && b.at && Date.parse(b.at) / 1000 >= ready).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0] : null;
-      const at = next ? Date.parse(next.at) / 1000 : ready + 5 * 60;
+      const sched = next ? null : legBus(M60_LEX, ready);
+      if (!next && !sched) return null;
+      const at = next ? Date.parse(next.at) / 1000 : sched.at;
       const b = lgaTerminal === 'B';
       const ride = (b ? M60_RIDE.B : M60_RIDE.C)[Math.floor(nyDayAt(at).mins / 60) % 24];
       return { at, arrive: at + ride * 60, term: b ? 'Terminal B' : 'Terminal C',
-        leg: [at, `${airPl('M60-SBS', 'p-mtabus')} from E 125 St/Lexington Av to LaGuardia ${b ? 'Terminal B' : 'Terminal C'}${next ? ' · <span class="sb-live">live</span>' : ', about every 10 min'}`] };
+        leg: [at, `${airPl('M60-SBS', 'p-mtabus')} from E 125 St/Lexington Av to LaGuardia ${b ? 'Terminal B' : 'Terminal C'}${next ? ' · <span class="sb-live">live</span>' : `, ${sched.text}`}`] };
     };
     const mn = railTo(['mnr'], 'Harlem-125 St', nowS)[0];
     if (mn) {
       const dep = mn.leaves ?? mn.time;
       const bus = m60(dep + (AIR_MIN.mnrHarlem + AIR_MIN.walkHarlemLex) * 60);
       const f = railFare(HUB.mnrCode, '0HL'), pk = mn.fare === 'peak';
+      if (bus) {
       const rail = railCost(f, pk) ?? (pk ? FARES.cityPeak : FARES.cityOff);
       o.push({ at: bus.arrive, fare: rail + FARES.subway, term: bus.term, live: true,
         fareText: `${money(rail)} Metro-North${f && f.city ? ' CityTicket' : ''}${pk ? ' (peak)' : ''}, plus ${money(FARES.subway)} for the bus (no free transfer)`,
         legs: [[dep, `<span class="plate ${esc(mn.plateClass || 'mnr')}">${esc(mn.plate || 'Metro-North')}</span> train ${esc(mn.train)} to Harlem-125 St${mn.track ? `, track ${esc(mn.track)}` : ''}`],
           [dep + AIR_MIN.mnrHarlem * 60, 'Walk east on 125 St to Lexington Av, about 3 min'], bus.leg] });
+      }
     }
     const lex = ['4', '5'].map((r) => { const t = subwayFromTo(r, '631', '621', nowS); return t && { ...t, route: r }; }).filter(Boolean).sort((x, y) => x.time - y.time)[0];
     if (lex) {
       const bus = m60(lex.time + (AIR_MIN.lexTo125 + 2) * 60);
-      o.push({ at: bus.arrive, fare: FARES.subway, term: bus.term, live: true,
+      if (bus) o.push({ at: bus.arrive, fare: FARES.subway, term: bus.term, live: true,
         fareText: `${money(FARES.subway)} one way (subway, free transfer to the bus)`,
         legs: [[lex.time, `${lineName(lex.route)} to 125 St`], bus.leg] });
     }
     // The 7 to 74 St-Broadway, then the Q70 LaGuardia Link (free).
     const seven = subwayFromTo('7', '723', '710', nowS);
     if (seven) {
-      const bus = seven.time + (19 + AIR_MIN.change + AIR_MIN.q70Wait) * 60;
-      o.push({ at: bus + AIR_MIN.q70FromJacksonHts * 60, fare: FARES.subway,
+      const q = legBus(Q70_74ST, seven.time + (19 + AIR_MIN.change) * 60, AIR_MIN.q70FromJacksonHts);
+      if (q) o.push({ at: q.at + q.ride * 60, fare: FARES.subway,
         fareText: `${money(FARES.subway)} one way (the Q70 is free)`,
-        legs: [[seven.time, `${lineName('7')} to 74 St-Broadway`], [bus, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free) from Roosevelt Av, about every 10 min`]] });
+        legs: [[seven.time, `${lineName('7')} to 74 St-Broadway`], [q.at, q70Leg(q, 'Roosevelt Av')]] });
     }
   } else if (code === 'EWR') {
     o.push(...ewrViaPenn(nowS, { toPenn: TO_PENN_MIN, toPennText: `${lineName('S')} to Times Sq, then the ${lineName('1')}, ${lineName('2')} or ${lineName('3')} one stop to 34 St-Penn Station`, walk33: WALK_33ST_MIN,
@@ -586,9 +633,9 @@ function njHubAirportOptions(code, nowS) {
           const at = arr + AIR_MIN.change * 60;
           o.push({ at: at + (AIR_MIN.airtrainJfkWait + AIR_MIN.airtrainJfkRide) * 60, live: lead.live, ...njFare(lead, city + FARES.airtrainJfk, `LIRR CityTicket${pk ? ' peak' : ''}, AirTrain`), legs: [...legs, air(at)] });
         } else {
-          const bus = arr + (AIR_MIN.change + AIR_MIN.q70Wait) * 60;
-          o.push({ at: bus + AIR_MIN.q70FromWoodside * 60, live: lead.live, ...njFare(lead, city, `LIRR CityTicket${pk ? ' peak' : ''}; the Q70 is free`),
-            legs: [...legs, [bus, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free), about every 10 min`]] });
+          const q = legBus(Q70_WOODSIDE, arr + AIR_MIN.change * 60, AIR_MIN.q70FromWoodside);
+          if (q) o.push({ at: q.at + q.ride * 60, live: lead.live, ...njFare(lead, city, `LIRR CityTicket${pk ? ' peak' : ''}; the Q70 is free`),
+            legs: [...legs, [q.at, q70Leg(q)]] });
         }
       }
       // The E, from 34 St-Penn Station (8 Av) or World Trade Center.
@@ -600,9 +647,9 @@ function njHubAirportOptions(code, nowS) {
         o.push({ at: at + (AIR_MIN.airtrainJfkWait + AIR_MIN.airtrainJfkRide) * 60, live: lead.live, ...njFare(lead, FARES.subway + FARES.airtrainJfk, 'subway, AirTrain'),
           legs: [...lead.legs, [dep, `${lineName('E')} from ${fromName} to Sutphin Blvd-Archer Av-JFK`], air(at)] });
       } else {
-        const bus = dep + (subRide(`E|${from}|G14`, from === 'A28' ? 19 : 31) + AIR_MIN.change + AIR_MIN.q70Wait) * 60;
-        o.push({ at: bus + AIR_MIN.q70FromJacksonHts * 60, live: lead.live, ...njFare(lead, FARES.subway, 'subway; the Q70 is free'),
-          legs: [...lead.legs, [dep, `${lineName('E')} from ${fromName} to Jackson Hts-Roosevelt Av`], [bus, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free) from Roosevelt Av, about every 10 min`]] });
+        const q = legBus(Q70_74ST, dep + (subRide(`E|${from}|G14`, from === 'A28' ? 19 : 31) + AIR_MIN.change) * 60, AIR_MIN.q70FromJacksonHts);
+        if (q) o.push({ at: q.at + q.ride * 60, live: lead.live, ...njFare(lead, FARES.subway, 'subway; the Q70 is free'),
+          legs: [...lead.legs, [dep, `${lineName('E')} from ${fromName} to Jackson Hts-Roosevelt Av`], [q.at, q70Leg(q, 'Roosevelt Av')]] });
       }
     }
     return o;
@@ -740,18 +787,18 @@ function genericAirportOptions(code, nowS) {
     // (Not from Woodside itself, Dec 10: the Q70 leaves from outside, airport.js
     // airportBusOptions, with no ride first.)
     const l = (HUB_LIRR && !HUB.through) || HUB.q70Here ? null : lirr('Woodside', 11);
-    if (l) {
-      const bus = l.arrive + (AIR_MIN.change + AIR_MIN.q70Wait) * 60;
-      o.push({ at: bus + AIR_MIN.q70FromWoodside * 60, fare: lirrFare(l), live: false, tag: 'Scheduled',
+    const q = l && legBus(Q70_WOODSIDE, l.arrive + AIR_MIN.change * 60, AIR_MIN.q70FromWoodside);
+    if (q) {
+      o.push({ at: q.at + q.ride * 60, fare: lirrFare(l), live: false, tag: 'Scheduled',
         fareText: `${lirrFareText(l)}; the Q70 is free)`,
-        legs: [...lirrLegs(l, 'Woodside'), [bus, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free), about every 10 min`]] });
+        legs: [...lirrLegs(l, 'Woodside'), [q.at, q70Leg(q)]] });
     }
     // The 7 to 74 St-Broadway, then the Q70 (the bus plans file has the E/R to Jackson Hts).
     const r = !HUB.q70Here && ride('7', '710', 22);
-    if (r) {
-      const bus = r.t.time + (r.mins + AIR_MIN.change + AIR_MIN.q70Wait) * 60;
-      o.push({ at: bus + AIR_MIN.q70FromJacksonHts * 60, fare: FARES.subway, fareText: `${money(FARES.subway)} one way (the Q70 is free)`,
-        legs: [[r.t.time, `${lineName('7')} to 74 St-Broadway`], [bus, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free) from Roosevelt Av, about every 10 min`]] });
+    const q2 = r && legBus(Q70_74ST, r.t.time + (r.mins + AIR_MIN.change) * 60, AIR_MIN.q70FromJacksonHts);
+    if (q2) {
+      o.push({ at: q2.at + q2.ride * 60, fare: FARES.subway, fareText: `${money(FARES.subway)} one way (the Q70 is free)`,
+        legs: [[r.t.time, `${lineName('7')} to 74 St-Broadway`], [q2.at, q70Leg(q2, 'Roosevelt Av')]] });
     }
   } else if (code === 'EWR') {
     o.push(...ewrViaPenn(nowS, { toPenn: HUB_AIR.toPenn, toPennText: HUB_AIR.toPennText, toPennPaid: HUB_AIR.toPennPaid, path: hubPathWalk(), wtc: hubWtc() }));
@@ -774,7 +821,7 @@ function stgGuide(code) {
   const ways = {
     JFK: { steps: [STG_FERRY(), `Walk to Broad St, about ${stgWalk('M23', 6)} min, for the ${lineName('J')} to Sutphin Blvd-Archer Av-JFK`, `${airPl('AirTrain', 'p-air')} to your terminal`],
       fare: `The ferry is free; then ${money(FARES.subway + FARES.airtrainJfk)} (subway and AirTrain)` },
-    LGA: { steps: [STG_FERRY(), `${lineName('R')} from Whitehall St to Jackson Hts-Roosevelt Av`, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free) from Roosevelt Av, about every 10 min`],
+    LGA: { steps: [STG_FERRY(), `${lineName('R')} from Whitehall St to Jackson Hts-Roosevelt Av`, `${airPl('Q70 LaGuardia Link', 'p-sbs')} (free) from Roosevelt Av, ${legEvery(Q70_74ST)}`],
       fare: `The ferry and the Q70 are free; then ${money(FARES.subway)} (subway)` },
     EWR: { steps: [STG_FERRY(), `${lineName('R')} or ${lineName('W')} from Whitehall St to Cortlandt St, then walk through to the World Trade Center PATH station`, `${airPl('PATH', 'p-path')} to Newark Penn Station`, `${airPl('NJ Transit', 'p-njt')} one stop to Newark Airport, then the ${airPl('AirTrain', 'p-air')} to your terminal`],
       fare: 'The ferry is free; then the subway, PATH and NJ Transit fares' },

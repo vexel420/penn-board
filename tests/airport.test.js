@@ -76,6 +76,77 @@ module.exports = [
     },
   },
   {
+    // (Dec 15: the Q70 and the M60 on the rail-and-bus ways said "about every
+    // 10 min" at any hour. Now the timetable's: by day the bus's own gap, at
+    // night its next bus, and no way when none leaves within the hour.)
+    name: 'The Q70 and the M60 on the rail-and-bus ways: their gap by day, the timetable\'s next bus at night',
+    async run(h, t) {
+      const p = await h.open('gct.html', { settle: 2000 });
+      const r = await p.evaluate(async () => {
+        await loadAirLegBuses();
+        const real = airLegBuses;
+        const realKeys = real ? Object.entries(real).map(([k, v]) => `${k}:${v.gap}:${Object.keys(v.to).sort().join('/')}:${v.late.weekday.length}`) : [];
+        const dayOf = (want, from) => {
+          for (let d = from; d < from + 14; d++) {
+            const e = Math.floor(Date.now() / 1000) + d * 86400, at = nyDayAt(e);
+            if (subSched(at) === want) return e - (e % 60) - at.mins * 60;
+          }
+          return null;
+        };
+        const wk = dayOf('weekday', 2);
+        const hhmm = (e) => { const a = nyDayAt(e); return `${Math.floor(a.mins / 60)}:${String(a.mins % 60).padStart(2, '0')}`; };
+        // A made-up timetable, and a train of each kind 5 min after `now`.
+        const fake = {
+          'Q70-SBS|553332': { gap: 7, to: { 'Terminal C': 19, 'Terminal B': 22 }, late: { weekday: [0, 20, 1395, 1410, 1425, 1445], saturday: [], sunday: [] } },
+          'Q70-SBS|551576': { gap: 7, to: { 'Terminal C': 12, 'Terminal B': 15 }, late: { weekday: [4, 24, 1401, 1416, 1431, 1451], saturday: [], sunday: [] } },
+          'M60-SBS|405421': { gap: 5, to: { 'Terminal C': 27, 'Terminal B': 29 }, late: { weekday: [106, 136, 1440, 1475], saturday: [], sunday: [] } },
+        };
+        const saved = { railTo, subwayFromTo, lirrArrivalAt, lgaTerminal };
+        const run = (now, legs) => {
+          airLegBuses = legs;
+          railTo = (carriers, stop) => (carriers.includes('lirr') && stop === 'Woodside' ? [{ carrier: 'lirr', train: '1', leaves: now + 300, time: now + 300, fare: 'off' }]
+            : carriers.includes('mnr') && stop === 'Harlem-125 St' ? [{ carrier: 'mnr', train: '2', leaves: now + 300, time: now + 300, fare: 'off', plate: 'Metro-North' }] : []);
+          subwayFromTo = (route, from, to) => (route === '7' && to === '710') || (route === '4' && to === '621') ? { time: now + 300 } : null;
+          lirrArrivalAt = () => null;
+          return gctAirportOptions('LGA', now).map((o) => ({ at: hhmm(o.at), legs: o.legs.map(([at, x]) => `${hhmm(at)} ${x.replace(/<[^>]+>/g, '')}`) }));
+        };
+        try {
+          const day = run(wk + 12 * 3600, fake);
+          const night = run(wk + 23 * 3600, fake);
+          const late = run(wk + (2 * 60 + 30) * 60, fake);
+          lgaTerminal = 'B';
+          const termB = run(wk + 12 * 3600, fake);
+          lgaTerminal = saved.lgaTerminal;
+          const noFileDay = run(wk + 12 * 3600, null), noFileNight = run(wk + 23 * 3600, null);
+          airLegBuses = fake;
+          const every = legEvery('Q70-SBS|551576');
+          return { realKeys, day, night, late, termB, noFileDay, noFileNight, every };
+        } finally { railTo = saved.railTo; subwayFromTo = saved.subwayFromTo; lirrArrivalAt = saved.lirrArrivalAt; lgaTerminal = saved.lgaTerminal; airLegBuses = real; }
+      });
+      t.check(r.realKeys.length === 3 && r.realKeys.every((k) => /^(Q70-SBS\|55(3332|1576)|M60-SBS\|405421):\d+:Terminal B\/Terminal C:\d{2,}$/.test(k)), `docs/airport-bus-legs.json: the three stops, each with its gap, both terminals and its late buses (${r.realKeys.join(', ')})`);
+      const all = (x) => x.map((o) => `${o.at} ← ${o.legs.join(' / ')}`).join(' || ');
+      const bus = (x, re) => x.find((o) => o.legs.some((l) => re.test(l)));
+      // Noon: the LIRR at 12:05, at Woodside 12:17, at the stop 12:20; the Q70 3½ (4) min later; 19 min to Terminal C.
+      const wd = bus(r.day, /LIRR/), sv = bus(r.day, /^\S+ 7 /), mn = bus(r.day, /Metro-North/);
+      t.check(r.day.length === 4 && !/every 10 min/.test(all(r.day)), `noon: four ways, none "about every 10 min" (${all(r.day)})`);
+      t.check(wd && wd.legs[1] === '12:24 Q70 LaGuardia Link (free), about every 7 min' && wd.at === '12:43', `by the LIRR to Woodside: the Q70 about every 7 min, 19 min to Terminal C (${wd && `${wd.at} ← ${wd.legs.join(' / ')}`})`);
+      t.check(sv && /^12:31 Q70 LaGuardia Link \(free\) from Roosevelt Av, about every 7 min$/.test(sv.legs[1]) && sv.at === '12:43', `by the 7 to 74 St: the same (${sv && `${sv.at} ← ${sv.legs.join(' / ')}`})`);
+      t.check(mn && /M60-SBS from E 125 St\/Lexington Av to LaGuardia Terminal C, about every 5 min$/.test(mn.legs[2]), `by Metro-North to 125 St: the M60 about every 5 min (${mn && mn.legs[2]})`);
+      // 11 PM: the timetable's next bus.
+      const nw = bus(r.night, /LIRR/), ns = bus(r.night, /^\S+ 7 /), nm = bus(r.night, /Metro-North/);
+      t.check(nw && nw.legs[1] === '23:30 Q70 LaGuardia Link (free), by the timetable' && nw.at === '23:49', `11 PM, by the LIRR: at the stop 11:20, the Q70 at 11:30 by the timetable (${nw && `${nw.at} ← ${nw.legs.join(' / ')}`})`);
+      t.check(ns && /^23:36 Q70 .* by the timetable$/.test(ns.legs[1]) && ns.at === '23:48', `11 PM, by the 7: at the stop 11:27, the Q70 at 11:36 (${ns && `${ns.at} ← ${ns.legs[1]}`})`);
+      t.check(nm && /^0:00 M60-SBS .* by the timetable$/.test(nm.legs[2]), `11 PM, by Metro-North: the M60 at midnight (${nm && nm.legs[2]})`);
+      t.check(!r.late.length, `2:30 AM: no Q70 or M60 within the hour, so no way by them (${all(r.late)})`);
+      const tb = bus(r.termB, /LIRR/);
+      t.check(tb && tb.at === '12:46', `Terminal B picked: the Q70's 22 min to it (${tb && tb.at})`);
+      t.check(r.noFileDay.length === 4 && /Q70 LaGuardia Link \(free\), about every 7 min/.test(all(r.noFileDay)) && /M60-SBS .* about every 5 min/.test(all(r.noFileDay)) && !r.noFileNight.length, `the timetable unreadable: by day the usual gaps; at night no way by these buses (${r.noFileDay.length}, ${r.noFileNight.length})`);
+      t.check(r.every === 'about every 7 min, every 20 late at night', `St. George's steps: how often the Q70 runs (${r.every})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // (Owner, Dec 4: the boards away from Midtown. No ride back through
     // Manhattan: the Q70 from outside at Jackson Hts, the LIRR from Atlantic
     // Terminal itself.)

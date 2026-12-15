@@ -51,6 +51,16 @@ AIRTRAIN_LEFFERTS_MIN = 10  # Lefferts Blvd to the terminals, with the wait
 # LaGuardia). The hour either side covers the edges of the night.
 LATE = (7 * 60, 20 * 60)
 _BUS = {}
+# The Q70 and the M60 where the boards' rail-and-bus ways to LaGuardia meet
+# them (docs/board/airport-hubs.js): the LIRR to Woodside, the 7 or the E to
+# 74 St-Broadway, Metro-North or the 4 and 5 to 125 St. These said "about every
+# 10 min" at any hour (Dec 15); by the timetable the Q70 runs about every 7 min
+# by day and every 20 at night, the M60 every 5 by day and every 30 between 1
+# and 3 AM.
+# docs/airport-bus-legs.json, for every board: each stop's daytime gap, its
+# late departures (LATE, as for the plans) and the ride to each terminal.
+LEG_STOPS = [('Q70-SBS', '553332'), ('Q70-SBS', '551576'), ('M60-SBS', '405421')]
+LEGS_OUT = DOCS / 'airport-bus-legs.json'
 # The sample days and the services running on them, as for the boards' buses.
 _spec = importlib.util.spec_from_file_location('build_bus_hours', Path(__file__).resolve().parent / 'build-bus-hours.py')
 _bus_hours = importlib.util.module_from_spec(_spec)
@@ -275,6 +285,38 @@ def main(subway_zip, bus_zips):
         print(f"{p['airport']} {p['route']:>8}: {sub} | walk {p['walk']} | bus from {p['boardName']} ({p['board']}) every {p['gap']} to {p['to']} | total {p['total']} min")
 
 
+def write_legs():
+    """docs/airport-bus-legs.json (LEG_STOPS), from the bus timetables read
+    for the hubs; left as it was unless every stop is found."""
+    out = {}
+    for got in _BUS.values():
+        if not got:
+            continue
+        stops, targets, near, acc, late = got
+        for route, a in LEG_STOPS:
+            gaps, to = [], {}
+            for (r, x, b), e in acc.items():
+                if (r, x) != (route, a) or targets[b][0] != 'LGA':
+                    continue
+                day = sorted(d for d in e['deps'] if 6 * 60 <= d < 21 * 60)
+                g = [q - p for p, q in zip(day, day[1:]) if q > p]
+                if g:
+                    gaps.append(statistics.median(g))
+                place, ride = targets[b][2], round(statistics.median(e['ride']))
+                to[place] = min(to.get(place, ride), ride)
+            if gaps:
+                out[f'{route}|{a}'] = {'stop': stops[a][0], 'gap': round(min(gaps)), 'to': to,
+                                       'late': {d: sorted(late[(route, a, 'LGA')].get(d, ())) for d in ('weekday', 'saturday', 'sunday')}}
+    missing = [f'{r}|{a}' for r, a in LEG_STOPS if f'{r}|{a}' not in out]
+    if missing:
+        print(f'Not writing {LEGS_OUT}: no timetable for {", ".join(missing)}')
+        return
+    LEGS_OUT.write_text(json.dumps(out, separators=(',', ':')))
+    print(f'Wrote {LEGS_OUT}')
+    for k, v in out.items():
+        print(f"{k} {v['stop']}: every {v['gap']} min by day, to {v['to']}, late {', '.join(f'{d} {len(m)}' for d, m in v['late'].items())}")
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     only = None
@@ -288,3 +330,4 @@ if __name__ == '__main__':
             continue
         print(f'== {hid}')
         main(args[0], args[1:])
+    write_legs()

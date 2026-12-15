@@ -212,6 +212,46 @@ module.exports = [
     },
   },
   {
+    // The split-flap (owner, Dec 15: "I like C"; docs/switch.js): a board opened
+    // from Home, the list or the rail turns over in strips, top to bottom; back
+    // to Home bottom to top; Reduce Motion a quick cross-fade; the rail stays.
+    name: 'Changing boards: the split-flap forward, back in reverse, a cross-fade with Reduce Motion, the rail still',
+    async run(h, t) {
+      const p = await h.open('stg.html', { settle: 300 });
+      const root = p.url().replace(/[^/]*$/, '');
+      await p.evaluate(() => { try { localStorage.removeItem('myBoards'); } catch {} });
+      await p.goto(`${root}home.html`);
+      await p.waitForFunction(() => document.querySelector('.hc[data-hub="gct"] a.hc-h'), null, { timeout: 20000 });
+      const flap = (url) => p.waitForURL(url, { timeout: 20000 }).then(() => p.waitForFunction(() => window.flapLast && (window.flapLast.done || window.flapLast.dir !== 'forward' && window.flapLast.dir !== 'back'), null, { timeout: 10000 })).then(() => p.evaluate(() => window.flapLast), () => p.evaluate(() => window.flapLast || null));
+      await p.evaluate(() => document.querySelector('.hc[data-hub="gct"] a.hc-h').click());
+      const fwd = await flap(/\/gct\.html$/);
+      t.check(fwd && fwd.dir === 'forward' && fwd.from === '/home.html' && fwd.played && fwd.done && fwd.ms <= 650, `a Home card: the strips turn over, top to bottom, in about 0.6 s (${JSON.stringify(fwd)})`);
+      await p.goBack();
+      const back = await flap(/\/home\.html$/);
+      t.check(back && back.dir === 'back' && back.type === 'traverse' && back.played, `the back button: bottom to top (${JSON.stringify(back)})`);
+      await p.evaluate(() => document.querySelector('.hc[data-hub="tsq"] a.hc-h').click());
+      await flap(/\/tsq\.html$/);
+      await p.evaluate(() => { location.href = 'tsq.html?x=1'; });
+      const same = await flap(/\/tsq\.html\?x=1$/);
+      t.check(same && same.dir === 'none', `the same board again: no flip (${JSON.stringify(same)})`);
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      await p.evaluate(() => { location.href = 'gct.html'; });
+      const calm = await flap(/\/gct\.html$/);
+      t.check(calm && calm.dir === 'fade', `Reduce Motion: a quick cross-fade, no strips (${JSON.stringify(calm)})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+      // A computer: the rail of boards stays put; its link opens the board with the strips.
+      const d = await h.open('gct.html', { desktop: true, settle: 500 });
+      const vtn = await d.evaluate(() => getComputedStyle(document.querySelector('.sw-rail')).viewTransitionName);
+      t.check(vtn === 'sw-rail', `the rail is its own part of the change, so it stays still (${vtn})`);
+      const link = await d.evaluate(() => { const a = [...document.querySelectorAll('.sw-rail a[href]')].find((x) => /tsq\.html$/.test(x.getAttribute('href'))); if (a) a.click(); return !!a; });
+      const rail = link ? await d.waitForURL(/\/tsq\.html$/, { timeout: 20000 }).then(() => d.waitForFunction(() => window.flapLast && window.flapLast.done, null, { timeout: 10000 })).then(() => d.evaluate(() => window.flapLast), () => d.evaluate(() => window.flapLast || null)) : null;
+      t.check(rail && rail.dir === 'forward' && rail.played && rail.done, `a board from the rail: the strips (${JSON.stringify(rail)})`);
+      t.check(!d.errors.length, `computer: no errors${d.errors.length ? `: ${d.errors[0]}` : ''}`);
+      await d.close2();
+    },
+  },
+  {
     // The service worker (docs/sw.js), run here with a fake cache and no signal.
     name: 'The installed app with no signal: Home if saved, else the board it was installed from; Penn from either address',
     async run(h, t) {
