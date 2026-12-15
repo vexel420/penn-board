@@ -26,7 +26,7 @@ function decrypt(body, ecdh, auth) {
   return JSON.parse(plain.subarray(0, -1).toString());
 }
 
-async function relayHarness() {
+async function relayHarness(extra) {
   const kv = new Map();
   const KV = { get: async (k, t) => (kv.has(k) ? (t === 'json' ? JSON.parse(kv.get(k)) : kv.get(k)) : null), put: async (k, v) => { kv.set(k, v); }, delete: async (k) => { kv.delete(k); } };
   const sent = [];
@@ -35,6 +35,8 @@ async function relayHarness() {
   globalThis.caches = { default: { match: async () => null, put: async () => {} } };
   globalThis.fetch = async (url, init = {}) => {
     url = String(url);
+    const x = extra && (await extra(url, init));
+    if (x) return x;
     if (url.startsWith('https://fcm.googleapis.com/')) { sent.push({ url, init }); return new Response('', { status: 201 }); }
     if (url.includes('mylirr.org/arrivals/')) return new Response(JSON.stringify({ arrivals: feed.arrivals }));
     if (url.includes('subway-alerts') || url.endsWith('events.json')) return new Response(JSON.stringify({ entity: [], events: [] }));
@@ -97,6 +99,49 @@ module.exports = [
         t.check(c.length === 1 && /Cancelled/.test(c[0].body), `cancelled: "${c[0] && c[0].body}"`);
         await call('/push/delete', { endpoint: sub.endpoint });
         t.check(JSON.parse(R.kv.get('push:index')).length === 0 && ![...R.kv.keys()].some((k) => k.startsWith('push:s:')), 'turning off deletes the phone');
+      } finally { R.restore(); }
+    },
+  },
+  {
+    name: "Relay: NJ Transit's day schedule is kept in KV, asked for at most every 8 hours, and its last copy served when NJ Transit says no",
+    async run(h, t) {
+      let mode = 'ok', calls = 0;
+      const R = await relayHarness(async (url) => {
+        if (!url.endsWith('/getStationSchedule')) return null;
+        calls++;
+        if (mode === 'limit') return new Response(JSON.stringify({ errorMessage: 'Daily usage limit:5. Your current daily usage: 6' }), { status: 500 });
+        return new Response(JSON.stringify({ STATION_2CHAR: 'NY', ITEMS: [{ SCHED_DEP_DATE: '15-Dec-2026 11:55:00 PM', TRAIN_ID: '3999', LINE: 'Northeast Corridor', DESTINATION: 'Trenton' }] }));
+      });
+      try {
+        R.kv.set('token-test', JSON.stringify({ token: 'T', host: 'https://njt.test/api/' }));
+        const jobs = [];
+        const get = async (q = '') => {
+          const r = await R.worker.fetch(new Request(`https://relay.test/njt-day${q}`), R.env, { waitUntil: (p) => jobs.push(p) });
+          await Promise.all(jobs.splice(0));
+          return r;
+        };
+        let r = await get();
+        let d = await r.json();
+        t.check(r.status === 200 && d.ITEMS.length === 1 && d.ITEMS[0].id === '3999' && calls === 1, `first ask: NJ Transit asked once, the schedule passed on (${r.status}, ${calls} call)`);
+        t.check(((JSON.parse(R.kv.get('njt-day:NY') || '{}').items) || []).length === 1, 'kept in KV, which every Cloudflare location shares');
+        r = await get();
+        t.check(r.status === 200 && calls === 1, `asked again within 8 hours: served from KV, NJ Transit not asked (${calls} call)`);
+        // 9 hours on, NJ Transit says the day's 5 calls are used up.
+        const k = JSON.parse(R.kv.get('njt-day:NY'));
+        k.at -= 9 * 3600 * 1000;
+        R.kv.set('njt-day:NY', JSON.stringify(k));
+        mode = 'limit';
+        r = await get();
+        d = await r.json();
+        t.check(r.status === 200 && d.ITEMS[0].id === '3999' && calls === 2, `NJ Transit says no: the last copy is served (${r.status}, ${calls} calls)`);
+        t.check(R.kv.get('njt-day:hold') === 'used up', 'and NJ Transit is not asked again until midnight in New York');
+        r = await get();
+        t.check(r.status === 200 && calls === 2, `while held, NJ Transit isn't asked (${calls} calls)`);
+        R.kv.delete('njt-day:NY');
+        r = await get();
+        t.check(r.status === 503 && calls === 2, `nothing kept and held: an error the page shrugs off, not a crash (${r.status})`);
+        r = await get('?station=SE');
+        t.check(r.status === 400 && calls === 2, `another station is refused, so it can't use up Penn's calls (${r.status})`);
       } finally { R.restore(); }
     },
   },

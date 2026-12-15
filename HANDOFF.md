@@ -2054,3 +2054,10 @@ axe-core 4.10.2 (WCAG 2.0, 2.1 and 2.2, levels A and AA) on 24 boards on a phone
 
 - Asset stamp `?v=202612150335` on all 49 pages: the 46 boards plus home.html, map.html and about.html. The stamp command above now lists those three too.
 - tests/lib.js: `h.open(page, { viewport })` for other computer sizes (the rail at 1366 px). The step-free test now waits for the subway's lines; it failed once in a busy full run.
+
+### The relay's day schedule (found by the live check, Dec 15)
+
+- **Penn's "last train before the overnight break" notes were missing:** the relay's `/njt-day` answered 502 because NJ Transit allows 5 `getStationSchedule` calls a day per login ("Daily usage limit:5. Your current daily usage: 6"), and the route's 1-hour cache is kept per Cloudflare location, so each location asked on its own. The board shrugs the error off (rail-help.js `loadNjtLast`), so nothing looked broken.
+- **Fixed in `worker/worker.js`:** the schedule is kept in Workers KV (`njt-day:NY`), which every location shares, and asked for again after 8 hours (3 calls a day at most). When NJ Transit says no, the last copy is served and `njt-day:hold` stops further asks until midnight in New York (after any other failure, for an hour). Penn only: `?station=` other than NY is refused, so nothing else can use up Penn's 5 calls. Each location caches the answer for 30 minutes in front of KV.
+- Test: push "Relay: NJ Transit's day schedule is kept in KV …" (fails on the old route: no KV copy, NJ Transit asked every time).
+- **Not deployed yet:** the Worker upload is waiting for the owner's OK. Until it's deployed, the live relay still runs the old route. Deploy with the Workers API, as before: PUT `worker/worker.js` (module, `keep_bindings` secret_text and kv_namespace), then check the bindings (NJT_KV and the secrets) and both cron schedules.

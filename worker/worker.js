@@ -20,8 +20,9 @@
 //                       Hoboken...), with its station messages; no arrivals.
 //                       Cached 60 s per station (messages 5 min), to keep
 //                       within NJ Transit's 40,000 data calls a day.
-//   GET /njt-day        NJ Transit's whole-day schedule from Penn (cached 1 h);
-//                       ?station=SE for another station
+//   GET /njt-day        NJ Transit's whole-day schedule from Penn, kept in KV
+//                       and asked for at most every 8 h (NJ Transit allows 5
+//                       of these calls a day); Penn only
 //   GET /delay-history?hub=nyp|gct|pabt  how late each train or bus usually
 //                       leaves, from the last 4 weeks (recorded every 10 min
 //                       by the scheduled run below; cached 1 h)
@@ -119,6 +120,9 @@ async function njtPost(endpoint, fields, host = NJT_API) {
 // once a day. If NJ Transit says the day's sign-ins are used up, the relay
 // stops trying until midnight in New York.
 const KV_TOKEN = 'token', KV_BLOCKED = 'signin-blocked';
+// /njt-day: the day schedule kept in KV, how long it counts as fresh, and the
+// hold after NJ Transit refuses (until midnight in New York, or an hour).
+const NJT_DAY_KV = 'njt-day:NY', NJT_DAY_HOLD = 'njt-day:hold', NJT_DAY_FRESH_MS = 8 * 3600 * 1000;
 const secondsToNyMidnight = () => {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date()).map((x) => [x.type, +x.value]));
   return Math.max(60, 86400 - (p.hour * 3600 + p.minute * 60 + p.second) + 120);
@@ -865,17 +869,44 @@ export default {
       }
       if (pathname === '/njt-day') {
         // The day's whole schedule from Penn (NJ Transit trains only), for
-        // the last trains before the overnight break. Cached 1 hour.
+        // the last trains before the overnight break. NJ Transit allows 5 of
+        // these calls a day per login. A 1-hour cache in each Cloudflare
+        // location used them up by early morning, and this answered 502
+        // (Dec 15). So the schedule is kept in Workers KV, which every
+        // location shares, and asked for again after 8 hours (3 a day at
+        // most). When NJ Transit says no, the last copy is served, and it
+        // isn't asked again until midnight in New York (after a failure of
+        // another kind, an hour). Penn only: no other board reads it.
+        const station = njtStationParam(request);
+        if (station !== 'NY') return fail(400, 'the day schedule is for NY (Penn) only');
         const cache = caches.default;
-        const key = new Request(request.url, { method: 'GET' });
+        const key = new Request('https://penn-board-relay.internal/njt-day-NY', { method: 'GET' });
         const hit = await cache.match(key);
         if (hit) return hit;
-        const station = njtStationParam(request);
-        if (!station) return fail(400, 'station must be a two-letter NJ Transit code, like SE');
-        const r = await njtCall(env, 'getStationSchedule', { station, NJTOnly: 'true' });
-        const items = (Array.isArray(r) ? r.flatMap((x) => x.ITEMS || []) : (r && r.ITEMS) || [])
-          .map((x) => ({ t: x.SCHED_DEP_DATE, id: x.TRAIN_ID, line: x.LINE, dest: x.DESTINATION }));
-        const res = json(JSON.stringify({ ITEMS: items }), 3600);
+        const kv = env.NJT_KV;
+        let kept = null;
+        try { kept = kv ? await kv.get(NJT_DAY_KV, 'json') : null; } catch {}
+        let items = (kept && kept.items) || null, at = (kept && kept.at) || 0;
+        if (!items || Date.now() - at > NJT_DAY_FRESH_MS) {
+          let held = false;
+          try { held = !!(kv && (await kv.get(NJT_DAY_HOLD))); } catch {}
+          if (!held) {
+            try {
+              const r = await njtCall(env, 'getStationSchedule', { station, NJTOnly: 'true' });
+              const got = (Array.isArray(r) ? r.flatMap((x) => x.ITEMS || []) : (r && r.ITEMS) || [])
+                .map((x) => ({ t: x.SCHED_DEP_DATE, id: x.TRAIN_ID, line: x.LINE, dest: x.DESTINATION }));
+              if (!got.length) throw new Error((r && r.errorMessage) || 'an empty schedule');
+              items = got; at = Date.now();
+              if (kv) ctx.waitUntil(kv.put(NJT_DAY_KV, JSON.stringify({ at, items })).catch(() => {}));
+            } catch (e) {
+              const usedUp = /usage limit/i.test(e.message);
+              if (kv) ctx.waitUntil(kv.put(NJT_DAY_HOLD, usedUp ? 'used up' : 'failed', { expirationTtl: usedUp ? secondsToNyMidnight() : 3600 }).catch(() => {}));
+              if (!items) return fail(502, `NJ Transit's day schedule: ${String(e.message).slice(0, 200)}`);
+            }
+          }
+          if (!items) return fail(503, "NJ Transit's day schedule isn't available right now");
+        }
+        const res = json(JSON.stringify({ ITEMS: items, at }), 1800);
         ctx.waitUntil(cache.put(key, res.clone()));
         return res;
       }
