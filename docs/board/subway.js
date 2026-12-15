@@ -20,6 +20,8 @@ function loadSubwayData() {
       if (!d) { setTimeout(loadSubwayData, 20000); return; }
       for (const r of Object.values(d.routes)) r.normalSet = new Set(r.normal);
       subwayData = d; renderSubway(); renderServiceNotices(); if (typeof renderEvents === "function") renderEvents();
+      // (Where to, if it's open and was waiting for the stations: where.js loads later.)
+      if (typeof renderWhere === "function") renderWhere();
     });
 }
 // ("S" is the 42 St Shuttle, "GS" in the MTA's data: Dec 1, a grey S in the airport helper.)

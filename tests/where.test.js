@@ -207,6 +207,33 @@ module.exports = [
     },
   },
   {
+    // (Dec 15: typed before the stations were in, the list stayed on
+    // "Loading…" until the next key; only the timetable's arrival redrew it.)
+    name: 'Where to: typed before the stations are in, the list comes when they are',
+    async run(h, t) {
+      let release;
+      const held = new Promise((r) => { release = r; });
+      const p = await h.open('tsq.html', { settle: 300, routes: [[/subway-data\.json/, async (r) => { await held; r.continue(); }]] });
+      const before = await p.evaluate(() => subwayData === undefined);
+      await p.tap('#where-btn');
+      await p.waitForSelector('#wt-q');
+      await p.fill('#wt-q', 'bedford av');
+      await p.waitForTimeout(800);
+      const waiting = await p.evaluate(() => document.getElementById('chg-below').textContent);
+      release();
+      await p.waitForFunction(() => document.querySelectorAll('#wt-results [data-wt]').length > 0, null, { timeout: 20000 }).catch(() => {});
+      const found = await p.evaluate(() => [...document.querySelectorAll('#wt-results [data-wt]')].map((b) => b.querySelector('.wt-nm b').textContent));
+      t.check(before && /Loading/.test(waiting), `the stations not in yet: it says so (${waiting.slice(0, 60)})`);
+      t.check(found[0] === 'Bedford Av', `when they're in, what was typed is searched (${found.join(', ') || 'nothing'})`);
+      await p.press('#wt-q', 'Enter');
+      await p.waitForFunction(() => document.querySelectorAll('#chg-below .wt-card').length > 0, null, { timeout: 10000 }).catch(() => {});
+      const ways = await p.evaluate(() => document.querySelectorAll('#chg-below .wt-card').length);
+      t.check(ways >= 1, `then Enter picks the first: the ways to Bedford Av (${ways})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     name: 'Where to: the sheet, from "Where to?" beside "To the airport"',
     async run(h, t) {
       const p = await h.open('tsq.html', { settle: 2500 });
