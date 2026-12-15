@@ -131,6 +131,55 @@ module.exports = [
     },
   },
   {
+    // (Dec 15: patterns with under 10 timetable trips were left out, which took
+    // the Z, the J's skip-stop runs and the Staten Island Railway's expresses
+    // with them; then the J past 121 St and back, a way 19 min slower with two
+    // more changes, and "1 stop" to Great Kills when half the trains make 12.)
+    name: 'Where to: rush hour (the J and the Z, the Staten Island Railway\'s expresses); only ways worth taking',
+    async run(h, t) {
+      const p = await h.open('jam.html', { settle: 1500 });
+      await loadAll(p);
+      const r = await p.evaluate((CTX) => {
+        const C = eval(CTX);
+        const go = (q, day, hh) => {
+          const dest = wtSearch(q)[0], ctx = C(day, hh);
+          return wtTrips(dest, ctx.nowS, ctx).map((x) => ({ min: (x.at - ctx.nowS) / 60, rides: x.chain.length, legs: x.chain.map((c) => `${c.route}:${c.dir}:${c.s}>${c.t}`) }));
+        };
+        // St. George to Great Kills, weekdays at 7:10 AM: the leg, and what the timetable says.
+        const ctx = C('weekday', 7), m = 7 * 60 + 10, by = new Map();
+        for (const q of subwayNet.byRd.get('SI|S') || []) {
+          const a = q.at.get('S31'), b = q.at.get('S19');
+          if (a == null || b == null || b <= a) continue;
+          const c = netCount(ctx, q, m - q.cum[a]);
+          if (c) by.set(b - a, (by.get(b - a) || 0) + c);
+        }
+        const leg = netLeg(ctx, 'SI|S', 'S31', 'S19', m);
+        return {
+          z: subwayNet.pats.filter((q) => q.route === 'Z').length, jzRush: subwayNet.pats.filter((q) => q.route === 'J' && q.counts.weekday && q.counts.weekday[7] && !q.counts.weekday[12]).length,
+          to121: go('121 st', 'weekday', 7), marcy: go('marcy av', 'weekday', 12), flushing: go('flushing main', 'weekday', 17),
+          sir: leg && { stops: leg.b - leg.a, or: leg.or }, sirBy: [...by],
+        };
+      }, CTX);
+      const back = (w) => w.legs.some((l, i) => i && l.split(':')[0] === w.legs[i - 1].split(':')[0] && l.split(':')[1] !== w.legs[i - 1].split(':')[1]);
+      const show = (ws) => ws.map((w) => `${Math.round(w.min)} min ${w.legs.map((l) => l.replace(/:[NS]:/, ':')).join(' then ')}`).join('; ') || 'none';
+      t.check(r.z >= 2 && r.jzRush >= 1, `the Z and the J's rush-hour runs are in the timetable file (${r.z} Z patterns, ${r.jzRush} J rush-hour only)`);
+      t.check(r.to121.length >= 1 && !r.to121.some(back) && r.to121[0].min < 30, `Jamaica to 121 St at 7 AM: no way rides a line past it and back (${show(r.to121)})`);
+      // The others against the fastest: fewer changes at most 15 min slower; another
+      // line within 20 min with no more changes, 10 with one more, 5 with two.
+      const fair = (ws) => {
+        const best = ws.reduce((a, b) => (b.min < a.min ? b : a), ws[0]);
+        return ws.every((w) => w === best || (w.rides < best.rides ? w.min - best.min <= 15 : w.min - best.min < [20, 10, 5][Math.min(2, w.rides - best.rides)]));
+      };
+      t.check(r.marcy.length >= 1 && fair(r.marcy) && /^J:/.test(r.marcy[0].legs[0]), `Jamaica to Marcy Av at noon: the J, and nothing much slower (${show(r.marcy)})`);
+      t.check(r.flushing.length >= 1 && fair(r.flushing) && !r.flushing.some(back), `Jamaica to Flushing at 5 PM: only ways worth taking (${show(r.flushing)})`);
+      const top = [...r.sirBy].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
+      t.check(r.sir && top && r.sir.stops === top[0] && r.sir.or.length === r.sirBy.length - 1 && r.sirBy.every(([k]) => k === top[0] || r.sir.or.includes(k)),
+        `St. George to Great Kills at 7:10 AM: the stops most trains make, the others noted (${r.sir && r.sir.stops}, or ${r.sir && r.sir.or.join(', ')}; the timetable: ${r.sirBy.map(([k, c]) => `${c} making ${k}`).join(', ')})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     name: 'Where to: the Staten Island Ferry, both ways',
     async run(h, t) {
       const res = {};

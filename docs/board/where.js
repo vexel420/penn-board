@@ -83,17 +83,26 @@ function netCount(ctx, q, m) {
 // A ride on a line, one way, from s to t for someone on the platform at
 // minute m: { wait, every, ride, q (the pattern most of those trains run),
 // later (none this hour: the next hour's) }, or null (none for two hours).
+// The ride: the average of that hour's trains (St. George to Great Kills at
+// 7 AM: 4 nonstop, 4 making every stop); its stops, what most of them make
+// (a tie: the more), the others noted ("12 stops (1 on some trains)").
 function netLeg(ctx, rd, s, t, m) {
   const pick = (mm) => {
-    let n = 0, best = null;
+    let n = 0, sum = 0;
+    const ps = [], by = new Map();
     for (const q of subwayNet.byRd.get(rd) || []) {
       const a = q.at.get(s), b = q.at.get(t);
       if (a == null || b == null || b <= a) continue;
-      const c = netCount(ctx, q, mm - q.cum[a]), mins = q.cum[b] - q.cum[a];
-      n += c;
-      if (!best || c > best.c || (c === best.c && mins < best.mins)) best = { q, a, b, c, mins };
+      const c = netCount(ctx, q, mm - q.cum[a]);
+      if (!c) continue;
+      n += c; sum += c * (q.cum[b] - q.cum[a]);
+      by.set(b - a, (by.get(b - a) || 0) + c);
+      ps.push({ q, a, b, c });
     }
-    return n > 0 ? { n, best } : null;
+    if (!n) return null;
+    const k = [...by].sort((x, y) => y[1] - x[1] || y[0] - x[0])[0][0];
+    const best = ps.filter((x) => x.b - x.a === k).sort((x, y) => y.c - x.c)[0];
+    return { n, best, ride: sum / n, or: [...by.keys()].filter((x) => x !== k).sort((x, y) => x - y) };
   };
   let x = pick(m), lead = 0;
   if (!x) {
@@ -101,7 +110,7 @@ function netLeg(ctx, rd, s, t, m) {
     x = pick(m + lead);
     if (!x) return null;
   }
-  return { wait: lead + Math.min(30, 30 / x.n), every: 60 / x.n, ride: x.best.mins, q: x.best.q, a: x.best.a, b: x.best.b, later: lead > 0 };
+  return { wait: lead + Math.min(30, 30 / x.n), every: 60 / x.n, ride: Math.round(x.ride * 10) / 10, q: x.best.q, a: x.best.a, b: x.best.b, or: x.or, later: lead > 0 };
 }
 
 // ---------- live trains from the board ----------
@@ -217,7 +226,7 @@ function netRoute(ctx, starts) {
             // (The board lists trains, none to there: the next that goes is after them.)
             let dep = T + leg.wait * 60;
             if (live && live.length) dep = Math.max(dep, live[live.length - 1].time + 60);
-            lab2 = { at: dep + leg.ride * 60, kind: 'ride', route: g.route, dir: g.dir, s, t, dep, live: false, stops: leg.b - leg.a, term: leg.q.ids[leg.q.ids.length - 1], every: leg.every, later: leg.later, walk, prev: lab, n: k };
+            lab2 = { at: dep + leg.ride * 60, kind: 'ride', route: g.route, dir: g.dir, s, t, dep, live: false, stops: leg.b - leg.a, stopsOr: leg.or, term: leg.q.ids[leg.q.ids.length - 1], every: leg.every, later: leg.later, walk, prev: lab, n: k };
           }
           offer(t, lab2);
         }
@@ -330,28 +339,45 @@ const wtSig = (lab) => wtChain(lab).map((x) => `${x.route || 'ferry'}:${x.s}>${x
 // The ways worth showing to a station: the fastest with each number of rides
 // (one with a change only when it gets there sooner), then, when there are
 // fewer than three, the fastest that starts on another line.
+const wtBack = (lab) => { const r = wtChain(lab).filter((x) => x.kind === 'ride'); return r.some((x, i) => i && x.route === r[i - 1].route && x.dir !== r[i - 1].dir); };
 function wtTrips(dest, nowS, ctx = wtCtx(nowS)) {
   const D = new Set(dest.ids);
   const out = [];
   const maxRides = (dest.boro === 'SI') !== wtOnSI() ? 4 : 3; // (the ferry is a ride of its own)
   for (const { lead, starts } of wtStarts(nowS)) {
-    const run = (ban) => {
+    // `any`: a way that rides a line and then the same line back (the J past
+    // 121 St at rush hour, when only the Z stops there, then a J back) only
+    // when there's no other.
+    const run = (ban, any) => {
       const rounds = netRoute({ ...ctx, ban, maxRides }, starts);
-      const found = [];
-      let prevAt = Infinity;
-      for (let k = 1; k < rounds.length; k++) {
-        let b = null;
-        for (const id of D) { const l = rounds[k].get(id); if (l && l.kind !== 'start' && (!b || l.at < b.at)) b = l; }
-        if (b && b.n === k && b.at < prevAt - 30) { found.push(b); prevAt = b.at; }
-      }
-      return found;
+      const pick = (back) => {
+        const found = [];
+        let prevAt = Infinity;
+        for (let k = 1; k < rounds.length; k++) {
+          let b = null;
+          for (const id of D) { const l = rounds[k].get(id); if (l && l.kind !== 'start' && (!b || l.at < b.at)) b = l; }
+          if (b && b.n === k && b.at < prevAt - 30 && (back || !wtBack(b))) { found.push(b); prevAt = b.at; }
+        }
+        return found;
+      };
+      const found = pick(false);
+      return found.length || !any ? found : pick(true);
     };
-    const found = run(null);
-    // (Another way: the fastest without the fastest's main line, its longest ride.)
-    const main = found.length && wtChain(found[0]).filter((x) => x.kind === 'ride').sort((a, b) => b.stops - a.stops)[0];
+    const found = run(null, true);
+    // Another way: the fastest without the fastest's main line (its longest
+    // ride), if not much slower: 20 min with no more changes, 10 with one
+    // more, 5 with two (Jamaica to Marcy Av at noon: not the E, the F and the
+    // M, 19 min after the J).
+    const best = found[found.length - 1];
+    // A way with fewer changes only when it's at most 15 min slower (Parkchester
+    // to 125 St on the 8 Av line at 8 AM: not the 6 down to Bleecker St and
+    // the D back up, 25 min after the way with two changes).
+    for (let i = found.length - 2; i >= 0; i--) if (found[i].at - best.at > 15 * 60) found.splice(i, 1);
+    const main = best && wtChain(best).filter((x) => x.kind === 'ride').sort((a, b) => b.stops - a.stops)[0];
     if (found.length < 3 && main) {
-      const alt = run(new Set([main.route])).sort((a, b) => a.at - b.at)[0];
-      if (alt && alt.at - found[0].at < 20 * 60 && !found.some((f) => wtSig(f) === wtSig(alt))) found.push(alt);
+      const alt = run(new Set([main.route]), false).sort((a, b) => a.at - b.at)[0];
+      const more = alt ? alt.n - best.n : 0;
+      if (alt && alt.at - best.at < (more <= 0 ? 20 : more === 1 ? 10 : 5) * 60 && !found.some((f) => wtSig(f) === wtSig(alt))) found.push(alt);
     }
     out.push(...wtMerge(found.map((lab) => wtTrip(lab, lead))));
   }
@@ -416,7 +442,7 @@ function wtLegsHtml(trip) {
     else if (x.walk) pre = `Walk to ${esc(stationName(x.walk.to))} (${wMin} min), then the `;
     else if (i === 0 && trip.startWalk) pre = `Walk to ${esc(stationName(x.s))} (about ${trip.startWalk} min), then the `;
     const at = i === 0 && many && !trip.startWalk ? ` at ${esc(stationName(x.s))}` : '';
-    const n = x.stops, stops = `${n} stop${n === 1 ? '' : 's'}`;
+    const n = x.stops, stops = `${n} stop${n === 1 ? '' : 's'}${!x.live && x.stopsOr && x.stopsOr.length ? ` (${x.stopsOr.join(' or ')} on some trains)` : ''}`;
     const how = x.live ? ` · <span class="sb-live">live</span>${x.train && x.train.track ? `, track ${esc(x.train.track)}` : ''}`
       : x.later ? ' · after a break in service (timetable)' : x.every ? ` · about every ${Math.max(2, Math.round(x.every))} min` : '';
     items.push([x.dep, `${pre}${lines}${at} toward ${esc(stationName(x.term))}${post}, ${stops} to <b>${esc(stationName(x.t))}</b>${how}${stepFreeLegHtml(x.route, x.s, x.t, stationName)}`, !x.live]);
