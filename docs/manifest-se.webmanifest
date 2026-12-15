@@ -2,7 +2,7 @@
   "name": "Secaucus Junction · Departures NYC",
   "short_name": "Secaucus Junction Board",
   "description": "Live trains and buses at Secaucus Junction.",
-  "start_url": "./se.html?app=1",
+  "start_url": "./home.html?app=1&from=se",
   "scope": "./",
   "id": "./se.html",
   "display": "standalone",

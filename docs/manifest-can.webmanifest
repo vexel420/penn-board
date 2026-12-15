@@ -2,7 +2,7 @@
   "name": "Canal St · Departures NYC",
   "short_name": "Canal St Board",
   "description": "Live trains and buses at Canal St.",
-  "start_url": "./can.html?app=1",
+  "start_url": "./home.html?app=1&from=can",
   "scope": "./",
   "id": "./can.html",
   "display": "standalone",

@@ -38,6 +38,9 @@ self.addEventListener('fetch', (e) => {
   const saved = async () => {
     const c = await caches.open(CACHE);
     return (await c.match(req, { ignoreSearch: req.mode === 'navigate' }))
+      // Penn's board is index.html, and was the site's own address too (an app
+      // installed from it before Dec 15 saved it there): either copy.
+      || (req.mode === 'navigate' && /\/index\.html$/.test(url.pathname) ? c.match(new URL('./', url).href, { ignoreSearch: true }) : undefined)
       // A file of another version (an older page's ?v=): the one kept.
       || (url.searchParams.has('v') ? c.match(req, { ignoreSearch: true }) : undefined);
   };
@@ -47,6 +50,14 @@ self.addEventListener('fetch', (e) => {
     try { return await Promise.race([net, slow]); } catch {}
     const hit = await saved();
     if (hit) return hit;
+    // The installed app opens Home (owner, Dec 15). With no signal and Home not
+    // saved on this phone yet: the board the app was installed from, if saved.
+    const from = req.mode === 'navigate' && /\/home\.html$/.test(url.pathname) && /^[a-z0-9-]+$/.exec(url.searchParams.get('from') || '');
+    if (from) {
+      const to = new URL(`${from[0]}.html`, url);
+      const c = await caches.open(CACHE);
+      if ((await c.match(to.href, { ignoreSearch: true })) || (from[0] === 'index' && (await c.match(new URL('./', url).href, { ignoreSearch: true })))) return Response.redirect(to.href, 302);
+    }
     return net;
   })());
 });

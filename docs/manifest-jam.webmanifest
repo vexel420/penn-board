@@ -2,7 +2,7 @@
   "name": "Jamaica · Departures NYC",
   "short_name": "Jamaica Board",
   "description": "Live trains and buses at Jamaica.",
-  "start_url": "./jam.html?app=1",
+  "start_url": "./home.html?app=1&from=jam",
   "scope": "./",
   "id": "./jam.html",
   "display": "standalone",

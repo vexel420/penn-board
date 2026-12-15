@@ -2,7 +2,7 @@
   "name": "Yankee Stadium · Departures NYC",
   "short_name": "Yankee Stadium Board",
   "description": "Live trains and buses at 161 St–Yankee Stadium.",
-  "start_url": "./yst.html?app=1",
+  "start_url": "./home.html?app=1&from=yst",
   "scope": "./",
   "id": "./yst.html",
   "display": "standalone",

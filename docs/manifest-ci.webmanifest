@@ -2,7 +2,7 @@
   "name": "Coney Island · Departures NYC",
   "short_name": "Coney Island Board",
   "description": "Live trains and buses at Coney Island–Stillwell Av.",
-  "start_url": "./ci.html?app=1",
+  "start_url": "./home.html?app=1&from=ci",
   "scope": "./",
   "id": "./ci.html",
   "display": "standalone",

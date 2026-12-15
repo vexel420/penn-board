@@ -2,7 +2,7 @@
   "name": "23 St · Departures NYC",
   "short_name": "23 St Board",
   "description": "Live trains and buses at 23 St.",
-  "start_url": "./st23.html?app=1",
+  "start_url": "./home.html?app=1&from=st23",
   "scope": "./",
   "id": "./st23.html",
   "display": "standalone",

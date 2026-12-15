@@ -2,7 +2,7 @@
   "name": "Forest Hills · Departures NYC",
   "short_name": "Forest Hills Board",
   "description": "Live trains and buses at Forest Hills–71 Av.",
-  "start_url": "./fhs.html?app=1",
+  "start_url": "./home.html?app=1&from=fhs",
   "scope": "./",
   "id": "./fhs.html",
   "display": "standalone",

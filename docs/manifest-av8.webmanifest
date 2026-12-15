@@ -2,7 +2,7 @@
   "name": "14 St–8 Av · Departures NYC",
   "short_name": "14 St–8 Av Board",
   "description": "Live trains and buses at 14 St–8 Av.",
-  "start_url": "./av8.html?app=1",
+  "start_url": "./home.html?app=1&from=av8",
   "scope": "./",
   "id": "./av8.html",
   "display": "standalone",

@@ -2,7 +2,7 @@
   "name": "14 St–6 Av · Departures NYC",
   "short_name": "14 St–6 Av Board",
   "description": "Live trains and buses at 14 St–6 Av.",
-  "start_url": "./av6.html?app=1",
+  "start_url": "./home.html?app=1&from=av6",
   "scope": "./",
   "id": "./av6.html",
   "display": "standalone",

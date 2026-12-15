@@ -2,7 +2,7 @@
   "name": "Javits Center · Departures NYC",
   "short_name": "Javits Center Board",
   "description": "Live trains and buses at 34 St–Hudson Yards.",
-  "start_url": "./jav.html?app=1",
+  "start_url": "./home.html?app=1&from=jav",
   "scope": "./",
   "id": "./jav.html",
   "display": "standalone",

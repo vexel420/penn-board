@@ -279,7 +279,7 @@ def main():
             man = {
                 'name': long_name, 'short_name': app_title,
                 'description': f'Live trains and buses at {h["name"]}.',
-                'start_url': f'./{h["page"]}?app=1', 'scope': './', 'id': f'./{h["page"]}',
+                'start_url': f'./home.html?app=1&from={base}', 'scope': './', 'id': f'./{h["page"]}',  # (owner, Dec 15: the app opens Home)
                 'display': 'standalone', 'background_color': h['tab']['bg'], 'theme_color': h['tab']['bg'], 'orientation': 'any',
                 # (The app's icon; the board's own tiles are for its notifications, sw.js.)
                 'icons': [

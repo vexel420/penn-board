@@ -2,7 +2,7 @@
   "name": "Jackson Heights · Departures NYC",
   "short_name": "Jackson Heights Board",
   "description": "Live trains and buses at Jackson Hts–Roosevelt Av.",
-  "start_url": "./jh.html?app=1",
+  "start_url": "./home.html?app=1&from=jh",
   "scope": "./",
   "id": "./jh.html",
   "display": "standalone",

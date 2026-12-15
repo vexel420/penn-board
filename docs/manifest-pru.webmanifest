@@ -2,7 +2,7 @@
   "name": "Prudential Center · Departures NYC",
   "short_name": "Prudential Center Board",
   "description": "Live trains and buses at Newark Penn Station.",
-  "start_url": "./pru.html?app=1",
+  "start_url": "./home.html?app=1&from=pru",
   "scope": "./",
   "id": "./pru.html",
   "display": "standalone",

@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+// The site's own address opens Home (owner, Dec 15: "yes open home for the start
+// page"); Penn's board is index.html. So does an app installed from Penn before
+// its manifest moved to Home (./?app=1). A root address with anything else in
+// it (an older link to Penn's board) still opens Penn.
+if (/\/$/.test(location.pathname) && !location.hash && (!location.search || location.search === '?app=1')) location.replace(location.search ? 'home.html?app=1&from=index' : 'home.html');
+</script>
 <meta name="theme-color" content="#7d2f26">
 <!-- board icon and link preview: scripts/build-board-icons.py -->
 <link rel="manifest" href="manifest.webmanifest">

@@ -2,7 +2,7 @@
   "name": "Flatbush Av · Departures NYC",
   "short_name": "Flatbush Av Board",
   "description": "Live trains and buses at Flatbush Av–Brooklyn College.",
-  "start_url": "./fbc.html?app=1",
+  "start_url": "./home.html?app=1&from=fbc",
   "scope": "./",
   "id": "./fbc.html",
   "display": "standalone",

@@ -2,7 +2,7 @@
   "name": "St. George · Departures NYC",
   "short_name": "St. George Board",
   "description": "Live trains and buses at St. George.",
-  "start_url": "./stg.html?app=1",
+  "start_url": "./home.html?app=1&from=stg",
   "scope": "./",
   "id": "./stg.html",
   "display": "standalone",

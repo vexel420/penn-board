@@ -2,7 +2,7 @@
   "name": "86 St · Departures NYC",
   "short_name": "86 St Board",
   "description": "Live trains and buses at 86 St.",
-  "start_url": "./e86.html?app=1",
+  "start_url": "./home.html?app=1&from=e86",
   "scope": "./",
   "id": "./e86.html",
   "display": "standalone",

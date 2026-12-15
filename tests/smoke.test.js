@@ -180,6 +180,75 @@ module.exports = [
     },
   },
   {
+    // Home is the start page (owner, Dec 15: "yes open home for the start page"):
+    // the site's own address and every installed app open Home; the board an app
+    // was installed from goes on it the first time. index.html stays Penn's board.
+    name: 'Home is the start page: the site and the installed apps open it; the board an app came from, added once',
+    async run(h, t) {
+      const p = await h.open('stg.html', { settle: 300 });
+      const root = p.url().replace(/[^/]*$/, '');
+      const reset = () => p.evaluate(() => { try { for (const k of Object.keys(localStorage)) if (k === 'myBoards' || k.startsWith('homeFrom:')) localStorage.removeItem(k); } catch {} });
+      await reset();
+      const cards = () => p.waitForFunction(() => document.querySelectorAll('.hc').length, null, { timeout: 20000 }).then(() => p.evaluate(() => [...document.querySelectorAll('.hc')].map((c) => c.dataset.hub).join()), () => 'no cards');
+      await p.goto(root).catch(() => {}); await p.waitForURL(/\/home\.html$/, { timeout: 15000 }).catch(() => {});
+      t.check(/\/home\.html$/.test(p.url()) && (await cards()) === 'nyp,gct,tsq', `the site's own address opens Home (${p.url()})`);
+      await p.goto(`${root}?app=1`).catch(() => {}); await p.waitForURL(/\/home\.html\?app=1&from=index$/, { timeout: 15000 }).catch(() => {});
+      t.check(/\/home\.html\?app=1&from=index$/.test(p.url()) && (await cards()) === 'nyp,gct,tsq', `an app installed from Penn before today opens Home too, Penn already on it (${p.url()})`);
+      await p.goto(`${root}index.html`);
+      await p.waitForFunction(() => typeof board !== 'undefined' && board, null, { timeout: 60000 }).catch(() => {});
+      t.check(/\/index\.html$/.test(p.url()) && (await p.evaluate(() => window.HUB && window.HUB.id)) === 'nyp', `index.html is still Penn's board (${p.url()})`);
+      await p.goto(`${root}home.html?app=1&from=atl`);
+      t.check((await cards()) === 'atl,nyp,gct,tsq', `an app installed from Atlantic Terminal opens Home with it first, the first time (${await cards()})`);
+      await p.evaluate(() => swSetFavs(['nyp', 'gct', 'tsq']));
+      await p.goto(`${root}home.html?app=1&from=atl`);
+      t.check((await cards()) === 'nyp,gct,tsq', `taken off Home, it stays off: only the first time (${await cards()})`);
+      await p.evaluate(() => swSetFavs(['nyp', 'gct', 'tsq', 'hsq', 'col', 'jam']));
+      await p.goto(`${root}home.html?app=1&from=bed`);
+      t.check((await cards()) === 'nyp,gct,tsq,hsq,col,jam', `six boards on Home (the most): none added (${await cards()})`);
+      await p.goto(`${root}home.html?app=1&from=zzz`);
+      t.check((await cards()) === 'nyp,gct,tsq,hsq,col,jam' && !p.errors.length, `a board that isn't one: nothing added, no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await reset();
+      await p.close2();
+    },
+  },
+  {
+    // The service worker (docs/sw.js), run here with a fake cache and no signal.
+    name: 'The installed app with no signal: Home if saved, else the board it was installed from; Penn from either address',
+    async run(h, t) {
+      const fs = require('fs'), path = require('path'), vm = require('vm');
+      const src = fs.readFileSync(path.resolve(__dirname, '..', 'docs', 'sw.js'), 'utf8');
+      const S = 'https://x.test/penn-board/';
+      const open = async (saved, url) => {
+        const store = new Map(saved.map((u) => [S + u, { body: u.startsWith('?') ? '(root)' : u }]));
+        const bare = (u) => u.split('?')[0];
+        const cache = {
+          match: async (r, o = {}) => { const u = typeof r === 'string' ? r : r.url; if (store.has(u)) return store.get(u); if (o.ignoreSearch) for (const [k, v] of store) if (bare(k) === bare(u)) return v; return undefined; },
+          put: async () => {}, keys: async () => [], delete: async () => true,
+        };
+        const on = {};
+        const ctx = { self: { addEventListener: (k, f) => { on[k] = f; }, location: { origin: 'https://x.test' }, registration: { scope: S } }, caches: { open: async () => cache, keys: async () => [], delete: async () => true }, fetch: () => Promise.reject(new TypeError('Failed to fetch')), Response: { redirect: (u, status) => ({ redirect: u, status }) }, URL, setTimeout, Promise };
+        vm.runInNewContext(src, ctx);
+        let out;
+        on.fetch({ request: { url: S + url, method: 'GET', mode: 'navigate' }, respondWith: (x) => { out = x; }, waitUntil: () => {} });
+        try { const r = await out; return r.redirect ? `${r.status} to ${r.redirect.replace(S, '')}` : r.body; } catch { return 'no page'; }
+      };
+      const cases = [
+        [['home.html', 'atl.html'], 'home.html?app=1&from=atl', 'home.html', 'Home saved: Home'],
+        [['atl.html'], 'home.html?app=1&from=atl', '302 to atl.html', 'Home not saved yet: the board the app came from'],
+        [['atl.html'], 'atl.html', 'atl.html', 'which then opens from its saved copy'],
+        [['gct.html'], 'home.html?app=1&from=atl', 'no page', 'not another board'],
+        [[], 'home.html?app=1&from=atl', 'no page', 'nothing saved: no page (as before)'],
+        [['?app=1'], 'home.html?app=1&from=index', '302 to index.html', 'Penn installed before today: its board'],
+        [['?app=1'], 'index.html', '(root)', 'index.html: the copy saved at the site’s own address'],
+        [['index.html', '?app=1'], 'index.html', 'index.html', 'index.html: its own copy first'],
+      ];
+      for (const [saved, url, want, what] of cases) {
+        const got = await open(saved, url);
+        t.check(got === want, `${what}: ${url} with [${saved.join(', ')}] saved → ${got}`);
+      }
+    },
+  },
+  {
     // Owner, Dec 14 ("Mockups to decide", item 5: "Build as shown"): every
     // board on a map, crowds as numbers until you zoom in, a board tapped shows
     // its next departures with Open board and Save to Home; Near me lists the
@@ -720,11 +789,14 @@ module.exports = [
         if (penn) {
           const m = JSON.parse(fs.readFileSync(path.join(DOCS, 'manifest.webmanifest'), 'utf8'));
           if (!/ · Departures NYC$/.test(m.name) || m.short_name !== 'NYP Board') bad.push(`penn: manifest names ${m.name} / ${m.short_name}`);
+          // (Its id stays the old start address, so an app installed from it stays the same app.)
+          if (m.start_url !== './home.html?app=1&from=index' || m.id !== './?app=1') bad.push(`penn: manifest opens ${m.start_url} (${m.id})`);
         }
         if (!penn) {
           let m = null;
           try { m = JSON.parse(fs.readFileSync(path.join(DOCS, manifest), 'utf8')); } catch (e) { bad.push(`${base}: manifest unreadable`); continue; }
-          if (m.start_url !== `./${hub.page}?app=1` || m.id !== `./${hub.page}`) bad.push(`${base}: manifest opens ${m.start_url}`);
+          // (The app opens Home, with this board on it the first time: owner, Dec 15.)
+          if (m.start_url !== `./home.html?app=1&from=${base}` || m.id !== `./${hub.page}`) bad.push(`${base}: manifest opens ${m.start_url} (${m.id})`);
           if (m.theme_color !== hub.tab.bg) bad.push(`${base}: manifest colour ${m.theme_color}`);
           const label = hub.title || hub.short || hub.name;
           if (m.name !== `${label} · Departures NYC` || m.short_name !== `${label} Board`) bad.push(`${base}: manifest names ${m.name} / ${m.short_name}`);

@@ -2,7 +2,7 @@
   "name": "34 St–Herald Sq · Departures NYC",
   "short_name": "34 St–Herald Sq Board",
   "description": "Live trains and buses at 34 St–Herald Sq.",
-  "start_url": "./hsq.html?app=1",
+  "start_url": "./home.html?app=1&from=hsq",
   "scope": "./",
   "id": "./hsq.html",
   "display": "standalone",

@@ -2,7 +2,7 @@
   "name": "Parkchester · Departures NYC",
   "short_name": "Parkchester Board",
   "description": "Live trains and buses at Parkchester.",
-  "start_url": "./pkc.html?app=1",
+  "start_url": "./home.html?app=1&from=pkc",
   "scope": "./",
   "id": "./pkc.html",
   "display": "standalone",

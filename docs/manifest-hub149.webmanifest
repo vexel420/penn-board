@@ -2,7 +2,7 @@
   "name": "3 Av–149 St · Departures NYC",
   "short_name": "3 Av–149 St Board",
   "description": "Live trains and buses at 3 Av–149 St.",
-  "start_url": "./hub149.html?app=1",
+  "start_url": "./home.html?app=1&from=hub149",
   "scope": "./",
   "id": "./hub149.html",
   "display": "standalone",

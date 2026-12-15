@@ -2,7 +2,7 @@
   "name": "Atlantic Terminal · Departures NYC",
   "short_name": "Atlantic Terminal Board",
   "description": "Live trains and buses at Atlantic Terminal.",
-  "start_url": "./atl.html?app=1",
+  "start_url": "./home.html?app=1&from=atl",
   "scope": "./",
   "id": "./atl.html",
   "display": "standalone",

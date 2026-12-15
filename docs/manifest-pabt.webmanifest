@@ -2,7 +2,7 @@
   "name": "Port Authority Bus Terminal · Departures NYC",
   "short_name": "Port Authority Bus Terminal Board",
   "description": "Live trains and buses at Port Authority Bus Terminal.",
-  "start_url": "./pabt.html?app=1",
+  "start_url": "./home.html?app=1&from=pabt",
   "scope": "./",
   "id": "./pabt.html",
   "display": "standalone",

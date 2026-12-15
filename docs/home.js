@@ -13,6 +13,19 @@
   let hold = null;
   const sixWord = SW_MAX === 6 ? 'six' : String(SW_MAX);
 
+  // ---- Opened by a board's installed app (owner, Dec 15: Home is the start
+  // page): ?from=<that board's page>. The first time, that board goes on Home,
+  // first, if there's room, so an app installed from a board still shows it.
+  try {
+    const from = /[?&]from=([a-z0-9-]+)/.exec(location.search);
+    const h = from && SWITCH_HUBS.find((x) => x.page === `${from[1]}.html`);
+    if (h && !swGet(`homeFrom:${h.id}`, null)) {
+      swSet(`homeFrom:${h.id}`, '1');
+      const f = swFavs();
+      if (!f.includes(h.id) && f.length < SW_MAX) swSetFavs([h.id, ...f]);
+    }
+  } catch {}
+
   // ---- The time in New York ----
   function tick() {
     const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(new Date());

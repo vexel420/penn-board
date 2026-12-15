@@ -2,7 +2,7 @@
   "name": "Harlem–125 St · Departures NYC",
   "short_name": "Harlem–125 St Board",
   "description": "Live trains and buses at Harlem–125 St.",
-  "start_url": "./hlm.html?app=1",
+  "start_url": "./home.html?app=1&from=hlm",
   "scope": "./",
   "id": "./hlm.html",
   "display": "standalone",

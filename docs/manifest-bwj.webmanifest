@@ -2,7 +2,7 @@
   "name": "Broadway Junction · Departures NYC",
   "short_name": "Broadway Junction Board",
   "description": "Live trains and buses at Broadway Junction.",
-  "start_url": "./bwj.html?app=1",
+  "start_url": "./home.html?app=1&from=bwj",
   "scope": "./",
   "id": "./bwj.html",
   "display": "standalone",

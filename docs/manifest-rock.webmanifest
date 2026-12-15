@@ -2,7 +2,7 @@
   "name": "47–50 Sts–Rockefeller Ctr · Departures NYC",
   "short_name": "47–50 Sts–Rockefeller Ctr Board",
   "description": "Live trains and buses at 47–50 Sts–Rockefeller Ctr.",
-  "start_url": "./rock.html?app=1",
+  "start_url": "./home.html?app=1&from=rock",
   "scope": "./",
   "id": "./rock.html",
   "display": "standalone",

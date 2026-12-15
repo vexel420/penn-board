@@ -2,7 +2,7 @@
   "name": "Lexington Av–59 St · Departures NYC",
   "short_name": "Lexington Av–59 St Board",
   "description": "Live trains and buses at Lexington Av–59 St.",
-  "start_url": "./lex59.html?app=1",
+  "start_url": "./home.html?app=1&from=lex59",
   "scope": "./",
   "id": "./lex59.html",
   "display": "standalone",

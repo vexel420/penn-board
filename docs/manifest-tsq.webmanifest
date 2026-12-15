@@ -2,7 +2,7 @@
   "name": "Times Square–42 St · Departures NYC",
   "short_name": "Times Square–42 St Board",
   "description": "Live trains and buses at Times Square–42 St.",
-  "start_url": "./tsq.html?app=1",
+  "start_url": "./home.html?app=1&from=tsq",
   "scope": "./",
   "id": "./tsq.html",
   "display": "standalone",

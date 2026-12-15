@@ -2,7 +2,7 @@
   "name": "Court Sq · Departures NYC",
   "short_name": "Court Sq Board",
   "description": "Live trains and buses at Court Sq.",
-  "start_url": "./csq.html?app=1",
+  "start_url": "./home.html?app=1&from=csq",
   "scope": "./",
   "id": "./csq.html",
   "display": "standalone",

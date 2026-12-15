@@ -2,7 +2,7 @@
   "name": "World Trade Center · Departures NYC",
   "short_name": "World Trade Center Board",
   "description": "Live trains and buses at World Trade Center.",
-  "start_url": "./wtc.html?app=1",
+  "start_url": "./home.html?app=1&from=wtc",
   "scope": "./",
   "id": "./wtc.html",
   "display": "standalone",

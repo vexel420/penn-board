@@ -2,7 +2,7 @@
   "name": "Woodside · Departures NYC",
   "short_name": "Woodside Board",
   "description": "Live trains and buses at Woodside.",
-  "start_url": "./wds.html?app=1",
+  "start_url": "./home.html?app=1&from=wds",
   "scope": "./",
   "id": "./wds.html",
   "display": "standalone",

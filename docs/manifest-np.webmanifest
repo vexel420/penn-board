@@ -2,7 +2,7 @@
   "name": "Newark Penn · Departures NYC",
   "short_name": "Newark Penn Board",
   "description": "Live trains and buses at Newark Penn Station.",
-  "start_url": "./np.html?app=1",
+  "start_url": "./home.html?app=1&from=np",
   "scope": "./",
   "id": "./np.html",
   "display": "standalone",

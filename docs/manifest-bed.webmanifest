@@ -2,7 +2,7 @@
   "name": "Bedford Av · Departures NYC",
   "short_name": "Bedford Av Board",
   "description": "Live trains and buses at Bedford Av.",
-  "start_url": "./bed.html?app=1",
+  "start_url": "./home.html?app=1&from=bed",
   "scope": "./",
   "id": "./bed.html",
   "display": "standalone",

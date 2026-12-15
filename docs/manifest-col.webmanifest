@@ -2,7 +2,7 @@
   "name": "Columbus Circle · Departures NYC",
   "short_name": "Columbus Circle Board",
   "description": "Live trains and buses at 59 St–Columbus Circle.",
-  "start_url": "./col.html?app=1",
+  "start_url": "./home.html?app=1&from=col",
   "scope": "./",
   "id": "./col.html",
   "display": "standalone",
