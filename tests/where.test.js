@@ -405,6 +405,108 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 15: "I want to incorporate a map feature into the where to
+    // feature to give better guidance for people who are visual learners."
+    name: 'Where to: the map of a way (its lines in their colours along the track, where to change and get off); "Show on map"',
+    async run(h, t) {
+      const p = await h.open('tsq.html', { settle: 2000 });
+      await loadAll(p);
+      // The timetable at noon on a weekday, no live trains: the same ways whenever the tests run.
+      await p.evaluate(() => { const orig = wtCtx; wtCtx = (nowS) => ({ ...orig(nowS), nowM: 12 * 60, day: () => 'weekday', live: { ok: false, by: new Map() }, closed: new Map() }); });
+      await p.evaluate(() => openWhere());
+      await p.waitForFunction(() => document.getElementById('wt-q'), null, { timeout: 20000 });
+      t.check(await p.evaluate(() => $('chg-map').hidden), 'no map while searching');
+      // (Two ways there at noon, each with a change: the Q and the L, or the A and the M.)
+      await p.fill('#wt-q', 'myrtle wyckoff');
+      await p.waitForTimeout(200);
+      await p.keyboard.press('Enter');
+      const mapIn = () => p.waitForFunction(() => typeof changeMap !== 'undefined' && changeMap && changeMap._loaded && changeMap.getContainer().id === 'chg-map' && document.querySelector('#chg-map .cm-label.wt-l'), null, { timeout: 30000 });
+      await mapIn();
+      await p.waitForTimeout(800);
+      const drawn = () => p.evaluate(() => {
+        const on = document.querySelector('#chg-below [data-wtmap][aria-pressed="true"]');
+        const trip = (on && whereTrips.find((x) => wtTripSig(x) === on.dataset.wtmap)) || whereTrips[0];
+        const lines = [];
+        changeMap.eachLayer((l) => {
+          if (!(l instanceof L.Polyline) || l instanceof L.Polygon || l.options.color === '#fff') return;
+          const ll = l.getLatLngs();
+          lines.push({ color: l.options.color, n: ll.length, dash: l.options.dashArray || '', ends: [[ll[0].lat, ll[0].lng], [ll[ll.length - 1].lat, ll[ll.length - 1].lng]] });
+        });
+        return {
+          sig: whereMapSig,
+          rides: trip.chain.filter((c) => c.kind === 'ride').map((c) => {
+            const ids = wtRideIds(c), pts = wtRidePts(c.route, ids), at = ids.map(wtStopLL);
+            return { route: c.route, label: lineInfo(c.route).label, color: lineInfo(c.route).color, stops: c.stops, n: pts.length, ends: [at[0], at[at.length - 1]],
+              track: pts.length !== at.length || pts.some((q, i) => q[0] !== at[i][0] || q[1] !== at[i][1]) };
+          }),
+          lines,
+          labels: [...document.querySelectorAll('#chg-map .cm-label')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()),
+          badges: [...document.querySelectorAll('#chg-map .wt-badge .bullet')].map((x) => x.textContent),
+          chips: [...document.querySelectorAll('#wt-under .zchip')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()),
+          shown: !$('chg-map').hidden, cls: $('chg-map').className, aria: $('chg-map').getAttribute('aria-label'),
+          btns: [...document.querySelectorAll('#chg-below .wt-card')].map((c) => { const b = c.querySelector('.wt-mapbtn'); return { pressed: b && b.getAttribute('aria-pressed'), sel: c.classList.contains('wt-sel') }; }),
+        };
+      });
+      const a = await drawn();
+      const desc = (x) => x.rides.map((r) => `${r.label} ${r.stops} stops`).join(', then ');
+      t.check(a.shown && /\bwt-map\b/.test(a.cls), 'the map shows over the ways');
+      t.check(a.rides.length > 0 && a.rides.every((r) => a.lines.some((l) => l.color === r.color && l.n >= 2)), `each ride in its line's colour (${desc(a)}: ${[...new Set(a.lines.map((l) => l.color))].join(' ')})`);
+      // Along the line's track (subway-shapes.json), from the station you get on at to the one you get off at.
+      const same = (x, y) => Math.abs(x[0] - y[0]) < 1e-6 && Math.abs(x[1] - y[1]) < 1e-6;
+      const onTrack = a.rides.filter((r) => r.track && a.lines.some((l) => l.color === r.color && l.n === r.n));
+      t.check(onTrack.length > 0, `along the track, not straight from stop to stop (${a.rides.map((r) => `the ${r.label}: ${r.n} points, ${r.stops} stops${r.track ? ', its track' : ''}`).join('; ')})`);
+      t.check(a.rides.every((r) => a.lines.some((l) => l.color === r.color && ((same(l.ends[0], r.ends[0]) && same(l.ends[1], r.ends[1])) || (same(l.ends[0], r.ends[1]) && same(l.ends[1], r.ends[0]))))), 'each ride from the station you get on at to the one you get off at');
+      t.check(a.rides.every((r) => a.badges.includes(r.label)), `each line's badge on its ride (${a.badges.join(' ')})`);
+      t.check(a.labels.some((x) => /You are here/.test(x)) && a.labels.some((x) => /^Myrtle–Wyckoff Avs.*Get off here/.test(x)), `labelled: where you are, and where to get off (${a.labels.join(' | ')})`);
+      t.check(a.rides.length < 2 || a.labels.some((x) => /Change to|Walk here, then/.test(x)), 'and where to change');
+      t.check(/You are here/.test(a.chips[0] || '') && /^Myrtle–Wyckoff Avs/.test(a.chips[a.chips.length - 1] || ''), `under the map, the stations to zoom to (${a.chips.join(' | ')})`);
+      t.check(/^Map of this way to Myrtle-Wyckoff Avs: the /.test(a.aria || ''), `the map in words, for a screen reader (${a.aria})`);
+      t.check(a.btns.length > 1 && (a.btns[0].pressed === 'true' && a.btns[0].sel && a.btns.slice(1).every((b) => b.pressed === 'false' && !b.sel)), `the first way on the map at first (${JSON.stringify(a.btns)})`);
+      if (a.btns.length > 1) {
+        await p.click('#chg-below .wt-card .wt-mapbtn >> nth=1');
+        await p.waitForFunction((old) => whereMapSig !== old && changeMap._loaded && document.querySelector('#chg-map .cm-label.wt-l'), a.sig, { timeout: 20000 });
+        await p.waitForTimeout(800);
+        const b = await drawn();
+        t.check(b.btns[1].pressed === 'true' && b.btns[1].sel && b.btns[0].pressed === 'false' && b.rides.every((r) => b.lines.some((l) => l.color === r.color)), `"Show on map" on the second way puts it on the map (${desc(b)})`);
+        // The 30-second refresh: the same way stays on the map as it is (a zoom or a pan kept).
+        const kept = await p.evaluate(() => { changeMap._kept = 1; renderWhere(); return new Promise((r) => setTimeout(() => r(changeMap._kept === 1 && document.querySelectorAll('#chg-below .wt-card')[1].classList.contains('wt-sel')), 300)); });
+        t.check(kept, 'the 30-second refresh leaves the map as it is, the way picked still picked');
+      }
+      await p.click('#wt-under .zchip >> nth=-1');
+      await p.waitForTimeout(1500);
+      t.check(await p.evaluate(() => changeMap.getZoom() >= 15), `a station under the map zooms in (zoom ${await p.evaluate(() => changeMap.getZoom())})`);
+      await p.tap('#chg-close');
+      await p.waitForTimeout(300);
+      const closed = await p.evaluate(() => ({ cls: $('chg-map').className, aria: $('chg-map').getAttribute('aria-label') }));
+      t.check(!/wt-map/.test(closed.cls) && /service change/.test(closed.aria), `closed: the sheet's map as the other maps use it (${closed.aria})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+      // The Staten Island Ferry on the map: St. George to Times Sq.
+      const s = await h.open('stg.html', { settle: 1500 });
+      await loadAll(s);
+      await s.evaluate(async () => {
+        loadSiFerry();
+        await new Promise((r) => { const tm = setInterval(() => { if (sifData !== undefined) { clearInterval(tm); r(); } }, 50); });
+        const orig = wtCtx; wtCtx = (nowS) => ({ ...orig(nowS), live: { ok: false, by: new Map() } });
+        openWhere();
+      });
+      await s.waitForFunction(() => document.getElementById('wt-q'), null, { timeout: 20000 });
+      await s.fill('#wt-q', 'times sq');
+      await s.waitForTimeout(200);
+      await s.keyboard.press('Enter');
+      await s.waitForFunction(() => typeof changeMap !== 'undefined' && changeMap && changeMap._loaded && document.querySelector('#chg-map .cm-label.wt-l'), null, { timeout: 30000 });
+      await s.waitForTimeout(600);
+      const f = await s.evaluate(() => {
+        let boat = false;
+        changeMap.eachLayer((l) => { if (l instanceof L.Polyline && l.options.color === '#c2571b') boat = true; });
+        return { boat, labels: [...document.querySelectorAll('#chg-map .cm-label')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), first: (whereTrips[0] || { chain: [] }).chain.map((c) => c.kind).join(',') };
+      });
+      t.check(!/ferry/.test(f.first) || (f.boat && f.labels.some((x) => /Staten Island Ferry/.test(x)) && f.labels.some((x) => /walk to the ferry/.test(x))), `St. George to Times Sq: the ferry drawn across the harbour, labelled (${f.first}: ${f.labels.join(' | ')})`);
+      t.check(!s.errors.length, `St. George: no errors${s.errors.length ? `: ${s.errors[0]}` : ''}`);
+      await s.close2();
+    },
+  },
+  {
     name: 'Where to: New Jersey boards start with the ways into New York; a board with no subway says how',
     async run(h, t) {
       const p = await h.open('np.html', { settle: 2000 });
@@ -427,6 +529,14 @@ module.exports = [
       const nj = cards.find((c) => /NJ Transit train 3900/.test(c.first)), path = cards.find((c) => /PATH to World Trade Center/.test(c.first));
       t.check(!!nj && /^The NJ Transit fare to New York, plus \$3\.00 for the subway/.test(nj.fare), `NJ Transit to Penn Station first, then the subway; its fare isn't known here (${nj && nj.fare})`);
       t.check(!!path && /^\$6\.00 one way \(PATH, subway\)/.test(path.fare), `or PATH to World Trade Center, then the subway: $6.00 (${path && path.fare})`);
+      // On the map: the way into New York, straight and dashed (not its track).
+      await p.waitForFunction(() => typeof changeMap !== 'undefined' && changeMap && changeMap._loaded && document.querySelector('#chg-map .cm-label.wt-l'), null, { timeout: 30000 });
+      const lead = await p.evaluate(() => {
+        let dashed = false;
+        changeMap.eachLayer((l) => { if (l instanceof L.Polyline && l.options.color === '#555' && l.options.dashArray) dashed = true; });
+        return { dashed, labels: [...document.querySelectorAll('#chg-map .cm-label')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()) };
+      });
+      t.check(lead.dashed && lead.labels.some((x) => /into New York/.test(x)) && lead.labels.some((x) => /You are here/.test(x)), `the map: the way into New York dashed, from this board (${lead.labels.join(' | ')})`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
       const u = await h.open('ubs.html', { settle: 1500 });

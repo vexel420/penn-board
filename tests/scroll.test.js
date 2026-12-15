@@ -82,7 +82,11 @@ module.exports = [
       const bar = await gap(); // (room for the phone's board switcher, the dock)
       for (const v of ['alerts', 'buses', 'departures']) {
         await p.tap(`.seg button[data-view="${v}"]`); await p.waitForTimeout(1500);
-        const g = await gap();
+        // Room left by something that got shorter after the switch goes on the
+        // page's once-a-second check (subway.js), so give it a few seconds: CI
+        // once read 9px at 1.5 s, on its slower machine (Dec 15).
+        let g = await gap();
+        for (let i = 0; i < 10 && g > bar + 4; i += 1) { await p.waitForTimeout(250); g = await gap(); }
         t.check(g <= bar + 4, `${v} tab: ${g}px under the fine print (the dock's ${bar})`);
       }
       // A long stretch of the page goes away while the reader is at the bottom:

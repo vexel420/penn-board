@@ -502,21 +502,318 @@ function wtLegsHtml(trip) {
   items.push([trip.at, `Arrive at ${esc(stationName(trip.dest))} (estimated)`, false]);
   return `<ul class="legs">${items.map(([t, txt, about]) => `<li><span>${about ? '<span class="wt-about" title="About: from the timetable">~</span>' : ''}${hm(t)}</span><span>${txt}</span></li>`).join('')}</ul>`;
 }
+
+// ---------- the map of a way ----------
+// Owner, Dec 15: "I want to incorporate a map feature into the where to feature
+// to give better guidance for people who are visual learners." One map over
+// the ways, of the way picked (at first, the one listed first): each ride in
+// its line's colour along the line's track (subway-shapes.json, as on the
+// service-change maps), its badge on it and a dot at each stop; where you
+// start, change and get off, labelled; walks dashed; the Staten Island Ferry;
+// from a New Jersey board, the way into New York as a straight dashed line
+// (not its track). Station names tap to zoom in, entrances show close in
+// (maps.js), and the stations to zoom to are listed under the map. "Show on
+// map" on a way puts that way on the map. The map is drawn again only when the
+// way on it changes: the 30-second refresh leaves a zoom or a pan as it is.
+let whereSel = null;       // the way picked for the map (wtTripSig), or null: the first listed
+let whereMapSig = '';      // the way on the map now ('': none)
+let whereMapFailed = false; // the map couldn't load (no connection): the steps alone, until the sheet opens again
+let whereTrips = [];       // the ways listed now
+const WT_MAP_LABEL = (document.getElementById('chg-map') || { getAttribute: () => '' }).getAttribute('aria-label');
+const wtTripSig = (x) => `${x.lead ? `${x.lead.paid}>${x.lead.to}|` : ''}${x.chain.map((c) => `${[c.route || c.kind, ...(c.alts || [])].join('/')}:${c.s}>${c.t}`).join(',')}`;
+const wtNm = (id) => stationName(id).replace(/-/g, '–');
+const wtRideLines = (x) => [x.route, ...(x.alts || [])];
+const wtBul = (x) => wtRideLines(x).map((r) => bulletHtml(r, 'tiny')).join('');
+// The stops of a ride, from where you get on to where you get off: the live
+// train's own, else the timetable's pattern that makes that many stops.
+function wtRideIds(x) {
+  const st = x.live && x.train && x.train.stops;
+  if (st) { const i = st.indexOf(x.s), j = st.indexOf(x.t); if (i >= 0 && j > i) return st.slice(i, j + 1); }
+  let best = null;
+  for (const q of subwayNet.byRd.get(`${x.route}|${x.dir}`) || []) {
+    const a = q.at.get(x.s), b = q.at.get(x.t);
+    if (a == null || b == null || b <= a) continue;
+    if (!best || (b - a === x.stops && best.length - 1 !== x.stops)) best = q.ids.slice(a, b + 1);
+  }
+  return best || [x.s, x.t];
+}
+// Where a ride runs: along its line's track, the path all its stops are on
+// (the right branch); else straight from stop to stop.
+function wtRidePts(route, ids) {
+  const pts = ids.map(wtStopLL).filter(Boolean);
+  if (pts.length < 2) return pts;
+  const a0 = pts[0], b0 = pts[pts.length - 1];
+  let best = null;
+  for (const path of (typeof subwayShapes !== 'undefined' && subwayShapes && subwayShapes[route]) || []) {
+    const a = along(path, a0), b = along(path, b0);
+    if (a.d > 0.0015 || b.d > 0.0015 || pts.slice(1, -1).some((p) => along(path, p).d > 0.0015)) continue;
+    if (!best || a.d + b.d < best.d) best = { path, a, b, d: a.d + b.d };
+  }
+  return best ? between(best.path, best.a.s, best.b.s, a0, b0) : pts;
+}
+// The point halfway along a line (for the line's badge).
+function wtMid(pts) {
+  const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+  let half = seg.reduce((a, b) => a + b, 0) / 2;
+  for (let i = 0; i < seg.length; i++) {
+    if (half <= seg[i]) { const f = seg[i] ? half / seg[i] : 0; return [pts[i][0] + f * (pts[i + 1][0] - pts[i][0]), pts[i][1] + f * (pts[i + 1][1] - pts[i][1])]; }
+    half -= seg[i];
+  }
+  return pts[pts.length - 1];
+}
+// Where the way into New York ends: Penn Station, or PATH's World Trade Center.
+const wtLeadEnd = (lead) => (lead.to === 'wtc' && PATH_STATIONS.WTC ? [PATH_STATIONS.WTC[1], PATH_STATIONS.WTC[2]] : PENN_STN_LL);
+// The stations of a way, in order, with what you do at each: [{ id, ll, name,
+// role ('start', 'change', 'off', 'dest'), html (the label's second line) }].
+function wtWayStops(trip) {
+  const out = [];
+  const ch = trip.chain;
+  if (trip.lead) out.push({ ll: HUB.ll, name: HUB.short || HUB.name, role: 'start', html: 'You are here' });
+  ch.forEach((x, i) => {
+    if (x.kind === 'walk') { out.push({ id: x.s, role: 'off', html: `Get off, walk ${Math.max(1, Math.round(x.min))} min` }); return; }
+    const prev = ch[i - 1], ferry = x.kind === 'ferry';
+    // (A walk to another station first: through a walkway, from PATH's World
+    // Trade Center, or from the ferry terminal.)
+    const walked = (x.walk && stationName(x.walk.from) !== stationName(x.s)) || (i === 0 && trip.startWalk) || (prev && prev.kind === 'ferry');
+    if (i === 0 && !trip.lead) {
+      const away = !!x.walk && stationName(x.walk.from) !== stationName(x.s);
+      if (away) out.push({ id: x.walk.from, role: 'start', html: 'You are here' });
+      out.push({ id: away ? x.s : (x.walk ? x.walk.from : x.s), role: away ? 'change' : 'start',
+        html: `${away ? 'Walk here, then' : 'You are here:'} ${ferry ? 'walk to the ferry' : `take ${wtBul(x)}`}` });
+      return;
+    }
+    out.push({ id: x.s, role: 'change', html: ferry ? 'Get off, walk to the ferry' : `${walked ? 'Walk here, then' : 'Change to'} ${wtBul(x)}` });
+  });
+  const last = ch[ch.length - 1];
+  out.push({ id: last.kind === 'walk' ? last.t : trip.dest, role: 'dest', html: last.kind === 'walk' ? 'Where you’re going' : 'Get off here' });
+  for (const s of out) if (s.id) { s.ll = wtStopLL(s.id); s.name = wtNm(s.id); }
+  return out.filter((s) => s.ll);
+}
+// For a screen reader: the map in words (the steps are listed with each way).
+function wtMapText(trip, dest) {
+  const parts = trip.chain.map((x) => (x.kind === 'ride' ? `the ${wtRideLines(x).map((r) => lineInfo(r).label).join(' or ')} from ${stationName(x.s)} to ${stationName(x.t)}`
+    : x.kind === 'ferry' ? `the Staten Island Ferry to ${WT_FERRY[x.to].name}` : `a walk to ${stationName(x.t)}`));
+  if (trip.lead) parts.unshift(`${trip.lead.paid} into New York`);
+  return `Map of this way to ${dest.name}: ${parts.join(', then ')}.`;
+}
+function wtDrawWay(map, trip) {
+  const all = [];
+  const rides = [], walks = [], dots = [];
+  const ch = trip.chain;
+  const walkLine = (a, b) => { if (a && b) { walks.push([a, b]); all.push(a, b); } };
+  // From New Jersey: the way in, straight (it isn't drawn along its track).
+  let leadLine = null;
+  if (trip.lead) { leadLine = [HUB.ll, wtLeadEnd(trip.lead)]; all.push(...leadLine); }
+  let boat = null;
+  ch.forEach((x, i) => {
+    if (x.kind === 'walk') { walkLine(wtStopLL(x.s), wtStopLL(x.t)); return; }
+    if (x.kind === 'ferry') {
+      const a = WT_FERRY[x.from].ll, b = WT_FERRY[x.to].ll;
+      walkLine(wtStopLL(x.s), a); walkLine(b, wtStopLL(x.t));
+      boat = [a, b]; all.push(a, b);
+      return;
+    }
+    if (x.walk) walkLine(wtStopLL(x.walk.from), wtStopLL(x.walk.to));
+    else if (i === 0 && trip.lead && trip.lead.to === 'wtc' && trip.startWalk) walkLine(wtLeadEnd(trip.lead), wtStopLL(x.s));
+    const ids = wtRideIds(x), pts = wtRidePts(x.route, ids);
+    if (pts.length < 2) return;
+    all.push(...pts);
+    rides.push({ x, pts, cols: [...new Set(wtRideLines(x).map((r) => lineInfo(r).color))] });
+    for (const id of ids.slice(1, -1)) { const ll = wtStopLL(id); if (ll) dots.push({ id, ll, small: true }); }
+  });
+  if (!all.length) return false;
+  const stops = wtWayStops(trip);
+  for (const s of stops) dots.push({ id: s.id, ll: s.ll, small: false, role: s.role });
+  // White edges first, then the colours, so no edge covers a line.
+  const casing = (pts, w) => L.polyline(pts, { color: '#fff', weight: w + 4, interactive: false }).addTo(map);
+  if (leadLine) { casing(leadLine, 4); L.polyline(leadLine, { color: '#555', weight: 4, dashArray: '10 8', interactive: false }).addTo(map); }
+  if (boat) { casing(boat, 5); L.polyline(boat, { color: '#c2571b', weight: 5, dashArray: '12 8', interactive: false }).addTo(map); }
+  for (const w of walks) L.polyline(w, { color: '#fff', weight: 8, interactive: false }).addTo(map);
+  for (const r of rides) casing(r.pts, 6 * r.cols.length);
+  for (const w of walks) L.polyline(w, { color: '#1b1b1b', weight: 4, dashArray: '1 8', lineCap: 'round', interactive: false }).addTo(map);
+  for (const r of rides) if (r.cols.length === 1) L.polyline(r.pts, { color: r.cols[0], weight: 6, interactive: false }).addTo(map);
+  // A ride by either of two lines of different colours (the E or the F): side
+  // by side, like lines sharing a track on the subway map (redrawn on zoom).
+  const side = L.layerGroup().addTo(map);
+  const drawSide = () => {
+    side.clearLayers();
+    for (const r of rides) if (r.cols.length > 1) r.cols.forEach((c, k) => L.polyline(offsetLine(map, r.pts, (k - (r.cols.length - 1) / 2) * 6), { color: c, weight: 6, interactive: false }).addTo(side));
+  };
+  // Stops: dots, bigger where you get on, change and get off.
+  const marks = dots.map((d) => [d, L.circleMarker(d.ll, d.role === 'dest' ? { radius: 7, weight: 3, color: '#fff', fillColor: '#1b1b1b', fillOpacity: 1, interactive: false }
+    : d.role === 'start' ? { radius: 7, weight: 3, color: '#1b1b1b', fillColor: '#e6b751', fillOpacity: 1, interactive: false }
+      : { radius: d.small ? 3 : 6, weight: d.small ? 1.5 : 3, color: '#1b1b1b', fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(map)]);
+  // Each line's badge halfway along its ride.
+  for (const r of rides) L.marker(wtMid(r.pts), { interactive: false, zIndexOffset: 500, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="wt-badge">${wtBul(r.x)}</div>` }) }).addTo(map);
+  // Labels: where you are, change and get off (always); the ferry and the way
+  // into New York; zoomed in, every stop's name.
+  const labels = stops.map((s) => {
+    const words = s.html.replace(/<[^>]+>/g, ' ');
+    const nb = (s.html.match(/class="bullet/g) || []).length;
+    return { at: s.ll, stn: s.id, must: true, cls: `wt-l${s.role === 'start' ? ' here' : s.role === 'dest' ? ' wt-dest' : ''}`,
+      html: `${s.role === 'start' ? '★ ' : ''}${esc(s.name)}<small>${s.html}</small>`, w: Math.max(textWidth(s.name) + (s.role === 'start' ? 10 : 0), textWidth(words, nb)), h: 38 };
+  });
+  if (boat) labels.push({ at: wtMid(boat), must: true, cls: 'wt-l', html: `Staten Island Ferry<small>free, about 25 min</small>`, w: textWidth('Staten Island Ferry'), h: 38 });
+  if (leadLine) labels.push({ at: wtMid(leadLine), must: true, cls: 'wt-l', html: `${esc(trip.lead.paid)}<small>into New York</small>`, w: textWidth(trip.lead.paid) + 30, h: 38 });
+  const labelLayer = L.layerGroup().addTo(map);
+  const keyIds = new Set(stops.map((s) => s.id).filter(Boolean));
+  const names = L.layerGroup();
+  const named = new Set(stops.map((s) => s.name));
+  for (const d of dots) {
+    if (!d.small || named.has(wtNm(d.id))) continue;
+    named.add(wtNm(d.id));
+    L.marker(d.ll, { interactive: true, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="cm-name tap"${zoomAttr(d.id)}><span class="nm">${esc(wtNm(d.id))}</span></div>` }) }).addTo(names);
+  }
+  stationEntrances(map, [...keyIds]);
+  // (The lines a label shouldn't cover.)
+  const lines = [...rides.map((r) => r.pts), ...walks, ...(boat ? [boat] : []), ...(leadLine ? [leadLine] : [])];
+  const sync = () => {
+    const z = map.getZoom();
+    for (const [d, m] of marks) if (d.small) m.setRadius(z < 12 ? 2 : z < 14 ? 3 : 4);
+    if (z >= 14) names.addTo(map); else names.remove();
+    wtPlaceLabels(map, labelLayer, labels, lines, stops.map((x) => x.ll));
+    drawSide();
+  };
+  // The whole way again, after zooming in.
+  const ctl = L.control({ position: 'topright' });
+  ctl.onAdd = () => { const d = L.DomUtil.create('div'); d.innerHTML = '<button type="button" class="bus-all">Whole way</button>'; L.DomEvent.disableClickPropagation(d); d.firstChild.onclick = () => wtFit(map, all, true); return d; };
+  ctl.addTo(map);
+  wtFit(map, all);
+  map.on('zoomend', sync);
+  sync();
+  // (Once the sheet has its size; skipped if this map was replaced meanwhile.)
+  setTimeout(() => { if (map !== changeMap || !map._loaded) return; map.invalidateSize(); wtFit(map, all); sync(); }, 60);
+  return true;
+}
+// The view that fits the way, on the map as it's turned (to Manhattan's grid):
+// from where its points fall on the screen, not a north-up box around them,
+// which leaves a way that runs across the grid small (Times Sq to
+// Myrtle-Wyckoff Avs drew in a third of the map).
+function wtFit(map, pts, animate) {
+  const size = map.getSize();
+  if (!size.x || !size.y || !pts.length) return;
+  const cp = pts.map((p) => map.latLngToContainerPoint(p));
+  const xs = cp.map((p) => p.x), ys = cp.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  // (Room at the sides for the labels.)
+  const k = Math.min((size.x - 2 * 46) / Math.max(1, x1 - x0), (size.y - 2 * 40) / Math.max(1, y1 - y0));
+  const z = Math.max(10, Math.min(16.5, Math.floor((map.getZoom() + Math.log2(k)) * 4) / 4));
+  const c = map.containerPointToLatLng(L.point((x0 + x1) / 2, (y0 + y1) / 2));
+  if (animate) map.flyTo(c, z, { duration: 0.6 }); else map.setView(c, z, { animate: false });
+}
+// Labels where they cover neither each other nor the way: each tries the
+// right, left, below and above its station, then the corners, and takes the
+// first spot that's clear, else the least in the way.
+function wtPlaceLabels(map, layer, labels, lines, spots) {
+  layer.clearLayers();
+  const size = map.getSize();
+  const segs = [];
+  for (const pts of lines) { const cp = pts.map((p) => map.latLngToContainerPoint(p)); for (let i = 0; i < cp.length - 1; i++) segs.push([cp[i], cp[i + 1]]); }
+  const dots = spots.map((p) => map.latLngToContainerPoint(p));
+  const inR = (q, r) => q.x >= r.x && q.x <= r.x + r.w && q.y >= r.y && q.y <= r.y + r.h;
+  // (A stretch of line across the label: clipped to it, Liang-Barsky.)
+  const cuts = (a, b, r) => {
+    let t0 = 0, t1 = 1;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    for (const [pp, q] of [[-dx, a.x - r.x], [dx, r.x + r.w - a.x], [-dy, a.y - r.y], [dy, r.y + r.h - a.y]]) {
+      if (pp === 0) { if (q < 0) return false; continue; }
+      const t = q / pp;
+      if (pp < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+    }
+    return true;
+  };
+  const taken = [];
+  const over = (r, q) => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h;
+  for (const lb of labels) {
+    const p = map.latLngToContainerPoint(lb.at);
+    const w = lb.w, h = lb.h || 26, g = 11;
+    let best = null;
+    for (const [dx, dy] of [[g, -h / 2], [-w - g, -h / 2], [-w / 2, g], [-w / 2, -h - g], [g - 4, g - 4], [-w - g + 4, g - 4], [g - 4, -h - g + 4], [-w - g + 4, -h - g + 4]]) {
+      const r = { x: p.x + dx, y: p.y + dy, w, h };
+      const score = (r.x < 4 || r.x + w > size.x - 4 || r.y < 4 || r.y + h > size.y - 4 ? 1000 : 0) + taken.filter((t) => over(r, t)).length * 100
+        + dots.filter((q) => inR(q, r)).length * 10 + segs.filter(([a, b]) => cuts(a, b, r)).length;
+      if (!best || score < best.score) best = { dx, dy, r, score };
+      if (!score) break;
+    }
+    taken.push(best.r);
+    const zoom = lb.stn ? zoomAttr(lb.stn) : zoomAt(lb.at);
+    L.marker(lb.at, { interactive: true, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="cm-label tap ${lb.cls || ''}"${zoom} style="transform:translate(${best.dx}px,${best.dy}px)">${lb.html}</div>` }) }).addTo(layer);
+  }
+}
+// Under the map: what the lines mean, and the stations to zoom to.
+function wtUnderHtml(trip) {
+  const ch = trip.chain, ride = ch.find((x) => x.kind === 'ride');
+  const key = [
+    ride ? `<li><span class="sw" style="border-color:${esc(lineInfo(ride.route).color)}"></span>Ride, in the line’s colour</li>` : '',
+    ch.some((x) => x.kind === 'walk' || x.kind === 'ferry' || (x.walk && stationName(x.walk.from) !== stationName(x.walk.to))) || trip.startWalk ? '<li><span class="sw walk"></span>Walk</li>' : '',
+    ch.some((x) => x.kind === 'ferry') ? '<li><span class="sw boat"></span>Staten Island Ferry</li>' : '',
+    trip.lead ? '<li><span class="sw lead"></span>Into New York, drawn straight</li>' : '',
+  ].join('');
+  const items = wtWayStops(trip).map((s) => ({ name: s.name, attr: s.id ? zoomAttr(s.id) : zoomAt(s.ll), tagHtml: s.html, cls: s.role === 'start' ? 'here' : '' }));
+  return `<div id="wt-under"><ul class="cm-key wt-key">${key}</ul>${zoomListHtml(items)}</div>`;
+}
+function wtHideMap() {
+  const b = $('chg-map');
+  if (b) { b.hidden = true; b.classList.remove('wt-map'); }
+  whereMapSig = '';
+}
+async function wtShowMap(trip, dest) {
+  const box = $('chg-map');
+  if (!box || whereMapFailed) { wtHideMap(); return; }
+  const sig = `${dest.key}|${wtTripSig(trip)}`;
+  box.classList.add('wt-map');
+  box.setAttribute('aria-label', wtMapText(trip, dest));
+  box.hidden = false;
+  if (sig === whereMapSig) return;
+  whereMapSig = sig;
+  try {
+    const [Lf] = await Promise.all([loadLeaflet(), loadSubwayShapes().catch(() => null)]);
+    if (!whereShown() || whereMapSig !== sig) return; // another way, or the sheet closed, meanwhile
+    if (changeMap) changeMap.remove();
+    changeMap = Lf.map(box, nycMap({ zoomSnap: 0.25, scrollWheelZoom: false }));
+    Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18, className: 'cm-tiles',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Lines: MTA',
+    }).addTo(changeMap);
+    if (!wtDrawWay(changeMap, trip)) throw new Error('nothing to draw');
+  } catch (e) {
+    console.warn('Where to map:', e);
+    if (whereMapSig === sig) { whereMapFailed = true; wtHideMap(); }
+  }
+}
+// "Show on map": that way on the map, the map in view.
+function wtPick(sig) {
+  const trip = whereTrips.find((x) => wtTripSig(x) === sig);
+  const dest = wtStation(whereKey);
+  if (!trip || !dest) return;
+  whereSel = sig;
+  for (const c of document.querySelectorAll('#chg-below .wt-card')) {
+    const b = c.querySelector('[data-wtmap]'), on = !!b && b.dataset.wtmap === sig;
+    c.classList.toggle('wt-sel', on);
+    if (b) b.setAttribute('aria-pressed', String(on));
+  }
+  const u = $('wt-under');
+  if (u) u.outerHTML = wtUnderHtml(trip);
+  wtShowMap(trip, dest);
+  if (!$('chg-map').hidden) $('chg-map').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
 function renderWhere() {
   if (!whereShown()) return;
   if (!whereKey) { wtSearchView(); return; }
-  if (subwayNet === undefined || subwayData === undefined) { loadSubwayNet(); loadSubwayData(); $('chg-below').innerHTML = '<p class="cm-live">Loading the subway’s timetable…</p>'; return; }
-  if (!subwayNet || !subwayData) { $('chg-below').innerHTML = '<p class="cm-live">The subway’s timetable didn’t load. Check your connection and try again.</p>'; return; }
+  // (A message instead of ways: no map.)
+  const say = (html) => { wtHideMap(); $('chg-below').innerHTML = html; };
+  if (subwayNet === undefined || subwayData === undefined) { loadSubwayNet(); loadSubwayData(); say('<p class="cm-live">Loading the subway’s timetable…</p>'); return; }
+  if (!subwayNet || !subwayData) { say('<p class="cm-live">The subway’s timetable didn’t load. Check your connection and try again.</p>'); return; }
   const dest = wtStation(whereKey);
   if (!dest) { whereKey = null; $('chg-top').innerHTML = ''; wtSearchView(); return; }
   const nowS = Date.now() / 1000;
   $('chg-top').innerHTML = `<div class="wt-to"><span class="wt-to-k">To</span><span class="wt-to-n"><b>${esc(dest.name)}</b><span class="wt-ln">${wtBullets(dest.lines)}</span><small>${esc(WT_BORO[dest.boro] || '')}</small></span><button type="button" class="wt-change" data-wt-search>Change</button></div>`;
-  if ((HUB.stations || []).some((x) => dest.ids.includes(x.id))) { $('chg-below').innerHTML = `<p class="cm-live">${esc(dest.name)} is this board’s station: you’re here.</p>`; return; }
+  if ((HUB.stations || []).some((x) => dest.ids.includes(x.id))) { say(`<p class="cm-live">${esc(dest.name)} is this board’s station: you’re here.</p>`); return; }
   const walk = wtWalkFrom(dest);
-  if (walk) { $('chg-below').innerHTML = `<p class="cm-live">${esc(dest.name)} is a ${Math.max(1, Math.round(walk[1]))}-min walk from this board’s station, ${esc(stationName(walk[0]))}: the MTA’s time to change between them, no train needed.</p>`; return; }
+  if (walk) { say(`<p class="cm-live">${esc(dest.name)} is a ${Math.max(1, Math.round(walk[1]))}-min walk from this board’s station, ${esc(stationName(walk[0]))}: the MTA’s time to change between them, no train needed.</p>`); return; }
   const nj = typeof NJ_HUB !== 'undefined' && NJ_HUB;
   if (!(HUB.stations || []).length && !nj) {
-    $('chg-below').innerHTML = `<p class="cm-live">Trips from ${esc(HUB.short || HUB.name)} start once you’re on the subway: take the LIRR to Jamaica or Penn Station, then Where to on that board.</p>`;
+    say(`<p class="cm-live">Trips from ${esc(HUB.short || HUB.name)} start once you’re on the subway: take the LIRR to Jamaica or Penn Station, then Where to on that board.</p>`);
     return;
   }
   const trips = wtTrips(dest, nowS);
@@ -531,18 +828,24 @@ function renderWhere() {
   // or NJ Transit into New York); else the ways are fastest first, one fare.
   if (fares.size > 1) $('chg-top').insertAdjacentHTML('beforeend', `<div class="air-sort" role="group" aria-label="Sort"><span>Sort by</span><button type="button" data-wtsort="fast" aria-pressed="${whereSort === 'fast'}">Fastest</button><button type="button" data-wtsort="cheap" aria-pressed="${whereSort === 'cheap'}">Cheapest</button></div>`);
   else if (trips.length > 1 && fares.size === 1 && priced.length === trips.length) $('chg-top').insertAdjacentHTML('beforeend', `<p class="wt-same">Fastest first. Every way here costs the same: ${money([...fares][0])} one way.</p>`);
-  const card = (x) => `<div class="opt-card wt-card"><div class="top"><span>${x === fastest ? '<span class="tagx tag-fast">Fastest</span>' : ''}${x === cheapest ? '<span class="tagx tag-cheap">Cheapest</span>' : ''}${x === fewest && x !== fastest ? `<span class="tagx tag-few">${x.changes ? 'Fewer changes' : 'No change'}</span>` : ''}${x.live ? '<span class="tagx tag-live">Live</span>' : '<span class="tagx tag-sched">Timetable</span>'}</span><span class="t">${minsText(Math.max(1, Math.round((x.at - nowS) / 60)))}</span></div>
-    ${wtLegsHtml(x)}<div class="air-fare">${esc(x.fareText)} · ${x.changes ? `${x.changes} change${x.changes === 1 ? '' : 's'}` : 'no change'}</div></div>`;
+  // The way on the map: the one picked, else the first listed.
+  const sel = trips.find((x) => wtTripSig(x) === whereSel) || trips[0];
+  whereTrips = trips;
+  const mapBtn = (x) => (trips.length > 1 ? `<button type="button" class="wt-mapbtn" data-wtmap="${esc(wtTripSig(x))}" aria-pressed="${x === sel}">Show on map</button>` : '');
+  const card = (x) => `<div class="opt-card wt-card${x === sel && trips.length > 1 ? ' wt-sel' : ''}"><div class="top"><span>${x === fastest ? '<span class="tagx tag-fast">Fastest</span>' : ''}${x === cheapest ? '<span class="tagx tag-cheap">Cheapest</span>' : ''}${x === fewest && x !== fastest ? `<span class="tagx tag-few">${x.changes ? 'Fewer changes' : 'No change'}</span>` : ''}${x.live ? '<span class="tagx tag-live">Live</span>' : '<span class="tagx tag-sched">Timetable</span>'}</span><span class="t">${minsText(Math.max(1, Math.round((x.at - nowS) / 60)))}</span></div>
+    ${wtLegsHtml(x)}<div class="wt-foot"><div class="air-fare">${esc(x.fareText)} · ${x.changes ? `${x.changes} change${x.changes === 1 ? '' : 's'}` : 'no change'}</div>${mapBtn(x)}</div></div>`;
   const shown = new Set([...trips.flatMap((x) => x.chain.filter((c) => c.kind === 'ride').map((c) => c.route)), ...dest.lines]);
   const off = [...netClosed().keys()].filter((r) => shown.has(r));
   const note = off.length ? `The ${off.map((r) => lineName(r)).join(' and the ')} ${off.length === 1 ? 'isn’t' : 'aren’t'} stopping at some stations now (this board’s service notices): these ways leave those out. ` : '';
   const none = nj && !wtStarts(nowS).length ? 'No train into New York is listed right now.'
     : `No subway trip there found from ${esc(HUB.short || HUB.name)} right now${stepFree && subwayAda ? ' that’s step-free all the way' : ''}. Lines may not be running at this hour, or not to there.`;
-  $('chg-below').innerHTML = sfNote + (trips.length ? trips.map(card).join('') : `<p class="cm-live">${none}</p>`)
+  $('chg-below').innerHTML = sfNote + (trips.length ? wtUnderHtml(sel) + trips.map(card).join('') : `<p class="cm-live">${none}</p>`)
     + `<p class="cm-live">${note}${nj ? 'Into New York: live from this board. ' : 'First train: live from this board where marked live. '}Later trains (~): the MTA’s timetable, the usual wait for how often each line runs at this hour, and the MTA’s time to change; other lines’ service changes aren’t checked here. Fares from the MTA. Check before you travel.</p>`;
+  if (sel) wtShowMap(sel, dest); else wtHideMap();
 }
 // Searching: the box, then what matches (or the last places picked).
 function wtSearchView(focus) {
+  wtHideMap();
   if (!$('wt-q')) {
     $('chg-top').innerHTML = '<div class="wt-search"><input id="wt-q" class="wt-q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="A subway or Staten Island Railway station" aria-label="Where to: a station"></div>';
     $('wt-q').addEventListener('input', () => wtResults());
@@ -579,7 +882,8 @@ function openWhere() {
   if (typeof sifLoading !== 'undefined' && sifLoading) sifLoading.then(() => renderWhere());
   if (stepFree) loadAda().then(() => renderWhere());
   if (typeof NJ_HUB !== 'undefined' && NJ_HUB && typeof njHubAirportLoad === 'function') njHubAirportLoad();
-  $('chg-map').hidden = true;
+  whereSel = null; whereMapFailed = false;
+  wtHideMap();
   $('chg-kind').textContent = `From ${HUB.short || HUB.name}`;
   $('chg-h').textContent = 'Where to?';
   $('chg-top').innerHTML = '';
@@ -591,8 +895,10 @@ function openWhere() {
 document.addEventListener('click', (e) => {
   if (!whereShown()) return;
   const pick = e.target.closest('[data-wt]');
-  if (pick) { whereKey = pick.dataset.wt; wtRemember(whereKey); renderWhere(); $('change').querySelector('.cm-body').scrollTop = 0; return; }
-  if (e.target.closest('[data-wt-search]')) { whereKey = null; $('chg-top').innerHTML = ''; wtSearchView(true); return; }
+  if (pick) { whereKey = pick.dataset.wt; whereSel = null; wtRemember(whereKey); renderWhere(); $('change').querySelector('.cm-body').scrollTop = 0; return; }
+  if (e.target.closest('[data-wt-search]')) { whereKey = null; whereSel = null; $('chg-top').innerHTML = ''; wtSearchView(true); return; }
+  const m = e.target.closest('[data-wtmap]');
+  if (m) { wtPick(m.dataset.wtmap); return; }
   const s = e.target.closest('[data-wtsort]');
   if (s) { whereSort = s.dataset.wtsort; renderWhere(); }
 });
@@ -606,6 +912,11 @@ document.addEventListener('click', (e) => {
   b.addEventListener('click', () => openWhere());
   const air = document.getElementById('to-airport');
   if (air) air.before(b); else bar.prepend(b);
+})();
+// Closed: the sheet's map as the other maps use it.
+(function () {
+  const d = document.getElementById('change');
+  if (d) d.addEventListener('close', () => { whereMapSig = ''; whereTrips = []; const b = $('chg-map'); b.classList.remove('wt-map'); if (WT_MAP_LABEL) b.setAttribute('aria-label', WT_MAP_LABEL); });
 })();
 // Kept current while open (the board's live times move on).
 setInterval(() => { if (whereShown() && whereKey) renderWhere(); }, 30000);

@@ -904,6 +904,27 @@ a.bus-pl:hover, a.bus-pl:focus-visible { outline: 2px solid var(--gold); outline
 .wt-sf { margin-top: .4rem; }
 .wt-same { margin: .5rem 0 0; font-size: .85rem; color: var(--dim); }
 .wt-sf .ic { width: 1em; height: 1em; vertical-align: -.15em; }
+/* Where to's map (Dec 15, "for people who are visual learners"): the way
+   picked, over the list of ways; shorter than a service-change map so the
+   first way still shows under it on a phone. */
+.cm-map.wt-map { height: min(40vh, 22rem); min-height: 230px; }
+#change .cm-label.wt-l { flex-direction: column; align-items: flex-start; }
+#change .cm-label.wt-l small { display: inline-flex; align-items: center; gap: 2px; }
+#change .cm-label.wt-l small .bullet { width: 16px; height: 16px; font-size: 10px; margin-left: 1px; }
+.cm-label.wt-dest { background: #1b1b1b; color: #fff; }
+.cm-label.wt-dest small { color: #e4e4e4; }
+.wt-badge { transform: translate(-50%, -50%); display: inline-flex; gap: 2px; width: max-content; }
+#change .wt-badge .bullet { width: 22px; height: 22px; font-size: 12px; margin: 0; box-shadow: 0 0 0 2px #fff; }
+.wt-key { margin: .6rem 0 .1rem; font-size: .82rem; }
+.cm-key .sw.walk { border-top: 4px dotted var(--ivory); }
+.cm-key .sw.boat { border-top: 4px dashed #e07a3f; }
+.cm-key .sw.lead { border-top: 4px dashed #9a9a9a; }
+#wt-under .cm-h { margin-top: .55rem; }
+.wt-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: .6rem; }
+.wt-mapbtn { flex: none; margin-top: .3rem; font: inherit; font-weight: 700; font-size: .82rem; padding: .3rem .75rem; border-radius: 99px; border: 1px solid var(--gold); background: none; color: var(--gold); cursor: pointer; }
+.wt-mapbtn[aria-pressed="true"] { background: var(--gold); color: #1b1b1b; }
+.wt-mapbtn:focus-visible { outline: 2px solid var(--ivory); outline-offset: 2px; }
+.wt-card.wt-sel { border-color: var(--gold); }
 
 /* Phones: the tabs choose what the side panel shows; no switch, whatever a
    computer last picked (this comes last so it wins over the switch's rules). */
