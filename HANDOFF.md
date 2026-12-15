@@ -2009,3 +2009,48 @@ axe-core 4.10.2 (WCAG 2.0, 2.1 and 2.2, levels A and AA) on 24 boards on a phone
   - **Fixed:** every LIRR change map said "★ Penn Station, You are here", at Jamaica, Atlantic Terminal, Woodside, UBS Arena and the rest. "You are here" is now the board's own station (`HUB.lirrStop`, `HUB.mnrStop`), with "· Skipped" (or "· Buses") when it's one of the affected ones; none on a board with no station on that railroad.
   - Also: the MTA's text under a map drops its "What's Happening?" part when the apostrophe is curly too (Metro-North writes "What’s"; maps.js, subway.js).
 - Tests: logic "Secaucus: both levels on the board …", "Port Authority: two buses at one minute to one place from two gates …", "A rail notice from both TrainTime and the MTA shows once …"; maps "A delay notice's problem spot: a station written with a slash …", "Metro-North and LIRR change maps: the stretch a notice names; You are here at the board's own station" (Grand Central: the Waterbury notice, its See map, labels, the station list; UBS Arena: You are here at Elmont, not Penn). Each fails on the code before the fix.
+
+## Dec 15: Home, the rail of boards, the map of the boards, Citi Bike (the owner's calls in "Mockups to decide", Dec 14)
+
+### Home: a card per saved board (item 3, build with changes: "I want the bottom selector to be removed and replaced with the card design")
+
+- `docs/home.html` (+ home.js): a live card for each starred board, in the board's own colours: its next departures (railroads and bus terminals) or next trains by station and direction (subway boards), tracks as they post, and the alerts in effect. Edit: hold a card (or Edit), drag ≡ to reorder (or its arrow keys), swipe left or × to remove, with Undo. "+ Add a board" opens Change board with its stars; Map of the boards sits under the cards.
+- Up to six boards now (`SW_MAX` in boards.js; the dock held four). Stars are `localStorage.myBoards` (none saved yet: Penn, Grand Central, Times Sq); the old dock's `switcher` and `recentBoards` keys are removed.
+- The dock is gone. On a phone the D-arrow by a board's name goes Home, and the ▾ after the name opens Change board (search and stars).
+- `docs/summary.js` reads any board's summary from that board's own feeds (`PennFeeds.forHub`), for Home's cards and the rail. `docs/boards.js` holds the switching code for every page: the boards, Home and the map.
+- Unchanged, for the owner to decide: the site's address (index.html) is still Penn's board, and a board saved to the Home Screen opens that board (`start_url` like `./atl.html?app=1`), not Home.
+
+### Changing boards on a computer (item 4, build as shown)
+
+- From 961 px wide (`SW_RAIL_MQ`), the boards sit in a rail on the left: your boards with each one's next departure or alert, then the three groups folding open in place (each group's state kept: `railGroup:<kind>`), then Map of the boards and Side by side (2, 3 or 4 boards, kept as `splitCount`). The ▾ menu is gone on a computer.
+- Find a board: ⌘K on a Mac, Ctrl K elsewhere, by code, name, street or line. Return opens the board; Option/Alt-Return opens it beside the current one. ⌘/Ctrl 1–6 open your boards in order while the rail shows (some browsers keep those keys for their tabs).
+- **Room for the board's columns** (fecfafb): a train list's columns need 760 px. At 1440 px the first rail (18rem) left 744 px and the rows stacked like a phone's (Secaucus lost its Level column; the full run caught it). The rail is now 16.5rem. From 1432 px (`SW_RAIL_ROOM`) it sits beside the board, and » folds it (kept: `railOff`). Narrower computers start with it folded to its tiles; opened there, it lies over the board (`sw-rail-over`, not kept), and Escape, a click on the board, or Tab back onto the board folds it again.
+
+### Map of the boards (item 5, build as shown)
+
+- `docs/map.html`: every board on a map in its own colours; boards close together gather into a number named for the area (Midtown, Queens…) until you zoom in. A board tapped, on the map or in the list, shows what it serves and its next departures (summary.js), with Open board and Save to Home.
+- Filters: All, Rail & bus, Subway, Stadiums (today's games first, starred on the map). Search: a board, a line or an area. Near me lists the nearest boards by straight-line distance; where you are stays in the browser. On a computer the list sits beside the map.
+- Opened from Home, the rail (`?from=` sets the way back), Change board on a phone, and Find a board (`?q=`).
+- Not built: searching by street address, which needs a geocoder (none is used).
+
+### Citi Bike (item 2, build with changes: "I want this redesigned to incorporate a map of citi bikes. Like the pills I want you to click on the alert under the train and it pull up a map. I want to map to be very detailed but clean.")
+
+- **Off until the owner's OK on Citi Bike's data terms.** `window.CITIBIKE_GBFS` in docs/config.js is `''`; set it to `https://gbfs.citibikenyc.com/gbfs/en/` to turn it on for everyone, and the About page's Citi Bike row shows. `?citibike=1` on a board's address turns it on in that browser to preview it (kept in `localStorage.citibike`); `?citibike=0` turns it off.
+- `docs/board/citibike.js`, after buses.js on all 46 boards:
+  - Under an arriving train with its track and way out (Penn, Grand Central): a pill, "12 Citi Bikes by the way out" ("near the way out", "near the station"; "No Citi Bikes … right now"), with the dock's name where the row has room. Its dock (`cbForExit`, matching the way out's streets with the docks' names): one with bikes first, at the corner the way out names, else on one of its streets, else the nearest to the station. The pill opens the map at that dock.
+  - Above the buses: the four nearest docks within about 1,000 ft (305 m), each with bikes, e-bikes and open docks and a bar of the three; empty, full and closed docks marked; "Map of the docks (N)" opens the map.
+  - The map: the streets turned to the grid like the board's other maps; the station and its subway entrances, a ring at 1,000 ft, each dock's pin (bikes, e-bikes, a bar), shrinking to dots below zoom 17 so none covers another; the list of docks under it. A dock chosen gets "Walk there" (Google Maps, or Apple Maps on an iPhone).
+  - **leaflet-rotate:** markers there ignore `zIndexOffset`, and a pane made inside the rotating pane tilts with the map. The station and the docks get their own panes, made beside the marker pane (`getPane('markerPane').parentElement`): the station at z 620 and the docks at 640, above the entrances (the marker pane, 600), and they stay upright.
+  - The feed (GBFS) is read by the rider's browser. `station_information.json` (where the docks are) once a day per board, keeping only the 12 nearest docks within 305 m in localStorage. `station_status.json` (the counts) at most once every 55 s, and only while a Citi Bike part is on screen. Both files cover the whole city. Once the terms are OK'd, a relay route returning only a board's docks would cut riders' data use.
+  - Counts as Citi Bike publishes them, with their time ("as of"); distances straight-line from the station; plain line drawings for the bike and the dock, not Citi Bike's marks or blue.
+  - **Not yet tried against the live feed** (this work environment can't reach it). The first look with `?citibike=1` should confirm that a browser may read the feed from another site (CORS) at that address. If it can't, the parts say "Citi Bike counts aren't available right now", and the relay route above is the way.
+- Tests: tests/citibike-fake.js answers the feed with sample docks inside the browser (Playwright `page.route`), so nothing is asked of Citi Bike's servers (this work environment can't reach them anyway). Smoke "Citi Bike (sample feed): …" checks off by default with no requests; the strip and its states; the pill and its dock per track; the map, its list, Escape and the overview; ?citibike=0; the feed down. An a11y test, "Accessibility: Citi Bike (sample feed) …", covers the same parts.
+
+### The switch animation (item 6)
+
+- The owner asked for more to pick from: options B to E (the card opens into the board, split-flap, slide over, doors open) are in the doc with their frames and a side-by-side GIF, drawn on the real Home and Grand Central screens. Nothing is built until one is picked.
+
+### Also
+
+- Asset stamp `?v=202612150335` on all 49 pages: the 46 boards plus home.html, map.html and about.html. The stamp command above now lists those three too.
+- tests/lib.js: `h.open(page, { viewport })` for other computer sizes (the rail at 1366 px). The step-free test now waits for the subway's lines; it failed once in a busy full run.
