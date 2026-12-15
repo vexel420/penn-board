@@ -12,9 +12,10 @@
 // time to change trains at a station and between the parts of a complex; each
 // station's borough and complex.
 //
-// How a trip is worked out, on the phone: up to three rides (two changes), the
+// How a trip is worked out, on the phone: up to four rides (three changes), the
 // fastest way to every station after each (rounds, as in RAPTOR), so a trip
-// with a change is shown only when it gets there sooner. The first train is
+// with a change is shown only when it gets there sooner, and one with a third
+// change only when it saves 5 minutes or more. The first train is
 // the board's own, live, when the board lists it. A later train's wait is half
 // the time between trains at that hour (every train of that line, that way,
 // that goes on to where you're going), and its ride the timetable's minutes.
@@ -145,6 +146,11 @@ function netClosed() {
   return out;
 }
 const netStepOk = (ctx, s, dir) => !ctx.stepFree || adaDirOk(s, dir) !== false;
+// A walk between two stations: within a station complex, always; through a
+// walkway to another complex (Junius St and Livonia Av; Lexington Av/63 St and
+// 59 St), not in step-free mode: the MTA doesn't say the walkways are step-free.
+const netSameCx = (a, b) => !!(subwayNet.st[a] && subwayNet.st[b] && subwayNet.st[a][1] === subwayNet.st[b][1]);
+const netWalkOk = (ctx, a, b) => !ctx.stepFree || netSameCx(a, b);
 
 // ---------- the Staten Island Ferry ----------
 // Between St. George and Whitehall: the next boat after you get to the
@@ -176,9 +182,16 @@ function netRoute(ctx, starts) {
     const ready = new Map();
     const put = (stop, T, lab, walk) => { const c = ready.get(stop); if (!c || T < c.T) ready.set(stop, { T, lab, walk }); };
     for (const [stop, lab] of changed) {
-      if (lab.kind === 'start') { put(stop, lab.at, lab, null); continue; }
+      if (lab.kind === 'start') {
+        put(stop, lab.at, lab, null);
+        // And a walk to a part of the station the board doesn't list (from
+        // Port Authority's A, C and E to Times Sq's other lines), or through
+        // the walkway to the station next door (Lexington Av/59 St to 63 St).
+        for (const [to, min] of subwayNet.xfer[stop] || []) if (!changed.has(to) && netWalkOk(ctx, stop, to)) put(to, lab.at + min * 60, lab, { from: stop, to, min });
+        continue;
+      }
       put(stop, lab.at + netChange(stop) * 60, lab, null);
-      for (const [to, min] of subwayNet.xfer[stop] || []) put(to, lab.at + min * 60, lab, { from: stop, to, min });
+      for (const [to, min] of subwayNet.xfer[stop] || []) if (netWalkOk(ctx, stop, to)) put(to, lab.at + min * 60, lab, { from: stop, to, min });
     }
     const next = new Map(rounds[k - 1]), improved = new Map();
     const offer = (t, lab) => {
@@ -335,7 +348,23 @@ function wtChain(lab) {
   for (let x = lab; x && x.kind !== 'start'; x = x.prev) out.unshift(x);
   return out;
 }
-const wtSig = (lab) => wtChain(lab).map((x) => `${x.route || 'ferry'}:${x.s}>${x.t}`).join(',');
+const wtSig = (lab) => wtChain(lab).map((x) => `${x.route || x.kind}:${x.s}>${x.t}`).join(',');
+// Stations a walkway joins to this one, in another complex (Junius St and
+// Livonia Av; Lexington Av/63 St and 59 St): getting off there, then the walk
+// (the MTA's time to change between them). Not in step-free mode (netWalkOk).
+function wtNear(D, ctx) {
+  const near = new Map();
+  for (const [u, l] of Object.entries(subwayNet.xfer)) {
+    if (D.has(u)) continue;
+    for (const [d, min] of l) if (D.has(d) && netWalkOk(ctx, u, d) && (!near.has(u) || min < near.get(u).min)) near.set(u, { d, min });
+  }
+  return near;
+}
+// The board's station that a walkway joins to this one: [stop, min], or null.
+function wtWalkFrom(dest) {
+  for (const x of HUB.stations || []) for (const [u, min] of subwayNet.xfer[x.id] || []) if (dest.ids.includes(u)) return [x.id, min];
+  return null;
+}
 // The ways worth showing to a station: the fastest with each number of rides
 // (one with a change only when it gets there sooner), then, when there are
 // fewer than three, the fastest that starts on another line.
@@ -343,8 +372,11 @@ const wtBack = (lab) => { const r = wtChain(lab).filter((x) => x.kind === 'ride'
 function wtTrips(dest, nowS, ctx = wtCtx(nowS)) {
   const D = new Set(dest.ids);
   const out = [];
-  const maxRides = (dest.boro === 'SI') !== wtOnSI() ? 4 : 3; // (the ferry is a ride of its own)
+  const maxRides = (dest.boro === 'SI') !== wtOnSI() ? 5 : 4; // (the ferry is a ride of its own)
+  const near = wtNear(D, ctx);
   for (const { lead, starts } of wtStarts(nowS)) {
+    // (A walk from where the trip starts: no train; renderWhere says so.)
+    if (starts.some((s) => D.has(s.stop) || (subwayNet.xfer[s.stop] || []).some(([u]) => D.has(u)))) continue;
     // `any`: a way that rides a line and then the same line back (the J past
     // 121 St at rush hour, when only the Z stops there, then a J back) only
     // when there's no other.
@@ -356,7 +388,15 @@ function wtTrips(dest, nowS, ctx = wtCtx(nowS)) {
         for (let k = 1; k < rounds.length; k++) {
           let b = null;
           for (const id of D) { const l = rounds[k].get(id); if (l && l.kind !== 'start' && (!b || l.at < b.at)) b = l; }
-          if (b && b.n === k && b.at < prevAt - 30 && (back || !wtBack(b))) { found.push(b); prevAt = b.at; }
+          for (const [id, w] of near) {
+            const l = rounds[k].get(id);
+            if (l && l.kind !== 'start' && (!b || l.at + w.min * 60 < b.at)) b = { at: l.at + w.min * 60, kind: 'walk', s: id, t: w.d, min: w.min, dep: l.at, prev: l, n: l.n };
+          }
+          // A third change only when it saves 5 min or more (Parkchester to
+          // 190 St: the 6, the 4, the D and the A, 61 min, not 75 by the 6,
+          // the 7 and the A; not the 6 to the 4 at 125 St for a minute).
+          const gain = b && wtChain(b).filter((x) => x.kind !== 'walk').length > 3 ? 300 : 30;
+          if (b && b.n === k && b.at < prevAt - gain && (back || !wtBack(b))) { found.push(b); prevAt = b.at; }
         }
         return found;
       };
@@ -415,7 +455,7 @@ function wtTrip(lab, lead) {
     else { fare += lead.fare; text = `${money(fare)} one way (${lead.paid}, subway)`; }
   }
   const head = chain[0];
-  return { at: lab.at, chain, changes: Math.max(0, chain.length - 1), fare, fareText: wtCap(text), lead,
+  return { at: lab.at, chain, changes: Math.max(0, chain.filter((x) => x.kind !== 'walk').length - 1), fare, fareText: wtCap(text), lead,
     live: lead ? lead.live !== false : !!(head && head.live), dest: lab.t, startWalk: head && head.prev ? head.prev.walk : 0 };
 }
 
@@ -433,15 +473,17 @@ function wtLegsHtml(trip) {
       items.push([x.dep, `${airPl('Staten Island Ferry', 'p-sif')} to ${esc(to.name)} (free; NYC DOT’s timetable, about 25 min), then walk to ${esc(stationName(x.t))} (about ${x.off} min)`, false]);
       return;
     }
+    // The walkway to the station next door, at the end.
+    if (x.kind === 'walk') { items.push([x.dep, `Walk to ${esc(stationName(x.t))} (${Math.max(1, Math.round(x.min))} min, the MTA’s time to change between them)`, true]); return; }
     // How you get to this train: where the trip starts; a change at the same
     // station; a walk to another part of it (named when it has a name of its own).
     const lines = [x.route, ...(x.alts || [])].map((r) => lineName(r)).join(' or the ');
     const wMin = x.walk && Math.max(1, Math.round(x.walk.min));
     let pre = i === 0 ? '' : 'Change to the ', post = '';
     if (x.walk && stationName(x.walk.to) === stationName(x.walk.from)) post = ` (a ${wMin}-min walk to its platform)`;
-    else if (x.walk) pre = `Walk to ${esc(stationName(x.walk.to))} (${wMin} min), then the `;
+    else if (x.walk) pre = `Walk to ${esc(stationName(x.walk.to))} (${i === 0 && trip.startWalk ? `about ${wMin + trip.startWalk}` : wMin} min), then the `;
     else if (i === 0 && trip.startWalk) pre = `Walk to ${esc(stationName(x.s))} (about ${trip.startWalk} min), then the `;
-    const at = i === 0 && many && !trip.startWalk ? ` at ${esc(stationName(x.s))}` : '';
+    const at = i === 0 && many && !trip.startWalk && !x.walk ? ` at ${esc(stationName(x.s))}` : '';
     const n = x.stops, stops = `${n} stop${n === 1 ? '' : 's'}${!x.live && x.stopsOr && x.stopsOr.length ? ` (${x.stopsOr.join(' or ')} on some trains)` : ''}`;
     const how = x.live ? ` · <span class="sb-live">live</span>${x.train && x.train.track ? `, track ${esc(x.train.track)}` : ''}`
       : x.later ? ' · after a break in service (timetable)' : x.every ? ` · about every ${Math.max(2, Math.round(x.every))} min` : '';
@@ -460,6 +502,8 @@ function renderWhere() {
   const nowS = Date.now() / 1000;
   $('chg-top').innerHTML = `<div class="wt-to"><span class="wt-to-k">To</span><span class="wt-to-n"><b>${esc(dest.name)}</b><span class="wt-ln">${wtBullets(dest.lines)}</span><small>${esc(WT_BORO[dest.boro] || '')}</small></span><button type="button" class="wt-change" data-wt-search>Change</button></div>`;
   if ((HUB.stations || []).some((x) => dest.ids.includes(x.id))) { $('chg-below').innerHTML = `<p class="cm-live">${esc(dest.name)} is this board’s station: you’re here.</p>`; return; }
+  const walk = wtWalkFrom(dest);
+  if (walk) { $('chg-below').innerHTML = `<p class="cm-live">${esc(dest.name)} is a ${Math.max(1, Math.round(walk[1]))}-min walk from this board’s station, ${esc(stationName(walk[0]))}: the MTA’s time to change between them, no train needed.</p>`; return; }
   const nj = typeof NJ_HUB !== 'undefined' && NJ_HUB;
   if (!(HUB.stations || []).length && !nj) {
     $('chg-below').innerHTML = `<p class="cm-live">Trips from ${esc(HUB.short || HUB.name)} start once you’re on the subway: take the LIRR to Jamaica or Penn Station, then Where to on that board.</p>`;

@@ -22,7 +22,7 @@ the ▾ and "Change board" on a phone, the rail and Find a board on a computer.)
 | `bus-finder.js` | the Buses tab (NJ Transit bus finder) |
 | `push.js` | notifications: the 🔔 on departures, "Notify me" and its sheet, the phone's push sign-up (the relay's `/push/*`) |
 | `trip.js` | My usual trip: a line and direction pinned to the top of the board (`renderUsualTrip`, a timed redraw), "My usual trip" and its sheet; rows say what can be pinned with `pinAttr` (core.js) |
-| `where.js` | Where to: a trip to any subway or Staten Island Railway station ("Where to?" before "To the airport", `openWhere`); the search (`wtSearch`), the router on docs/subway-net.json (`netRoute`, `wtTrips`: the first train live from the board, later ones by the timetable, up to two changes, the ferry) and the sheet (`renderWhere`) |
+| `where.js` | Where to: a trip to any subway or Staten Island Railway station ("Where to?" before "To the airport", `openWhere`); the search (`wtSearch`), the router on docs/subway-net.json (`netRoute`, `wtTrips`: the first train live from the board, later ones by the timetable, up to three changes (a third only when it saves 5 min), the walkways between stations, the ferry) and the sheet (`renderWhere`) |
 | `boot.js` | start-up, last: wraps the timed redraws in the scroll gate, then the page setup and the first refresh |
 
 ## Rules (they share one global scope)

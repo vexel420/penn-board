@@ -10,6 +10,98 @@ const loadAll = (p) => p.evaluate(async () => {
 });
 // In the page: a timetable-only context at a fixed day and hour.
 const CTX = `(day, hh, extra = {}) => ({ nowS: Date.now() / 1000, nowM: hh * 60, day: () => day, live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false, ferry: false, ...extra })`;
+// In the page: `per` trips at each of five times, to stations picked at random
+// (seeded), each against a full search (Dijkstra, any number of rides, the same
+// timetable: the trains an hour, the minutes between stops, the MTA's times to
+// change, the walkways), and each leg checked.
+function sweep(per) {
+  let seed = 20261215;
+  const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let x = seed; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  const C = (day, hh) => ({ nowS: 1765800000, nowM: hh * 60, day: () => day, live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false, ferry: false });
+  function full(ctx, starts) {
+    const ready = new Map(), arr = new Map(), heap = [], done = new Set();
+    const push = (s, T) => {
+      const c = ready.get(s);
+      if (c != null && T >= c) return;
+      ready.set(s, T); heap.push([T, s]);
+      for (let i = heap.length - 1; i;) { const j = (i - 1) >> 1; if (heap[j][0] <= heap[i][0]) break; [heap[i], heap[j]] = [heap[j], heap[i]]; i = j; }
+    };
+    const pop = () => {
+      const top = heap[0], last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        for (let i = 0; ;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; }
+      }
+      return top;
+    };
+    for (const s of starts) { push(s.stop, s.at); for (const [u, min] of subwayNet.xfer[s.stop] || []) push(u, s.at + min * 60); }
+    while (heap.length) {
+      const [T, s] = pop();
+      if (done.has(s) || T > ready.get(s)) continue;
+      done.add(s);
+      const m = ctx.nowM + (T - ctx.nowS) / 60;
+      for (const g of netDown(s)) for (const tt of g.tos) {
+        const leg = netLeg(ctx, g.rd, s, tt, m);
+        if (!leg) continue;
+        const A = T + (leg.wait + leg.ride) * 60;
+        if (!(arr.get(tt) <= A)) arr.set(tt, A);
+        push(tt, A + netChange(tt) * 60);
+        for (const [u, min] of subwayNet.xfer[tt] || []) push(u, A + min * 60);
+      }
+    }
+    return arr;
+  }
+  // The line runs from s to t that hour (or the hour before or after).
+  const runs = (ctx, rd, s, tt, m) => (subwayNet.byRd.get(rd) || []).some((q) => {
+    const a = q.at.get(s), b = q.at.get(tt);
+    return a != null && b != null && b > a && [-60, 0, 60].some((d) => netCount(ctx, q, m + d - q.cum[a]) > 0);
+  });
+  const starts0 = new Set((HUB.stations || []).map((x) => x.id));
+  const pool = wtStationList().filter((e) => e.boro !== 'SI' && !e.ids.some((id) => starts0.has(id) || (subwayNet.xfer[id] || []).some(([u]) => starts0.has(u))));
+  const res = { board: HUB.id, trips: 0, none: [], slow: [], worse: 0, faster: [], bad: [], back: 0, ms: 0 };
+  for (const [day, hh] of [['weekday', 8], ['weekday', 12], ['saturday', 14], ['sunday', 20], ['weekday', 2]]) {
+    const ctx = C(day, hh);
+    const arr = full(ctx, wtStarts(ctx.nowS)[0].starts);
+    for (let i = 0; i < per; i++) {
+      const dest = pool[Math.floor(rnd() * pool.length)];
+      const D = new Set(dest.ids), near = wtNear(D, ctx);
+      const best = Math.min(...dest.ids.map((id) => arr.get(id) ?? Infinity), ...[...near].map(([u, w]) => (arr.get(u) ?? Infinity) + w.min * 60));
+      const t0 = performance.now();
+      const trips = wtTrips(dest, ctx.nowS, ctx);
+      res.ms += performance.now() - t0;
+      res.trips++;
+      const tag = `${dest.name} (${dest.lines.join('')}), ${day} ${hh}:00`;
+      const min = (x) => Math.round((x - ctx.nowS) / 60);
+      if (!trips.length) { if (best < Infinity) res.none.push(`${tag}: none; the full search, ${min(best)} min`); continue; }
+      const over = (trips[0].at - best) / 60;
+      if (over > 10) res.slow.push(`${tag}: ${min(trips[0].at)} min by ${trips[0].chain.map((c) => c.route || c.kind).join(', ')}; the full search, ${min(best)}`);
+      if (over > 20) res.worse++;
+      if (over < -1) res.faster.push(`${tag}: ${min(trips[0].at)} min; the full search, ${min(best)}`);
+      for (const x of trips) {
+        const ch = x.chain, end = ch[ch.length - 1];
+        if (!D.has(end.t)) res.bad.push(`${tag}: ends at ${end.t}`);
+        let prev = null;
+        for (const c of ch) {
+          if (c.kind !== 'ride') continue;
+          const m = ctx.nowM + (c.dep - ctx.nowS) / 60;
+          if (!runs(ctx, `${c.route}|${c.dir}`, c.s, c.t, m)) res.bad.push(`${tag}: the ${c.route} from ${c.s} to ${c.t} at minute ${Math.round(m)}: not in the timetable`);
+          if (!(c.at > c.dep)) res.bad.push(`${tag}: the ${c.route} gets there before it leaves`);
+          if (prev) {
+            const need = prev.t === c.s ? netChange(c.s) : ((subwayNet.xfer[prev.t] || []).find(([u]) => u === c.s) || [])[1];
+            if (need == null) res.bad.push(`${tag}: no change from ${prev.t} to ${c.s}`);
+            else if (c.dep < prev.at + need * 60 - 1) res.bad.push(`${tag}: a ${Math.round((c.dep - prev.at) / 60)}-min change at ${c.s}, the MTA's is ${need}`);
+          } else if (c.dep < ctx.nowS + 60 - 1) res.bad.push(`${tag}: leaves before you're there`);
+          prev = c;
+        }
+        if (end.kind === 'walk' && (end.at - prev.at) / 60 < end.min - 0.01) res.bad.push(`${tag}: the walk to ${end.t} too short`);
+        if (x.fare !== FARES.subway) res.bad.push(`${tag}: fare ${x.fare}`);
+        if (wtBack(end)) res.back++;
+      }
+    }
+  }
+  res.ms = Math.round(res.ms / res.trips);
+  return res;
+}
 
 module.exports = [
   {
@@ -177,6 +269,35 @@ module.exports = [
         `St. George to Great Kills at 7:10 AM: the stops most trains make, the others noted (${r.sir && r.sir.stops}, or ${r.sir && r.sir.or.join(', ')}; the timetable: ${r.sirBy.map(([k, c]) => `${c} making ${k}`).join(', ')})`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
+    },
+  },
+  {
+    // The plan (Dec 14): "a few hundred trips are compared with the timetables".
+    // From four boards in four boroughs, at five fixed times, to stations picked
+    // at random (the same each run): each trip against a full search of the
+    // same timetable (any number of changes), and each leg against the
+    // timetable's hours and the MTA's times to change. (Dec 15: it found the
+    // fastest ways that need a third change, from Parkchester 12 to 24 min
+    // sooner, and Junius St to Livonia Av through the walkway.)
+    name: 'Where to: 400 trips at fixed times, each compared with a full search of the timetable',
+    async run(h, t) {
+      const all = { trips: 0, none: [], slow: [], worse: 0, faster: [], bad: [], back: 0, ms: [] };
+      for (const page of ['tsq.html', 'pkc.html', 'fbc.html', 'jam.html']) {
+        const p = await h.open(page, { settle: 1500 });
+        await loadAll(p);
+        const r = await p.evaluate(sweep, 20);
+        all.trips += r.trips; all.back += r.back; all.worse += r.worse; all.ms.push(`${r.board} ${r.ms}`);
+        for (const k of ['none', 'slow', 'faster', 'bad']) all[k].push(...r[k].map((x) => `${r.board}: ${x}`));
+        t.check(!p.errors.length, `${page}: no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+        await p.close2();
+      }
+      const few = (l) => l.slice(0, 3).join('; ');
+      t.check(all.trips === 400, `${all.trips} trips (ms a trip: ${all.ms.join(', ')})`);
+      t.check(!all.none.length, `a way to every station the full search reaches${all.none.length ? ` (${all.none.length}: ${few(all.none)})` : ''}`);
+      t.check(!all.bad.length, `every leg runs at that hour, every change takes at least the MTA's time, the fare is the subway's${all.bad.length ? ` (${all.bad.length}: ${few(all.bad)})` : ''}`);
+      t.check(!all.faster.length, `none faster than the full search${all.faster.length ? ` (${few(all.faster)})` : ''}`);
+      t.check(all.slow.length <= 8 && !all.worse, `the fastest way within 10 min of the full search's (${all.slow.length} more, none over 20${all.slow.length ? `: ${few(all.slow)}` : ''})`);
+      t.check(all.back <= 4, `ways that ride a line and then the same line back: only when there's no other (${all.back})`);
     },
   },
   {
