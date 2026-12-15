@@ -45,9 +45,17 @@ const swAll = (g) => [...g.also.map((h) => ({ h, alias: h.venueAlias })), ...g.h
 // its settings on this device (myStations).
 const swStationsRead = () => { try { const x = JSON.parse(localStorage.getItem('myStations') || '{}'); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
 const SW_HERE_STATION = window.HUB && window.HUB.kind === 'station' ? window.HUB : null;
+// (A board made from a route, r-<stop>-<where to>, keeps its changes: its page
+// is made again from them, as hub.js reads it.)
+const swStationPage = (h) => {
+  const r = h.route, via = r && Array.isArray(r.via) ? r.via.filter((v) => v && /^[A-Z0-9]{2,5}$/.test(v.stop) && /^[NS]?$/.test(v.dir || '') && Array.isArray(v.lines) && v.lines.every((l) => /^[A-Z0-9]{1,2}$/.test(l)))
+    .flatMap((v) => (v.dir ? [v.dir] : ['N', 'S']).map((d) => `${v.stop}.${d}.${v.lines.join('_')}`)) : [];
+  return `station.html?s=${encodeURIComponent(h.stop)}${r ? `&to=${r.to}${via.length ? `&via=${via.join(',')}` : ''}` : ''}`;
+};
 const SW_STATIONS = [...(SW_HERE_STATION ? [SW_HERE_STATION] : []), ...Object.values(swStationsRead())
-  .filter((h) => h && h.kind === 'station' && /^s-[A-Z0-9]+$/.test(h.id) && h.tab && Array.isArray(h.stations) && (!SW_HERE_STATION || h.id !== SW_HERE_STATION.id))
-  .map((h) => ({ ...h, page: `station.html?s=${encodeURIComponent(h.id.slice(2))}`, eventVenues: /^$/ }))];
+  .filter((h) => h && h.kind === 'station' && h.tab && Array.isArray(h.stations) && (!SW_HERE_STATION || h.id !== SW_HERE_STATION.id)
+    && /^[A-Z0-9]{2,5}$/.test(h.stop || '') && (h.id === `s-${h.stop}` || (h.route && /^c\d{1,5}$/.test(h.route.to || '') && h.id === `r-${h.stop}-${h.route.to}`)))
+  .map((h) => ({ ...h, page: swStationPage(h), eventVenues: /^$/ }))];
 function swStationKeep(h, on) {
   const all = swStationsRead();
   if (on) all[h.id] = JSON.parse(JSON.stringify({ ...h, stationTables: undefined, eventVenues: undefined }));
@@ -101,7 +109,9 @@ const swName = (h) => (h.venue ? h.title : h.name);
 
 // ---------- The full list: search, and the stadiums with something on ----------
 // The rail and bus terminals, then the subway by borough, then the stadiums.
-const swBoro = (h) => (h.kind === 'rail' ? 'Rail and bus terminals' : h.kind === 'venue' ? 'Stadiums and arenas' : `Subway · ${(/Brooklyn|Queens|Bronx|Staten Island/.exec(String(h.kicker || '')) || ['Manhattan'])[0]}`);
+// (A board for any station says its borough: 7 Av's kicker names the Queens Blvd line.)
+const swBoro = (h) => (h.kind === 'rail' ? 'Rail and bus terminals' : h.kind === 'venue' ? 'Stadiums and arenas'
+  : `Subway · ${h.kind === 'station' && /^(Manhattan|Brooklyn|Queens|Bronx|Staten Island)$/.test(h.boro || '') ? h.boro : (/Brooklyn|Queens|Bronx|Staten Island/.exec(String(h.kicker || '')) || ['Manhattan'])[0]}`);
 const SW_SECTIONS = (() => {
   const m = new Map();
   for (const h of SWITCH_HUBS) { const k = swBoro(h); if (!m.has(k)) m.set(k, []); m.get(k).push(h); }

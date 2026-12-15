@@ -239,6 +239,83 @@ module.exports = [
     },
   },
   {
+    // Route me, step 3 (owner, Dec 15: "custom boards based on your route. Like you
+    // start at kings highway BQ and include the BQ boards then whatever station you
+    // transfer to those relevant train lines would be included in the 'custom board'.
+    // Each custom board could show multiple routings like the to the airport
+    // feature"): Where to's "Make this a board", and the board it makes.
+    name: 'A board made from a route: Make this a board in Where to; Kings Hwy to Grand Central, each change’s line the way it goes, the ways on top, Show on map; starred, on Home',
+    async run(h, t) {
+      const p = await h.open('station.html?s=D35', { settle: 3000 });
+      const base = p.url().replace(/[^/]*$/, '');
+      await p.evaluate(() => { try { for (const k of ['myBoards', 'myStations', 'whereRecent']) localStorage.removeItem(k); } catch {} openWhere(); });
+      await p.waitForFunction(() => typeof wtStationList === 'function' && wtStationList() && document.getElementById('wt-q'), null, { timeout: 60000 });
+      const gc = await p.evaluate(() => (wtSearch('grand central').find((e) => /^Grand Central/.test(e.name)) || {}).key);
+      await p.fill('#wt-q', 'grand central');
+      await p.waitForTimeout(200);
+      await p.tap(`#wt-results [data-wt="${gc}"]`);
+      await p.waitForFunction(() => document.querySelector('#chg-below .wt-card'), null, { timeout: 30000 }).catch(() => {});
+      const mk = await p.evaluate(() => {
+        const a = document.querySelector('.wt-make-a');
+        // Where each way listed changes: the stop, the way, a line boarded there.
+        const ch = [...new Set(whereTrips.flatMap((x) => x.chain.filter((c) => c.kind === 'ride').slice(1).flatMap((c) => [c.route, ...(c.alts || [])].map((l) => `${c.s}.${c.dir}.${l}`))))];
+        return { href: a && a.getAttribute('href'), text: (document.querySelector('.wt-make small') || {}).textContent, ch, ways: whereTrips.length };
+      });
+      const m = /^station\.html\?s=D35&to=(c\d+)(?:&via=(.+))?$/.exec(mk.href || '');
+      const via = m && m[2] ? m[2].split(',') : [];
+      t.check(!!m && m[1] === gc && mk.ways >= 1 && /^Kings Hwy to Grand Central/.test(mk.text || ''), `Make this a board: Kings Hwy to Grand Central (${mk.href}; ${mk.text})`);
+      t.check(via.length <= 4 && (via.length > 0) === (mk.ch.length > 0) && via.every((v) => { const [s, d, ls] = v.split('.'); return ls.split('_').every((l) => mk.ch.includes(`${s}.${d}.${l}`)); }), `its changes: where the ways change, the way they go and the lines boarded there (${via.join(' ')})`);
+      // The board, from a route that doesn't change with the hour: the B or the Q
+      // here, then the 6 Uptown at Bleecker St or the 5 Uptown at Union Sq.
+      const page = `station.html?s=D35&to=${gc}&via=637.N.6,635.N.5`;
+      await p.goto(`${base}${page}`);
+      await p.waitForFunction(() => document.querySelector('#route .route-way') || /No subway trip|didn’t load/.test((document.getElementById('route') || {}).textContent || ''), null, { timeout: 60000 }).catch(() => {});
+      const r = await p.evaluate(() => ({
+        title: document.title, h1: document.querySelector('.mast h1').textContent, kicker: (document.querySelector('.mast-kicker') || {}).textContent, id: HUB.id, boro: HUB.boro,
+        stations: HUB.stations.map((x) => `${x.id}:${x.lines.join('')}${x.change ? `:${x.only.dir}` : ''}`).join(),
+        cards: [...document.querySelectorAll('#subway section.stn')].map((c) => `${c.getAttribute('aria-label')} [${[...c.querySelectorAll('.dir h3')].map((x) => x.textContent.trim()).join('/')}]`),
+        lines: [...document.querySelectorAll('#subway section.stn')].slice(1).map((c) => [...new Set([...c.querySelectorAll('.bullet')].map((b) => b.textContent))].join('')),
+        head: (document.querySelector('#route .route-h') || {}).textContent, hidden: document.getElementById('route').hidden,
+        ways: [...document.querySelectorAll('#route .route-way')].map((c) => ({ t: (c.querySelector('.t') || {}).textContent, sig: (c.querySelector('[data-route-map]') || { dataset: {} }).dataset.routeMap, first: (c.querySelector('.legs li') || {}).textContent })),
+      }));
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
+      t.check(r.title === 'Kings Hwy to Grand Central–42 St · your route' && /Kings Hwy/.test(r.h1) && r.kicker === 'Your route · Brooklyn to Grand Central–42 St' && r.id === `r-D35-${gc}` && r.boro === 'Brooklyn', `its name: Kings Hwy, your route to Grand Central (${JSON.stringify([r.title, r.kicker, r.id])})`);
+      t.check(r.stations === 'D35:BQ,637:6:N,635:5:N' && r.cards.join(' | ') === 'B, Q trains [Manhattan/Southbound] | Change at Bleecker St: the 6, Uptown [Uptown] | Change at 14 St–Union Sq: the 5, Uptown [Uptown]', `Kings Hwy both ways, then each change: the line boarded there, the way it goes (${r.cards.join(' | ')})`);
+      t.check(r.lines.join() === '6,5', `at Union Sq the 5 only, not the 4 or 6 (${r.lines.join()})`);
+      t.check(!r.hidden && /^Your route\s*to Grand Central–42 St$/.test(r.head || '') && r.ways.length >= 1 && r.ways.length <= 3 && r.ways.every((w) => /^\d+ min$|^\d+ h \d\d$/.test(w.t || '') && w.sig && /^\d{1,2}:\d\d [AP]M/.test(w.first || '')), `on top, the ways there now (${r.ways.map((w) => `${w.t}: ${w.first}`).join(' / ')})`);
+      // Show on map: Where to, from Kings Hwy, that way on the map.
+      if (r.ways.length) {
+        await p.tap('#route [data-route-map]');
+        await p.waitForFunction((sig) => whereMapSig === `${whereKey}|${sig}` || (whereTrips.length && !whereTrips.some((x) => wtTripSig(x) === sig) && whereMapSig), r.ways[0].sig, { timeout: 30000 }).catch(() => {});
+        const w = await p.evaluate((sig) => ({ open: document.getElementById('change').open, from: (document.querySelector('.wt-from b') || {}).textContent, to: (document.querySelector('.wt-to b') || {}).textContent, sel: whereSel === sig, listed: whereTrips.some((x) => wtTripSig(x) === sig), map: whereMapSig === `${whereKey}|${sig}` }), r.ways[0].sig);
+        t.check(w.open && w.from === 'Kings Hwy' && /^Grand Central/.test(w.to || '') && w.sel && (w.map || !w.listed), `Show on map: Where to, Kings Hwy to Grand Central, that way on the map (${JSON.stringify(w)})`);
+        await p.tap('#chg-close');
+        await p.waitForTimeout(300);
+      }
+      // Starred (Change board, its borough's list): kept on this device with its changes; a card on Home.
+      await p.evaluate(() => swOpenSheet('Change board'));
+      await p.waitForTimeout(300);
+      await p.tap(`#sw-sheet .sw-sec:not([data-top]) [data-star="r-D35-${gc}"]`);
+      await p.waitForTimeout(300);
+      const kept = await p.evaluate((id) => ({ favs: JSON.parse(localStorage.getItem('myBoards') || '[]').join(), st: JSON.parse(localStorage.getItem('myStations') || '{}')[id] }), `r-D35-${gc}`);
+      const keptVia = kept.st && kept.st.route ? kept.st.route.via.map((v) => `${v.stop}.${v.dir}.${v.lines.join('_')}`).join() : '';
+      t.check(kept.favs === `nyp,gct,tsq,r-D35-${gc}` && kept.st && kept.st.route.to === gc && keptVia === '637.N.6,635.N.5', `★ keeps it, its changes too (${kept.favs}; ${keptVia})`);
+      await p.goto(`${base}home.html`);
+      await p.waitForFunction((id) => document.querySelector(`.hc[data-hub="${id}"] .hc-line`), `r-D35-${gc}`, { timeout: 60000 }).catch(() => {});
+      const card = await p.evaluate((id) => { const c = document.querySelector(`.hc[data-hub="${id}"]`); return c && { href: c.querySelector('a.hc-h').getAttribute('href'), name: c.querySelector('.hc-name b').textContent, lines: [...new Set([...c.querySelectorAll('.hc-line .hc-bul .bullet')].map((b) => b.textContent))].join('') }; }, `r-D35-${gc}`);
+      t.check(!!card && card.href === page && card.name === 'Kings Hwy to Grand Central–42 St' && /^[BQ56]+$/.test(card.lines), `Home: its card, live, its lines only (B, Q, the 6 and the 5), opening it (${JSON.stringify(card)})`);
+      // A route that's no route: to where it starts is Kings Hwy's own board; a change
+      // it can't read is left out.
+      await p.goto(`${base}station.html?s=D35&to=c99999&via=XX.N.6,637.Q.6`);
+      await p.waitForFunction(() => window.HUB && HUB.id, null, { timeout: 20000 }).catch(() => {});
+      const plain = await p.evaluate(() => ({ id: HUB.id, route: HUB.route, n: HUB.stations.length, hidden: document.getElementById('route').hidden }));
+      t.check(plain.id === 's-D35' && !plain.route && plain.n === 1 && plain.hidden, `an unknown place: Kings Hwy's own board (${JSON.stringify(plain)})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
+      await p.evaluate(() => { try { for (const k of ['myBoards', 'myStations', 'whereRecent']) localStorage.removeItem(k); } catch {} });
+      await p.close2();
+    },
+  },
+  {
     // Home is the start page (owner, Dec 15: "yes open home for the start page"):
     // the site's own address and every installed app open Home; the board an app
     // was installed from goes on it the first time. index.html stays Penn's board.

@@ -52,6 +52,9 @@
       for (const t of g.trains || []) {
         if (!t.time || t.time < nowS - 30) continue;
         const stn = (t.stops || [])[0] || '';
+        // (A change on a board made from a route: its lines, its way, only.)
+        const cfg = (h.stations || []).find((x) => x.id === stn);
+        if (cfg && cfg.change && (!cfg.lines.includes(route0(g.route)) || (cfg.only && cfg.only.dir && cfg.only.dir !== g.dir))) continue;
         const k = `${stn}|${g.dir}`;
         if (!rows.has(k)) rows.set(k, { stn, dir: g.dir, label: ((h.dirs || {})[stn] || {})[g.dir] || (g.dir === 'N' ? 'Uptown' : 'Downtown'), trains: [] });
         rows.get(k).trains.push({ route: route0(g.route), time: t.time });

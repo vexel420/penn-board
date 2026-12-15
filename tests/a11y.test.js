@@ -159,6 +159,31 @@ module.exports = [
     },
   },
   {
+    // Route me, step 3: a board made from a route (its ways on top, each change's
+    // line), and Where to's "Make this a board".
+    name: 'Accessibility: a board made from a route (Kings Hwy to Grand Central), and Make this a board',
+    async run(h, t) {
+      if (!AXE) return;
+      const url = 'station.html?s=D35&to=c610&via=637.N.6,635.N.5';
+      const ways = (x) => x.waitForFunction(() => document.querySelector('#route .route-way') || /No subway trip|didn’t load/.test((document.getElementById('route') || {}).textContent || ''), null, { timeout: 60000 }).catch(() => {});
+      const p = await h.open(url, { settle: 3000 });
+      await ways(p);
+      await axeCheck(p, t, 'Kings Hwy to Grand Central, a board made from a route');
+      await p.evaluate(() => openWhere());
+      await p.waitForFunction(() => typeof wtStationList === 'function' && wtStationList(), null, { timeout: 60000 }).catch(() => {});
+      await p.evaluate(() => { whereKey = HUB.route.to; renderWhere(); });
+      await p.waitForFunction(() => document.querySelector('.wt-make-a'), null, { timeout: 30000 }).catch(() => {});
+      t.check(await p.evaluate(() => !!document.querySelector('.wt-make-a')), 'Where to: Make this a board, under the ways');
+      await axeCheck(p, t, 'Where to on a board made from a route, with Make this a board');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+      const q = await h.open(url, { desktop: true, settle: 3000 });
+      await ways(q);
+      await axeCheck(q, t, 'a board made from a route, on a computer');
+      await q.close2();
+    },
+  },
+  {
     name: 'Accessibility: on a computer, the board, its rail and Find a board',
     async run(h, t) {
       if (!AXE) return;

@@ -64,7 +64,8 @@ function countdown(epoch) {
 // Switching boards: docs/boards.js (Home's link by the name, the ▾ after it,
 // HUB_DD, and on a computer the rail of boards with Find a board, ⌘K).
 // The masthead: the station's name, or on a venue board the venue's (Dec 8: "Yankee Stadium", not "161 St–Yankee Stadium").
-const MAST_NAME = HUB.venue ? HUB.title : HUB.name;
+// (A board made from a route: its station; where it goes is in the kicker.)
+const MAST_NAME = HUB.venue ? HUB.title : HUB.route ? HUB.short : HUB.name;
 function renderMastFlip() {
   const h = document.querySelector('.mast h1');
   if (flipMode) {

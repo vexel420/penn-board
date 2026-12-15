@@ -897,6 +897,17 @@ a.bus-pl:hover, a.bus-pl:focus-visible { outline: 2px solid var(--gold); outline
 .wt-to .wt-ln { max-width: none; justify-content: flex-start; }
 .wt-change { font: inherit; font-weight: 700; font-size: .85rem; padding: .3rem .75rem; border-radius: 99px; border: 1px solid var(--gold); background: none; color: var(--gold); cursor: pointer; }
 /* From (route me, step 1): where the ways start, over where to; choosing it, the box and Cancel. */
+/* A board made from a route (route me, step 3): "Your route" over the trains,
+   the ways there now as Where to lists them; and Where to's "Make this a board". */
+.route { margin: .3rem 0 .9rem; padding: .65rem .75rem .55rem; border: 1px solid var(--line); border-radius: 12px; }
+.route-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .6rem; margin: 0; font-size: 1.05rem; font-weight: 700; }
+.route-k { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.route-to b { font-weight: 800; }
+.route .opt-card { margin-top: .55rem; }
+.route-note { margin: .55rem 0 0; font-size: .8rem; color: var(--dim); }
+.wt-make { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; margin: 1rem 0 .2rem; }
+.wt-make-a { color: var(--gold); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.wt-make small { color: var(--dim); font-size: .85rem; }
 /* A station's own board (route me, step 3). */
 .wt-board { flex: none; color: var(--gold); font-weight: 700; font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; padding: .3rem .1rem; }
 .wt-from { display: flex; align-items: center; gap: .6rem; padding: .4rem .7rem; margin: .2rem 0 .45rem; border: 1px solid var(--line); border-radius: 12px; }

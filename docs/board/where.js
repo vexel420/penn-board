@@ -34,6 +34,7 @@ function loadSubwayNet() {
     subwayNetLoading = null;
     subwayNet = d && Array.isArray(d.pats) ? netPrep(d) : null;
     if (whereShown()) renderWhere();
+    if (HUB.route) renderRoute(true);
   });
   return subwayNetLoading;
 }
@@ -485,7 +486,8 @@ function wtTrip(lab, lead) {
 let whereFrom = null;      // the station the ways start from (its key), or null: this board's stations
 let whereFromEdit = false; // choosing where from
 const wtFromSt = () => (whereFrom ? wtStation(whereFrom) : null);
-function wtStartIds() { const f = wtFromSt(); return f ? f.ids : (HUB.stations || []).map((x) => x.id); }
+// (A board made from a route starts at its station, not at its changes: HUB.startIds.)
+function wtStartIds() { const f = wtFromSt(); return f ? f.ids : (HUB.startIds || (HUB.stations || []).map((x) => x.id)); }
 const wtFromName = () => { const f = wtFromSt(); return f ? f.name : (HUB.short || HUB.name); };
 // The MTA's feed for each line ('gtfs': the 1 to the 7 and the 42 St shuttle).
 const WT_FEED_OF = { A: 'ace', C: 'ace', E: 'ace', H: 'ace', FS: 'ace', B: 'bdfm', D: 'bdfm', F: 'bdfm', M: 'bdfm', G: 'g', J: 'jz', Z: 'jz', L: 'l', N: 'nqrw', Q: 'nqrw', R: 'nqrw', W: 'nqrw', SI: 'si' };
@@ -587,6 +589,73 @@ function wtLegsHtml(trip) {
   items.push([trip.at, `Arrive at ${esc(stationName(trip.dest))} (estimated)`, false]);
   return `<ul class="legs">${items.map(([t, txt, about]) => `<li><span>${about ? '<span class="wt-about" title="About: from the timetable">~</span>' : ''}${hm(t)}</span><span>${txt}</span></li>`).join('')}</ul>`;
 }
+
+// ---------- A board made from a route (route me, step 3) ----------
+// Owner, Dec 15: "custom boards based on your route. Like you start at kings
+// highway BQ and include the BQ boards then whatever station you transfer to
+// those relevant train lines would be included in the 'custom board'. Each
+// custom board could show multiple routings like the to the airport feature."
+// Where to's "Make this a board" opens station.html?s=<start>&to=<where to>
+// &via=<each change: stop.way.lines> (hub.js stationHub reads it): the start
+// station's trains, each change's next line the way the route goes, and
+// "Your route" over them, the ways there now (renderRoute).
+// (A hub's ways can start at more than one station, Penn's 1 2 3 and its A C E:
+// the board is the station the first way listed starts at, with the changes
+// of the ways from there.)
+function wtRouteHref(trips, dest) {
+  if (!trips.length || !dest || trips.some((x) => x.lead) || !/^c\d+$/.test(dest.key)) return '';
+  const boards = (x) => (x.chain.find((c) => c.kind === 'ride') || {}).s;
+  const s0 = boards(trips[0]), cx = s0 && (wtStationList() || []).find((e) => e.ids.includes(s0));
+  if (!cx || !/^[A-Z0-9]{2,5}$/.test(s0)) return '';
+  const via = new Map();
+  for (const x of trips.filter((y) => cx.ids.includes(boards(y)))) {
+    x.chain.filter((c) => c.kind === 'ride').slice(1).forEach((c) => {
+      if (!/^[A-Z0-9]{2,5}$/.test(c.s) || !/^[NS]$/.test(c.dir)) return;
+      const k = `${c.s}.${c.dir}`;
+      if (!via.has(k)) via.set(k, new Set());
+      for (const l of wtRideLines(c)) if (/^[A-Z0-9]{1,2}$/.test(l)) via.get(k).add(l);
+    });
+  }
+  const v = [...via].filter(([, ls]) => ls.size).slice(0, 4).map(([k, ls]) => `${k}.${[...ls].join('_')}`);
+  return `station.html?s=${encodeURIComponent(s0)}&to=${dest.key}${v.length ? `&via=${v.join(',')}` : ''}`;
+}
+// "Your route": the ways there now from this board's station (up to three,
+// fastest first, as Where to lists them), drawn with the board's refresh;
+// worked out again at most every 15 seconds.
+let routeAt = 0;
+function renderRoute(force) {
+  const r = HUB.route, el = $('route');
+  if (!r || !el) return;
+  if (!force && Date.now() - routeAt < 15000) return;
+  routeAt = Date.now();
+  el.hidden = false;
+  const head = `<h2 class="route-h" id="route-h"><span class="route-k">Your route</span><span class="route-to">to <b>${esc(r.name)}</b></span></h2>`;
+  if (subwayNet === undefined || subwayData === undefined) { loadSubwayNet(); loadSubwayData(); routeAt = 0; setHTML(el, `${head}<p class="cm-live">Working out the ways there…</p>`); return; }
+  if (!subwayNet || !subwayData) { setHTML(el, `${head}<p class="cm-live">The subway’s timetable didn’t load, so the ways there aren’t shown. The trains below are live.</p>`); return; }
+  const dest = wtStation(r.to);
+  if (!dest) { el.hidden = true; return; }
+  const nowS = Date.now() / 1000;
+  // (Where to's From, if it was changed, isn't this board's route.)
+  const keep = whereFrom;
+  let trips = [];
+  whereFrom = null;
+  try { trips = wtTrips(dest, nowS).slice(0, 3); } finally { whereFrom = keep; }
+  const fastest = trips.reduce((a, b) => (!a || b.at < a.at ? b : a), null);
+  const card = (x) => `<div class="opt-card wt-card route-way"><div class="top"><span>${x === fastest && trips.length > 1 ? '<span class="tagx tag-fast">Fastest</span>' : ''}${x.live ? '<span class="tagx tag-live">Live</span>' : '<span class="tagx tag-sched">Timetable</span>'}</span><span class="t">${minsText(Math.max(1, Math.round((x.at - nowS) / 60)))}</span></div>
+    ${wtLegsHtml(x)}<div class="wt-foot"><div class="air-fare">${esc(x.fareText)} · ${x.changes ? `${x.changes} change${x.changes === 1 ? '' : 's'}` : 'no change'}</div><button type="button" class="wt-mapbtn" data-route-map="${esc(wtTripSig(x))}" aria-haspopup="dialog">Show on map</button></div></div>`;
+  setHTML(el, head + (trips.length ? `<div class="route-ways">${trips.map(card).join('')}</div>`
+    : `<p class="cm-live">No subway trip to ${esc(r.name)} found from ${esc(HUB.short || HUB.name)} right now. Lines may not be running at this hour, or not to there.</p>`)
+    + '<p class="route-note">First train: live from this board where marked live; later trains (~) from the MTA’s timetable. The trains below are this station’s, and at each change the next line, the way this route goes.</p>');
+}
+if (HUB.route) subwayAlso = () => renderRoute();
+// "Show on map": Where to, on that way.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-route-map]');
+  if (!b || !HUB.route) return;
+  openWhere();
+  whereKey = HUB.route.to; whereSel = b.dataset.routeMap;
+  renderWhere();
+});
 
 // ---------- the map of a way ----------
 // Owner, Dec 15: "I want to incorporate a map feature into the where to feature
@@ -934,7 +1003,9 @@ function renderWhere() {
     : `No subway trip there found from ${esc(wtFromName())} right now${stepFree && subwayAda ? ' that’s step-free all the way' : ''}. Lines may not be running at this hour, or not to there.`;
   const firstNote = nj ? 'Into New York: live from this board. ' : !f ? 'First train: live from this board where marked live. '
     : fl.ok ? `First train: live from the MTA’s feed at ${esc(f.name)} where marked live. ` : `First train: the MTA’s live times at ${esc(f.name)} didn’t load, so it’s from the timetable too. `;
+  const make = wtRouteHref(trips, dest);
   $('chg-below').innerHTML = sfNote + (trips.length ? wtUnderHtml(sel) + trips.map(card).join('') : `<p class="cm-live">${none}</p>`)
+    + (make ? `<p class="wt-make"><a class="wt-make-a" href="${esc(make)}">Make this a board</a><small>${esc(wtFromName())} to ${esc(dest.name)}: the trains there and at each change, with these ways, live.</small></p>` : '')
     + `<p class="cm-live">${note}${firstNote}Later trains (~): the MTA’s timetable, the usual wait for how often each line runs at this hour, and the MTA’s time to change; other lines’ service changes aren’t checked here. Fares from the MTA. Check before you travel.</p>`;
   if (sel) wtShowMap(sel, dest); else wtHideMap();
 }

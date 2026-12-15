@@ -2203,7 +2203,24 @@ The owner found today's leave-by line under every train confusing ("we need to r
     - an unknown stop opening Home; R16 opening Times Sq.
   - where "From any station …": the Board links (Kings Hwy's own, Union Sq's hub; none for this board).
   - a11y "a board for any station": phone, alerts, Change board, and a computer with the rail.
-- **Next:** boards made from a route: station.html?s=<from>&to=<to>, showing the start station's lines and each change station's next line, with several routings like To the airport; and "Make this a board" in Where to.
+- **Borough in the lists:** a station board carries `boro` (hub.js); boards.js `swBoro` uses it, since the kicker can name another borough (7 Av and 5 Av/53 St, in Manhattan, are on the "Queens Blvd line"). On the map, starred station boards count as subway stations (map.js `kindOf`). Staten Island Railway stations call their main view "trains", as St. George does.
+
+### Boards made from a route (route me, step 3; owner, Dec 15: "custom boards based on your route … Each custom board could show multiple routings like the to the airport feature")
+
+- **The link:** Where to, under the ways, "Make this a board" (`.wt-make-a`, where.js `wtRouteHref`) → `station.html?s=<stop>&to=c<complex>&via=<stop>.<N|S>.<line>_<line>,…`. The start is the station the first way listed starts at (a hub's ways can start at more than one station: Penn's 1 2 3 and its A C E). The changes are the boarding stops of each later ride in the ways from there, with their direction and lines (at most 4). There is no link when the ways start with a train into New York (the New Jersey boards).
+- **The board** (hub.js `stationHub`, `HUB.route`): the start station's complex as on a station board, then a card for each change: "Change at Bleecker St: the 6, Uptown", with only those lines, only that way (`stn.change`, `stn.only.dir`; board/subway.js `here` and `dirs`). Anything it can't read is left out. A `to` it doesn't know, or the start's own complex, gives the plain station board. A route board doesn't send a hub's stop to the hub's board. Its id is `r-<stop>-c<complex>`, its title "Kings Hwy to Grand Central–42 St", its tab title "… · your route", and its kicker "Your route · Brooklyn to Grand Central–42 St". It loads the timetable tables of the start and of each change.
+- **"Your route" on top** (`#route`, where.js `renderRoute`): up to three ways there now from the start station, as Where to works them out (`wtTrips` with `HUB.startIds`), the fastest tagged. Each says live or timetable and has a "Show on map" button, which opens Where to on that way. It refreshes with the board (the `subwayAlso` hook in board/subway.js, so the load order holds), at most every 15 s.
+- **The engine:** feeds.js `board()` gives a row at every board stop a trip calls at, not only the first (a route board's start and a change can be on one train's way). No hub has two stops on one line, so the hubs are unchanged. summary.js `nextByLine` (Home's cards) keeps a change's lines and way only.
+- **Starred:** like a station board (`myStations`); its changes are kept and its page is made again from them (boards.js `swStationPage`, checked again on read).
+- **Notifications** from a route board open the start station's board (`station.html?s=…`, push.js `PUSH_PAGE`): the Worker keeps only 30 characters of a watched train's page (40 of the subscription's), too few for a route's. Lengthening that means changing worker.js `clean(w.page, 30)` and deploying the Worker.
+- **Tests:**
+  - smoke "A board made from a route …":
+    - Make this a board on Kings Hwy's board to Grand Central (the link and its changes, against the ways listed);
+    - the board from a fixed route (637.N.6, 635.N.5): its name, title and kicker, the cards and their one way each, the 5 only at Union Sq, the ways on top, and Show on map;
+    - ★ with its changes; Home's card with only its lines;
+    - an unknown `to` giving Kings Hwy's own board.
+  - a11y "a board made from a route": phone, Where to with Make this a board, and a computer.
+- **Next:** addresses (step 2: needs NYC GeoSearch, geosearch.planninglabs.nyc, which this environment blocks); then the railroads and PATH, then buses (step 4).
 
 ### Two tests that depended on the hour (the full run at 4 AM, Dec 15)
 

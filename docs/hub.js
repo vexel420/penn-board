@@ -1606,28 +1606,69 @@
   // station that's on a board already opens that board; an unknown one, Home.
   function stationHub() {
     const list = root.SUBWAY_STATIONS && root.SUBWAY_STATIONS.stops;
-    let s = '';
-    try { s = String(new URLSearchParams(root.location.search).get('s') || '').trim().toUpperCase(); } catch { s = ''; }
-    const me = list && Object.prototype.hasOwnProperty.call(list, s) ? list[s] : null;
+    const has = (k) => !!list && Object.prototype.hasOwnProperty.call(list, k);
+    let P;
+    try { P = new URLSearchParams(root.location.search); } catch { P = new URLSearchParams(''); }
+    const s = String(P.get('s') || '').trim().toUpperCase();
+    const me = has(s) ? list[s] : null;
     if (!me) return { go: 'home.html' };
     const boardOf = (stop) => Object.values(HUBS).find((h) => (h.stations || []).some((x) => x.id === stop));
-    if (boardOf(s)) return { go: boardOf(s).page };
+    // The subway's colours (the MTA's, as in subway-data.json): the tile, the
+    // stripe, and the lines a route may name.
+    const LINE = { A: '#0062CF', C: '#0062CF', E: '#0062CF', B: '#EB6800', D: '#EB6800', F: '#EB6800', M: '#EB6800', G: '#799534', J: '#8E5C33', Z: '#8E5C33', L: '#7C858C',
+      N: '#F6BC26', Q: '#F6BC26', R: '#F6BC26', W: '#F6BC26', GS: '#7C858C', FS: '#7C858C', H: '#7C858C', 1: '#D82233', 2: '#D82233', 3: '#D82233', 4: '#009952', 5: '#009952', 6: '#009952', 7: '#9A38A1', SI: '#08179C' };
+    const complexIds = (c) => Object.keys(list).filter((k) => list[k][7] === c);
+    // A board made from a route (route me, step 3; owner, Dec 15: "you start at
+    // kings highway BQ and include the BQ boards then whatever station you
+    // transfer to those relevant train lines would be included"):
+    // &to=<Where to's station: c + the MTA's complex>&via=<stop>.<N|S>.<line>_<line>,…
+    // (where each way changes: the stop, the way and the lines boarded there).
+    // Made by Where to's "Make this a board"; anything it can't read is left out.
+    const toKey = String(P.get('to') || '').trim();
+    const destIds = /^c\d{1,5}$/.test(toKey) ? complexIds(toKey.slice(1)) : [];
+    const startCx = me[7];
+    const route = destIds.length && toKey.slice(1) !== startCx ? { to: toKey, ids: destIds, via: [] } : null;
+    if (route) {
+      for (const v of String(P.get('via') || '').split(',').slice(0, 6)) {
+        const m = /^([A-Za-z0-9]{2,5})\.([NS])\.([A-Za-z0-9_]{1,14})$/.exec(v.trim());
+        if (!m) continue;
+        const stop = m[1].toUpperCase(), dir = m[2], lines = [...new Set(m[3].toUpperCase().split('_'))].filter((l) => LINE[l]);
+        if (!has(stop) || list[stop][7] === startCx || !lines.length) continue;
+        const same = route.via.find((x) => x.stop === stop);
+        if (same) { same.lines = [...new Set([...same.lines, ...lines])]; if (same.dir !== dir) same.dir = ''; } else route.via.push({ stop, dir, lines });
+      }
+      route.via = route.via.slice(0, 4);
+    }
+    if (!route && boardOf(s)) return { go: boardOf(s).page };
     const [name, boro, lat, lon, , , , complex, line] = me;
     const ids = [s, ...Object.keys(list).filter((k) => k !== s && list[k][7] === complex)];
     const BORO = { M: 'Manhattan', Bk: 'Brooklyn', Q: 'Queens', Bx: 'The Bronx', SI: 'Staten Island' };
     const dash = (x) => String(x).replace(/\s*-\s*/g, '–');
     const lineText = (x) => `${dash(x)} line`;
+    const show = (l) => ({ GS: 'S', FS: 'S', H: 'S', SI: 'SIR' }[l] || l);
+    const orList = (xs) => (xs.length < 3 ? xs.join(' or ') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
+    // The station's own signs' words for each way ("Manhattan", "Coney
+    // Island"); "Last Stop" is the way no train leaves in.
+    const words = (w, d) => (!w || /^last stop$/i.test(w) ? (d === 'N' ? 'Northbound' : 'Southbound') : w);
     // (Platforms named only where the complex has more than one, as the hubs
     // do; one with another name says which station it's in.)
     const stations = ids.map((k) => {
       const x = list[k];
       return { id: k, lines: x[4].split(' ').filter(Boolean), platform: ids.length < 2 ? '' : x[0] === name ? lineText(x[8]) : `${dash(x[0])}, ${lineText(x[8])}` };
     });
+    // A route's changes: each a platform of its own, the lines boarded there
+    // only, the way they go only ("Change at 14 St–Union Sq: the 4 or 5, Uptown").
+    if (route) {
+      for (const v of route.via) {
+        const x = list[v.stop];
+        stations.push({ id: v.stop, lines: v.lines, change: true, only: v.dir ? { dir: v.dir } : {},
+          platform: `Change at ${dash(x[0])}: the ${orList([...new Set(v.lines.map(show))])}${v.dir ? `, ${words(x[v.dir === 'N' ? 5 : 6], v.dir)}` : ''}` });
+      }
+    }
+    const all = stations.map((x) => x.id);
     const lines = [...new Set(stations.flatMap((x) => x.lines))];
-    // The station's own signs' words for each way ("Manhattan", "Coney
-    // Island"); "Last Stop" is the way no train leaves in.
-    const words = (w, d) => (!w || /^last stop$/i.test(w) ? (d === 'N' ? 'Northbound' : 'Southbound') : w);
-    const dirs = Object.fromEntries(ids.map((k) => [k, { N: words(list[k][5], 'N'), S: words(list[k][6], 'S') }]));
+    const homeLines = [...new Set(stations.filter((x) => !x.change).flatMap((x) => x.lines))];
+    const dirs = Object.fromEntries(all.map((k) => [k, { N: words(list[k][5], 'N'), S: words(list[k][6], 'S') }]));
     const FEED = { 1: 'gtfs', 2: 'gtfs', 3: 'gtfs', 4: 'gtfs', 5: 'gtfs', 6: 'gtfs', 7: 'gtfs', GS: 'gtfs', A: 'gtfs-ace', C: 'gtfs-ace', E: 'gtfs-ace', H: 'gtfs-ace', FS: 'gtfs-ace',
       B: 'gtfs-bdfm', D: 'gtfs-bdfm', F: 'gtfs-bdfm', M: 'gtfs-bdfm', G: 'gtfs-g', J: 'gtfs-jz', Z: 'gtfs-jz', L: 'gtfs-l', N: 'gtfs-nqrw', Q: 'gtfs-nqrw', R: 'gtfs-nqrw', W: 'gtfs-nqrw', SI: 'gtfs-si' };
     const feeds = ['gtfs', 'gtfs-ace', 'gtfs-bdfm', 'gtfs-g', 'gtfs-jz', 'gtfs-l', 'gtfs-nqrw', 'gtfs-si'].filter((f) => lines.some((l) => FEED[l] === f));
@@ -1636,34 +1677,52 @@
     // The MTA's elevator feed names stations as its list of stations does;
     // a name more than one station has (Kings Hwy: the B Q, the F, the N)
     // with the station's lines, as the feed writes them.
-    const shared = Object.values(list).some((x) => x[0] === name && x[7] !== complex);
+    const elevName = (k) => {
+      const x = list[k], cx = x[7];
+      const shared = Object.values(list).some((y) => y[0] === x[0] && y[7] !== cx);
+      return shared ? `${x[0]}|${[...new Set(complexIds(cx).flatMap((c) => list[c][4].split(' ').filter(Boolean)))].map(show).join('/')}` : x[0];
+    };
     const label = dash(name);
+    const destName = route ? (() => {
+      // (The complex's name: the one of its stations with the most lines, as Where to names it.)
+      const best = [...route.ids].sort((a, b) => list[b][4].split(' ').length - list[a][4].split(' ').length || list[a][0].length - list[b][0].length)[0];
+      return dash(list[best][0]);
+    })() : '';
     const onBoards = new Set(Object.values(HUBS).flatMap((h) => (h.stations || []).map((x) => x.id)));
-    const tablesAt = ids.filter((k) => !onBoards.has(k)).map((k) => `stations/${k}.json`);
+    const tablesAt = [...new Set(all)].filter((k) => !onBoards.has(k)).map((k) => `stations/${k}.json`);
     let tables = null;
-    const show = (l) => ({ GS: 'S', FS: 'S', H: 'S', SI: 'SIR' }[l] || l);
     // Its tile (Home, the rail): the station's initials ("KH"), or its number
-    // ("86"), on its first line's colour (the MTA's, as in subway-data.json).
-    const LINE = { A: '#0062CF', C: '#0062CF', E: '#0062CF', B: '#EB6800', D: '#EB6800', F: '#EB6800', M: '#EB6800', G: '#799534', J: '#8E5C33', Z: '#8E5C33', L: '#7C858C',
-      N: '#F6BC26', Q: '#F6BC26', R: '#F6BC26', W: '#F6BC26', GS: '#7C858C', FS: '#7C858C', H: '#7C858C', 1: '#D82233', 2: '#D82233', 3: '#D82233', 4: '#009952', 5: '#009952', 6: '#009952', 7: '#9A38A1', SI: '#08179C' };
+    // ("86"), on its first line's colour.
     const num = /^\d+/.exec(name);
-    const code = num ? num[0].slice(0, 3) : name.split(/[\s\-\u2013/]+/).filter((w) => /^[A-Za-z]/.test(w) && !/^(St|Sts|Av|Avs)$/i.test(w)).map((w) => w[0]).join('').slice(0, 3).toUpperCase();
+    const code = num ? num[0].slice(0, 3) : name.split(/[\s\-–/]+/).filter((w) => /^[A-Za-z]/.test(w) && !/^(St|Sts|Av|Avs)$/i.test(w)).map((w) => w[0]).join('').slice(0, 3).toUpperCase();
     // (Its letters white or near-black, whichever reads better on that colour at a
     // tile's small size: white on the B's orange, the G's green or the L's grey is too faint.)
     const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
       .reduce((a, v, i) => a + (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i], 0);
-    const bg = LINE[lines[0]] || '#6b7a70', ink = 1.05 / (lum(bg) + 0.05) >= (lum(bg) + 0.05) / (lum('#111111') + 0.05) ? '#ffffff' : '#111111';
+    const bg = LINE[homeLines[0]] || '#6b7a70', ink = 1.05 / (lum(bg) + 0.05) >= (lum(bg) + 0.05) / (lum('#111111') + 0.05) ? '#ffffff' : '#111111';
     const stripe = lines.map((l) => LINE[l]).find((c) => c && c !== bg) || '';
+    const via = route ? route.via.flatMap((v) => (v.dir ? [v.dir] : ['N', 'S']).map((d) => `${v.stop}.${d}.${v.lines.join('_')}`)).join(',') : '';
+    const title = route ? `${label} to ${destName}` : label;
+    const word = route ? '· your route' : stations.every((x) => x.lines.includes('SI')) ? 'trains' : 'subway';
     return { hub: {
-      id: `s-${s}`, page: `station.html?s=${encodeURIComponent(s)}`, kind: 'station', stop: s,
-      name: label, short: label, title: label, kicker: [BORO[boro], lineText(line)].filter(Boolean).join(' · '), subwayTab: 'subway',
-      tab: { code: code || show(lines[0]), serves: `${lines.includes('SI') ? 'Staten Island Railway' : 'Subway'} ${[...new Set(lines.filter((l) => l !== 'SI').map(show))].join(' ')}`.trim(), label, bg, ink, stripe, lines: lines.map(show), colors: [...new Set(lines.map((l) => LINE[l]).filter(Boolean))] },
+      id: route ? `r-${s}-${route.to}` : `s-${s}`, kind: 'station', stop: s,
+      // (Its borough, for the lists: the kicker can name another, "Queens Blvd line".)
+      boro: (BORO[boro] || 'Manhattan').replace(/^The /, ''),
+      page: `station.html?s=${encodeURIComponent(s)}${route ? `&to=${route.to}${route.via.length ? `&via=${via}` : ''}` : ''}`,
+      name: title, short: label, title, kicker: route ? `Your route · ${BORO[boro] || ''} to ${destName}` : [BORO[boro], lineText(line)].filter(Boolean).join(' · '),
+      // The tab title (refresh.js setHeading): "Kings Hwy subway", "Great Kills
+      // trains" (as St. George's), "Kings Hwy to Grand Central–42 St · your route".
+      subwayTab: word,
+      tab: { code: code || show(homeLines[0]), serves: route ? `Route: ${[...new Set(lines.map(show))].join(' ')} to ${destName}` : `${lines.includes('SI') ? 'Staten Island Railway' : 'Subway'} ${[...new Set(lines.filter((l) => l !== 'SI').map(show))].join(' ')}`.trim(), label: title, bg, ink, stripe, lines: lines.map(show), colors: [...new Set(lines.map((l) => LINE[l]).filter(Boolean))] },
       ll: [lat, lon],
       directions: { google: `https://www.google.com/maps/dir/?api=1&origin=${lat},${lon}&travelmode=transit`, apple: `https://maps.apple.com/?saddr=${lat},${lon}&dirflg=r` },
-      layout: 'subway', mainLabel: 'subway', stations, subwayName: label, dirs,
-      subwayFeeds: feeds, subwayAlerts: `subway-lines?lines=${alertLines.join(',')}&stops=${ids.join(',')}`,
+      layout: 'subway', mainLabel: word, stations, subwayName: label, dirs,
+      // (Where to starts its ways at the station, not at the changes.)
+      startIds: ids,
+      route: route ? { to: route.to, name: destName, via: route.via } : null,
+      subwayFeeds: feeds, subwayAlerts: `subway-lines?lines=${alertLines.join(',')}&stops=${[...new Set(all)].join(',')}`,
       rails: [], path: false, buses: false, airport: false, busStops: [],
-      elevatorStations: [shared ? `${name}|${lines.map(show).join('/')}` : name],
+      elevatorStations: [...new Set([s, ...(route ? route.via.map((v) => v.stop) : [])].map(elevName))],
       eventVenues: /^$/,
       // Its stations' timetable tables, beside the hubs' (the hubs' own stations are in those already).
       stationData: tablesAt,

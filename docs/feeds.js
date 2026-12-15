@@ -303,13 +303,14 @@ const subway = source('subway', 20, async () => {
   const t = now();
   const groups = new Map();
   const rows = [], kinds = new Map(); // station|dir -> the kinds of track in use there now
-  for (const trip of feeds.flat()) {
-    const at = trip.stops.findIndex((s) => PENN_STOPS.has(s.id.slice(0, -1)));
-    // Not found, or Penn is where it ends (the 3 downtown late at night):
-    // nobody can board it here.
-    if (at < 0 || at === trip.stops.length - 1) continue;
-    const stop = trip.stops[at];
-    if (!stop.time || stop.time < t - 30 || stop.time > t + 3600) continue;
+  // (Each of the board's stations the train calls at: a hub's are one complex,
+  // so a train calls at one of them; a board made from a route, station.html,
+  // has its start and its changes, and a train may call at both.)
+  for (const trip of feeds.flat()) trip.stops.forEach((stop, at) => {
+    // Not one of the board's, or the train ends there (the 3 downtown at Penn
+    // late at night): nobody can board it here.
+    if (!PENN_STOPS.has(stop.id.slice(0, -1)) || at === trip.stops.length - 1) return;
+    if (!stop.time || stop.time < t - 30 || stop.time > t + 3600) return;
     // N = uptown, S = downtown. The shuttle runs one way from each end; its
     // direction is the timetable's (from Grand Central N, from Times Sq S), so
     // the timetable's late-night and on-time data match it (owner, Nov 26).
@@ -324,7 +325,7 @@ const subway = source('subway', 20, async () => {
     const trunk = `${where}|${(/^([A-Z]?)[1-4]$/.exec(stop.track || '') || [])[1] || ''}`;
     if (kind) kinds.set(trunk, (kinds.get(trunk) || new Set()).add(kind));
     rows.push({ trip, stop, dir, route, stops, kind, where, trunk, byStops: serviceAt(stops[0], dir, route, stops) });
-  }
+  });
   for (const { trip, stop, dir, route, stops, kind, where, trunk, byStops } of rows) {
     const byTrack = kind && kinds.get(trunk).size === 2;
     let svc = byTrack ? kind : byStops;

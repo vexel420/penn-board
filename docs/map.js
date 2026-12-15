@@ -49,6 +49,9 @@
   // ---- What's on the map ----
   const COUNT = { all: SWITCH_HUBS.length };
   for (const g of SWITCH_GROUPS) COUNT[g.kind] = g.kind === 'venue' ? swAll(g).length : g.hubs.length;
+  // (Starred boards for any station, and ones made from a route, are subway stations too.)
+  const kindOf = (h) => (h.kind === 'station' ? 'subway' : h.kind);
+  COUNT.subway = (COUNT.subway || 0) + SWITCH_HUBS.filter((h) => h.kind === 'station').length;
   const TITLE = { all: 'All boards', rail: 'Rail and bus terminals', subway: 'Subway stations', venue: 'Stadiums and arenas' };
   let filter = 'all';
   let query = (P.get('q') || '').trim();
@@ -63,7 +66,7 @@
   // Square Garden and Barclays Center included (at Penn's and Atlantic Terminal's).
   function entriesFor(f) {
     if (f === 'venue') return swVenues().map((v) => ({ key: v.alias ? `${v.h.id}-venue` : v.h.id, h: v.h, alias: v.alias || '', on: v.on }));
-    return SWITCH_HUBS.filter((h) => f === 'all' || h.kind === f).map((h) => ({ key: h.id, h, alias: '', on: h.kind === 'venue' ? swOn(h) : null }));
+    return SWITCH_HUBS.filter((h) => f === 'all' || kindOf(h) === f).map((h) => ({ key: h.id, h, alias: '', on: h.kind === 'venue' ? swOn(h) : null }));
   }
   const kindRank = (h) => ({ rail: 0, subway: 1, venue: 2 }[h.kind] ?? 1);
   // Find a board's order (boards.js swRank), then the area's name ("Midtown", "Queens").

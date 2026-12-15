@@ -1411,8 +1411,12 @@ setInterval(() => {
   const h = document.body.offsetHeight;
   if (h > pageMax) { pageMax = h; document.body.style.minHeight = `${h}px`; }
 }, 1000);
+// (A board made from a route: where.js draws "Your route" over the trains
+// with each redraw, inside the scroll gate; it sets this when it loads.)
+let subwayAlso = null;
 function renderSubway() {
   if (!board) return;
+  if (subwayAlso) subwayAlso();
   const busy = SLIDE_MS - (performance.now() - slideStarted);
   if (busy > 0) {
     if (!slideWait) slideWait = setTimeout(() => { slideWait = 0; renderSubway(); }, busy + 20);
@@ -1450,8 +1454,11 @@ function renderSubway() {
   const STATIONS = wkLines.size ? [...HUB.stations.filter(wkHit), ...HUB.stations.filter((s) => !wkHit(s))] : HUB.stations;
   const states = [];
   setHTML($('subway'), STATIONS.map((stn) => {
-  const here = mergeScheduled(board.subway.filter((g) => (g.trains[0] && g.trains[0].stops ? g.trains[0].stops[0] : '') === stn.id));
-  const dirs = ['N', 'S'].map((dir) => {
+  // (A change on a board made from a route, station.html: the lines boarded
+  // there only, the way the route goes only. hub.js stationHub.)
+  const here = mergeScheduled(board.subway.filter((g) => (g.trains[0] && g.trains[0].stops ? g.trains[0].stops[0] : '') === stn.id
+    && (!stn.change || stn.lines.includes(String(g.route).replace(/X$/, '')))));
+  const dirs = ['N', 'S'].filter((dir) => !(stn.only && stn.only.dir) || dir === stn.only.dir).map((dir) => {
     // Lines at this station that switch between express and local, and where
     // each stands right now.
     const switching = stn.lines.map((line) => ({ line, st: switchState(stn.id, line, dir) })).filter((x) => x.st);
@@ -1671,7 +1678,7 @@ function renderSubway() {
   const where = HUB.layout === 'subway' && stn.heading
     ? `<p class="plat-where">At ${esc(stn.heading)}, through the tunnel${stn.noteLink ? ` · <a href="${esc(stn.noteLink.href)}">${esc(stn.noteLink.label)} →</a>` : ''}</p>` : '';
   // (--dirs: how many directions this card holds; side by side in it when the subway is the full-screen board.)
-  const sec = `<section class="stn" style="--dirs:${Math.max(1, (dirs.match(/<div class="dir">/g) || []).length)}" aria-label="${stn.lines.join(', ')} trains"><div class="stn-lines">${label}</div>${where}${typeof stepFreeHtml === 'function' ? stepFreeHtml(stn) : ''}${dirs || '<p class="empty">No trains reported right now.</p>'}</section>`;
+  const sec = `<section class="stn" style="--dirs:${Math.max(1, (dirs.match(/<div class="dir">/g) || []).length)}" aria-label="${stn.change && stn.platform ? esc(stn.platform) : `${stn.lines.join(', ')} trains`}"><div class="stn-lines">${label}</div>${where}${typeof stepFreeHtml === 'function' ? stepFreeHtml(stn) : ''}${dirs || '<p class="empty">No trains reported right now.</p>'}</section>`;
   return { head, sec, tail: stn.heading ? '' : note, id: stn.id };
   }).reduce((html, x, i, all) => {
     if (HUB.layout !== 'subway') return html + x.head + x.sec + x.tail;

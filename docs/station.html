@@ -48,6 +48,8 @@
   <div class="layout">
     <section class="rail" aria-labelledby="rail-h">
       <h2 id="rail-h" class="sr">Trains</h2>
+      <!-- A board made from a route (station.html?…&to=): the ways there, live (where.js renderRoute). -->
+      <section id="route" class="route" aria-labelledby="route-h" hidden></section>
       <!-- Notices sit in the train column, so the subway panel starts at the top beside them. -->
       <div id="notices" class="notices"></div>
       <div id="njt-alt"></div>
@@ -125,7 +127,7 @@
 // stripe of its lines' colours under the masthead.
 if (window.STATION_GO) location.replace(window.STATION_GO);
 else {
-  document.title = `${HUB.title} ${HUB.stations.every((x) => x.lines.includes('SI')) ? 'Staten Island Railway' : 'subway'}`;
+  document.title = `${HUB.title} ${HUB.mainLabel}`;
   const c = HUB.tab.colors || [HUB.tab.bg];
   document.documentElement.style.setProperty('--stn-stripe', c.length < 2 ? c[0] : `linear-gradient(90deg, ${c.map((x, i) => `${x} ${(i * 100 / c.length).toFixed(1)}% ${((i + 1) * 100 / c.length).toFixed(1)}%`).join(', ')})`);
 }
