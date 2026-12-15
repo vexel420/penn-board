@@ -268,16 +268,23 @@ const WT_ORDER = ['1', '2', '3', '4', '5', '6', '7', 'A', 'C', 'E', 'B', 'D', 'F
 const WT_WORDS = { street: 'st', streets: 'sts', avenue: 'av', ave: 'av', avenues: 'avs', square: 'sq', boulevard: 'blvd', parkway: 'pkwy', road: 'rd', place: 'pl', heights: 'hts', junction: 'jct', center: 'ctr', centre: 'ctr', saint: 'st', fort: 'ft', mount: 'mt', highway: 'hwy', and: '' };
 const wtNorm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[‐-―/&-]/g, ' ').replace(/['’.,()]/g, '')
   .replace(/\b(\d+)(st|nd|rd|th)\b/g, '$1').split(/\s+/).map((w) => (w in WT_WORDS ? WT_WORDS[w] : w)).filter(Boolean).join(' ');
-let wtStations = null; // [{ key, ids, name, names, lines, boro, norm }], one per station complex
+let wtStations = null; // [{ key, ids, name, names, lines, boro, trains, norm }], one per station complex
 function wtStationList() {
   if (wtStations || !subwayData || !subwayNet) return wtStations;
   const by = new Map();
+  // Trains a weekday at each stop, both ways (the timetable's): how busy it is.
+  const trainsAt = new Map();
+  for (const q of subwayNet.pats) {
+    const day = (q.counts.weekday || []).reduce((a, b) => a + b, 0);
+    for (const s of q.ids) trainsAt.set(s, (trainsAt.get(s) || 0) + day);
+  }
   for (const [id, s] of Object.entries(subwayData.stops)) {
     const st = subwayNet.st[id];
     const key = st ? `c${st[1]}` : `s${id}`;
-    if (!by.has(key)) by.set(key, { key, ids: [], weight: new Map(), lines: new Set(), boro: st ? st[0] : '' });
+    if (!by.has(key)) by.set(key, { key, ids: [], weight: new Map(), lines: new Set(), boro: st ? st[0] : '', trains: 0 });
     const e = by.get(key);
     e.ids.push(id);
+    e.trains += trainsAt.get(id) || 0;
     const here = new Set([...stationLines(id), ...(subwayNet.lines.get(id) || [])]);
     for (const l of here) e.lines.add(l);
     // (The station's name: the one of its parts with the most lines, "42 St-Bryant Pk" over "5 Av".)
@@ -285,13 +292,16 @@ function wtStationList() {
   }
   wtStations = [...by.values()].filter((e) => e.lines.size).map((e) => {
     const names = [...e.weight.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length).map(([n]) => n);
-    return { key: e.key, ids: e.ids, name: names[0], names, lines: WT_ORDER.filter((l) => e.lines.has(l)), boro: e.boro, norm: names.map(wtNorm) };
+    return { key: e.key, ids: e.ids, name: names[0], names, lines: WT_ORDER.filter((l) => e.lines.has(l)), boro: e.boro, trains: e.trains, norm: names.map(wtNorm) };
   });
   return wtStations;
 }
 const wtStation = (key) => (wtStationList() || []).find((e) => e.key === key) || null;
 // Best first: the name itself, then names that start with what's typed, then
-// every word typed starting a word of the name; bigger stations first.
+// every word typed starting a word of the name; busier stations first (trains
+// a weekday: "bedford" lists Bedford Av on the L before Bedford Park Blvd, and
+// "flushing" Flushing-Main St before the Flushing Avs; at first, by the
+// number of lines, it was the other way round).
 function wtSearch(q) {
   const list = wtStationList();
   const n = wtNorm(q);
@@ -305,7 +315,7 @@ function wtSearch(q) {
     return nt[0].startsWith(qt[0]) ? 2 : 3;
   };
   return list.map((e) => ({ e, sc: Math.min(...e.norm.map(score)) })).filter((x) => x.sc < 9)
-    .sort((a, b) => a.sc - b.sc || b.e.lines.length - a.e.lines.length || a.e.name.localeCompare(b.e.name)).slice(0, 8).map((x) => x.e);
+    .sort((a, b) => a.sc - b.sc || b.e.trains - a.e.trains || b.e.lines.length - a.e.lines.length || a.e.name.localeCompare(b.e.name)).slice(0, 8).map((x) => x.e);
 }
 const wtBullets = (lines) => lines.map((l) => bulletHtml(l, 'tiny')).join('');
 const WT_RECENT = 'whereRecent';

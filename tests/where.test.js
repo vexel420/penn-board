@@ -125,7 +125,7 @@ module.exports = [
           pats: subwayNet.pats.length, st: Object.keys(subwayNet.st).length, bad: bad.slice(0, 5), noPattern, xferBad: xferBad.slice(0, 5),
           stations: list.length, inAll: Object.keys(subwayData.stops).filter((id) => !list.some((e) => e.ids.includes(id))).length,
           s86: pick('86'), times: wtSearch('times square')[0], tsq42: wtSearch('42nd street').map((e) => e.name),
-          bedford: pick('bedford av')[0], ordinal: pick('4th av')[0], none: wtSearch('zzzz').length,
+          bedford: pick('bedford av')[0], bed: pick('bedford').slice(0, 2), fl: pick('flushing')[0], ordinal: pick('4th av')[0], none: wtSearch('zzzz').length,
         };
       });
       t.check(r.pats >= 100 && r.st >= 490 && !r.bad.length, `subway-net.json: ${r.pats} line patterns, ${r.st} stations with their borough and complex${r.bad.length ? `; wrong: ${r.bad.join(', ')}` : ''}`);
@@ -136,6 +136,7 @@ module.exports = [
       t.check(r.times && r.times.name === 'Times Sq-42 St' && r.times.ids.includes('A27') && r.times.names.includes('42 St-Port Authority Bus Terminal'), `"times square": Times Sq-42 St, with 42 St-Port Authority in its complex (${r.times && r.times.names.join(', ')})`);
       t.check(r.tsq42.includes('Times Sq-42 St') && r.tsq42.some((x) => /^42 St-Bryant Pk/.test(x)), `"42nd street" reads as 42 St (${r.tsq42.join('; ')})`);
       t.check(r.bedford === 'Bedford Av|L|Bk', `"bedford av": Bedford Av, the L, Brooklyn first (${r.bedford})`);
+      t.check(r.bed[0] === 'Bedford Av|L|Bk' && /^Bedford Park Blvd\|BD\|Bx/.test(r.bed[1]) && r.fl === 'Flushing-Main St|7|Q', `the busiest station first: "bedford", Bedford Av on the L, then Bedford Park Blvd; "flushing", Flushing-Main St (${r.bed.join('; ')}; ${r.fl})`);
       t.check(/^4 Av-9 St\|/.test(r.ordinal || ''), `"4th av" finds 4 Av-9 St (${r.ordinal})`);
       t.check(r.none === 0, 'no match, nothing listed');
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
