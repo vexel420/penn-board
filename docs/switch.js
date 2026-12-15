@@ -40,6 +40,20 @@
     out.push(frame(TOTAL, side, back));
     return out;
   };
+  // Leaving for a page without the change (About, Side by side): Chrome starts
+  // the change here and then drops it there, rejecting `ready` as an uncaught
+  // error (Dec 15, the About test). Skipped here instead, and caught.
+  window.addEventListener('pageswap', (e) => {
+    const vt = e.viewTransition;
+    if (!vt) return;
+    vt.ready.catch(() => {});
+    vt.finished.catch(() => {});
+    if (vt.updateCallbackDone) vt.updateCallbackDone.catch(() => {});
+    try {
+      const to = e.activation && e.activation.entry && e.activation.entry.url;
+      if (to && /\/(about|split)\.html$/.test(page(to))) vt.skipTransition();
+    } catch {}
+  });
   window.addEventListener('pagereveal', (e) => {
     const vt = e.viewTransition;
     if (!vt) return;

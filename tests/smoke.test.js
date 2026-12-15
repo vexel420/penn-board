@@ -865,6 +865,8 @@ module.exports = [
       const p = await h.open('index.html', { settle: 1500, routes: [citiBikeRoute({ seen })] });
       t.check(await p.evaluate(() => CB_BASE === window.CITIBIKE_GBFS && /^https:\/\/gbfs\.citibikenyc\.com\//.test(CB_BASE)), 'on for everyone: config.js has the feed');
       await p.waitForFunction(() => typeof cbSt !== 'undefined' && cbSt && document.querySelectorAll('#cb-panel .cb-card').length, null, { timeout: 20000 });
+      // (The ways out by day: from 1 to 5 AM Moynihan is closed and they change, Dec 15.)
+      await p.evaluate(() => { HUB.boardFromClosed.from = HUB.boardFromClosed.to = 0; });
       const a = await p.evaluate(() => {
         const pick = (track) => { const x = cbForExit(exitToText({ track, carrier: 'njt' })); return x ? `${x.d.id}/${x.score}` : ''; };
         const row = (o) => rowHtml({ carrier: 'njt', train: '3867', place: 'Trenton', time: Date.now() / 1000 + 300, status: 'On time', tone: 'ok', ...o });
