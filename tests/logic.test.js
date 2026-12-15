@@ -592,7 +592,13 @@ module.exports = [
       await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && typeof board !== 'undefined' && board, null, { timeout: 30000 });
       let lastRead = '';
       const read = async (mins, firstIn) => {
-        await p.evaluate(([mins, firstIn]) => {
+        await p.evaluate(async ([mins, firstIn]) => {
+          // (No refreshes while this runs, and none still loading: a refresh
+          // swaps in a new board object, and the trains pinned below went with
+          // the old one. The 3:50 AM read came back empty in two full runs,
+          // Dec 14 and 15.)
+          refresh = () => Promise.resolve();
+          try { await loading; } catch {}
           nyNow = (off = 0) => ({ day: 'weekday', mins: mins + off * 1440, date: `2026-12-${String(9 + off).padStart(2, '0')}` });
           const T = { after: 1385, until: 350, firstStart: 320, svc: 'local' };
           subwayData.nightGaps.D17 = { ...(subwayData.nightGaps.D17 || {}), M: { N: { weekday: T, saturday: T, sunday: T } } };
@@ -931,7 +937,13 @@ module.exports = [
     async run(h, t) {
       const p = await h.open('cf.html', { settle: 1500 });
       await p.waitForFunction(() => PennFeeds.subwayRules() && PennFeeds.subwayRules().regularRuns && typeof subwayData !== 'undefined' && subwayData && subwayData.terminals, null, { timeout: 30000 });
-      const r = await p.evaluate(() => {
+      const r = await p.evaluate(async () => {
+        // (No refreshes until the row is read, and none still loading: a
+        // refresh swaps in a new board object, and the trains pinned below
+        // would go with the old one. Put back after.)
+        window.__realRefresh = refresh;
+        refresh = () => Promise.resolve();
+        try { await loading; } catch {}
         const sat10pm = Date.UTC(2026, 11, 13, 3, 0) / 1000; // Sat Dec 12, 10 PM
         const wk7am = Date.UTC(2026, 11, 10, 12, 0) / 1000; // Thu Dec 10, 7 AM
         const game = (at) => ({ id: `t${at}`, venue: 'Citi Field', kind: 'baseball', title: 'Mets vs. Test', start: new Date((at - 3 * 3600) * 1000).toISOString() });
@@ -981,6 +993,7 @@ module.exports = [
       await p.evaluate(() => {
         Object.defineProperty(board, 'subway', { value: window.__realSub, writable: true, configurable: true, enumerable: true });
         stationEvents = window.__realEvents;
+        refresh = window.__realRefresh;
       });
       t.check(r.superSat && r.x7Sat, `after a Saturday night game, the 7 to 61 St-Woodside and the 7X's stops (not run then) are special (${r.superSat}, ${r.x7Sat})`);
       t.check(!r.localSat && !r.x7Rush && !r.toFlushing, `the local, the weekday-morning 7X and the 7 to Flushing are not (${r.localSat}, ${r.x7Rush}, ${r.toFlushing})`);

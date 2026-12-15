@@ -2140,3 +2140,8 @@ The plan's first step ("Plan: a trip to any station" in the plan doc): from ever
 
 - smoke "Citi Bike (sample feed) …": from 1 to 5 AM Moynihan is closed, so Penn's ways out change (`HUB.boardFromClosed`) and the docks for each way out with them. The test now keeps Moynihan open for its checks.
 - airport "Harrison: Newark Airport by PATH …": since the Q70 and M60 go by the timetable at night, the way to LaGuardia waits for `airport-bus-legs.json` (the sheet draws again when it's in). The test asked for the ways straight after the page opened and found none for LaGuardia; it now loads the timetable first. (Checked at 3:30, 4:25, 4:45 AM and noon: a way by the E and the Q70 each time.)
+
+### Two tests that pinned sample trains, and a refresh (full runs, Dec 14 and 15)
+
+- logic "Daytime service: a heads-up the hour before the first train …" and "Game day at Citi Field …" put sample trains on the board with a getter on `board.subway`. A refresh (every 20 s) swaps in a new `board` object (refresh.js), so the getter went with the old one and the real trains came back: the 3:50 AM read was empty in two full runs (G on Dec 14, X on Dec 15). Both tests now stop refreshes while their trains are pinned (`refresh = () => Promise.resolve()`, after any refresh still loading), and the Citi Field test puts `refresh` back after. Any new test that pins `board.subway` needs the same.
+- smoke "Computer: the rail of boards …": once in the same run (X, Dec 15), "» opens it over the board" found the rail open but the focus not on its » button. It passed in the six full runs before and three runs on its own; the cause isn't known yet. If it recurs, look for what rebuilds `#sw-rail` (`swRailBuild`) just after the click.
