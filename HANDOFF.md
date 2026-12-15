@@ -2053,7 +2053,7 @@ axe-core 4.10.2 (WCAG 2.0, 2.1 and 2.2, levels A and AA) on 24 boards on a phone
 
 ### Also
 
-- Asset stamp `?v=202612150354` (was 202612150335) on all 49 pages: the 46 boards plus home.html, map.html and about.html. The stamp command above now lists those three too.
+- Asset stamp `?v=202612150444` (was 202612150354, before that 202612150335) on all 49 pages: the 46 boards plus home.html, map.html and about.html. The stamp command above now lists those three too.
 - tests/lib.js: `h.open(page, { viewport })` for other computer sizes (the rail at 1366 px). The step-free test now waits for the subway's lines; it failed once in a busy full run.
 
 ### The relay's day schedule (found by the live check, Dec 15)
@@ -2062,3 +2062,14 @@ axe-core 4.10.2 (WCAG 2.0, 2.1 and 2.2, levels A and AA) on 24 boards on a phone
 - **Fixed in `worker/worker.js`:** the schedule is kept in Workers KV (`njt-day:NY`), which every location shares, and asked for again after 8 hours (3 calls a day at most). When NJ Transit says no, the last copy is served and `njt-day:hold` stops further asks until midnight in New York (after any other failure, for an hour). Penn only: `?station=` other than NY is refused, so nothing else can use up Penn's 5 calls. Each location caches the answer for 30 minutes in front of KV.
 - Test: push "Relay: NJ Transit's day schedule is kept in KV …" (fails on the old route: no KV copy, NJ Transit asked every time).
 - **Not deployed yet:** the Worker upload is waiting for the owner's OK. Until it's deployed, the live relay still runs the old route. Deploy with the Workers API, as before: PUT `worker/worker.js` (module, `keep_bindings` secret_text and kv_namespace), then check the bindings (NJT_KV and the secrets) and both cron schedules.
+
+### Airport buses at night and on weekends (found by the full run, Dec 14, 11:20 PM)
+
+- **Flatbush Av had no way to LaGuardia late at night, or at all on weekends.** All four LaGuardia buses (Q70, M60, Q72, Q90) are reached by the 5, which doesn't run to Flatbush Av at night or on weekends. The board then takes each plan's late-night way (the 2 and the 7, or the 2 and the N), but it showed that way only with a live bus to meet. The ride to the bus is about 80 minutes, further ahead than MTA Bus Time looks, so no option was ever shown. The same held for any board whose late-night way is a long ride.
+- **Fixed with the timetable.** `scripts/build-airport-buses.py` now gives each plan `late`: the bus's departures from its boarding stop toward the airport before 7 AM and from 8 PM, for a weekday, a Saturday and a Sunday. The minutes count from that day's midnight and run past 1440 after midnight, as in the MTA's files. The services come from the same sample days as `build-bus-hours.py`, which it imports. At night (9 PM to 6 AM, by when you reach the stop) `docs/airport.js` `lateBusAt` takes the timetable's next bus. A plan with no bus within the hour is left out, for example the Q72 and Q90 between about 1:30 and 4:30 AM. By day the wait is half the bus's daytime gap, as before. A live bus still wins when there is one. The late-night way no longer needs a live bus, except with an old file that has no `late`. The leg says "by the timetable" when the time comes from the timetable.
+- The builder now reads each bus timetable once for every hub (nothing in it depends on the hub). All 39 files rebuild in about 14 s instead of about 14 s each. The rebuilt files are the same as before apart from `late`, which adds 150 KB across the 39 files (Flatbush Av's file: 14 → 18 KB).
+- Test: airport "Airport buses at night and on weekends …". It checks `lateBusAt` against a made-up timetable (the next bus within the hour, none after that, by day the usual wait). It also checks Flatbush Av with the 5 stopped and days ahead, so no live data reaches them: at 11:20 PM on a weekday, the 2 and a bus "by the timetable"; at Saturday noon, the 2 and the bus's usual wait.
+
+### Test clock (the same run)
+
+- smoke "Map of the boards: by place …" set its sample game an hour from now. After 11 PM in New York that is tomorrow's game, so Stadiums rightly said "Nothing on today". After 11 PM the game now started half an hour ago ("On now"), and the check takes "On now" as well as a time.

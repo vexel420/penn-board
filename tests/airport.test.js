@@ -29,6 +29,53 @@ module.exports = [
     },
   })),
   {
+    // (Dec 15, 11:20 PM: Flatbush Av had no way to LaGuardia. The 5 had
+    // stopped, and its late-night way, the 2 and the 7, was shown only with a
+    // live bus to meet 80 min ahead, further than the live data looks; on
+    // weekends too, when the 5 doesn't run to Flatbush Av. At night the bus
+    // now comes from its timetable, none when it isn't running within the
+    // hour; by day the usual wait.)
+    name: 'Airport buses at night and on weekends: the timetable\'s next bus, none when it isn\'t running',
+    async run(h, t) {
+      const p = await h.open('fbc.html', { settle: 3000 });
+      const r = await p.evaluate(async () => {
+        await loadAirportBuses();
+        // Midnight (epoch s) of the first day from `from` days ahead that runs
+        // `want`'s schedule (days ahead: no live train or bus reaches them).
+        const dayOf = (want, from) => {
+          for (let d = from; d < from + 14; d++) {
+            const e = Math.floor(Date.now() / 1000) + d * 86400, at = nyDayAt(e);
+            if (subSched(at) === want) return e - (e % 60) - at.mins * 60;
+          }
+          return null;
+        };
+        const wk = dayOf('weekday', 2), sat = dayOf('saturday', 2);
+        const hhmm = (e) => { const a = nyDayAt(e); return `${Math.floor(a.mins / 60)}:${String(a.mins % 60).padStart(2, '0')}`; };
+        // A made-up timetable: 9:05 PM, 9:30 PM and 12:04 AM on weekdays.
+        const fake = { late: { weekday: [1265, 1290, 1444], saturday: [1300], sunday: [] } };
+        const unit = [
+          [21 * 60, '21:05'], [21 * 60 + 6, '21:30'], [22 * 60, null], [23 * 60 + 30, '0:04'], [12 * 60, undefined],
+        ].map(([m, want]) => { const got = lateBusAt(fake, wk + m * 60); return [hhmm(wk + m * 60), want, got == null ? got : hhmm(got)]; });
+        const text = (o) => o.legs.map((l) => l[1].replace(/<[^>]+>/g, '')).join(' | ');
+        const realOff = lineOffNow;
+        lineOffNow = (route) => route === '5'; // the 5 not running (late at night; weekends)
+        try {
+          return {
+            unit, noPlan: lateBusAt({}, wk + 23 * 3600),
+            night: airportBusOptions('LGA', wk + (23 * 60 + 20) * 60).map(text),
+            day: airportBusOptions('LGA', sat + 12 * 3600).map(text),
+          };
+        } finally { lineOffNow = realOff; }
+      });
+      t.check(r.unit.every(([, want, got]) => want === got), `the timetable's next bus within the hour (${r.unit.map(([at, , got]) => `${at}: ${got}`).join(', ')})`);
+      t.check(r.noPlan === undefined, 'a plan with no timetable: the usual wait');
+      t.check(r.night.length >= 1 && r.night.every((x) => /by the timetable/.test(x) && /^2 /.test(x)), `11:20 PM, the 5 stopped: the 2 and the bus by its timetable (${r.night.length}: ${(r.night[0] || '').slice(0, 120)})`);
+      t.check(r.day.length >= 1 && r.day.every((x) => /about every \d+ min/.test(x)), `Saturday noon, no 5 to Flatbush Av: the 2 and the bus's usual wait (${r.day.length}: ${(r.day[0] || '').slice(0, 120)})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // (Owner, Dec 4: the boards away from Midtown. No ride back through
     // Manhattan: the Q70 from outside at Jackson Hts, the LIRR from Atlantic
     // Terminal itself.)

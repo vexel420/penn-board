@@ -186,7 +186,10 @@ module.exports = [
     // nearest by straight-line distance; Stadiums lists today's games first.
     name: 'Map of the boards: by place, a board tapped, the filters, search, Near me',
     async run(h, t) {
-      const soon = new Date(Date.now() + 3600e3).toISOString();
+      // Today's game in New York: an hour from now, or after 11 PM on since half
+      // an hour ago (an hour on was tomorrow's: "Nothing on today", Dec 14, 11:20 PM).
+      const nyDay = (ms) => new Date(ms).toLocaleDateString('en-US', { timeZone: 'America/New_York' });
+      const soon = new Date(nyDay(Date.now() + 3600e3) === nyDay(Date.now()) ? Date.now() + 3600e3 : Date.now() - 1800e3).toISOString();
       const evs = { events: [{ venue: 'Barclays Center', kind: 'basketball', title: 'Brooklyn Nets vs. Boston Celtics', start: soon }], trains: {} };
       const p = await h.open('stg.html', { settle: 300, routes: [[/events\.json/, (r) => r.fulfill({ json: evs })], [/\/events(\?|$)/, (r) => r.fulfill({ json: { events: [] } })]] });
       await p.evaluate(() => { try { localStorage.removeItem('myBoards'); localStorage.removeItem('mapNear'); } catch {} });
@@ -245,7 +248,7 @@ module.exports = [
       t.check(sub.rows === sub.n && await onMap() === sub.n && sub.head === 'Subway stations' && sub.on === 'true', `Subway: the ${sub.n} subway boards, on the map and listed (${sub.rows}, "${sub.head}")`);
       await p.tap('[data-f="venue"]'); await p.waitForTimeout(700);
       const ven = await p.evaluate(() => ({ head: document.querySelector('.mp-sh-h').innerText.replace(/\s+/g, ' '), first: document.querySelector('.mp-row').innerText.replace(/\s+/g, ' '), key: document.querySelector('.mp-row').dataset.key, star: !!document.querySelector('.mp-chip[data-key="atl-venue"] .mp-ev'), msg: !!document.querySelector('.mp-row[data-key="nyp-venue"]') }));
-      t.check(ven.head === 'Today at the venues 1 with something on' && ven.key === 'atl-venue' && /^ATL Barclays Center Brooklyn Nets vs\. Boston Celtics · Atlantic Terminal board \d/.test(ven.first) && ven.star && ven.msg, `Stadiums: today's game first, starred on the map, Madison Square Garden listed (${JSON.stringify(ven)})`);
+      t.check(ven.head === 'Today at the venues 1 with something on' && ven.key === 'atl-venue' && /^ATL Barclays Center Brooklyn Nets vs\. Boston Celtics · Atlantic Terminal board (\d|On now)/.test(ven.first) && ven.star && ven.msg, `Stadiums: today's game first, starred on the map, Madison Square Garden listed (${JSON.stringify(ven)})`);
       // Search: every board, best first.
       await p.tap('#mp-q'); await p.keyboard.type('34'); await p.waitForTimeout(700);
       t.check(await keys() === 'hsq,nyp,jav' && await p.evaluate(() => document.querySelector('[data-f="all"]').getAttribute('aria-pressed') === 'true') && await onMap() === 3, `"34": Herald Sq, Penn, Hudson Yards, from every board (${await keys()})`);

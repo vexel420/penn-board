@@ -16,7 +16,7 @@ Every hub in docs/hub.js (scripts/hubs.py) unless --from names one: Penn writes
 docs/airport-buses.json, every other hub docs/airport-buses-<hub id>.json, so a
 new hub gets its airport buses with no change here (owner, Nov 30).
 """
-import csv, io, json, math, statistics, sys, zipfile
+import csv, importlib.util, io, json, math, statistics, sys, zipfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -42,6 +42,19 @@ AIRPORT_STOPS = [
     ('LGA', 'LAGUARDIA AIRPORT/TERMINAL C', 'Terminal C', 'Terminal C'),
 ]
 AIRTRAIN_LEFFERTS_MIN = 10  # Lefferts Blvd to the terminals, with the wait
+# The bus's departures before 7 AM and from 8 PM ('late': minutes after that
+# day's midnight, past 1440 after midnight, as in the MTA's files) for a
+# weekday, a Saturday and a Sunday. At night (9 PM to 6 AM) the board takes the
+# next bus from the timetable, as buses run less often then or not at all, and
+# the live data doesn't look far enough ahead for a long ride to the stop
+# (Dec 15: Flatbush Av at 11:20 PM, the bus 80 min away, showed no way to
+# LaGuardia). The hour either side covers the edges of the night.
+LATE = (7 * 60, 20 * 60)
+_BUS = {}
+# The sample days and the services running on them, as for the boards' buses.
+_spec = importlib.util.spec_from_file_location('build_bus_hours', Path(__file__).resolve().parent / 'build-bus-hours.py')
+_bus_hours = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_bus_hours)
 
 
 def rows(z, name):
@@ -138,45 +151,70 @@ def subway_times(zpath, window='day'):
     return best, stations
 
 
+def bus_zip(path, stations):
+    """One bus timetable, read once for every hub (none of this depends on
+    the hub): its stops, the airport stops among them, the stops near a
+    subway station, the rides from those to the airport, and the late
+    departures (LATE)."""
+    if path in _BUS:
+        return _BUS[path]
+    z = zipfile.ZipFile(path)
+    stops = {s['stop_id']: (s['stop_name'], float(s['stop_lat']), float(s['stop_lon'])) for s in rows(z, 'stops.txt')}
+    targets = {sid: next(a for a in AIRPORT_STOPS if a[1] == n) for sid, (n, *_) in stops.items() if any(a[1] == n for a in AIRPORT_STOPS)}
+    if not targets:
+        _BUS[path] = None
+        return None
+    near = defaultdict(list)  # bus stop -> [(station, metres)]
+    for sid, (n, la, lo) in stops.items():
+        for st, (sn, sla, slo) in stations.items():
+            if abs(sla - la) < 0.003 and abs(slo - lo) < 0.004:
+                d = metres((la, lo), (sla, slo))
+                if d <= NEAR_M:
+                    near[sid].append((st, d))
+    wed = weekday_trips(z)
+    on = _bus_hours.active(z, _bus_hours.sample_days())  # service -> {'weekday', 'saturday', 'sunday'}
+    routes = {r['route_id']: r['route_short_name'] for r in rows(z, 'routes.txt')}
+    trips = {t['trip_id']: (routes[t['route_id']], t['service_id'] in wed, on.get(t['service_id'], ())) for t in rows(z, 'trips.txt')}
+    calls = defaultdict(list)
+    for st in rows(z, 'stop_times.txt'):
+        if st['stop_id'] in near or st['stop_id'] in targets:
+            calls[st['trip_id']].append((int(st['stop_sequence']), st['stop_id'], mins(st['departure_time'])))
+    acc = defaultdict(lambda: {'ride': [], 'deps': []})
+    late = defaultdict(lambda: defaultdict(set))  # (route, stop, airport) -> day -> {minutes}
+    for tid, cs in calls.items():
+        if tid not in trips:
+            continue
+        route, wk, days = trips[tid]
+        cs.sort()
+        for i, (_, a, ta) in enumerate(cs):
+            if a not in near:
+                continue
+            reach = set()
+            for _, b, tb in cs[i + 1:]:
+                if b in targets:
+                    e = acc[(route, a, b)]
+                    e['ride'].append(tb - ta)
+                    if wk:
+                        e['deps'].append(ta % 1440)
+                    reach.add(targets[b][0])
+            m = round(ta)
+            if not LATE[0] <= m < LATE[1]:
+                for airport in reach:
+                    for d in days:
+                        late[(route, a, airport)][d].add(m)
+    _BUS[path] = (stops, targets, near, acc, late)
+    return _BUS[path]
+
+
 def main(subway_zip, bus_zips):
     best, stations = subway_times(subway_zip)
     night_best, _ = subway_times(subway_zip, 'night')
     out = defaultdict(list)
     for path in bus_zips:
-        z = zipfile.ZipFile(path)
-        stops = {s['stop_id']: (s['stop_name'], float(s['stop_lat']), float(s['stop_lon'])) for s in rows(z, 'stops.txt')}
-        targets = {sid: next(a for a in AIRPORT_STOPS if a[1] == n) for sid, (n, *_) in stops.items() if any(a[1] == n for a in AIRPORT_STOPS)}
-        if not targets:
+        got = bus_zip(path, stations)
+        if not got:
             continue
-        near = defaultdict(list)  # bus stop -> [(station, metres)]
-        for sid, (n, la, lo) in stops.items():
-            for st, (sn, sla, slo) in stations.items():
-                if abs(sla - la) < 0.003 and abs(slo - lo) < 0.004:
-                    d = metres((la, lo), (sla, slo))
-                    if d <= NEAR_M:
-                        near[sid].append((st, d))
-        wed = weekday_trips(z)
-        routes = {r['route_id']: r['route_short_name'] for r in rows(z, 'routes.txt')}
-        trips = {t['trip_id']: (routes[t['route_id']], t['service_id'] in wed) for t in rows(z, 'trips.txt')}
-        calls = defaultdict(list)
-        for st in rows(z, 'stop_times.txt'):
-            if st['stop_id'] in near or st['stop_id'] in targets:
-                calls[st['trip_id']].append((int(st['stop_sequence']), st['stop_id'], mins(st['departure_time'])))
-        acc = defaultdict(lambda: {'ride': [], 'deps': []})
-        for tid, cs in calls.items():
-            if tid not in trips:
-                continue
-            route, wk = trips[tid]
-            cs.sort()
-            for i, (_, a, ta) in enumerate(cs):
-                if a not in near:
-                    continue
-                for _, b, tb in cs[i + 1:]:
-                    if b in targets:
-                        e = acc[(route, a, b)]
-                        e['ride'].append(tb - ta)
-                        if wk:
-                            e['deps'].append(ta % 1440)
+        stops, targets, near, acc, late = got
         for (route, a, b), e in acc.items():
             airport, _, place, reaches = targets[b]
             day = sorted(d for d in e['deps'] if 6 * 60 <= d < 21 * 60)
@@ -199,6 +237,7 @@ def main(subway_zip, bus_zips):
                     'subwayMins': round(sub_t), 'walk': max(1, round(walk)), 'busMins': round(ride), 'gap': round(gap),
                     'airtrain': AIRTRAIN_LEFFERTS_MIN if 'AirTrain' in place else 0, 'total': round(total),
                     'station': stations.get(st, (st,))[0], '_st': st,
+                    'late': {d: sorted(late[(route, a, airport)].get(d, ())) for d in ('weekday', 'saturday', 'sunday')},
                 })
     # One plan per route and airport: the boarding stop with the quickest trip,
     # and the ride from it to each airport stop it serves (Terminal B and C).
@@ -214,8 +253,8 @@ def main(subway_zip, bus_zips):
                 byroute[k] = dict(p)
     for k, p in byroute.items():
         # The late-night way to the same bus stop, when it takes other trains
-        # (the board uses it when a line of the day way has stopped, and only
-        # with a live bus: night buses run less often, or not at all).
+        # (the board uses it when a line of the day way has stopped; the bus
+        # then comes from its timetable at night, 'late').
         st = p.pop('_st')
         nb = night_best.get(st)
         if p['subway'] and nb and [l[:3] for l in nb[1]] != [(l['route'], l['from'], l['to']) for l in p['subway']]:

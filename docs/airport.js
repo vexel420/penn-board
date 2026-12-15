@@ -129,6 +129,29 @@ let airportBuses;          // undefined: not loaded; null: couldn't load
 let airportBusesLoading = null;
 const loadAirportBuses = () => airportBusesLoading || (airportBusesLoading = fetch(HUB_AIR.buses).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => { airportBuses = d; if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport(); }));
 const titleCase = (x) => String(x).toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase()).replace(/\bAv\b/g, 'Av').replace(/\bRd\b/g, 'Rd');
+// At night (9 PM to 6 AM, by when you reach the stop) the bus's timetable
+// (plan.late, scripts/build-airport-buses.py): its next departure at or after
+// `t` (epoch s), or null when none leaves within the hour. Buses run less often
+// at night, or not at all, and the live data doesn't look far enough ahead for
+// a long ride to the stop (Dec 15: Flatbush Av at 11:20 PM, 80 min from the
+// bus, had no way to LaGuardia). By day, or with no timetable: undefined (the
+// usual wait, half the bus's daytime gap).
+function lateBusAt(p, t) {
+  if (!p.late || typeof nyDayAt !== 'function' || typeof subSched !== 'function') return undefined;
+  const at = nyDayAt(t);
+  if (at.mins >= 360 && at.mins < 1260) return undefined;
+  const mid = t - (t % 60) - at.mins * 60; // that day's midnight
+  let best = Infinity;
+  // Yesterday's buses after midnight, today's, and tomorrow's early ones.
+  for (let off = -1; off <= 1; off++) {
+    const day = mid + off * 86400;
+    for (const m of p.late[subSched(nyDayAt(day + 43200))] || []) {
+      const e = day + m * 60;
+      if (e >= t && e < best) best = e;
+    }
+  }
+  return best - t <= 3600 ? best : null;
+}
 function airportBusOptions(code, nowS) {
   if (code !== 'JFK' && code !== 'LGA') return [];
   loadAirportBuses();
@@ -147,8 +170,9 @@ function airportBusOptions(code, nowS) {
     let live = false;
     // A line that isn't running now, by the timetable (unless a live train
     // says otherwise: the 5 from 3 Av-149 St late at night): the plan's
-    // late-night way instead (2 and 4 for the 5), only with a live bus to
-    // meet, as night buses run less often or not at all. (Dec 12.)
+    // late-night way instead (2 and 4 for the 5). (Dec 12.) The bus then
+    // comes from the timetable at night (lateBusAt); a file from before it
+    // had one: only with a live bus to meet.
     const off = (sub) => typeof lineOffNow === 'function' && sub.some((l, i) => !(i === 0 && subwayFromTo(l.route, l.from, l.to, nowS)) && lineOffNow(l.route, l.from, l.to));
     let sub = p.subway, nightWay = false;
     if (off(sub)) {
@@ -163,19 +187,21 @@ function airportBusOptions(code, nowS) {
       t += l.mins * 60;
     });
     t += p.walk * 60;
-    // The bus: live from MTA Bus Time when it's in, else the usual wait.
+    // The bus: live from MTA Bus Time when it's in, else the usual wait (at
+    // night, the timetable's next bus).
     loadMtaBusStop(p.board);
     const lb = mtaBusLive.get(p.board);
     const want = String(p.route).toUpperCase();
     const next = lb && lb.buses ? lb.buses.filter((b) => String(b.line).toUpperCase() === want && b.at && Date.parse(b.at) / 1000 >= t)
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0] : null;
-    if (nightWay && !next) continue;
-    const busAt = next ? Date.parse(next.at) / 1000 : t + (p.gap / 2) * 60;
+    const sched = next ? undefined : lateBusAt(p, t);
+    if (sched === null || (nightWay && !next && !p.late)) continue; // (no bus within the hour, by the timetable)
+    const busAt = next ? Date.parse(next.at) / 1000 : sched || t + (p.gap / 2) * 60;
     const late = next && next.aimed ? Math.round((Date.parse(next.at) - Date.parse(next.aimed)) / 60000) : 0;
     // LaGuardia with no terminal picked: the bus serves both B and C.
     const both = code === 'LGA' && !term && stops.length > 1 ? `LaGuardia, Terminals ${stops.map(([k]) => k.replace('Terminal ', '')).sort().join(' and ')}` : '';
     const where = both || (alight === 'Lefferts Blvd AirTrain' ? 'Lefferts Blvd AirTrain station' : `${code === 'JFK' ? 'JFK ' : ''}${alight}`);
-    legs.push([busAt, `${airPl(esc(p.route), 'p-mtabus')} from ${esc(titleCase(p.boardName))} to ${esc(where)}${next ? ` · <span class="sb-live">live</span>${late >= 2 ? ` <span class="bus-late">${late} min late</span>` : ''}` : `, about every ${p.gap} min`}`]);
+    legs.push([busAt, `${airPl(esc(p.route), 'p-mtabus')} from ${esc(titleCase(p.boardName))} to ${esc(where)}${next ? ` · <span class="sb-live">live</span>${late >= 2 ? ` <span class="bus-late">${late} min late</span>` : ''}` : sched ? ', by the timetable' : `, about every ${p.gap} min`}`]);
     let at = busAt + ride * 60;
     if (p.airtrain) { legs.push([at, `${airPl('AirTrain', 'p-air')} to your terminal (free from here)`]); at += p.airtrain * 60; }
     // (No subway first: the bus from right here, Jackson Hts' Q70. The Q70 is free.)
