@@ -9,7 +9,7 @@
 const { chromium, devices } = require('playwright');
 const { serve, makeHelpers, Report } = require('./lib');
 
-const FILES = ['smoke', 'logic', 'scroll', 'airport', 'maps', 'push', 'a11y'];
+const FILES = ['smoke', 'logic', 'scroll', 'airport', 'where', 'maps', 'push', 'a11y'];
 const PORT = +process.env.TEST_PORT || 8099;
 
 (async () => {

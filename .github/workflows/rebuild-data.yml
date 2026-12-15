@@ -46,6 +46,9 @@ jobs:
       - name: Subway route guidance (fastest alternatives)
         run: python3 scripts/build-subway-guide.py "$RUNNER_TEMP/gtfs_subway.zip"
 
+      - name: Where to (the subway and the Staten Island Railway as one network, for trips to any station)
+        run: python3 scripts/build-subway-net.py "$RUNNER_TEMP/gtfs_subway.zip"
+
       - name: Buses between nearby subway stations (for skipped stops)
         run: python3 scripts/build-subway-bus-links.py "$RUNNER_TEMP/gtfs_subway.zip" "$RUNNER_TEMP"/gtfs_bx.zip "$RUNNER_TEMP"/gtfs_m.zip "$RUNNER_TEMP"/gtfs_q.zip "$RUNNER_TEMP"/gtfs_b.zip "$RUNNER_TEMP"/gtfs_si.zip "$RUNNER_TEMP"/gtfs_busco.zip
 

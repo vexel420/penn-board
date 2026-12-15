@@ -228,6 +228,10 @@ module.exports = [
     async run(h, t) {
       const p = await h.open('sis.html', { settle: 3000 });
       await p.waitForFunction(() => typeof board !== 'undefined' && board, null, { timeout: 30000 });
+      // The Q70's timetable first: the way to LaGuardia waits for it (the sheet
+      // draws again when it's in; asked straight away, as here, it had none:
+      // Dec 15, 4:25 AM).
+      await p.evaluate(() => loadAirLegBuses());
       const r = await p.evaluate(() => {
         const now = Date.now() / 1000, saved = board.path;
         const run = (path) => { board.path = path; return airportOptions('EWR', now).map((x) => x.legs.map((l) => l[1].replace(/<[^>]+>/g, '')).join(' / ')); };

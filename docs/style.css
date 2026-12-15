@@ -865,6 +865,36 @@ a.bus-pl:hover, a.bus-pl:focus-visible { outline: 2px solid var(--gold); outline
 .air-sort span { color: var(--dim); margin-right: .2rem; }
 .air-sort button { font: inherit; font-weight: 700; padding: .3rem .8rem; border-radius: 99px; border: 1px solid var(--line, #2c4034); background: none; color: var(--ivory); cursor: pointer; }
 .air-sort button[aria-pressed="true"] { background: var(--ivory); color: #121815; border-color: var(--ivory); }
+/* Where to (board/where.js): the search, its matches, the station picked, and the ways there (the airport's cards). */
+.wt-search { margin: .2rem 0 .1rem; }
+.wt-q { font: 500 1rem "Archivo", sans-serif; width: 100%; box-sizing: border-box; padding: .7rem .85rem; border-radius: 12px; border: 1px solid var(--line); background: #0f1310; color: var(--ivory); }
+.wt-q:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.wt-h { margin: .6rem 0 .2rem; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.wt-list { list-style: none; margin: .4rem 0 0; padding: 0; }
+.wt-res { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "nm ln" "boro ln"; align-items: center; gap: 0 .6rem; width: 100%; text-align: left; padding: .55rem .2rem; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--ivory); font: inherit; cursor: pointer; }
+.wt-res:hover, .wt-res:focus-visible { background: var(--enamel-2); }
+.wt-nm { grid-area: nm; min-width: 0; }
+.wt-nm b { font-weight: 700; }
+.wt-nm small { display: block; color: var(--dim); font-size: .78rem; }
+.wt-boro { grid-area: boro; color: var(--dim); font-size: .78rem; }
+.wt-ln { grid-area: ln; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: .15rem; max-width: 9.5rem; }
+.wt-ln .bullet.tiny { display: inline-grid; width: 1.3rem; height: 1.3rem; font-size: .74rem; box-shadow: none; }
+.wt-ln .bullet.tiny.wide { width: auto; padding: 0 .35em; }
+.wt-to { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; border: 1px solid var(--gold); border-radius: 12px; background: var(--enamel-2); }
+.wt-to-k { color: var(--dim); font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }
+.wt-to-n { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .45rem; }
+.wt-to-n b { font-size: 1.1rem; }
+.wt-to-n small { color: var(--dim); font-size: .8rem; }
+.wt-to .wt-ln { max-width: none; justify-content: flex-start; }
+.wt-change { font: inherit; font-weight: 700; font-size: .85rem; padding: .3rem .75rem; border-radius: 99px; border: 1px solid var(--gold); background: none; color: var(--gold); cursor: pointer; }
+.tag-few { background: #2a2f3d; color: #c9d2f0; }
+.wt-card .legs li span:first-child { white-space: nowrap; }
+.wt-about { color: var(--dim); margin-right: .05em; }
+.wt-card .legs b { font-weight: 700; color: var(--ivory); }
+.p-sif { background: #c2571b; }
+.wt-sf { margin-top: .4rem; }
+.wt-same { margin: .5rem 0 0; font-size: .85rem; color: var(--dim); }
+.wt-sf .ic { width: 1em; height: 1em; vertical-align: -.15em; }
 
 /* Phones: the tabs choose what the side panel shows; no switch, whatever a
    computer last picked (this comes last so it wins over the switch's rules). */
