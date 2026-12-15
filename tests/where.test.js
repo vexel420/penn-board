@@ -366,7 +366,8 @@ module.exports = [
       await p.waitForFunction(() => document.getElementById('wt-q') && subwayNet, null, { timeout: 20000 });
       await p.waitForTimeout(300);
       const open = await p.evaluate(() => ({ open: $('change').open, h: $('chg-h').textContent, kind: $('chg-kind').textContent, focus: document.activeElement && document.activeElement.id, hint: $('chg-below').textContent, map: $('chg-map').hidden }));
-      t.check(open.open && open.h === 'Where to?' && /^From Times Sq/.test(open.kind) && open.map, `the sheet: "Where to?", from this board (${open.kind})`);
+      const from0 = await p.evaluate(() => [(document.querySelector('.wt-from b') || {}).textContent, (document.querySelector('.wt-from small') || {}).textContent].join(' · '));
+      t.check(open.open && open.h === 'Where to?' && /^Trip planner · Times Sq/.test(open.kind) && from0 === 'Times Sq–42 St · this board' && open.map, `the sheet: "Where to?", from this board (${open.kind}; From ${from0})`);
       t.check(open.focus === 'wt-q' && /496 subway and Staten Island Railway stations/.test(open.hint), `the search box ready to type in, and what it covers (${open.focus})`);
       await p.fill('#wt-q', 'bedford');
       await p.waitForTimeout(200);
@@ -402,6 +403,148 @@ module.exports = [
       t.check(await p.evaluate(() => !$('change').open && changeOpen === null), 'Close closes it');
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
+    },
+  },
+  {
+    // Owner, Dec 15 (route me, step 1): "Could we have a way to enter an
+    // address or station name for the route me feature?" From: this board,
+    // or any station; from there, the first train live from the MTA's feed for
+    // that station's lines. Here the feed's read is made up (the Q toward
+    // Manhattan at Kings Hwy, 4 min away; no B), so the ways are the same
+    // whenever the tests run.
+    name: 'Where to: From any station (route me, step 1): Change, This board, Cancel; the ways start there, the first train live from its feed',
+    async run(h, t) {
+      const p = await h.open('tsq.html', { settle: 2000 });
+      await loadAll(p);
+      await p.evaluate(() => { try { localStorage.removeItem('whereRecent'); } catch {} });
+      await p.evaluate(() => openWhere());
+      await p.waitForFunction(() => document.getElementById('wt-q'), null, { timeout: 20000 });
+      await p.tap('.wt-from [data-wt-from-edit]');
+      await p.waitForTimeout(300);
+      const ed = await p.evaluate(() => ({ focus: document.activeElement && document.activeElement.id, here: (document.querySelector('#chg-below [data-wt-from]') || {}).textContent, to: !!document.getElementById('wt-q'), label: $('wt-fq') && $('wt-fq').getAttribute('aria-label'), map: $('chg-map').hidden }));
+      t.check(ed.focus === 'wt-fq' && ed.label === 'From: a station' && ed.here === 'Times Sq–42 StThis board' && !ed.to && ed.map, `Change: the From box ready to type in, this board first (${JSON.stringify(ed)})`);
+      await p.tap('[data-wt-from-cancel]');
+      await p.waitForTimeout(300);
+      const back = await p.evaluate(() => ({ from: (document.querySelector('.wt-from b') || {}).textContent, q: !!document.getElementById('wt-q'), fq: !!document.getElementById('wt-fq'), focus: document.activeElement && document.activeElement.dataset.wtFromEdit !== undefined }));
+      t.check(back.from === 'Times Sq–42 St' && back.q && !back.fq && back.focus, `Cancel: from this board still, the search for where to (${JSON.stringify(back)})`);
+      await p.tap('.wt-from [data-wt-from-edit]');
+      await p.fill('#wt-fq', 'kings hwy');
+      await p.waitForTimeout(200);
+      const hits = await p.evaluate(() => [...document.querySelectorAll('#wt-results [data-wt-from]')].map((b) => `${b.querySelector('.wt-nm b').textContent} ${[...b.querySelectorAll('.bullet')].map((x) => x.textContent).join('')}`));
+      t.check(hits.includes('Kings Hwy BQ') && hits.includes('Kings Hwy F') && hits.some((x) => /^Kings Hwy N/.test(x)), `"kings hwy": the three, by their lines (${hits.join('; ')})`);
+      // The made-up feed read for Kings Hwy (B, Q), never old during the test.
+      const key = await p.evaluate(() => {
+        const f = wtSearch('kings hwy').find((e) => e.lines.join('') === 'BQ'), now = Math.floor(Date.now() / 1000);
+        const q = subwayNet.pats.find((x) => x.route === 'Q' && x.dir === 'N' && f.ids.some((id) => x.at.has(id)));
+        const s = f.ids.find((id) => q.at.has(id));
+        window.__kh = { s, dep: now + 240 };
+        wtFromLiveData.set(f.key, { at: Date.now() + 3600e3, ok: true, by: new Map([[`Q|N|${s}`, [{ time: now + 240, stops: q.ids.slice(q.at.get(s)) }]]]), lines: new Set(f.ids.flatMap((id) => [...subwayNet.lines.get(id)].map((r) => `${r}|${id}`))) });
+        return f.key;
+      });
+      await p.tap(`#wt-results [data-wt-from="${key}"]`);
+      await p.waitForTimeout(300);
+      const picked = await p.evaluate(() => ({ from: (document.querySelector('.wt-from b') || {}).textContent, lines: [...document.querySelectorAll('.wt-from .bullet')].map((x) => x.textContent).join(''), boro: (document.querySelector('.wt-from small') || {}).textContent, focus: document.activeElement && document.activeElement.id, recent: JSON.parse(localStorage.getItem('whereRecent') || '[]') }));
+      t.check(picked.from === 'Kings Hwy' && picked.lines === 'BQ' && picked.boro === 'Brooklyn' && picked.focus === 'wt-q' && picked.recent[0] === key, `picked: From Kings Hwy (B Q, Brooklyn), kept as a recent place, then the search for where to (${JSON.stringify(picked)})`);
+      // (With no recent places, the hint says where the ways start.)
+      const hint = await p.evaluate(() => { localStorage.removeItem('whereRecent'); wtResults(); return $('chg-below').textContent; });
+      t.check(/The ways there start at Kings Hwy, with the MTA’s live times for the first train/.test(hint), `the hint: where the ways start (${hint})`);
+      await p.fill('#wt-q', 'union sq');
+      await p.waitForTimeout(200);
+      await p.press('#wt-q', 'Enter');
+      await p.waitForTimeout(600);
+      const ways = await p.evaluate(() => ({
+        to: (document.querySelector('.wt-to b') || {}).textContent, from: (document.querySelector('.wt-from b') || {}).textContent,
+        cards: [...document.querySelectorAll('#chg-below .wt-card')].map((c) => ({ tags: [...c.querySelectorAll('.tagx')].map((x) => x.textContent), first: c.querySelector('.legs li').textContent, fare: c.querySelector('.air-fare').textContent })),
+        first: whereTrips[0] && whereTrips[0].chain[0], kh: window.__kh, start: whereTrips[0] && wtWayStops(whereTrips[0])[0].html,
+        note: [...document.querySelectorAll('#chg-below .cm-live')].map((x) => x.textContent).join(' '),
+      }));
+      const c0 = ways.cards[0] || {};
+      t.check(ways.from === 'Kings Hwy' && /Union Sq/.test(ways.to) && ways.cards.length >= 1, `From Kings Hwy to ${ways.to}: ${ways.cards.length} way(s)`);
+      t.check(ways.first && ways.first.route === 'Q' && ways.first.live && ways.first.s === ways.kh.s && ways.first.dep === ways.kh.dep && c0.tags.includes('Live') && /^\d{1,2}:\d\d [AP]MQ toward /.test(c0.first) && / · live/.test(c0.first), `the first train: the Q from Kings Hwy, live, at its time (${c0.first})`);
+      t.check(ways.cards.every((c) => /\$3\.00 one way/.test(c.fare)) && /^Start here: take/.test(ways.start || ''), `the subway fare; the map's first label "Start here" (${ways.start})`);
+      t.check(/live from the MTA’s feed at Kings Hwy where marked live/.test(ways.note), 'where the first train comes from');
+      // The same station: where this trip starts.
+      await p.tap('.wt-to [data-wt-search]');
+      await p.fill('#wt-q', 'kings hwy');
+      await p.waitForTimeout(200);
+      await p.tap(`#wt-results [data-wt="${key}"]`);
+      await p.waitForTimeout(400);
+      t.check(/Kings Hwy is where this trip starts\./.test(await p.evaluate(() => $('chg-below').textContent)), 'To the station it starts from: says so');
+      // Back to this board, from the From box: the ways from Times Sq again.
+      await p.tap('.wt-from [data-wt-from-edit]');
+      await p.waitForTimeout(200);
+      await p.tap('#chg-below [data-wt-from=""]');
+      await p.waitForTimeout(600);
+      const home = await p.evaluate(() => ({ from: [(document.querySelector('.wt-from b') || {}).textContent, (document.querySelector('.wt-from small') || {}).textContent].join(' · '), n: document.querySelectorAll('#chg-below .wt-card').length, s: whereTrips[0] && whereTrips[0].chain[0].s, focus: document.activeElement && document.activeElement.dataset.wtFromEdit !== undefined }));
+      t.check(home.from === 'Times Sq–42 St · this board' && home.n >= 1 && ['R16', '127', '725', '902', 'A27'].includes(home.s) && home.focus, `This board: the ways from Times Sq again (${JSON.stringify(home)})`);
+      // Opened again: from this board.
+      await p.tap('#chg-close');
+      await p.waitForTimeout(300);
+      await p.evaluate(() => openWhere());
+      await p.waitForTimeout(300);
+      t.check(await p.evaluate(() => whereFrom === null && (document.querySelector('.wt-from small') || {}).textContent === 'this board'), 'opened again: from this board');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    // The feed itself (live, so its trains are whatever's running): read for
+    // just the station's lines, each train boarded there, in the next hour.
+    // And From on a board with no subway (Elmont) and on a New Jersey one
+    // (Secaucus, whose ways otherwise start with a train into New York).
+    name: 'Where to: From reads the MTA\'s live feed for that station\'s lines; From on Elmont and Secaucus',
+    async run(h, t) {
+      const p = await h.open('ubs.html', { settle: 2000 });
+      await loadAll(p);
+      const feed = await p.evaluate(async () => {
+        const f = wtSearch('kings hwy').find((e) => e.lines.join('') === 'BQ'), urls = [];
+        const orig = window.fetch;
+        window.fetch = (u, o) => { if (/mtagtfsfeeds/.test(String(u))) urls.push(String(u)); return orig(u, o); };
+        await wtLoadFromLive(f);
+        window.fetch = orig;
+        const d = wtFromLiveData.get(f.key), now = Date.now() / 1000;
+        const trains = [...d.by.entries()].flatMap(([k, l]) => l.map((x) => ({ k, ...x })));
+        return { urls, ok: d.ok, lines: [...d.lines], n: trains.length, bad: trains.filter((x) => !f.ids.includes(x.stops[0]) || x.k.split('|')[2] !== x.stops[0] || !['B', 'Q'].includes(x.k.split('|')[0]) || x.time < now - 90 || x.time > now + 3660 || x.stops.length < 2).length };
+      });
+      t.check(feed.urls.map((u) => u.replace(/.*%2F/, '')).sort().join() === 'gtfs-bdfm,gtfs-nqrw' && feed.ok, `Kings Hwy (B, Q): the two feeds with its lines, no others (${feed.urls.map((u) => u.replace(/.*%2F/, '')).join()})`);
+      t.check(feed.lines.some((x) => /^Q\|/.test(x)) && feed.bad === 0, `its trains: boarded at Kings Hwy, the B or the Q, in the next hour (${feed.n} now; ${feed.lines.join()})`);
+      // Elmont: no subway here; From a station, the ways.
+      await p.evaluate(() => openWhere());
+      await p.waitForFunction(() => document.getElementById('wt-q'), null, { timeout: 20000 });
+      await p.fill('#wt-q', 'bedford av');
+      await p.waitForTimeout(200);
+      await p.press('#wt-q', 'Enter');
+      await p.waitForTimeout(400);
+      t.check(/Or change From, above, to the station you’re starting from\./.test(await p.evaluate(() => $('chg-below').textContent)), 'Elmont: trips start on the subway, or change From');
+      const jk = await p.evaluate(() => { const f = wtSearch('jamaica 179').find((e) => e.lines.includes('F')); wtFromLiveData.set(f.key, { at: Date.now() + 3600e3, ok: false, by: new Map(), lines: new Set() }); return f.key; });
+      await p.tap('.wt-from [data-wt-from-edit]');
+      await p.fill('#wt-fq', 'jamaica 179');
+      await p.waitForTimeout(200);
+      await p.tap(`#wt-results [data-wt-from="${jk}"]`);
+      await p.waitForTimeout(600);
+      const el = await p.evaluate(() => ({ n: document.querySelectorAll('#chg-below .wt-card').length, tags: [...document.querySelectorAll('#chg-below .wt-card .tagx')].map((x) => x.textContent), note: [...document.querySelectorAll('#chg-below .cm-live')].map((x) => x.textContent).join(' '), s: whereTrips[0] && whereTrips[0].chain[0].s }));
+      t.check(el.n >= 1 && el.s === 'F01' && !el.tags.includes('Live') && /live times at Jamaica-179 St didn’t load, so it’s from the timetable too/.test(el.note), `From Jamaica-179 St: the ways, from the timetable when the feed didn't load (${JSON.stringify(el)})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+      // Secaucus: from a station in New York, no train into New York first.
+      const s = await h.open('se.html', { settle: 2000 });
+      await loadAll(s);
+      await s.evaluate(() => openWhere());
+      await s.waitForFunction(() => document.getElementById('wt-q'), null, { timeout: 20000 });
+      const pk = await s.evaluate(() => { const f = wtSearch('34 st penn').find((e) => e.lines.includes('A')); wtFromLiveData.set(f.key, { at: Date.now() + 3600e3, ok: false, by: new Map(), lines: new Set() }); return f.key; });
+      await s.tap('.wt-from [data-wt-from-edit]');
+      await s.fill('#wt-fq', '34 st penn');
+      await s.waitForTimeout(200);
+      await s.tap(`#wt-results [data-wt-from="${pk}"]`);
+      await s.waitForTimeout(300);
+      await s.fill('#wt-q', 'bedford av');
+      await s.waitForTimeout(200);
+      await s.press('#wt-q', 'Enter');
+      await s.waitForTimeout(600);
+      const se = await s.evaluate(() => ({ n: whereTrips.length, lead: whereTrips.some((x) => x.lead), fares: [...document.querySelectorAll('#chg-below .air-fare')].map((x) => x.textContent), sort: !!document.querySelector('[data-wtsort]'), s: whereTrips[0] && whereTrips[0].chain[0].s }));
+      t.check(se.n >= 1 && !se.lead && !se.sort && se.fares.every((x) => /^\$3\.00 one way/.test(x)) && se.s === 'A28', `Secaucus, From 34 St-Penn Station (A C E): the subway from there, its fare alone (${JSON.stringify(se)})`);
+      t.check(!s.errors.length, `no errors${s.errors.length ? `: ${s.errors[0]}` : ''}`);
+      await s.close2();
     },
   },
   {

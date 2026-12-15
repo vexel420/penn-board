@@ -896,6 +896,12 @@ a.bus-pl:hover, a.bus-pl:focus-visible { outline: 2px solid var(--gold); outline
 .wt-to-n small { color: var(--dim); font-size: .8rem; }
 .wt-to .wt-ln { max-width: none; justify-content: flex-start; }
 .wt-change { font: inherit; font-weight: 700; font-size: .85rem; padding: .3rem .75rem; border-radius: 99px; border: 1px solid var(--gold); background: none; color: var(--gold); cursor: pointer; }
+/* From (route me, step 1): where the ways start, over where to; choosing it, the box and Cancel. */
+.wt-from { display: flex; align-items: center; gap: .6rem; padding: .4rem .7rem; margin: .2rem 0 .45rem; border: 1px solid var(--line); border-radius: 12px; }
+.wt-from .wt-ln { max-width: none; justify-content: flex-start; }
+.wt-from .wt-to-k, .wt-to .wt-to-k { min-width: 2.6em; }
+.wt-fsearch { display: flex; align-items: center; gap: .5rem; }
+.wt-fsearch .wt-q { flex: 1; min-width: 0; }
 .tag-few { background: #2a2f3d; color: #c9d2f0; }
 .wt-card .legs li span:first-child { white-space: nowrap; }
 .wt-about { color: var(--dim); margin-right: .05em; }

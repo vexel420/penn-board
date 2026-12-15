@@ -219,8 +219,9 @@ function netRoute(ctx, starts) {
         if (ctx.ban && ctx.ban.has(g.route)) continue;
         const closed = ctx.closed.get(g.route);
         if ((closed && closed.has(s)) || !netStepOk(ctx, s, g.dir)) continue;
-        const live = first && ctx.live.ok && HUB_STATION_IDS.has(s) ? (ctx.live.by.get(`${g.route}|${g.dir}|${s}`) || []) : null;
-        // (A line the board reads here with no train in the next hour isn't running from here now.)
+        const live = first && ctx.live.ok && (ctx.liveIds || HUB_STATION_IDS).has(s) ? (ctx.live.by.get(`${g.route}|${g.dir}|${s}`) || []) : null;
+        // (A line the board, or the live feed read for a station picked under
+        // From, reads here with no train in the next hour isn't running from here now.)
         if (live && !live.length && ctx.liveLines.has(`${g.route}|${s}`)) continue;
         const m = ctx.nowM + (T - ctx.nowS) / 60;
         for (const t of g.tos) {
@@ -326,19 +327,24 @@ function wtRemember(key) {
 
 // ---------- trips to a station ----------
 // The timetable's day k days from today (holidays run Sunday's: subway.js subSched).
+// The first train's live times: the board's own, or, from a station picked
+// under From, the MTA's feed for that station's lines (wtFromLive).
 function wtCtx(nowS) {
   const days = new Map();
   const day = (k) => { if (!days.has(k)) { const x = nyNow(k); days.set(k, typeof subSched === 'function' ? subSched(x) : x.day); } return days.get(k); };
-  const liveLines = new Set();
-  for (const s of HUB.stations || []) for (const l of s.lines || []) liveLines.add(`${l}|${s.id}`);
-  return { nowS, nowM: nyNow().mins + (nowS % 60) / 60, day, live: netLive(), liveLines, closed: netClosed(), stepFree: !!(stepFree && subwayAda),
+  const f = wtFromSt(), fl = f && wtFromLive(f);
+  const liveLines = new Set(f ? (fl && fl.ok ? fl.lines : []) : []);
+  if (!f) for (const s of HUB.stations || []) for (const l of s.lines || []) liveLines.add(`${l}|${s.id}`);
+  return { nowS, nowM: nyNow().mins + (nowS % 60) / 60, day, live: f ? (fl && fl.ok ? fl : { ok: false, by: new Map() }) : netLive(),
+    liveIds: f ? new Set(f.ids) : HUB_STATION_IDS, liveLines, closed: netClosed(), stepFree: !!(stepFree && subwayAda),
     ferry: typeof siFerryNext === 'function' && typeof sifData !== 'undefined' && !!sifData };
 }
-const wtOnSI = () => (HUB.stations || []).some((x) => subwayNet && subwayNet.st[x.id] && subwayNet.st[x.id][0] === 'SI');
-// Where trips start: this board's stations, now; from the New Jersey boards,
-// each quickest way into New York (with its own fare). [{ lead, starts }]
+const wtOnSI = () => wtStartIds().some((id) => subwayNet && subwayNet.st[id] && subwayNet.st[id][0] === 'SI');
+// Where trips start: the station picked under From, or this board's stations,
+// now; from the New Jersey boards, each quickest way into New York (with its
+// own fare). [{ lead, starts }]
 function wtStarts(nowS) {
-  if ((HUB.stations || []).length) return [{ lead: null, starts: HUB.stations.map((x) => ({ stop: x.id, at: nowS + 60 })) }];
+  if (whereFrom || (HUB.stations || []).length) { const ids = wtStartIds(); return ids.length ? [{ lead: null, starts: ids.map((stop) => ({ stop, at: nowS + 60 })) }] : []; }
   if (typeof NJ_HUB !== 'undefined' && NJ_HUB && typeof njIntoCity === 'function') {
     return njIntoCity(nowS).map((lead) => {
       if (lead.to === 'penn') return { lead, starts: ['128', 'A28'].map((stop) => ({ stop, at: lead.at, lead })) };
@@ -370,9 +376,9 @@ function wtNear(D, ctx) {
   }
   return near;
 }
-// The board's station that a walkway joins to this one: [stop, min], or null.
+// Where the trip starts (wtStartIds) that a walkway joins to this one: [stop, min], or null.
 function wtWalkFrom(dest) {
-  for (const x of HUB.stations || []) for (const [u, min] of subwayNet.xfer[x.id] || []) if (dest.ids.includes(u)) return [x.id, min];
+  for (const id of wtStartIds()) for (const [u, min] of subwayNet.xfer[id] || []) if (dest.ids.includes(u)) return [id, min];
   return null;
 }
 // The ways worth showing to a station: the fastest with each number of rides
@@ -469,13 +475,79 @@ function wtTrip(lab, lead) {
     live: lead ? lead.live !== false : !!(head && head.live), dest: lab.t, startWalk: head && head.prev ? head.prev.walk : 0 };
 }
 
+// ---------- From: where the ways start ----------
+// Owner, Dec 15 (route me, step 1): "Could we have a way to enter an address
+// or station name for the route me feature?" The ways start from this board's
+// stations, or from any subway or Staten Island Railway station picked under
+// From. From there the first train is live where the MTA's feed lists it: the
+// phone reads the feed for each of that station's lines (only those), as the
+// boards read theirs (feeds.js), and again once 30 seconds old while it's open.
+let whereFrom = null;      // the station the ways start from (its key), or null: this board's stations
+let whereFromEdit = false; // choosing where from
+const wtFromSt = () => (whereFrom ? wtStation(whereFrom) : null);
+function wtStartIds() { const f = wtFromSt(); return f ? f.ids : (HUB.stations || []).map((x) => x.id); }
+const wtFromName = () => { const f = wtFromSt(); return f ? f.name : (HUB.short || HUB.name); };
+// The MTA's feed for each line ('gtfs': the 1 to the 7 and the 42 St shuttle).
+const WT_FEED_OF = { A: 'ace', C: 'ace', E: 'ace', H: 'ace', FS: 'ace', B: 'bdfm', D: 'bdfm', F: 'bdfm', M: 'bdfm', G: 'g', J: 'jz', Z: 'jz', L: 'l', N: 'nqrw', Q: 'nqrw', R: 'nqrw', W: 'nqrw', SI: 'si' };
+const wtFeedUrl = (r) => `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs${WT_FEED_OF[r] ? `-${WT_FEED_OF[r]}` : ''}`;
+// Station -> { at (ms), ok, by (as netLive's), lines ("line|stop" the feed was read for) }.
+const wtFromLiveData = new Map();
+const wtFromLoads = new Set(); // the stations being read now
+// The live trains at a station picked under From: the last read (read again
+// once 30 seconds old), or null until the first is in.
+function wtFromLive(f) {
+  const d = wtFromLiveData.get(f.key) || null;
+  if ((!d || Date.now() - d.at > 30000) && !wtFromLoads.has(f.key)) wtLoadFromLive(f);
+  return d;
+}
+// (Straight from the MTA, as rail-help.js reads the NYC Ferry's: the subway's
+// feeds let a browser read them. Any failure: no live times, the timetable.)
+const wtFeedBuf = (u) => fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(15000) }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status}`))));
+async function wtReadFromLive(f) {
+  const ids = new Set(f.ids);
+  const routes = [...new Set(f.ids.flatMap((id) => [...(subwayNet.lines.get(id) || [])]))];
+  const urls = [...new Set(routes.map(wtFeedUrl))];
+  const got = await Promise.all(urls.map((u) => wtFeedBuf(u).then((b) => PennFeeds.parseTripUpdates(new Uint8Array(b))).catch(() => null)));
+  const read = new Set(routes.filter((r) => got[urls.indexOf(wtFeedUrl(r))]));
+  const t = Math.floor(Date.now() / 1000), by = new Map();
+  for (const trips of got) for (const trip of trips || []) {
+    // (As on the boards: the next hour's trains; one that ends here can't be boarded.)
+    const at = trip.stops.findIndex((x) => ids.has(x.id.slice(0, -1)));
+    if (at < 0 || at === trip.stops.length - 1) continue;
+    const stop = trip.stops[at];
+    if (!stop.time || stop.time < t - 30 || stop.time > t + 3600) continue;
+    const stops = trip.stops.slice(at).map((x) => x.id.slice(0, -1));
+    const k = `${trip.route.replace(/X$/, '')}|${stop.id.slice(-1)}|${stops[0]}`;
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push({ time: stop.time, stops, ...(stop.track ? { track: stop.track } : {}), ...(stop.trackPlanned ? { trackPlanned: true } : {}) });
+  }
+  for (const l of by.values()) l.sort((a, b) => a.time - b.time);
+  const lines = new Set();
+  for (const id of f.ids) for (const r of subwayNet.lines.get(id) || []) if (read.has(r)) lines.add(`${r}|${id}`);
+  return { at: Date.now(), ok: read.size > 0, by, lines };
+}
+async function wtLoadFromLive(f) {
+  wtFromLoads.add(f.key);
+  let d = null;
+  try { d = await wtReadFromLive(f); } catch (e) { console.warn('Where to, From:', e); }
+  wtFromLoads.delete(f.key);
+  wtFromLiveData.set(f.key, d || { at: Date.now(), ok: false, by: new Map(), lines: new Set() });
+  if (wtFromLiveData.size > 6) wtFromLiveData.delete(wtFromLiveData.keys().next().value);
+  if (whereShown() && whereFrom === f.key && !whereFromEdit) renderWhere();
+}
+// The From line over the search, or over the station picked.
+function wtFromRowHtml() {
+  const f = wtFromSt();
+  return `<div class="wt-from"><span class="wt-to-k">From</span><span class="wt-to-n"><b>${esc(wtFromName())}</b>${f ? `<span class="wt-ln">${wtBullets(f.lines)}</span>` : ''}<small>${f ? esc(WT_BORO[f.boro] || '') : 'this board'}</small></span><button type="button" class="wt-change" data-wt-from-edit aria-label="Change start">Change</button></div>`;
+}
+
 // ---------- the sheet ----------
 let whereKey = null; // the station picked, or null (searching)
 let whereSort = 'fast';
 const whereShown = () => !!(typeof changeOpen !== 'undefined' && changeOpen && changeOpen.id === 'where' && $('change') && $('change').open);
 function wtLegsHtml(trip) {
   const items = (trip.lead ? trip.lead.legs : []).map(([t, txt]) => [t, txt, false]);
-  const many = !!trip.lead || new Set((HUB.stations || []).map((x) => stationName(x.id))).size > 1;
+  const many = !!trip.lead || new Set(wtStartIds().map((id) => stationName(id))).size > 1;
   trip.chain.forEach((x, i) => {
     if (x.kind === 'ferry') {
       const from = WT_FERRY[x.from], to = WT_FERRY[x.to];
@@ -568,7 +640,9 @@ const wtLeadEnd = (lead) => (lead.to === 'wtc' && PATH_STATIONS.WTC ? [PATH_STAT
 function wtWayStops(trip) {
   const out = [];
   const ch = trip.chain;
-  if (trip.lead) out.push({ ll: HUB.ll, name: HUB.short || HUB.name, role: 'start', html: 'You are here' });
+  // (From a station picked under From, "Start here": you may not be there yet.)
+  const here = whereFrom ? 'Start here' : 'You are here';
+  if (trip.lead) out.push({ ll: HUB.ll, name: HUB.short || HUB.name, role: 'start', html: here });
   ch.forEach((x, i) => {
     if (x.kind === 'walk') { out.push({ id: x.s, role: 'off', html: `Get off, walk ${Math.max(1, Math.round(x.min))} min` }); return; }
     const prev = ch[i - 1], ferry = x.kind === 'ferry';
@@ -577,9 +651,9 @@ function wtWayStops(trip) {
     const walked = (x.walk && stationName(x.walk.from) !== stationName(x.s)) || (i === 0 && trip.startWalk) || (prev && prev.kind === 'ferry');
     if (i === 0 && !trip.lead) {
       const away = !!x.walk && stationName(x.walk.from) !== stationName(x.s);
-      if (away) out.push({ id: x.walk.from, role: 'start', html: 'You are here' });
+      if (away) out.push({ id: x.walk.from, role: 'start', html: here });
       out.push({ id: away ? x.s : (x.walk ? x.walk.from : x.s), role: away ? 'change' : 'start',
-        html: `${away ? 'Walk here, then' : 'You are here:'} ${ferry ? 'walk to the ferry' : `take ${wtBul(x)}`}` });
+        html: `${away ? 'Walk here, then' : `${here}:`} ${ferry ? 'walk to the ferry' : `take ${wtBul(x)}`}` });
       return;
     }
     out.push({ id: x.s, role: 'change', html: ferry ? 'Get off, walk to the ferry' : `${walked ? 'Walk here, then' : 'Change to'} ${wtBul(x)}` });
@@ -799,6 +873,7 @@ function wtPick(sig) {
 }
 function renderWhere() {
   if (!whereShown()) return;
+  if (whereFromEdit) { wtFromView(); return; }
   if (!whereKey) { wtSearchView(); return; }
   // (A message instead of ways: no map.)
   const say = (html) => { wtHideMap(); $('chg-below').innerHTML = html; };
@@ -806,16 +881,21 @@ function renderWhere() {
   if (!subwayNet || !subwayData) { say('<p class="cm-live">The subway’s timetable didn’t load. Check your connection and try again.</p>'); return; }
   const dest = wtStation(whereKey);
   if (!dest) { whereKey = null; $('chg-top').innerHTML = ''; wtSearchView(); return; }
+  if (whereFrom && !wtFromSt()) whereFrom = null; // (a station no longer listed)
+  const f = wtFromSt();
   const nowS = Date.now() / 1000;
-  $('chg-top').innerHTML = `<div class="wt-to"><span class="wt-to-k">To</span><span class="wt-to-n"><b>${esc(dest.name)}</b><span class="wt-ln">${wtBullets(dest.lines)}</span><small>${esc(WT_BORO[dest.boro] || '')}</small></span><button type="button" class="wt-change" data-wt-search>Change</button></div>`;
-  if ((HUB.stations || []).some((x) => dest.ids.includes(x.id))) { say(`<p class="cm-live">${esc(dest.name)} is this board’s station: you’re here.</p>`); return; }
+  $('chg-top').innerHTML = `${wtFromRowHtml()}<div class="wt-to"><span class="wt-to-k">To</span><span class="wt-to-n"><b>${esc(dest.name)}</b><span class="wt-ln">${wtBullets(dest.lines)}</span><small>${esc(WT_BORO[dest.boro] || '')}</small></span><button type="button" class="wt-change" data-wt-search aria-label="Change destination">Change</button></div>`;
+  if (wtStartIds().some((id) => dest.ids.includes(id))) { say(`<p class="cm-live">${esc(dest.name)} is ${f ? 'where this trip starts' : 'this board’s station: you’re here'}.</p>`); return; }
   const walk = wtWalkFrom(dest);
-  if (walk) { say(`<p class="cm-live">${esc(dest.name)} is a ${Math.max(1, Math.round(walk[1]))}-min walk from this board’s station, ${esc(stationName(walk[0]))}: the MTA’s time to change between them, no train needed.</p>`); return; }
-  const nj = typeof NJ_HUB !== 'undefined' && NJ_HUB;
-  if (!(HUB.stations || []).length && !nj) {
-    say(`<p class="cm-live">Trips from ${esc(HUB.short || HUB.name)} start once you’re on the subway: take the LIRR to Jamaica or Penn Station, then Where to on that board.</p>`);
+  if (walk) { say(`<p class="cm-live">${esc(dest.name)} is a ${Math.max(1, Math.round(walk[1]))}-min walk from ${f ? '' : 'this board’s station, '}${esc(stationName(walk[0]))}: the MTA’s time to change between them, no train needed.</p>`); return; }
+  const nj = !f && typeof NJ_HUB !== 'undefined' && NJ_HUB;
+  if (!f && !(HUB.stations || []).length && !nj) {
+    say(`<p class="cm-live">Trips from ${esc(HUB.short || HUB.name)} start once you’re on the subway: take the LIRR to Jamaica or Penn Station, then Where to on that board. Or change From, above, to the station you’re starting from.</p>`);
     return;
   }
+  // (From a station picked under From: its live trains first, a moment.)
+  const fl = f && wtFromLive(f);
+  if (f && !fl) { say(`<p class="cm-live">Getting the live times at ${esc(f.name)}…</p>`); return; }
   const trips = wtTrips(dest, nowS);
   const sfNote = stepFree && subwayAda && dest.ids.every((id) => adaOf(id) && adaOf(id).none) ? `<p class="air-note wt-sf">${SF_ICON} ${esc(dest.name)} isn’t step-free (MTA): no elevator or ramp to its platforms.</p>` : '';
   const priced = trips.filter((x) => x.fare != null);
@@ -838,16 +918,18 @@ function renderWhere() {
   const off = [...netClosed().keys()].filter((r) => shown.has(r));
   const note = off.length ? `The ${off.map((r) => lineName(r)).join(' and the ')} ${off.length === 1 ? 'isn’t' : 'aren’t'} stopping at some stations now (this board’s service notices): these ways leave those out. ` : '';
   const none = nj && !wtStarts(nowS).length ? 'No train into New York is listed right now.'
-    : `No subway trip there found from ${esc(HUB.short || HUB.name)} right now${stepFree && subwayAda ? ' that’s step-free all the way' : ''}. Lines may not be running at this hour, or not to there.`;
+    : `No subway trip there found from ${esc(wtFromName())} right now${stepFree && subwayAda ? ' that’s step-free all the way' : ''}. Lines may not be running at this hour, or not to there.`;
+  const firstNote = nj ? 'Into New York: live from this board. ' : !f ? 'First train: live from this board where marked live. '
+    : fl.ok ? `First train: live from the MTA’s feed at ${esc(f.name)} where marked live. ` : `First train: the MTA’s live times at ${esc(f.name)} didn’t load, so it’s from the timetable too. `;
   $('chg-below').innerHTML = sfNote + (trips.length ? wtUnderHtml(sel) + trips.map(card).join('') : `<p class="cm-live">${none}</p>`)
-    + `<p class="cm-live">${note}${nj ? 'Into New York: live from this board. ' : 'First train: live from this board where marked live. '}Later trains (~): the MTA’s timetable, the usual wait for how often each line runs at this hour, and the MTA’s time to change; other lines’ service changes aren’t checked here. Fares from the MTA. Check before you travel.</p>`;
+    + `<p class="cm-live">${note}${firstNote}Later trains (~): the MTA’s timetable, the usual wait for how often each line runs at this hour, and the MTA’s time to change; other lines’ service changes aren’t checked here. Fares from the MTA. Check before you travel.</p>`;
   if (sel) wtShowMap(sel, dest); else wtHideMap();
 }
 // Searching: the box, then what matches (or the last places picked).
 function wtSearchView(focus) {
   wtHideMap();
   if (!$('wt-q')) {
-    $('chg-top').innerHTML = '<div class="wt-search"><input id="wt-q" class="wt-q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="A subway or Staten Island Railway station" aria-label="Where to: a station"></div>';
+    $('chg-top').innerHTML = `${wtFromRowHtml()}<div class="wt-search"><input id="wt-q" class="wt-q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="A subway or Staten Island Railway station" aria-label="Where to: a station"></div>`;
     $('wt-q').addEventListener('input', () => wtResults());
     $('wt-q').addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
@@ -858,10 +940,27 @@ function wtSearchView(focus) {
   wtResults();
   if (focus) setTimeout(() => { const q = $('wt-q'); if (q) q.focus(); }, 30);
 }
+// Choosing where from: the box (and Cancel), then this board and what matches
+// (or the last places picked).
+function wtFromView(focus) {
+  wtHideMap();
+  if (!$('wt-fq')) {
+    $('chg-top').innerHTML = '<div class="wt-search wt-fsearch"><input id="wt-fq" class="wt-q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Where you’re starting: a station" aria-label="From: a station"><button type="button" class="wt-change" data-wt-from-cancel>Cancel</button></div>';
+    $('wt-fq').addEventListener('input', () => wtResults());
+    $('wt-fq').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const b = document.querySelector('#chg-below [data-wt-from]');
+      if (b) { e.preventDefault(); b.click(); }
+    });
+  }
+  wtResults();
+  if (focus) setTimeout(() => { const q = $('wt-fq'); if (q) q.focus(); }, 30);
+}
 function wtResults() {
-  if (!whereShown() || whereKey) return;
-  const q = ($('wt-q') || {}).value || '';
-  const row = (e) => `<li><button type="button" class="wt-res" data-wt="${esc(e.key)}"><span class="wt-nm"><b>${esc(e.name)}</b>${e.names.length > 1 ? `<small>also ${esc(e.names.slice(1).join(', '))}</small>` : ''}</span><span class="wt-ln">${wtBullets(e.lines)}</span><small class="wt-boro">${esc(WT_BORO[e.boro] || '')}</small></button></li>`;
+  if (!whereShown() || (whereKey && !whereFromEdit)) return;
+  const from = whereFromEdit;
+  const q = ($(from ? 'wt-fq' : 'wt-q') || {}).value || '';
+  const row = (e) => `<li><button type="button" class="wt-res" ${from ? 'data-wt-from' : 'data-wt'}="${esc(e.key)}"><span class="wt-nm"><b>${esc(e.name)}</b>${e.names.length > 1 ? `<small>also ${esc(e.names.slice(1).join(', '))}</small>` : ''}</span><span class="wt-ln">${wtBullets(e.lines)}</span><small class="wt-boro">${esc(WT_BORO[e.boro] || '')}</small></button></li>`;
   let html;
   if (!wtStationList()) {
     loadSubwayNet(); loadSubwayData();
@@ -871,8 +970,11 @@ function wtResults() {
     html = hits.length ? `<ul class="wt-list" id="wt-results">${hits.map(row).join('')}</ul>` : '<p class="cm-live" id="wt-results">No station by that name. Try part of it: “Bedford”, “86”, “Atlantic”.</p>';
   } else {
     const rec = wtRecent().map(wtStation).filter(Boolean);
-    html = rec.length ? `<h3 class="wt-h">Recent</h3><ul class="wt-list" id="wt-results">${rec.map(row).join('')}</ul>`
-      : '<p class="cm-live" id="wt-results">Any of the 496 subway and Staten Island Railway stations. The ways there start here, with this board’s live times for the first train.</p>';
+    // (Choosing where from: this board first, to go back to it.)
+    const here = from ? `<ul class="wt-list wt-here"><li><button type="button" class="wt-res" data-wt-from=""><span class="wt-nm"><b>${esc(HUB.short || HUB.name)}</b><small>This board</small></span></button></li></ul>` : '';
+    html = here + (rec.length ? `<h3 class="wt-h">Recent</h3><ul class="wt-list" id="wt-results">${rec.map(row).join('')}</ul>`
+      : `<p class="cm-live" id="wt-results">${from ? 'Or any of the 496 subway and Staten Island Railway stations, with the MTA’s live times for the first train from there.'
+        : `Any of the 496 subway and Staten Island Railway stations. The ways there start ${whereFrom ? `at ${esc(wtFromName())}, with the MTA’s live times` : 'here, with this board’s live times'} for the first train.`}</p>`);
   }
   $('chg-below').innerHTML = html;
 }
@@ -884,10 +986,10 @@ function openWhere() {
   if (typeof NJ_HUB !== 'undefined' && NJ_HUB && typeof njHubAirportLoad === 'function') njHubAirportLoad();
   whereSel = null; whereMapFailed = false;
   wtHideMap();
-  $('chg-kind').textContent = `From ${HUB.short || HUB.name}`;
+  $('chg-kind').textContent = `Trip planner · ${HUB.short || HUB.name}`;
   $('chg-h').textContent = 'Where to?';
   $('chg-top').innerHTML = '';
-  whereKey = null;
+  whereKey = null; whereFrom = null; whereFromEdit = false;
   openSheet();
   renderWhere();
   setTimeout(() => { const q = $('wt-q'); if (q && whereShown() && !whereKey) q.focus(); }, 60);
@@ -897,6 +999,20 @@ document.addEventListener('click', (e) => {
   const pick = e.target.closest('[data-wt]');
   if (pick) { whereKey = pick.dataset.wt; whereSel = null; wtRemember(whereKey); renderWhere(); $('change').querySelector('.cm-body').scrollTop = 0; return; }
   if (e.target.closest('[data-wt-search]')) { whereKey = null; whereSel = null; $('chg-top').innerHTML = ''; wtSearchView(true); return; }
+  // From: Change, a station (or this board) picked, Cancel. Then the ways, or
+  // the search for where to when there's none yet.
+  const from = e.target.closest('[data-wt-from]');
+  // (Then the focus: on where to's box when there's no where to yet, else on From's Change; Cancel, back on Change.)
+  const after = (change) => setTimeout(() => { const el = change || whereKey ? document.querySelector('[data-wt-from-edit]') : $('wt-q'); if (el && whereShown()) el.focus(); }, 30);
+  if (from) {
+    whereFrom = from.dataset.wtFrom || null; whereFromEdit = false; whereSel = null;
+    if (whereFrom) wtRemember(whereFrom);
+    $('chg-top').innerHTML = '';
+    renderWhere(); $('change').querySelector('.cm-body').scrollTop = 0; after();
+    return;
+  }
+  if (e.target.closest('[data-wt-from-edit]')) { whereFromEdit = true; $('chg-top').innerHTML = ''; wtFromView(true); return; }
+  if (e.target.closest('[data-wt-from-cancel]')) { whereFromEdit = false; $('chg-top').innerHTML = ''; renderWhere(); after(true); return; }
   const m = e.target.closest('[data-wtmap]');
   if (m) { wtPick(m.dataset.wtmap); return; }
   const s = e.target.closest('[data-wtsort]');
@@ -919,4 +1035,4 @@ document.addEventListener('click', (e) => {
   if (d) d.addEventListener('close', () => { whereMapSig = ''; whereTrips = []; const b = $('chg-map'); b.classList.remove('wt-map'); if (WT_MAP_LABEL) b.setAttribute('aria-label', WT_MAP_LABEL); });
 })();
 // Kept current while open (the board's live times move on).
-setInterval(() => { if (whereShown() && whereKey) renderWhere(); }, 30000);
+setInterval(() => { if (whereShown() && whereKey && !whereFromEdit) renderWhere(); }, 30000);

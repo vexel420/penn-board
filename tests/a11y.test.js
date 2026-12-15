@@ -52,6 +52,11 @@ module.exports = [
       await axeCheck(p, t, 'Where to, the stations found');
       await p.click('#wt-results .wt-res'); await p.waitForTimeout(2500);
       await axeCheck(p, t, 'Where to, the ways to a station');
+      // From (route me, step 1): choosing where the ways start.
+      await p.click('.wt-from [data-wt-from-edit]'); await p.waitForTimeout(400);
+      await axeCheck(p, t, 'Where to, choosing where from');
+      await p.fill('#wt-fq', 'kings hwy'); await p.waitForTimeout(400);
+      await axeCheck(p, t, 'Where to, the stations to start from');
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
     },
