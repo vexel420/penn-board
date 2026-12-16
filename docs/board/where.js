@@ -511,6 +511,7 @@ function wtBusAsk(codes) {
 // (A stop the MTA's notices say is closed or skipped for that route now: none.)
 function wtBusLeg(ctx, rd, a, b, T) {
   const ps = wtBus.byRd.get(rd) || [];
+  if (ctx.noExp && wtBusExp(rd.split('|')[0])) return null;
   if (ctx.busShut && (wtBusShut(ctx, rd, a) || wtBusShut(ctx, rd, b))) return null;
   const pick = (mm) => {
     let n = 0, sum = 0, most = null;
@@ -1335,9 +1336,20 @@ function wtTrips(dest, nowS, ctx = wtCtx(nowS)) {
   // after the fastest.)
   const hasBus = (x) => x.chain.some((c) => c.kind === 'bus');
   const first = Math.min(...out.map((x) => x.at));
-  return out.filter((x) => !(hasBus(x) && x.at - first > 900)
-    && !out.some((y) => y !== x && (hasBus(x) || hasBus(y)) && y.changes < x.changes && y.at <= x.at && y.fare != null && (x.fare == null || y.fare <= x.fare)))
-    .sort((a, b) => a.at - b.at);
+  const res = out.filter((x) => !(hasBus(x) && x.at - first > 900)
+    && !out.some((y) => y !== x && (hasBus(x) || hasBus(y)) && y.changes < x.changes && y.at <= x.at && y.fare != null && (x.fare == null || y.fare <= x.fare)));
+  // The cheapest (owner, Dec 16): where the ways take an express bus ($7.25),
+  // the cheapest way without one too, when it costs less and is at most an
+  // hour slower (Hylan Blvd to Times Sq: the Staten Island Railway, the ferry
+  // and the subway, $3.00, beside the SIM1C), so Sort by Cheapest has it.
+  const isExp = (x) => x.chain.some((c) => c.kind === 'bus' && wtBusExp(c.route));
+  if (!ctx.noExp && ctx.bus && res.some(isExp)) {
+    const low = Math.min(...res.map((x) => (x.fare == null ? Infinity : x.fare)));
+    const alt = wtTrips(dest, nowS, { ...ctx, noExp: true }).filter((x) => x.fare != null && x.fare < low && x.at - first <= 3600)
+      .sort((a, b) => a.fare - b.fare || a.at - b.at)[0];
+    if (alt) res.push(alt);
+  }
+  return res.sort((a, b) => a.at - b.at);
 }
 // The same stations by another line, the times about the same (the N or the Q
 // to Union Sq at night): one way, "the N or the Q". Not a live train: that one's its own.
@@ -1393,39 +1405,88 @@ const wtCap = (s) => s.replace(/^./, (c) => c.toUpperCase());
 // "a" or "an" before a number of minutes said aloud ("an 8-min walk", "an 11-min walk").
 const wtA = (n) => (/^(8|11|18|8\d)$/.test(String(n)) ? 'an' : 'a');
 // (From or to an address: `from`, `to`; the last walk is the trip's, not a leg.)
+// ---------- MTA fares (owner, Dec 16: "make sure all of this data is calculated in the cheapest option") ----------
+// The MTA's Passenger Tariff, effective Jan 4, 2026 (mta.info/document/195636):
+// $3.00 for the subway, a local bus or the Staten Island Railway; $7.25 for
+// an express bus. Each fare carries one transfer within two hours of paying it:
+// free between the subway, local buses (not the same route), the Staten Island
+// Railway, and from an express bus to any of them or to another express bus
+// (not the same route); to an express bus from the subway, a local bus or the
+// railway, the difference ($4.25). The Supplement, Special Transfer Rules
+// (mta.info/document/195641), Appendix IV: a second free transfer for a
+// Staten Island local bus, then the railway to St. George, then the subway at
+// the stations it lists or the M55, M20 or M15; and the other way, the subway
+// or a Manhattan local bus, the railway from St. George, then a Staten Island
+// local bus it lists. (Its Appendix II's second transfers are between two
+// buses in a row, which no way here takes; Appendix I's walks between
+// stations count as the subway's own changes.)
+const WT_SIR_PAID = WT_TOLLED; // St. George, Tompkinsville
+const WT_IV_SUBWAY = new Set(['420', '419', '229', '418', 'A38', 'M22', '230', '142', '139', 'M23', 'R27', 'R26']);
+const WT_IV_MBUS = new Set(['M55', 'M20', 'M15', 'M15-SBS']);
+const WT_IV_SIBUS = new Set(['S51', 'S81', 'S53', 'S93', 'S54', 'S55', 'S56', 'S57', 'S59', 'S74', 'S84', 'S76', 'S86', 'S78', 'S79-SBS', 'S89']);
+// A way's paid parts in order: { k: subway | bus | exp | sir, route, dep, s, t }.
+// A run of subway rides is one part; the railway only where it takes a fare.
+function wtFareSegs(chain) {
+  const segs = [];
+  for (const x of chain) {
+    if (x.kind === 'bus') segs.push({ k: wtBusExp(x.route) ? 'exp' : 'bus', route: String(x.route).toUpperCase(), dep: x.dep });
+    else if (x.kind === 'ride' && x.route === 'SI') { if (WT_SIR_PAID.has(x.s) || WT_SIR_PAID.has(x.t)) segs.push({ k: 'sir', dep: x.dep, s: x.s, t: x.t }); }
+    else if (x.kind === 'ride') { const l = segs[segs.length - 1]; if (l && l.k === 'subway') l.t = x.t; else segs.push({ k: 'subway', dep: x.dep, s: x.s, t: x.t }); }
+  }
+  return segs;
+}
+const WT_FARE_NAME = { subway: 'subway', bus: 'bus', exp: 'express bus', sir: 'Staten Island Railway' };
+// The cheapest the tariff allows: { fare, why (words after the price) }.
+function wtMtaFare(segs) {
+  const P = (x) => (x.k === 'exp' ? FARES.expressBus : FARES.subway);
+  const step = Math.round((FARES.expressBus - FARES.subway) * 100) / 100;
+  const ok = (pay, a, b) => b.dep - pay.dep <= 7200 && !(a.k === b.k && (a.k === 'bus' || a.k === 'exp') && a.route === b.route) && !(a.k === 'sir' && b.k === 'sir');
+  const up = (a, b) => (b.k === 'exp' && a.k !== 'exp' ? step : 0);
+  const second = (a, b, c) => c.dep - a.dep <= 7200 && b.k === 'sir' && (
+    (a.k === 'bus' && /^S\d/.test(a.route) && b.t === 'S31' && !WT_SIR_PAID.has(b.s) && ((c.k === 'subway' && WT_IV_SUBWAY.has(c.s)) || (c.k === 'bus' && WT_IV_MBUS.has(c.route))))
+    || ((a.k === 'subway' || (a.k === 'bus' && /^M\d/.test(a.route))) && b.s === 'S31' && !WT_SIR_PAID.has(b.t) && c.k === 'bus' && WT_IV_SIBUS.has(c.route)));
+  const n = segs.length, best = new Array(n + 1).fill(Infinity), pick = [];
+  best[n] = 0;
+  for (let i = n - 1; i >= 0; i--) {
+    const a = segs[i], b = segs[i + 1], c = segs[i + 2];
+    const opts = [];
+    if (c && ok(a, a, b) && second(a, b, c)) opts.push([3, P(a) + up(a, b)]);
+    if (b && ok(a, a, b)) opts.push([2, P(a) + up(a, b)]);
+    opts.push([1, P(a)]);
+    for (const [len, cost] of opts) if (cost + best[i + len] < best[i] - 0.001) { best[i] = cost + best[i + len]; pick[i] = len; }
+  }
+  const groups = [];
+  for (let i = 0; i < n; i += pick[i]) groups.push(segs.slice(i, i + pick[i]));
+  const N = (x) => WT_FARE_NAME[x.k];
+  const chg = (a, b, whole) => (up(a, b) ? `the change from the ${N(a)} to the express bus costs the difference, ${money(step)} more`
+    : a.k === b.k ? `the change between the ${a.k === 'bus' ? 'buses' : 'express buses'} is free`
+      : whole && [a.k, b.k].sort().join() === 'bus,subway' ? 'the change between the bus and the subway is free' : `the change from the ${N(a)} to the ${N(b)} is free`);
+  const desc = (g, whole) => (g.length === 1 ? '' : g.length === 2 ? chg(g[0], g[1], whole)
+    : `${chg(g[0], g[1], false)}, and on to the ${N(g[2])} free too (the MTA’s special transfer from Staten Island)`);
+  let why;
+  if (groups.length === 1) why = groups[0].length === 1 ? (groups[0][0].k === 'exp' ? ': the express bus fare' : '') : `: ${desc(groups[0], true)}`;
+  else if (groups.length === 2 && groups[0].length > 1 && groups[1].length === 1) why = `: ${desc(groups[0], false)}, the ${N(groups[1][0])} after it ${groups[1][0].k === 'exp' ? `takes its own fare, ${money(FARES.expressBus)}` : 'isn’t'}`;
+  else why = `: ${groups.length} fares, ${groups.every((g) => g.length > 1) ? 'each with one free change' : 'with the free changes the MTA allows'}${groups.some((g) => g.length > 1 && up(g[0], g[1])) ? ', and the difference for an express bus' : ''}`;
+  return { fare: Math.round(best[0] * 100) / 100, why };
+}
 function wtTrip(lab, lead, from, to) {
   const end = lab.kind === 'out' ? lab : null;
   const chain = wtChain(end ? end.prev : lab);
   const rides = chain.filter((x) => x.kind === 'ride');
   const sir = rides.filter((x) => x.route === 'SI'), sub = rides.filter((x) => x.route !== 'SI');
   const ferry = chain.some((x) => x.kind === 'ferry');
-  const sirPaid = sir.some((x) => WT_TOLLED.has(x.s) || WT_TOLLED.has(x.t));
   const buses = chain.filter((x) => x.kind === 'bus').length;
-  const exp = chain.some((x) => x.kind === 'bus' && wtBusExp(x.route));
-  // Fares (the MTA, 2026): $3.00 a subway trip, changes between lines free; the
-  // Staten Island Railway takes its fare only at St. George and Tompkinsville;
-  // the ferry is free (NYC DOT). A local bus: the same $3.00, with one free
-  // transfer between it and the subway (or another local bus): a bus, the
-  // subway and a bus again is two fares, as is the subway, a bus and the
-  // subway again. An express bus: its own fare, not in the app's fare table
-  // (no official source for it reachable here): named, no price.
-  const segs = [];
-  for (const x of chain) if (x.kind === 'bus') segs.push('bus'); else if (x.kind === 'ride' && x.route !== 'SI' && segs[segs.length - 1] !== 'subway') segs.push('subway');
+  // Fares: the MTA's Passenger Tariff (effective Jan 4, 2026; mta.info/document/195636)
+  // and its Special Transfer Rules (mta.info/document/195641), worked out the
+  // cheapest way they allow (wtMtaFare). The ferry is free (NYC DOT).
   let fare, text;
-  if (sir.length && (sub.length || buses)) { fare = null; text = `${ferry ? 'the ferry is free; then the' : 'the'} ${sub.length && buses ? `subway, ${exp ? 'express bus' : 'bus'}` : sub.length ? 'subway' : exp ? 'express bus' : 'bus'} and Staten Island Railway fares`; }
-  else if (sir.length) { fare = sirPaid ? FARES.subway : 0; text = sirPaid ? `${money(FARES.subway)} one way${ferry ? ' (the ferry is free)' : ''}: the Staten Island Railway takes its fare at St. George and Tompkinsville` : 'free: the Staten Island Railway takes its fare only at St. George and Tompkinsville'; }
-  else if (buses && exp) {
-    fare = null;
-    text = `the MTA’s express bus fare${segs.length > 1 ? `, with the ${sub.length ? 'subway' : 'local bus'} fare` : ''} (express bus fares aren’t shown here)${ferry ? '; the ferry is free' : ''}`;
-  } else if (buses) {
-    const paid = Math.ceil(segs.length / 2);
-    fare = Math.round(FARES.subway * paid * 100) / 100;
-    const why = segs.length === 2 ? (sub.length ? ': the change between the bus and the subway is free' : ': the change between the buses is free')
-      : segs.length === 3 ? `: the change from the ${segs[0]} to the ${segs[1]} is free, the ${segs[2]} after it isn’t`
-        : segs.length > 3 ? `: ${paid} fares, each with one free change` : '';
-    text = `${money(fare)} one way${ferry ? ' (the ferry is free)' : ''}${why}`;
-  } else if (sub.length) { fare = FARES.subway; text = `${money(FARES.subway)} one way${ferry ? ' (the ferry is free)' : ''}; changes between subway lines are free`; }
-  else { fare = 0; text = ''; }
+  const segs = wtFareSegs(chain);
+  if (!segs.length) {
+    if (sir.length) { fare = 0; text = `free${ferry ? ' (the ferry is free too)' : ''}: the Staten Island Railway takes its fare only at St. George and Tompkinsville`; }
+    else { fare = 0; text = ''; }
+  } else if (segs.length === 1 && segs[0].k === 'subway') { fare = FARES.subway; text = `${money(FARES.subway)} one way${ferry ? ' (the ferry is free)' : ''}; changes between subway lines are free`; }
+  else if (segs.length === 1 && segs[0].k === 'sir') { fare = FARES.subway; text = `${money(FARES.subway)} one way${ferry ? ' (the ferry is free)' : ''}: the Staten Island Railway takes its fare at St. George and Tompkinsville`; }
+  else { const m = wtMtaFare(segs); fare = m.fare; text = `${money(fare)} one way${ferry ? ' (the ferry is free)' : ''}${m.why}`; }
   // The railroads: a ticket for each, from where you get on its trains to
   // where you get off (a change between them on the same ticket), and the
   // subway's fare besides (no free transfer).
@@ -2125,7 +2186,7 @@ function renderWhere() {
     + (!rrs.length ? '' : priceable.length ? `${wtCap(and(priceable.map((rr) => WT_RR[rr].poss)))} fares from TrainTime${rails.has('njt') ? '; NJ Transit’s aren’t shown' : ''}. ` : 'NJ Transit’s fares aren’t shown. ');
   // (Buses: the MTA's timetable, Bus Time's next bus where it's in; the walks to and from a stop, about.)
   const buses = trips.flatMap((x) => x.chain.filter((c) => c.kind === 'bus'));
-  const busNote = buses.length ? `Buses: the MTA’s bus timetable, the usual wait for how often each route runs at that hour, live from MTA Bus Time where marked live${buses.some((c) => wtBusExp(c.route)) ? '; express buses take their own fare, not shown here' : ''}. Walks to and from a bus stop are worked out from the distance (about). ` : '';
+  const busNote = buses.length ? `Buses: the MTA’s bus timetable, the usual wait for how often each route runs at that hour, live from MTA Bus Time where marked live${buses.some((c) => wtBusExp(c.route)) ? `; an express bus is ${money(FARES.expressBus)}, and from the subway or a local bus the difference (the MTA’s fare tariff)` : ''}. Walks to and from a bus stop are worked out from the distance (about). ` : '';
   // (The notices checked: the buses', the railroads' and PATH's, once read.)
   const notesNote = !ctx.rail ? '' : wtNotes ? 'The MTA’s bus, LIRR and Metro-North notices and PATH’s are checked: a way shows those in effect for it; a cancelled train or a closed bus stop isn’t used. ' : 'The buses’ and railroads’ service notices haven’t loaded yet. ';
   const make = wtRouteHref(trips, dest);

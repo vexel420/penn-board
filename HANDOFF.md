@@ -2421,8 +2421,8 @@ The owner: "Build these: Express buses aren't in Where to … A bus can't be use
 
 - **Express buses:**
   - In `docs/bus-routes.json` (Dec 16: 345 routes, 77 express, 1,424 patterns, 13,463 stops, about 1.3 MB). A bus is taken only where it lets people on and got off only where it lets them off (`wtBusOn`, `wtBusOff`): the BM1 toward Manhattan isn't boarded at E 23 St and 1 Av.
-  - Fare (`wtTrip`): "The MTA's express bus fare[, with the subway fare | the local bus fare] (express bus fares aren't shown here)", no price and no total: the app's fare table has no official express fare, and mta.info can't be reached from here. With the Staten Island Railway: "the express bus and Staten Island Railway fares".
-  - The note under the ways adds "; express buses take their own fare, not shown here" when a way has one.
+  - Fare: $7.25 (`FARES.expressBus`), from the owner's copy of the MTA's Passenger Tariff (below, "Fares from the MTA's tariff").
+  - The note under the ways adds "; an express bus is $7.25, and from the subway or a local bus the difference (the MTA's fare tariff)" when a way has one.
 - **A bus between two stations, and to or from a railroad or PATH station** (`wtBusHops`, `netRoute`):
   - From any station the router reaches (subway, Staten Island Railway, the railroads, PATH): the bus stops within 4 min of it (+2 to the platform), each pattern through them, and the stations within 4 min of its later stops; the quickest of each route to each station, rides up to 60 min. Not to the same station complex, a station joined by a walkway, or where walking is about as quick.
   - A bus in the middle of a way: one per way, and none where the way already has a bus from or to a place; the walk from its stop to the station is "about". A way with one is kept only if it beats the others by 3 min (`WT_BUS_EDGE`). Not offered last to a place (the bus to a place does that).
@@ -2437,7 +2437,22 @@ The owner: "Build these: Express buses aren't in Where to … A bus can't be use
   - The note under the ways: "The MTA's bus, LIRR and Metro-North notices and PATH's are checked: a way shows those in effect for it; a cancelled train or a closed bus stop isn't used." Before they load: "The buses' and railroads' service notices haven't loaded yet."
 - **About page:** MTA buses now names express buses and the notices.
 - **Tests:** where "express buses, a bus between two stations …" (noon on the next weekday the railroads' timetables cover; the notices put in place): BM1 boarding; Hylan Blvd to Times Sq by the SIM1C, fare named; Kings Hwy to Kings Hwy by the B82 SBS, its steps and fare; a B82 notice shown, and a stop closed by one not used; Jamaica-179 St to an LIRR station by bus; an LIRR train cancelled, the next one taken; a notice about another train not shown; Metro-North's "train #1643"; PATH's notice; a feed parsed. Every other where test sets `wtNotes` empty first (`loadAll`).
-- **Not yet** (in the plan doc, "For later review"): express bus fares in dollars; where a detoured bus goes.
+- **Not yet** (in the plan doc, "For later review"): where a detoured bus goes.
+
+### Fares from the MTA's tariff, the cheapest way (owner, Dec 16)
+
+The owner sent the MTA's Passenger Tariff (mta.info/document/195636) and its Supplement, Special Transfer Rules (mta.info/document/195641), both effective Jan 4, 2026, with screenshots of mta.info's fares page ("Express buses cost $7.25"; "If you transfer from the subway or local bus to an express bus, you'll be charged the difference"). Then: "Please make sure all of this data is calculated in the cheapest option".
+
+- **The fares** (airport.js `FARES`): `subway` $3.00 (also a local bus and the Staten Island Railway); `expressBus` $7.25.
+- **Each way's MTA fare** (where.js `wtFareSegs`, `wtMtaFare`): the way's paid parts in order (a run of subway rides is one; the Staten Island Railway only where it takes a fare, at St. George and Tompkinsville), then the cheapest way to pay for them (worked out over every way of grouping them), by the tariff:
+  - each fare carries one transfer within two hours of paying it (the parts' departure times): free between the subway, a local bus (not the same route), the railway; free from an express bus to any of them or to another express bus (not the same route); to an express bus from the subway, a local bus or the railway, the difference, $4.25;
+  - the Supplement's Appendix IV: a Staten Island local bus, the railway to St. George, then the subway at Bowling Green, Wall St (both), Fulton St, South Ferry, Rector St (both), Broad St or Whitehall St, or the M55, M20 or M15 (SBS): one fare; the other way, the subway or a Manhattan local bus, the railway from St. George past Tompkinsville, then the S51/81, S53/93, S54, S55, S56, S57, S59, S74/84, S76/86, S78, S79 SBS or S89: one fare;
+  - Appendix II's second transfers are between two buses in a row; no way here takes two buses in a row, so they never apply. Appendix I's walks are the subway's own changes.
+  - Words: "$3.00 one way (the ferry is free): the change from the Staten Island Railway to the subway is free"; "$7.25 one way: the change from the subway to the express bus costs the difference, $4.25 more"; "…, and on to the subway free too (the MTA's special transfer from Staten Island)"; "$6.00 one way: the change from the bus to the subway is free, the bus after it isn't".
+  - Before: the subway and the railway together had no total ("the subway and Staten Island Railway fares"); World Trade Center to Tottenville is now $3.00.
+- **The cheapest way** (`wtTrips`, at the end): where the ways take an express bus, the search again without express buses (`ctx.noExp`, in `wtBusLeg`), and the cheapest of those when it costs less and is at most an hour slower. Hylan Blvd to Times Sq: the SIM1C ($7.25, 103 min) and the Staten Island Railway, the ferry and the 1 ($3.00, 107 min). Sort by Cheapest and its tag use each way's `fare`, as before.
+- **Not counted:** reduced fares ($1.50; express $3.60 off-peak), the 7-day caps ($35; $67 with express buses), children, students, Single Ride Tickets, NICE, Bee-Line and the other non-MTA transfers: the ways are for one adult paying a full fare.
+- **Tests:** where "express buses, a bus between two stations …": the Hylan Blvd ways both ways ($7.25; the $4.25 difference), the $3.00 way beside them, and 14 fares worked out from made-up ways (the railway, Appendix IV's listed stations and routes and others not listed, express to express, the same route twice, over two hours). where "the Staten Island Ferry …": World Trade Center to Tottenville, $3.00.
 
 ### Tests that depended on the hour or a busy machine (full runs, Dec 15 and 16; CI, Dec 16)
 

@@ -18,7 +18,10 @@
 // (njtransit.com/ewr); PATH $3.00; NJ Transit local bus one zone $1.90
 // (NJ Transit Northern Intrastate fare chart). Update here when fares change.
 // Newark Airport Express $23.50 one way (newarkairport.com, Nov 2026).
-const FARES = { subway: 3.00, cityOff: 5.25, cityPeak: 7.25, airtrainJfk: 8.75, njtEwr: 17.25, njtNewarkEwr: 12.30, path: 3.00, njtBus1: 1.90, ewrExpress: 23.50 };
+// MTA express bus $7.25; from the subway or a local bus to an express bus,
+// the difference (MTA Passenger Tariff, effective Jan 4, 2026, sections II
+// and V; mta.info/document/195636).
+const FARES = { subway: 3.00, expressBus: 7.25, cityOff: 5.25, cityPeak: 7.25, airtrainJfk: 8.75, njtEwr: 17.25, njtNewarkEwr: 12.30, path: 3.00, njtBus1: 1.90, ewrExpress: 23.50 };
 // LIRR and Metro-North fares: the railroads' own, from the MTA's TrainTime
 // (the same source as the board's trains), one-way adult, CityTicket where it
 // applies (within the city). Cached for the visit. null while loading.

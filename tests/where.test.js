@@ -327,7 +327,7 @@ module.exports = [
       const w = res['wtc.html'], s = res['stg.html'];
       const wl = (w.trips[0] || {}).legs || [];
       t.check(w.ferry && wl.includes('ferry:whitehall>stgeorge') && /^SI:S31>S09$/.test(wl[wl.length - 1] || ''), `World Trade Center to Tottenville: the subway to the ferry, the ferry, then the Staten Island Railway (${wl.join(' then ')})`);
-      t.check(w.trips[0] && w.trips[0].fare === null && /^The ferry is free; then the subway and Staten Island Railway fares$/.test(w.trips[0].text), `its fare: the ferry free, then both fares (${w.trips[0] && w.trips[0].text})`);
+      t.check(w.trips[0] && w.trips[0].fare === 3 && /^\$3\.00 one way \(the ferry is free\): the change from the subway to the Staten Island Railway is free$/.test(w.trips[0].text), `its fare: one, the ferry free and the change from the subway to the railway free (the MTA's tariff, section VI) (${w.trips[0] && w.trips[0].text})`);
       const sl = (s.trips[0] || {}).legs || [];
       t.check(sl[0] === 'ferry:stgeorge>whitehall' && sl.length >= 2, `St. George to Times Sq: the ferry first, then the subway (${sl.join(' then ')})`);
       t.check(s.trips[0] && s.trips[0].fare === 3 && /the ferry is free/.test(s.trips[0].text), `$3.00, the ferry free (${s.trips[0] && s.trips[0].text})`);
@@ -1336,8 +1336,8 @@ module.exports = [
       const legsOf = `(x) => { const div = document.createElement('div'); if (x) div.innerHTML = wtLegsHtml(x); return [...div.querySelectorAll('li')].map((li) => li.lastElementChild.textContent.replace(/\\s+/g, ' ')); }`;
       const p = await h.open('tsq.html', { settle: 2000 });
       await loadAll(p);
-      await p.evaluate(() => { try { localStorage.removeItem('whereRecent'); } catch {} openWhere(); wtLoadBus(); });
-      await p.waitForFunction(() => wtBus !== undefined && wtStationList() && ['lirr', 'mnr', 'njt'].every((rr) => ttOf(rr)) && wtRailList().length > 300, null, { timeout: 90000 });
+      await p.evaluate(() => { try { localStorage.removeItem('whereRecent'); } catch {} openWhere(); wtLoadBus(); loadSiFerry(); });
+      await p.waitForFunction(() => wtBus !== undefined && sifData !== undefined && wtStationList() && ['lirr', 'mnr', 'njt'].every((rr) => ttOf(rr)) && wtRailList().length > 300, null, { timeout: 90000 });
       const r = await p.evaluate(`(${AT_NOON})((noon) => {
         const ctxOf = ${CTX}, legs = ${legsOf}, ctx = ctxOf(noon, false);
         const out = {};
@@ -1351,6 +1351,10 @@ module.exports = [
         whereFrom = 'a:40.54000,-74.16500:Staten Island:Hylan Blvd';
         const hy = wtTrips(wtSearch('times sq')[0], noon, ctx);
         out.hylan = hy.map((x) => ({ chain: x.chain.map((c) => c.kind + ':' + (c.route || '')).join(' > '), fare: x.fare, text: x.fareText }));
+        // And back: the subway, then the express bus: the difference.
+        whereFrom = wtSearch('times sq')[0].key;
+        const back = wtTrips(wtPlace ? wtPlace('a:40.54000,-74.16500:Staten Island:Hylan Blvd') : null, noon, ctx).filter((x) => x.chain.some((c) => c.kind === 'ride') && x.chain.some((c) => c.kind === 'bus' && wtBusExp(c.route)));
+        out.back = back.map((x) => ({ chain: x.chain.map((c) => c.kind + ':' + (c.route || '')).join(' > '), fare: x.fare, text: x.fareText }));
         // A bus between two stations: Kings Hwy (B Q) to Kings Hwy (F), the B82 SBS.
         const kh = wtSearch('kings hwy');
         const bq = kh.find((e) => !e.rail && e.lines.includes('B')), fF = kh.find((e) => !e.rail && e.lines.includes('F'));
@@ -1397,6 +1401,25 @@ module.exports = [
         wtNotes = { bus: [], lirr: [], mnr: [], path: [{ id: 'p1', text: 'JSQ-33 trains are running with delays', urgent: true }] };
         out.path = pt ? wtTripNotes(pt).map((n) => n.text) : null;
         wtNotes = { bus: [], lirr: [], mnr: [], path: [] };
+        // Fares, the cheapest the MTA's tariff allows (synthetic ways; dep: minutes).
+        const S = (k, m, x = {}) => ({ k, dep: noon + m * 60, ...x });
+        const F = (segs) => { const r = wtMtaFare(segs); return r.fare + r.why; };
+        out.fares = {
+          subSir: F([S('subway', 0, { s: '420' }), S('sir', 40, { s: 'S31', t: 'S09' })]),
+          ivTo: F([S('bus', 0, { route: 'S78' }), S('sir', 20, { s: 'S19', t: 'S31' }), S('subway', 60, { s: '142' })]),
+          ivToNot: F([S('bus', 0, { route: 'S78' }), S('sir', 20, { s: 'S19', t: 'S31' }), S('subway', 60, { s: '127' })]),
+          ivFrom: F([S('subway', 0, { s: '127' }), S('sir', 50, { s: 'S31', t: 'S19' }), S('bus', 80, { route: 'S78' })]),
+          ivFromNot: F([S('subway', 0, { s: '127' }), S('sir', 50, { s: 'S31', t: 'S19' }), S('bus', 80, { route: 'S62' })]),
+          subExp: F([S('subway', 0), S('exp', 20, { route: 'SIM1C' })]),
+          expSub: F([S('exp', 0, { route: 'SIM1C' }), S('subway', 60)]),
+          expExp: F([S('exp', 0, { route: 'SIM1C' }), S('exp', 60, { route: 'SIM3C' })]),
+          expSame: F([S('exp', 0, { route: 'SIM1C' }), S('exp', 60, { route: 'SIM1C' })]),
+          busSubBus: F([S('bus', 0, { route: 'B82-SBS' }), S('subway', 20), S('bus', 50, { route: 'B6' })]),
+          late: F([S('subway', 0), S('bus', 125, { route: 'B6' })]),
+          sirExp: F([S('sir', 0, { s: 'S19', t: 'S31' }), S('exp', 30, { route: 'SIM1C' })]),
+          sameBus: F([S('bus', 0, { route: 'M15' }), S('bus', 30, { route: 'M15' })]),
+          subBusExp: F([S('subway', 0), S('bus', 20, { route: 'B6' }), S('exp', 40, { route: 'BM1' })]),
+        };
         // Parsing a feed: in effect now; a notice that says the change is over isn't one.
         const feed = { entity: [
           { id: 'a', alert: { active_period: [{ start: noon - 3600, end: noon + 3600 }], informed_entity: [{ route_id: 'M15+' }], header_text: { translation: [{ language: 'en', text: 'M15 SBS buses are detoured' }] }, 'transit_realtime.mercury_alert': { alert_type: 'Detour' } } },
@@ -1407,7 +1430,11 @@ module.exports = [
       })`);
       t.check(r.bm1.pats && r.bm1.leg && r.bm1.off && r.bm1.fromOff === null, `the BM1 toward Manhattan: rides at noon, but not from E 23 St and 1 Av, where it only lets people off (${JSON.stringify(r.bm1)})`);
       const hy = r.hylan[0];
-      t.check(hy && /^bus:SIM/.test(hy.chain) && hy.fare === null && /^The MTA’s express bus fare, with the subway fare \(express bus fares aren’t shown here\)$/.test(hy.text), `Hylan Blvd, Staten Island, to Times Sq: an express bus, then the subway; its fare named, no price (${JSON.stringify(r.hylan.slice(0, 2))})`);
+      t.check(hy && /^bus:SIM/.test(hy.chain) && hy.fare === 7.25 && /^\$7\.25 one way: the change from the express bus to the subway is free$/.test(hy.text), `Hylan Blvd, Staten Island, to Times Sq: an express bus, then the subway; $7.25, the change free (the MTA's tariff) (${JSON.stringify(r.hylan.slice(0, 2))})`);
+      const cheap = r.hylan.find((x) => !/bus:SIM/.test(x.chain));
+      t.check(cheap && cheap.fare === 3 && /ride:SI > ferry:/.test(cheap.chain) && /^\$3\.00 one way \(the ferry is free\): the change from the Staten Island Railway to the subway is free$/.test(cheap.text), `and the cheapest without an express bus, for Sort by Cheapest: the Staten Island Railway, the ferry and the subway, $3.00 (${cheap && `${cheap.chain}: ${cheap.text}`})`);
+      const bk = r.back[0];
+      t.check(bk && /^ride:.* > bus:SIM/.test(bk.chain) && bk.fare === 7.25 && /^\$7\.25 one way: the change from the subway to the express bus costs the difference, \$4\.25 more$/.test(bk.text), `Times Sq to Hylan Blvd: the subway, then an express bus; $3.00 and the $4.25 difference (${JSON.stringify(r.back.slice(0, 2))})`);
       t.check(r.kh && /^bus:B82-SBS > walk:$/.test(r.kh.chain), `Kings Hwy (B Q) to Kings Hwy (F): the B82 SBS between them (${r.kh && r.kh.chain}, ${r.kh && r.kh.min} min)`);
       t.check(r.kh && r.kh.fare === 3 && /^\$3\.00 one way/.test(r.kh.text), `the bus between two stations: one fare (${r.kh && r.kh.text})`);
       t.check(r.kh && r.kh.legs.some((x) => /^Walk to .+ \(about \d+ min\), then the B82/.test(x)) && r.kh.legs.some((x) => /^Walk to Kings Hwy \(about \d+ min\)/.test(x)) && !r.kh.legs.some((x) => /[A-Z]{4,}\/|\/[A-Z]{4,}/.test(x)) && r.kh.legs.some((x) => /Kings Hwy\/McDonald Av/.test(x)), `its steps: a walk to the stop, the bus, a walk to the station (about); stop names not in capitals (${r.kh && r.kh.legs.join(' / ')})`);
@@ -1418,6 +1445,24 @@ module.exports = [
       t.check(r.lnotes && r.lnotes.length === 1 && r.lnotes[0].includes(r.train1), `a notice about the train taken shows, not one about another train (${JSON.stringify(r.lnotes)})`);
       t.check(r.mnr.join() === 'mnr:1643', `Metro-North's "train #1643" (${r.mnr.join()})`);
       t.check(r.path && r.path.join() === 'JSQ-33 trains are running with delays', `PATH's urgent notice on a way by PATH (${JSON.stringify(r.path)})`);
+      const fx = {
+        subSir: '3: the change from the subway to the Staten Island Railway is free',
+        ivTo: '3: the change from the bus to the Staten Island Railway is free, and on to the subway free too (the MTA’s special transfer from Staten Island)',
+        ivToNot: '6: the change from the bus to the Staten Island Railway is free, the subway after it isn’t',
+        ivFrom: '3: the change from the subway to the Staten Island Railway is free, and on to the bus free too (the MTA’s special transfer from Staten Island)',
+        ivFromNot: '6: the change from the subway to the Staten Island Railway is free, the bus after it isn’t',
+        subExp: '7.25: the change from the subway to the express bus costs the difference, $4.25 more',
+        expSub: '7.25: the change from the express bus to the subway is free',
+        expExp: '7.25: the change between the express buses is free',
+        expSame: '14.5: 2 fares, with the free changes the MTA allows',
+        busSubBus: '6: the change from the bus to the subway is free, the bus after it isn’t',
+        late: '6: 2 fares, with the free changes the MTA allows',
+        sirExp: '7.25: the change from the Staten Island Railway to the express bus costs the difference, $4.25 more',
+        sameBus: '6: 2 fares, with the free changes the MTA allows',
+        subBusExp: '10.25: the change from the subway to the bus is free, the express bus after it takes its own fare, $7.25',
+      };
+      const bad = Object.keys(fx).filter((k) => r.fares[k] !== fx[k]);
+      t.check(!bad.length, `fares, the cheapest the MTA's tariff allows: the change to the railway free, Appendix IV's second transfer (listed stations and routes only), an express bus $7.25 and the $4.25 difference, two hours, not the same route${bad.length ? `: ${bad.map((k) => `${k}: ${r.fares[k]}`).join(' | ')}` : ''}`);
       t.check(r.parsed.join(' ') === 'a:M15-SBS', `a feed's notices: the one in effect now, its route M15 SBS; not one later, nor one that says it's over (${r.parsed.join(' ')})`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
