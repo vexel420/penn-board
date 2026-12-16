@@ -13,15 +13,53 @@
 // local bus $3.00 (MTA, from Jan 4, 2026); LIRR CityTicket $5.25 off-peak,
 // $7.25 peak, Penn to Jamaica or Woodside (laguardiaairport.com); AirTrain
 // JFK $8.75 (jfkairport.com); Q70 LaGuardia Link free (laguardiaairport.com);
-// NJ Transit New York Penn to Newark Airport $17.25 with the AirTrain, and
-// Newark Penn to Newark Airport $12.30 with the AirTrain, "+ $3.00 for PATH"
-// (njtransit.com/ewr); PATH $3.00; NJ Transit local bus one zone $1.90
+// NJ Transit New York Penn to Newark Airport $17.50 with the AirTrain, and
+// Newark Penn to Newark Airport $12.40 with the AirTrain (NJ Transit's rail
+// rider guides, fares effective July 1, 2026: below, NJT_FARES); PATH $3.00; NJ Transit local bus one zone $1.90
 // (NJ Transit Northern Intrastate fare chart). Update here when fares change.
 // Newark Airport Express $23.50 one way (newarkairport.com, Nov 2026).
 // MTA express bus $7.25; from the subway or a local bus to an express bus,
 // the difference (MTA Passenger Tariff, effective Jan 4, 2026, sections II
 // and V; mta.info/document/195636).
-const FARES = { subway: 3.00, expressBus: 7.25, cityOff: 5.25, cityPeak: 7.25, airtrainJfk: 8.75, njtEwr: 17.25, njtNewarkEwr: 12.30, path: 3.00, njtBus1: 1.90, ewrExpress: 23.50 };
+const FARES = { subway: 3.00, expressBus: 7.25, cityOff: 5.25, cityPeak: 7.25, airtrainJfk: 8.75, njtEwr: 17.50, njtNewarkEwr: 12.40, path: 3.00, njtBus1: 1.90, ewrExpress: 23.50 };
+// NJ Transit's one-way rail fares, effective July 1, 2026, from its rail
+// rider guides (content.njtransit.com, sent by the owner, Dec 16: Pascack
+// Valley R0010, Main/Bergen County/Port Jervis, Montclair-Boonton R0030,
+// Morris & Essex R0040, Raritan Valley R0060, Northeast Corridor R0070,
+// North Jersey Coast R0080). The guides price a station to New York (NY),
+// Hoboken (HB), Newark (Newark Penn, NP; on the Montclair-Boonton and Morris &
+// Essex lines, Newark Broad St, ND) and Newark Airport (NA, its $8.50 access
+// fee and the AirTrain included); their "Newark/Hoboken" column is both.
+// Bought before boarding; $5 more on the train. Other pairs aren't priced.
+// Each row: station codes, then NY HB NP ND NA (- where not given).
+const NJT_FARE_ROWS = `
+WR 6.60 5.05 - - -|TE 8.15 6.05 - - -|EX,AS 8.75 6.60 - - -|NH,RG 9.40 7.85 - - -|OD 10.30 9.10 - - -|EN 11.20 9.70 - - -
+WW,HD 11.55 9.75 - - -|WL,PV,ZM,PQ,NN,SV 11.55 9.75 - - -
+RF 6.60 5.05 - - -|WM,GD 8.15 6.05 - - -|PL 8.75 6.60 - - -|BF,FZ 9.40 7.85 - - -|GK 11.20 9.70 - - -
+SE 5.05 3.65 5.05 - 17.50|LN 6.30 4.20 - - -|DL 6.60 5.05 - - -|PS 8.15 6.05 - - -|IF 8.75 6.60 - - -|RN 9.40 7.85 - - -
+HW 10.30 9.10 - - -|RS 11.20 9.70 - - -|RW 11.80 10.95 - - -|UF,WK 13.05 11.00 - - -|AZ 14.30 11.00 - - -|RY,17 14.80 11.00 - - -
+MZ,SF,XG,TC 14.80 11.00 - - -|RM 16.30 12.50 - - -|CW 17.80 14.00 - - -|CB 19.30 15.50 - - -|MD 20.30 16.50 - - -|OS 21.80 18.00 - - -|PO 24.05 20.25 - - -
+WT,BM,GG 8.15 6.05 - 2.65 -|MC,WA,WG,UM 8.75 6.60 - 2.65 -|MS,HS,UV 9.40 7.85 - 3.65 -|FA 11.20 9.70 - 5.05 -|23,MV 11.80 10.95 - 6.05 -
+LP 13.05 11.80 - 6.60 -|TO 14.30 12.75 - 8.15 -|BN,ML 17.00 13.35 - 10.95 -|DV,TB 18.25 14.30 - 11.20 -|DO 18.50 14.30 - 11.80 -|HV,HP,NT,OL,HQ 19.50 14.60 - 11.80 -
+ND 6.30 4.20 - - -|EO,BU,OG 8.15 6.05 - 2.65 -|HI,MT,SO 8.75 6.60 - 2.65 -|MW 9.40 7.85 - 3.65 -|MB,RT 10.30 9.10 - 4.50 -|ST 11.80 10.95 - 6.05 -
+CM 13.05 11.80 - 6.60 -|MA 14.30 12.75 - 8.15 -|CN 14.85 13.05 - 9.10 -|MR,MX 17.00 13.35 - 10.95 -
+NV 11.80 10.95 - 6.05 -|MH 13.05 11.80 - 6.60 -|BY 14.30 12.75 - 8.15 -|GI 14.85 13.05 - 9.10 -|SG,GO,LY 17.00 13.35 - 10.95 -|BI,BV 18.25 14.30 - 11.20 -|FH 18.50 14.30 - 11.80 -|PC,GL 19.50 14.60 - 11.80 -
+US 8.75 3.65 3.65 - -|RL 9.40 4.20 4.20 - -|XC 10.30 5.05 5.05 - -|GW,WF 11.20 6.05 6.05 - -|FW 11.80 6.60 6.60 - -|NE 13.05 7.85 7.85 - -|PF 14.30 9.10 9.10 - -
+DN 14.85 9.70 9.70 - -|BK 17.00 11.80 11.80 - -|BW 17.95 12.75 12.75 - -|SM,RA 18.50 13.35 13.35 - -|OR,WH 19.50 14.30 14.30 - -|ON,AN,HG 19.75 14.60 14.60 - -
+NY - 6.30 6.30 - 17.50|NP 6.30 4.20 - - 12.40|NA 17.50 12.40 12.40 - -|NZ,EZ 8.75 3.65 3.65 - 12.40|LI 10.30 5.05 5.05 - 13.80|RH 11.20 6.05 6.05 - 14.80|MP 13.05 7.85 7.85 - 16.60
+MU 14.30 9.10 9.10 - 17.85|ED 16.10 10.95 10.95 - 19.70|NB,JA 17.00 11.80 11.80 - 20.55|PJ 19.50 14.30 14.30 - 23.05|PR 21.60 16.40 16.40 - 25.15|HL 19.75 14.60 14.60 - 23.35|TR 20.35 15.15 15.15 - 23.90
+AV 11.80 6.60 6.60 - 15.35|WB 13.05 7.85 7.85 - 16.60|PE 14.85 9.70 9.70 - 18.45|CH 16.10 10.95 10.95 - 19.70|AM 17.95 12.75 12.75 - 21.50|HZ 18.25 13.05 13.05 - 21.80
+MI 18.50 13.35 13.35 - 22.10|RB,LS 19.50 14.30 14.30 - 23.05|LB,EL,AH,AP,BB 19.75 14.60 14.60 - 23.35|BS,LA,SQ,PP,BH 20.35 15.15 15.15 - 23.90`;
+const NJT_FARES = (() => {
+  const m = new Map(), cols = ['NY', 'HB', 'NP', 'ND', 'NA'];
+  for (const row of NJT_FARE_ROWS.trim().split(/[|\n]/)) {
+    const [codes, ...v] = row.trim().split(/\s+/);
+    for (const c of codes.split(',')) cols.forEach((t, i) => { if (v[i] !== '-') m.set(`${c}|${t}`, Number(v[i])); });
+  }
+  return m;
+})();
+// The one-way fare between two NJ Transit stations (codes), or null.
+const njtFare = (a, b) => NJT_FARES.get(`${a}|${b}`) ?? NJT_FARES.get(`${b}|${a}`) ?? null;
 // LIRR and Metro-North fares: the railroads' own, from the MTA's TrainTime
 // (the same source as the board's trains), one-way adult, CityTicket where it
 // applies (within the city). Cached for the visit. null while loading.

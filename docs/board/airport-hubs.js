@@ -530,7 +530,9 @@ const njtLeg = (r, to) => [r.leaves ?? r.time, `${airPl('NJ Transit', 'p-njt')} 
 function njIntoCity(nowS) {
   const out = [];
   const r = njRows(nowS).find((x) => x.stopAt && x.stopAt.NY > (x.leaves ?? x.time));
-  if (r) out.push({ to: 'penn', at: r.stopAt.NY + AIR_MIN.change * 60, legs: [njtLeg(r, 'New York Penn Station')], fare: null, paid: 'NJ Transit', words: 'the NJ Transit fare to New York', live: true });
+  // NJ Transit's fare from here to New York, from its rider guides (NJT_FARES, airport.js).
+  const toNy = njtFare(HUB.njtStation, 'NY');
+  if (r) out.push({ to: 'penn', at: r.stopAt.NY + AIR_MIN.change * 60, legs: [njtLeg(r, 'New York Penn Station')], fare: toNy, paid: 'NJ Transit', words: toNy == null ? 'the NJ Transit fare to New York' : `${money(toNy)} NJ Transit`, live: true });
   // The Meadowlands (Dec 8): its trains run to Secaucus, where the trains to
   // New York leave from the upper level (both NJ Transit's own times).
   if (!r && HUB.njtStation === 'XU') {
@@ -661,7 +663,7 @@ function njHubAirportOptions(code, nowS) {
     if (!arr) continue;
     const at = arr + AIR_MIN.change * 60;
     o.push({ at: at + (AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60, live: true,
-      fare: HUB.njtStation === 'NP' ? FARES.njtNewarkEwr : null, fareText: HUB.njtStation === 'NP' ? undefined : 'NJ Transit fare to Newark Airport (the AirTrain is included)',
+      fare: njtFare(HUB.njtStation, 'NA'), fareText: njtFare(HUB.njtStation, 'NA') != null ? undefined : 'NJ Transit fare to Newark Airport (the AirTrain is included)',
       legs: [njtLeg(r, 'Newark Airport'), [at, `${airPl('AirTrain', 'p-air')} to your terminal (included)`]] });
   }
   if (HUB.njtStation === 'NP') {
@@ -692,7 +694,8 @@ function njHubAirportOptions(code, nowS) {
       const s = njtSe.filter((x) => !x.departed && (x.leaves ?? x.time) >= atSe + SE_CHANGE_MIN * 60 && x.airportAt > (x.leaves ?? x.time)).sort((a, b) => a.airportAt - b.airportAt)[0];
       if (!s) continue;
       const at = s.airportAt + AIR_MIN.change * 60;
-      o.push({ at: at + (AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60, live: true, fare: null, fareText: 'NJ Transit fare to Newark Airport (the AirTrain is included)',
+      const viaSe = njtFare(HUB.njtStation, 'NA'); // Hoboken: the guides' Newark/Hoboken fare, by way of Secaucus
+      o.push({ at: at + (AIR_MIN.airtrainEwrWait + AIR_MIN.airtrainEwrRide) * 60, live: true, fare: viaSe, fareText: viaSe != null ? `${money(viaSe)} one way (NJ Transit, the AirTrain included)` : 'NJ Transit fare to Newark Airport (the AirTrain is included)',
         legs: [njtLeg(r, 'Secaucus Junction'), [s.leaves ?? s.time, `Change at Secaucus for ${airPl('NJ Transit', 'p-njt')} train ${esc(s.train)} to Newark Airport (upper level)${s.track ? `, track ${esc(s.track)}` : ''}`], [at, `${airPl('AirTrain', 'p-air')} to your terminal (included)`]] });
       break;
     }

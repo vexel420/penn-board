@@ -1400,8 +1400,8 @@ function wtRailPeak(x) {
 }
 // The railroad tickets of a way: [{ rr, s, t, peak, cost (null: not known), words }].
 // The LIRR's and Metro-North's fares from TrainTime (railFare, airport.js:
-// asked once, the ways again when it's in); NJ Transit's aren't in its
-// timetable: no price. PATH's: one fare a ride, its changes free (FARES.path).
+// asked once, the ways again when it's in); NJ Transit's from its rider
+// guides where they price the pair (njtFare), else no price. PATH's: one fare a ride, its changes free (FARES.path).
 function wtRailTickets(chain) {
   const out = [];
   for (const x of chain) {
@@ -1412,7 +1412,12 @@ function wtRailTickets(chain) {
   }
   return out.map((k) => {
     const R = WT_RR[k.rr], to = wtRailName(k.t);
-    if (k.rr === 'njt') return { ...k, cost: null, words: `the NJ Transit fare to ${to}` };
+    if (k.rr === 'njt') {
+      // NJ Transit's rider guides price a station to New York, Hoboken, Newark
+      // and Newark Airport (NJT_FARES, airport.js); other pairs aren't priced.
+      const f = typeof njtFare === 'function' ? njtFare(wtRailOf(k.s).id, wtRailOf(k.t).id) : null;
+      return { ...k, cost: f, words: f == null ? `the NJ Transit fare to ${to}` : `${money(f)} NJ Transit (bought before boarding; $5 more on the train)` };
+    }
     if (k.rr === 'path') return { ...k, cost: FARES.path, words: `${money(FARES.path)} PATH` };
     const tt = wtRailTT(k.rr), a = tt.codes[wtRailOf(k.s).id], b = tt.codes[wtRailOf(k.t).id];
     const f = typeof railFare === 'function' ? railFare(a, b) : null;

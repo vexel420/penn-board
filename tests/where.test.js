@@ -1037,7 +1037,7 @@ module.exports = [
         } finally { njIntoCity = real; }
       })`);
       t.check(sj.n >= 1 && !sj.lead && sj.legs && sj.legs[0] === 'njt njt:SE>njt:NY' && /^lirr lirr:237>lirr:102 after a walk from njt:NY \(about\)$/.test(sj.legs[1]), `Secaucus to Jamaica: NJ Transit to New York Penn Station, a walk, the LIRR; not again by its way in (${JSON.stringify(sj.legs)})`);
-      t.check(sj.fare === null && sj.text === 'The NJ Transit fare to New York Penn Station, plus $5.25 LIRR CityTicket', `its fare: NJ Transit's not shown, the LIRR's CityTicket (${sj.text})`);
+      t.check(sj.fare === 10.3 && /^\$10\.30 one way: \$5\.05 NJ Transit \(bought before boarding; \$5 more on the train\), \$5\.25 LIRR CityTicket$/.test(sj.text), `its fare: NJ Transit's from its rider guide, Secaucus to New York $5.05, and the LIRR's CityTicket (${sj.text})`);
       t.check(!s.errors.length, `Secaucus: no errors${s.errors.length ? `: ${s.errors[0]}` : ''}`);
       await s.close2();
     },
@@ -1493,10 +1493,14 @@ module.exports = [
           const ctx = { ...wtCtx(at, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false };
           const dest = wtSearch('sloatsburg').find((e) => e.rail);
           const trips = wtTrips(dest, at, ctx);
-          return { when: `${hh}:${mm}`, n: trips.length, rail: trips.map((x) => x.chain.some((c) => c.kind === 'rail' && c.rr === 'njt')), late: trips.map((x) => Math.round((x.at - at) / 60)) };
+          return { when: `${hh}:${mm}`, n: trips.length, rail: trips.map((x) => x.chain.some((c) => c.kind === 'rail' && c.rr === 'njt')), late: trips.map((x) => Math.round((x.at - at) / 60)), fares: trips.map((x) => x.fareText) };
         } finally { Date.now = realNow; wtRailIx.clear(); whereFrom = null; }
       }));
       for (const x of r) t.check(x.n > 0 && x.rail.every(Boolean) && x.late.every((m) => m < 24 * 60), `at ${x.when}: a way by NJ Transit, the first train hours later (${x.n} way(s), ${x.late.join(', ')} min)`);
+      // NJ Transit's fares (owner, Dec 16, its rider guides, effective July 1, 2026).
+      t.check(r[0].fares.some((f) => /^\$14\.00 one way: \$3\.00 PATH, \$11\.00 NJ Transit/.test(f)), `PATH to Hoboken and NJ Transit's Hoboken to Sloatsburg fare, $11.00 (${r[0].fares.join(' | ')})`);
+      const nf = await p.evaluate(() => ({ s: [['HB', 'XG'], ['NY', 'XG'], ['NY', 'PO'], ['NY', 'SV'], ['ND', 'EO'], ['NY', 'GL'], ['NP', 'HG'], ['NA', 'TR'], ['NP', 'NA'], ['NA', 'NY'], ['NY', 'BH'], ['SE', 'XG'], ['NY', 'AC']].map(([a, b]) => njtFare(a, b)), ewr: [FARES.njtEwr, FARES.njtNewarkEwr] }));
+      t.check(nf.s.join() === '11,14.8,24.05,11.55,2.65,19.5,14.6,23.9,12.4,17.5,20.35,,' && nf.ewr.join() === '17.5,12.4', `NJ Transit's fares from its guides, one a line, the Newark Airport ones $17.50 and $12.40; pairs they don't price, none (${nf.s.join()} | ${nf.ewr.join()})`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
     },
