@@ -209,7 +209,7 @@ const WT_RAIL_NAMES = { 'lirr:349': 'Grand Central Madison' };
 const wtRailNm = (rr, id, tt) => WT_RAIL_NAMES[`${rr}:${id}`] || (tt && tt.names[id]) || '';
 const wtRailName = (id) => { const r = wtRailOf(id), tt = r && wtRailTT(r.rr); return tt ? wtRailNm(r.rr, r.id, tt) : ''; };
 // A stop's name: the subway's, or the railroad's.
-const wtSN = (id) => (wtIsRail(id) ? wtRailName(id) : stationName(id));
+const wtSN = (id) => (wtIsRail(id) ? wtRailName(id) : wtIsBus(id) ? wtBusName(id) : stationName(id));
 const wtRailPill = (rr) => `<span class="pl ${WT_RR[rr].pill}">${WT_RR[rr].name}</span>`;
 const wtRailStepFree = (id) => { const r = wtRailOf(id), tt = r && wtRailTT(r.rr); return !!(tt && (tt.ada || []).includes(r.id)); };
 // The timetables, asked for when Where to opens (Metro-North's is the
@@ -366,11 +366,227 @@ const WT_FERRY = {
   whitehall: { ll: [40.7013, -74.0131], name: 'Whitehall', stops: ['142', 'R27', '420'] },
 };
 const wtStopLL = (id) => {
+  if (wtIsBus(id)) { const i = wtBusIx(id); return i == null ? null : wtBus.ll[i]; }
   const r = wtRailOf(id);
   if (r) { const tt = wtRailTT(r.rr); return tt && tt.ll[r.id] ? tt.ll[r.id] : null; }
   return subwayData && subwayData.stops[id] ? [subwayData.stops[id][1], subwayData.stops[id][2]] : null;
 };
 const wtFerryFrom = (stop) => Object.keys(WT_FERRY).find((k) => WT_FERRY[k].stops.includes(stop)) || null;
+
+// ---------- buses (route me, step 4: the first or last part of a way) ----------
+// Owner, Dec 15: "I think having an address would be the best way to
+// incorporate all train subway and bus options across the networks in one
+// place." The plan (step 4): buses, from MTA Bus Time, live, for the first or
+// last part of a trip:
+// - from an address, a bus to a subway station, then the trains;
+// - to an address, the trains, then a bus from a station to near it (from
+//   this board's own station too: a bus all the way);
+// - between two addresses, a bus that goes from near one to near the other.
+// The MTA's local and Select Bus Service routes (docs/bus-routes.json,
+// scripts/build-bus-routes.py): their stops, the patterns their buses run,
+// how many leave in each hour and how long their trips take then. The wait:
+// half the time between buses that hour, as the subway's (netLeg). Live: MTA
+// Bus Time's next bus at the stop where it's boarded, asked for the ways
+// shown (the relay's /mta-bus-stop: the key stays there). A stop is
+// `bus:<its stop code>`; walks to and from one are from the distance, about.
+const WT_BUS_WALK = 8; // minutes: bus stops this close to an address
+const WT_BUS_STN = 4;  // minutes: bus stops this close to a subway station (and 2 more to or from its platform)
+let wtBus;             // undefined: not asked for; null: couldn't load
+let wtBusLoading = null;
+const wtIsBus = (id) => /^bus:/.test(id || '');
+const wtBusCell = (ll) => `${Math.floor(ll[0] / 0.005)},${Math.floor(ll[1] / 0.0065)}`; // about 550 m
+function wtLoadBus() {
+  return wtBusLoading || (wtBusLoading = fetch('bus-routes.json').then((x) => (x.ok ? x.json() : null)).catch(() => null)
+    .then((d) => { wtBus = d && d.pats && d.stops ? wtBusPrep(d) : null; if (whereShown() && whereKey) renderWhere(); }));
+}
+function wtBusPrep(d) {
+  const S = d.stops, n = S.code.length, ll = new Array(n), ix = new Map(), grid = new Map();
+  for (let i = 0; i < n; i++) {
+    ll[i] = [S.lat[i] / 1e5, S.lon[i] / 1e5];
+    ix.set(String(S.code[i]), i);
+    const k = wtBusCell(ll[i]);
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(i);
+  }
+  const at = new Map(), byRd = new Map();
+  const pats = d.pats.map(([route, dir, head, stops, deltas, counts, fac], pi) => {
+    let c = 0;
+    const q = { route, rd: `${route.toUpperCase()}|${dir}`, head, stops, cum: deltas.map((x) => (c += x)), counts: {}, fac: {} };
+    d.svc.forEach((k, j) => {
+      q.counts[k] = [...counts[j]].map((ch) => ch.charCodeAt(0) - 48);
+      q.fac[k] = [...fac[j]].map((ch) => (ch.charCodeAt(0) - 48) / 20);
+    });
+    stops.forEach((st, j) => { if (!at.has(st)) at.set(st, []); at.get(st).push([pi, j]); });
+    if (!byRd.has(q.rd)) byRd.set(q.rd, []);
+    byRd.get(q.rd).push(q);
+    return q;
+  });
+  return { name: S.name, code: S.code, ll, ix, grid, pats, at, byRd, routes: d.routes || {}, stn: new Map() };
+}
+const wtBusIx = (id) => (wtBus && wtIsBus(id) ? wtBus.ix.get(id.slice(4)) : undefined);
+const wtBusId = (i) => `bus:${wtBus.code[i]}`;
+// A stop's name as the MTA's files give it, in capitals: "W 86 ST/WEST END AV",
+// written "W 86 St/West End Av".
+// (Initials kept as they are: "SI MALL" is "SI Mall", not "Si Mall".)
+const WT_BUS_ABBR = new Set(['CC', 'QBCC', 'GW', 'VA', 'LES', 'SI', 'LIJ', 'HBLR', 'IKEA', 'FDR', 'JFK', 'LGA', 'LIRR', 'PA', 'HS', 'PS', 'MTA', 'NYU', 'CUNY']);
+const wtBusCase = (x) => wtTitle(x).replace(/\b[A-Za-z]{2,4}\b/g, (w) => (WT_BUS_ABBR.has(w.toUpperCase()) ? w.toUpperCase() : w));
+const wtBusName = (id) => { const i = wtBusIx(id); return i == null ? '' : wtBusCase(String(wtBus.name[i]).replace(/\s+/g, ' ').replace(/\s*\(.*$/, '').trim()); };
+// Where a route's buses go, from its headsign: "SELECT BUS YORKVILLE 1AV-92 ST
+// CROSSTOWN" is "Yorkville 1 Av-92 St Crosstown" (and "RUSH", "LIMITED"
+// before it left off: the stops and the hours say which buses).
+const wtBusHead = (h) => wtBusCase(String(h || '').replace(/^\+?(SELECT BUS|SBS|LTD|LIMITED|RUSH)\s+/i, '').replace(/\s+via\s.*$/i, '').replace(/(\d)(AV|ST)\b/gi, '$1 $2').replace(/\s+/g, ' ').trim());
+// (A bus on the map: the blue of the boards' bus badges, every route; the
+// colours the MTA's files give the routes aren't used.)
+const wtBusColor = () => '#0b5fa5';
+// Bus stops within `max` minutes' walk of a point: [[stop, min]].
+function wtBusNear(ll, max) {
+  const out = [], r = Math.ceil((max * 80) / 1.3 / 550);
+  const ci = Math.floor(ll[0] / 0.005), cj = Math.floor(ll[1] / 0.0065);
+  for (let a = ci - r; a <= ci + r; a++) for (let b = cj - r; b <= cj + r; b++) {
+    for (const i of wtBus.grid.get(`${a},${b}`) || []) { const m = walkMin(ll, wtBus.ll[i]); if (m <= max) out.push([i, m]); }
+  }
+  return out;
+}
+// The subway stations a bus stop is a short walk from: [[station, min]]
+// (min: the walk and 2 to or from the platform).
+let wtStnGrid = null;
+function wtBusStns(i) {
+  const c = wtBus.stn.get(i);
+  if (c) return c;
+  if (!wtStnGrid) {
+    wtStnGrid = new Map();
+    for (const id of Object.keys(subwayNet.st)) {
+      const sl = wtStopLL(id);
+      if (!sl) continue;
+      const k = wtBusCell(sl);
+      if (!wtStnGrid.has(k)) wtStnGrid.set(k, []);
+      wtStnGrid.get(k).push([id, sl]);
+    }
+  }
+  const ll = wtBus.ll[i], out = [];
+  const ci = Math.floor(ll[0] / 0.005), cj = Math.floor(ll[1] / 0.0065);
+  for (let a = ci - 1; a <= ci + 1; a++) for (let b = cj - 1; b <= cj + 1; b++) {
+    for (const [id, sl] of wtStnGrid.get(`${a},${b}`) || []) { const m = walkMin(ll, sl); if (m <= WT_BUS_STN) out.push([id, m + 2]); }
+  }
+  wtBus.stn.set(i, out);
+  return out;
+}
+// MTA Bus Time's buses at a stop, once asked: stop code -> { t (when read),
+// buses: [{ rd (route|direction), at (due there, epoch s) }] }, or 'asking'.
+const wtBusLive = new Map();
+function wtBusLiveNext(a, rd, T) {
+  const l = wtBusLive.get(String(wtBus.code[a]));
+  if (!l || l === 'asking' || Date.now() / 1000 - l.t > 120) return null;
+  let best = null;
+  for (const x of l.buses) if (x.rd === rd && x.at >= T - 30 && (!best || x.at < best.at)) best = x;
+  return best;
+}
+// Ask Bus Time (through the relay) for the stops the ways shown board a bus
+// at, at most four at a time and each again once a minute old; then draw again.
+function wtBusAsk(codes) {
+  if (!window.PENN_RELAY) return;
+  const now = Date.now() / 1000;
+  const want = [...new Set(codes)].filter((c) => { const l = wtBusLive.get(c); return l !== 'asking' && (!l || now - l.t > 60); }).slice(0, 4);
+  if (!want.length) return;
+  for (const c of want) wtBusLive.set(c, 'asking');
+  Promise.all(want.map((c) => fetch(`${window.PENN_RELAY}/mta-bus-stop?stop=${encodeURIComponent(c)}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    .then((d) => wtBusLive.set(c, { t: Date.now() / 1000, buses: ((d && d.buses) || []).map((b) => ({ rd: `${String(b.line || '').toUpperCase()}|${b.dir}`, at: Date.parse(b.at) / 1000 })).filter((b) => isFinite(b.at)) }))))
+    .then(() => { if (whereShown() && whereKey) renderWhere(); });
+}
+// A bus from stop a to stop b on route|direction rd, for someone at stop a at
+// T (epoch s): { dep, at, ride, every, stops, later, live }, or null (none in
+// the next two hours). Its ride: the average of that hour's buses, by how
+// long their trips take then.
+function wtBusLeg(ctx, rd, a, b, T) {
+  const ps = wtBus.byRd.get(rd) || [];
+  const pick = (mm) => {
+    let n = 0, sum = 0, most = null;
+    for (const q of ps) {
+      const ia = q.stops.indexOf(a);
+      const ib = ia < 0 ? -1 : q.stops.indexOf(b, ia + 1);
+      if (ib < 0) continue;
+      const m = mm - q.cum[ia], k = Math.floor(m / 1440), h = Math.floor((m - k * 1440) / 60);
+      const d0 = ctx.day(k), d1 = ctx.day(k - 1);
+      const c0 = (q.counts[d0] || [])[h] || 0, c1 = h < 4 ? (q.counts[d1] || [])[h + 24] || 0 : 0;
+      if (!c0 && !c1) continue;
+      const f = (c0 >= c1 ? (q.fac[d0] || [])[h] : (q.fac[d1] || [])[h + 24]) || 1;
+      n += c0 + c1;
+      sum += (c0 + c1) * (q.cum[ib] - q.cum[ia]) * f;
+      if (!most || c0 + c1 > most.c) most = { c: c0 + c1, stops: ib - ia };
+    }
+    return n ? { n, ride: sum / n, stops: most.stops } : null;
+  };
+  const m = ctx.nowM + (T - ctx.nowS) / 60;
+  let x = pick(m), lead = 0;
+  if (!x) {
+    lead = Math.ceil((m + 0.01) / 60) * 60 - m;
+    x = pick(m + lead);
+    if (!x) return null;
+  }
+  const ride = Math.max(1, Math.round(x.ride)), live = wtBusLiveNext(a, rd, T);
+  const dep = live ? live.at : T + (lead + Math.min(30, 30 / x.n)) * 60;
+  return { dep, at: dep + ride * 60, ride, every: 60 / x.n, stops: x.stops, later: !live && lead > 0, live: !!live };
+}
+// The ride as a step of a way (a label, as the router's).
+function wtBusLab(o, leg, prev, walk) {
+  return { kind: 'bus', route: o.route, rd: o.rd, head: o.head, s: wtBusId(o.a), t: wtBusId(o.b), a: o.a, b: o.b, dep: leg.dep, at: leg.at,
+    stops: leg.stops, every: leg.every, later: leg.later, live: leg.live, walk, prev, n: prev ? prev.n : 0 };
+}
+// The ways a place can be reached by bus from a subway station (the last part):
+// station -> [{ a (where you get on), b (off), rd, route, head, walkIn (min,
+// from the platform), walkOut (min, to the place), mid (min, a bus at once) }],
+// the quickest of each route there. Not where walking from that station is
+// as quick. And from a place by bus to a station (the first part), the same
+// way round: station -> [{ a, b, rd, route, head, walkIn (to the stop),
+// walkOut (to the platform), mid }].
+const wtBusOptsOf = new Map();
+function wtBusOpts(p, toPlace) {
+  if (!wtBus || !subwayNet || !p || !p.place) return null;
+  const k = `${toPlace ? 'to' : 'from'}|${p.key}`;
+  if (wtBusOptsOf.has(k)) return wtBusOptsOf.get(k);
+  const best = new Map();
+  for (const [near, wPlace] of wtBusNear(p.ll, WT_BUS_WALK)) {
+    for (const [pi, j] of wtBus.at.get(near) || []) {
+      const q = wtBus.pats[pi];
+      const from = toPlace ? 0 : j + 1, to = toPlace ? j : q.stops.length;
+      for (let i = from; i < to; i++) {
+        const other = q.stops[i], ride = toPlace ? q.cum[j] - q.cum[i] : q.cum[i] - q.cum[j];
+        for (const [S, wStn] of wtBusStns(other)) {
+          const o = { S, a: toPlace ? other : near, b: toPlace ? near : other, rd: q.rd, route: q.route, head: q.head,
+            walkIn: toPlace ? wStn : wPlace, walkOut: toPlace ? wPlace : wStn, mid: wStn + ride + wPlace };
+          const sl = wtStopLL(S);
+          // (Walking between the station and the place is as quick: no bus.)
+          if (sl && walkMin(sl, p.ll) + 2 <= o.mid + 3) continue;
+          const key = `${S}|${q.rd}`, c = best.get(key);
+          if (!c || o.mid < c.mid) best.set(key, o);
+        }
+      }
+    }
+  }
+  const out = new Map();
+  for (const o of best.values()) { if (!out.has(o.S)) out.set(o.S, []); out.get(o.S).push(o); }
+  wtBusOptsOf.set(k, out);
+  return out;
+}
+// A bus between two places, from near one to near the other: [{ a, b, rd,
+// route, head, walkIn, walkOut, mid }], the quickest of each route.
+function wtBusDirect(f, dest) {
+  if (!wtBus || !f || !f.place || !dest || !dest.place) return [];
+  const ends = new Map(wtBusNear(dest.ll, WT_BUS_WALK)), best = new Map();
+  for (const [a, wIn] of wtBusNear(f.ll, WT_BUS_WALK)) {
+    for (const [pi, i] of wtBus.at.get(a) || []) {
+      const q = wtBus.pats[pi];
+      for (let j = i + 1; j < q.stops.length; j++) {
+        const wOut = ends.get(q.stops[j]);
+        if (wOut == null) continue;
+        const o = { a, b: q.stops[j], rd: q.rd, route: q.route, head: q.head, walkIn: wIn, walkOut: wOut, mid: wIn + q.cum[j] - q.cum[i] + wOut };
+        const c = best.get(q.rd);
+        if (!c || o.mid < c.mid) best.set(q.rd, o);
+      }
+    }
+  }
+  return [...best.values()];
+}
 
 // ---------- the router ----------
 // starts: [{ stop, at (epoch s, ready to board), walk (min, from where the
@@ -380,7 +596,8 @@ function netRoute(ctx, starts) {
   const r0 = new Map(), best = new Map();
   for (const s of starts) {
     const c = r0.get(s.stop);
-    if (!c || s.at < c.at) r0.set(s.stop, { at: s.at, kind: 'start', stop: s.stop, walk: s.walk || 0, lead: s.lead || null, prev: null, n: 0 });
+    // (bus: a bus first, from an address, then via: the walk from its stop.)
+    if (!c || s.at < c.at) r0.set(s.stop, { at: s.at, kind: 'start', stop: s.stop, walk: s.walk || 0, lead: s.lead || null, bus: s.bus || null, via: s.via || null, prev: null, n: 0 });
   }
   for (const [st, l] of r0) best.set(st, l.at);
   const rounds = [r0];
@@ -395,14 +612,17 @@ function netRoute(ctx, starts) {
       // railroad's: from the distance, about.)
       const railWalks = ctx.rail ? wtRailWalks(stop) : [];
       if (lab.kind === 'start') {
-        put(stop, lab.at, lab, null);
+        // (After a bus: the walk from its stop, about; on to another part of
+        // the station, the two walks as one.)
+        const v = lab.via;
+        put(stop, lab.at, lab, v);
         // And a walk to a part of the station the board doesn't list (from
         // Port Authority's A, C and E to Times Sq's other lines), or through
         // the walkway to the station next door (Lexington Av/59 St to 63 St).
-        for (const [to, min] of subwayNet.xfer[stop] || []) if (!changed.has(to) && netWalkOk(ctx, stop, to)) put(to, lab.at + min * 60, lab, { from: stop, to, min });
+        for (const [to, min] of subwayNet.xfer[stop] || []) if (!changed.has(to) && netWalkOk(ctx, stop, to)) put(to, lab.at + min * 60, lab, v ? { from: v.from, to, min: v.min + min, about: true } : { from: stop, to, min });
         // (From this board's own railroad station, not to the subway: the
         // board's subway stations are where it starts for that.)
-        for (const [to, min] of railWalks) if (!changed.has(to) && !(ctx.railHere.has(stop) && !wtIsRail(to) && (HUB.stations || []).length)) put(to, lab.at + min * 60, lab, { from: stop, to, min, about: true });
+        for (const [to, min] of railWalks) if (!changed.has(to) && !(ctx.railHere.has(stop) && !wtIsRail(to) && (HUB.stations || []).length)) put(to, lab.at + min * 60, lab, v ? { from: v.from, to, min: v.min + min, about: true } : { from: stop, to, min, about: true });
         continue;
       }
       const rs = wtRailOf(stop);
@@ -719,7 +939,9 @@ function wtCtx(nowS, rail = false) {
     // (The railroads: in Where to, once a timetable is in; the board's own
     // railroad stations, where its trains are live, and PATH's live times at
     // its PATH station. From a station picked under From: the timetables.)
-    rail: rail && wtRailList().length > 0, railHere: new Set(rail && !f ? wtRailHere() : []), pathLive: rail && !f ? wtPathLiveMap(nowS) : null };
+    rail: rail && wtRailList().length > 0, railHere: new Set(rail && !f ? wtRailHere() : []), pathLive: rail && !f ? wtPathLiveMap(nowS) : null,
+    // (Buses, once their routes are in: to and from an address.)
+    bus: rail && !!wtBus };
 }
 const wtOnSI = () => wtStartIds().some((id) => subwayNet && subwayNet.st[id] && subwayNet.st[id][0] === 'SI');
 // Where trips start: the station picked under From, or this board's stations,
@@ -728,7 +950,12 @@ const wtOnSI = () => wtStartIds().some((id) => subwayNet && subwayNet.st[id] && 
 function wtStarts(nowS, ctx = {}, dest = null) {
   // From an address: first a walk to each of the closest stations (about).
   const f = wtFromSt();
-  if (f && f.place) return f.ids.length ? [{ lead: null, starts: f.ids.map((stop) => ({ stop, at: nowS + 60 + f.walks.get(stop) * 60, walk: f.walks.get(stop) })) }] : [];
+  if (f && f.place) {
+    const starts = f.ids.map((stop) => ({ stop, at: nowS + 60 + f.walks.get(stop) * 60, walk: f.walks.get(stop) }));
+    // (And a bus to a station further off: the first part of the way.)
+    starts.push(...wtBusStarts(f, nowS, ctx));
+    return starts.length ? [{ lead: null, starts }] : [];
+  }
   // This board's railroad stations too (a New Jersey board's only to a
   // railroad station, beside its ways into New York below, live).
   const nj = typeof NJ_HUB !== 'undefined' && NJ_HUB && typeof njIntoCity === 'function';
@@ -758,10 +985,30 @@ function wtStarts(nowS, ctx = {}, dest = null) {
   }
   return [];
 }
+// From an address by bus to a subway station: a start there for each station
+// its buses reach, the quickest of them, with the bus (and the walk to its stop) before it.
+function wtBusStarts(f, nowS, ctx) {
+  const opts = ctx.bus ? wtBusOpts(f, false) : null, out = [];
+  if (!opts) return out;
+  for (const [S, os] of opts) {
+    let best = null;
+    for (const o of os) {
+      const leg = wtBusLeg(ctx, o.rd, o.a, o.b, nowS + 60 + o.walkIn * 60);
+      if (leg && (!best || leg.at + o.walkOut * 60 < best.at)) best = { at: leg.at + o.walkOut * 60, o, leg };
+    }
+    if (!best) continue;
+    const bus = wtBusLab(best.o, best.leg, { kind: 'start', stop: null, at: nowS + 60, walk: best.o.walkIn, prev: null, n: 0 }, null);
+    out.push({ stop: S, at: best.at, walk: 0, bus, via: { from: bus.t, to: S, min: best.o.walkOut, about: true } });
+  }
+  return out;
+}
 // The legs of a way there, first to last (the start not included).
 function wtChain(lab) {
   const out = [];
-  for (let x = lab; x && x.kind !== 'start'; x = x.prev) out.unshift(x);
+  let x = lab;
+  for (; x && x.kind !== 'start'; x = x.prev) out.unshift(x);
+  // (A bus first, from an address to the station the trains start from.)
+  for (let y = x && x.bus; y && y.kind !== 'start'; y = y.prev) out.unshift(y);
   return out;
 }
 const wtSig = (lab) => wtChain(lab).map((x) => `${x.route || x.kind}:${x.s}>${x.t}`).join(',');
@@ -806,14 +1053,17 @@ function wtTrips(dest, nowS, ctx = wtCtx(nowS)) {
   const isSI = dest.place ? dest.boro === 'Staten Island' : dest.boro === 'SI';
   const maxRides = isSI !== wtOnSI() ? 5 : 4; // (the ferry is a ride of its own)
   const near = dw ? new Map() : wtNear(D, ctx);
+  // (To an address: a bus for the last part, from a station: wtBusOpts.)
+  const busEnds = ctx.bus && dw ? wtBusOpts(dest, true) : null;
   const railTo = ctx.rail && (dest.rail || [...startIds].some(wtIsRail));
   // (A start a walkway joins to where it goes, or a railroad station that
   // close to it: a walk, no train; renderWhere says so.)
   const touches = (s) => D.has(s.stop) || (subwayNet.xfer[s.stop] || []).some(([u]) => D.has(u)) || (railTo && wtRailWalks(s.stop).some(([u, min]) => D.has(u) && min <= WT_RAIL_NO_TRAIN));
   for (const { lead, starts: all } of wtStarts(nowS, ctx, dest)) {
-    // (A walk from where the trip starts: no train; renderWhere says so.)
-    const starts = fromPlace ? all.filter((s) => !touches(s)) : all;
-    if (!starts.length || !D.size || (!fromPlace && starts.some(touches))) continue;
+    // (A walk from where the trip starts: no train; renderWhere says so. A
+    // bus to the station itself is a way there.)
+    const starts = fromPlace ? all.filter((s) => s.bus || !touches(s)) : all;
+    if (!starts.length || (!D.size && !(busEnds && busEnds.size)) || (!fromPlace && starts.some(touches))) continue;
     // `any`: a way that rides a line and then the same line back (the J past
     // 121 St at rush hour, when only the Z stops there, then a J back) only
     // when there's no other.
@@ -822,18 +1072,38 @@ function wtTrips(dest, nowS, ctx = wtCtx(nowS)) {
       const pick = (back) => {
         const found = [];
         let prevAt = Infinity;
-        for (let k = 1; k < rounds.length; k++) {
+        for (let k = 0; k < rounds.length; k++) {
           let b = null;
-          for (const id of D) {
+          for (const id of k ? D : []) {
             const l = rounds[k].get(id);
             if (!l || l.kind === 'start') continue;
             // (To an address: off here, then the walk, about.)
             const at = dw ? l.at + dw.get(id) * 60 : l.at;
             if (!b || at < b.at) b = dw ? { at, kind: 'out', s: id, min: dw.get(id), dep: l.at, prev: l, n: l.n } : l;
           }
-          for (const [id, w] of near) {
+          for (const [id, w] of k ? near : []) {
             const l = rounds[k].get(id);
             if (l && l.kind !== 'start' && (!b || l.at + w.min * 60 < b.at)) b = { at: l.at + w.min * 60, kind: 'walk', s: id, t: w.d, min: w.min, about: !!w.about, dep: l.at, prev: l, n: l.n };
+          }
+          // To an address: a bus from the station the trains leave you at, or
+          // from this board's (or the station picked's): a bus all the way.
+          // (From an address, its buses straight there: wtBusDirect, below.)
+          if (busEnds) for (const [S, os] of busEnds) {
+            const l = rounds[k].get(S);
+            if (!l || (l.kind === 'start' && (fromPlace || l.bus))) continue;
+            for (const o of os) {
+              const leg = wtBusLeg(ctx, o.rd, o.a, o.b, l.at + o.walkIn * 60);
+              if (!leg || (b && leg.at + o.walkOut * 60 >= b.at)) continue;
+              const bus = wtBusLab(o, leg, l, { from: S, to: wtBusId(o.a), min: o.walkIn, about: true });
+              b = { at: leg.at + o.walkOut * 60, kind: 'out', s: bus.t, min: o.walkOut, dep: leg.at, prev: bus, n: l.n };
+            }
+          }
+          // From an address by bus to the station itself: no train.
+          if (!k && fromPlace && !dw) {
+            for (const id of D) {
+              const l = rounds[0].get(id);
+              if (l && l.bus && l.via && (!b || l.at < b.at)) b = { at: l.at, kind: 'walk', s: l.via.from, t: id, min: l.via.min, about: true, dep: l.bus.at, prev: l.bus, n: 0 };
+            }
           }
           // A third change only when it saves 5 min or more (Parkchester to
           // 190 St: the 6, the 4, the D and the A, 61 min, not 75 by the 6,
@@ -864,7 +1134,28 @@ function wtTrips(dest, nowS, ctx = wtCtx(nowS)) {
     }
     out.push(...wtMerge(found.map((lab) => wtTrip(lab, lead, fromPlace ? f : null, dw ? dest : null))));
   }
-  return out.sort((a, b) => a.at - b.at);
+  // Between two addresses: a bus from near one to near the other, the
+  // quickest (and the next quickest when it's another route, at most 10 min later).
+  if (ctx.bus && fromPlace && dw) {
+    const direct = [];
+    for (const o of wtBusDirect(f, dest)) {
+      const leg = wtBusLeg(ctx, o.rd, o.a, o.b, nowS + 60 + o.walkIn * 60);
+      if (!leg) continue;
+      const bus = wtBusLab(o, leg, { kind: 'start', stop: null, at: nowS + 60, walk: o.walkIn, prev: null, n: 0 }, null);
+      direct.push(wtTrip({ at: leg.at + o.walkOut * 60, kind: 'out', s: bus.t, min: o.walkOut, dep: leg.at, prev: bus, n: 0 }, null, f, dest));
+    }
+    direct.sort((a, b) => a.at - b.at);
+    out.push(...direct.filter((x, i) => i === 0 || (i === 1 && x.at - direct[0].at <= 600)));
+  }
+  // (With a bus in it, or beside one: not a way another beats with fewer
+  // changes, as quick and no dearer (a fare not known, a railroad's or NJ
+  // Transit's on top of the MTA's: dearer); and a bus not more than 15 min
+  // after the fastest.)
+  const hasBus = (x) => x.chain.some((c) => c.kind === 'bus');
+  const first = Math.min(...out.map((x) => x.at));
+  return out.filter((x) => !(hasBus(x) && x.at - first > 900)
+    && !out.some((y) => y !== x && (hasBus(x) || hasBus(y)) && y.changes < x.changes && y.at <= x.at && y.fare != null && (x.fare == null || y.fare <= x.fare)))
+    .sort((a, b) => a.at - b.at);
 }
 // The same stations by another line, the times about the same (the N or the Q
 // to Union Sq at night): one way, "the N or the Q". Not a live train: that one's its own.
@@ -872,7 +1163,7 @@ function wtMerge(trips) {
   const out = [];
   for (const t of trips) {
     const same = out.find((o) => o.lead === t.lead && o.chain.length === t.chain.length && Math.abs(o.at - t.at) <= 180
-      && o.chain.every((a, i) => { const b = t.chain[i]; return a.kind === b.kind && a.s === b.s && a.t === b.t && a.stops === b.stops && (a.kind === 'rail' ? (a.rr === 'path' ? a.trip === b.trip : a.train === b.train) : a.route === b.route || (!a.live && !b.live)); }));
+      && o.chain.every((a, i) => { const b = t.chain[i]; return a.kind === b.kind && a.s === b.s && a.t === b.t && a.stops === b.stops && (a.kind === 'rail' ? (a.rr === 'path' ? a.trip === b.trip : a.train === b.train) : a.kind === 'bus' ? a.rd === b.rd : a.route === b.route || (!a.live && !b.live)); }));
     if (!same) { out.push(t); continue; }
     same.chain.forEach((a, i) => { const r = t.chain[i].route; if (r && r !== a.route && !(a.alts || []).includes(r)) a.alts = [...(a.alts || []), r]; });
   }
@@ -927,22 +1218,30 @@ function wtTrip(lab, lead, from, to) {
   const sir = rides.filter((x) => x.route === 'SI'), sub = rides.filter((x) => x.route !== 'SI');
   const ferry = chain.some((x) => x.kind === 'ferry');
   const sirPaid = sir.some((x) => WT_TOLLED.has(x.s) || WT_TOLLED.has(x.t));
+  const buses = chain.filter((x) => x.kind === 'bus').length;
   // Fares (the MTA, 2026): $3.00 a subway trip, changes between lines free; the
   // Staten Island Railway takes its fare only at St. George and Tompkinsville;
-  // the ferry is free (NYC DOT).
+  // the ferry is free (NYC DOT). A local bus: the same $3.00, with one free
+  // transfer between it and the subway (or another local bus): a bus, the
+  // subway and a bus again is two fares.
   let fare, text;
-  if (sir.length && sub.length) { fare = null; text = `${ferry ? 'the ferry is free; then the' : 'the'} subway and Staten Island Railway fares`; }
+  if (sir.length && (sub.length || buses)) { fare = null; text = `${ferry ? 'the ferry is free; then the' : 'the'} ${sub.length && buses ? 'subway, bus' : sub.length ? 'subway' : 'bus'} and Staten Island Railway fares`; }
   else if (sir.length) { fare = sirPaid ? FARES.subway : 0; text = sirPaid ? `${money(FARES.subway)} one way${ferry ? ' (the ferry is free)' : ''}: the Staten Island Railway takes its fare at St. George and Tompkinsville` : 'free: the Staten Island Railway takes its fare only at St. George and Tompkinsville'; }
-  else if (sub.length) { fare = FARES.subway; text = `${money(FARES.subway)} one way${ferry ? ' (the ferry is free)' : ''}; changes between subway lines are free`; }
+  else if (buses) {
+    const paid = Math.max(1, buses + (sub.length ? 1 : 0) - 1);
+    fare = Math.round(FARES.subway * paid * 100) / 100;
+    text = `${money(fare)} one way${ferry ? ' (the ferry is free)' : ''}${!sub.length ? '' : paid === 1 ? ': the change between the bus and the subway is free' : ': the change from the bus to the subway is free, the bus after it isn’t'}`;
+  } else if (sub.length) { fare = FARES.subway; text = `${money(FARES.subway)} one way${ferry ? ' (the ferry is free)' : ''}; changes between subway lines are free`; }
   else { fare = 0; text = ''; }
   // The railroads: a ticket for each, from where you get on its trains to
   // where you get off (a change between them on the same ticket), and the
   // subway's fare besides (no free transfer).
   const tickets = wtRailTickets(chain);
   // (What the fare pays for: each railroad, then the subway.)
-  const what = [...tickets.map((k) => WT_RR[k.rr].name), ...(sir.length || sub.length ? ['subway'] : [])];
+  const mta = [...(sir.length || sub.length ? ['subway'] : []), ...(buses ? ['bus'] : [])];
+  const what = [...tickets.map((k) => WT_RR[k.rr].name), ...mta];
   if (tickets.length) {
-    const parts = [...tickets, ...(sir.length || sub.length ? [{ cost: fare, words: fare == null ? text : `${money(fare)} for the subway` }] : [])];
+    const parts = [...tickets, ...(mta.length ? [{ cost: fare, words: fare == null ? text : `${money(fare)} for the ${mta.join(' and the ')}` }] : [])];
     const all = parts.every((x) => x.cost != null);
     fare = all ? Math.round(parts.reduce((a, x) => a + x.cost, 0) * 100) / 100 : null;
     text = all ? (parts.length === 1 ? `${parts[0].words} one way` : `${money(fare)} one way: ${parts.map((x) => x.words).join(', ')}`) : parts.map((x) => x.words).join(', plus ');
@@ -1060,7 +1359,9 @@ function wtLegsHtml(trip) {
     if (x.kind === 'ferry') {
       const from = WT_FERRY[x.from], to = WT_FERRY[x.to];
       items.push([x.dep - x.toBoat * 60, `Walk to the ${esc(from.name)} Ferry Terminal (about ${x.toBoat} min)`, true]);
-      items.push([x.dep, `${airPl('Staten Island Ferry', 'p-sif')} to ${esc(to.name)} (free; NYC DOT’s timetable, about 25 min), then walk to ${esc(stationName(x.t))} (about ${x.off} min)`, false]);
+      // (A bus next, from by the terminal: the walk to its stop is that step's.)
+      const nx = trip.chain[i + 1], toBus = !!(nx && nx.kind === 'bus');
+      items.push([x.dep, `${airPl('Staten Island Ferry', 'p-sif')} to ${esc(to.name)} (free; NYC DOT’s timetable, about 25 min)${toBus ? '' : `, then walk to ${esc(stationName(x.t))} (about ${x.off} min)`}`, false]);
       return;
     }
     // The walkway to the station next door, at the end (to or from a
@@ -1075,6 +1376,14 @@ function wtLegsHtml(trip) {
     if (x.walk && !x.walk.about && wtSN(x.walk.to) === wtSN(x.walk.from)) post = ` (a ${wMin}-min walk to its platform)`;
     else if (x.walk) pre = `Walk to ${esc(wtSN(x.walk.to))} (${i === 0 && trip.startWalk ? `about ${wMin + trip.startWalk}` : x.walk.about ? `about ${wMin}` : wMin} min), then the `;
     else if (i === 0 && trip.startWalk) pre = `Walk to ${esc(wtSN(x.s))} (about ${trip.startWalk} min), then the `;
+    // A bus: its route, where it's going and the stops to where you get off;
+    // live from MTA Bus Time where marked, else how often it runs then.
+    if (x.kind === 'bus') {
+      const at = i === 0 && !trip.startWalk && !x.walk ? ` at ${esc(wtSN(x.s))}` : '';
+      const how = x.live ? ' · <span class="sb-live">live</span>' : x.later ? ' · after a break in service (timetable)' : ` · about every ${Math.max(2, Math.round(x.every))} min`;
+      items.push([x.dep, `${pre}${busBadgeText(x.route)}${at} toward ${esc(wtBusHead(x.head))}${post}, ${x.stops} stop${x.stops === 1 ? '' : 's'} to <b>${esc(wtSN(x.t))}</b>${how}`, !x.live]);
+      return;
+    }
     // A railroad's train: where it's going, its line and number, and where
     // you get on; the board's own train live, with its track, else the
     // railroad's timetable.
@@ -1111,7 +1420,7 @@ function wtLegsHtml(trip) {
 // of the ways from there.)
 function wtRouteHref(trips, dest) {
   // (The subway's ways only: a board made from a route has no railroad's trains yet.)
-  trips = trips.filter((x) => !x.chain.some((c) => c.kind === 'rail' || wtIsRail(c.s) || wtIsRail(c.t)));
+  trips = trips.filter((x) => !x.chain.some((c) => c.kind === 'rail' || c.kind === 'bus' || wtIsRail(c.s) || wtIsRail(c.t)));
   if (!trips.length || !dest || trips.some((x) => x.lead) || !/^c\d+$/.test(dest.key)) return '';
   const boards = (x) => (x.chain.find((c) => c.kind === 'ride') || {}).s;
   const s0 = boards(trips[0]), cx = s0 && (wtStationList() || []).find((e) => e.ids.includes(s0));
@@ -1187,12 +1496,20 @@ const wtTripSig = (x) => `${x.lead ? `${x.lead.paid}>${x.lead.to}|` : ''}${x.cha
 const wtNm = (id) => wtSN(id).replace(/-/g, '–');
 const wtRideLines = (x) => [x.route, ...(x.alts || [])];
 // (A railroad's train: its railroad's pill.)
-const wtBul = (x) => (x.kind === 'rail' ? wtRailPill(x.rr) : wtRideLines(x).map((r) => bulletHtml(r, 'tiny')).join(''));
+const wtBul = (x) => (x.kind === 'rail' ? wtRailPill(x.rr) : x.kind === 'bus' ? busBadgeText(x.route) : wtRideLines(x).map((r) => bulletHtml(r, 'tiny')).join(''));
 // The stops of a ride, from where you get on to where you get off: the live
 // train's own, else the timetable's pattern that makes that many stops (a
 // railroad's train: its own, from the timetable).
 function wtRideIds(x) {
   if (x.kind === 'rail') return x.trip.calls.slice(x.i, x.j + 1).map((c) => c[0]);
+  // (A bus: the stops of a pattern of its route that goes from one to the other.)
+  if (x.kind === 'bus') {
+    for (const q of (wtBus && wtBus.byRd.get(x.rd)) || []) {
+      const i = q.stops.indexOf(x.a), j = i < 0 ? -1 : q.stops.indexOf(x.b, i + 1);
+      if (j > i) return q.stops.slice(i, j + 1).map(wtBusId);
+    }
+    return [x.s, x.t];
+  }
   const st = x.live && x.train && x.train.stops;
   if (st) { const i = st.indexOf(x.s), j = st.indexOf(x.t); if (i >= 0 && j > i) return st.slice(i, j + 1); }
   let best = null;
@@ -1238,7 +1555,7 @@ function wtWayStops(trip) {
   // (From a station picked under From, "Start here": you may not be there yet.)
   const here = whereFrom ? 'Start here' : 'You are here';
   if (trip.lead) out.push({ ll: HUB.ll, name: HUB.short || HUB.name, role: 'start', html: here });
-  if (trip.fromPlace) out.push({ ll: trip.fromPlace.ll, name: trip.fromPlace.name, role: 'start', html: 'Start here: walk to the train' });
+  if (trip.fromPlace) out.push({ ll: trip.fromPlace.ll, name: trip.fromPlace.name, role: 'start', html: `Start here: walk to the ${ch[0] && ch[0].kind === 'bus' ? 'bus' : 'train'}` });
   ch.forEach((x, i) => {
     if (x.kind === 'walk') { out.push({ id: x.s, role: 'off', html: `Get off, walk ${x.about ? 'about ' : ''}${Math.max(1, Math.round(x.min))} min` }); return; }
     const prev = ch[i - 1], ferry = x.kind === 'ferry';
@@ -1266,6 +1583,7 @@ function wtWayStops(trip) {
 function wtMapText(trip, dest) {
   const parts = trip.chain.map((x) => (x.kind === 'ride' ? `the ${wtRideLines(x).map((r) => lineInfo(r).label).join(' or ')} from ${stationName(x.s)} to ${stationName(x.t)}`
     : x.kind === 'rail' ? `the ${WT_RR[x.rr].name} from ${wtSN(x.s)} to ${wtSN(x.t)}`
+      : x.kind === 'bus' ? `the ${x.route} bus from ${wtSN(x.s)} to ${wtSN(x.t)}`
       : x.kind === 'ferry' ? `the Staten Island Ferry to ${WT_FERRY[x.to].name}` : `a walk to ${wtSN(x.t)}`));
   if (trip.lead) parts.unshift(`${trip.lead.paid} into New York`);
   if (trip.fromPlace) parts.unshift(`a walk from ${trip.fromPlace.name} to ${wtSN(trip.chain[0].walk ? trip.chain[0].walk.from : trip.chain[0].s)}`);
@@ -1295,11 +1613,12 @@ function wtDrawWay(map, trip) {
     else if (i === 0 && trip.lead && trip.lead.to === 'wtc' && trip.startWalk) walkLine(wtLeadEnd(trip.lead), wtStopLL(x.s));
     // (A railroad's train: along its line's track where its map data has
     // it, in the line's colour; else straight from stop to stop.)
-    const rail = x.kind === 'rail', net = rail && wtRailNet(x);
-    const ids = wtRideIds(x), pts = wtRidePts(x.route, ids, rail ? (net && net.shapes && net.shapes[x.route]) || [] : undefined);
+    // (A bus: straight from stop to stop, in its route's colour.)
+    const rail = x.kind === 'rail', bus = x.kind === 'bus', net = rail && wtRailNet(x);
+    const ids = wtRideIds(x), pts = wtRidePts(x.route, ids, rail ? (net && net.shapes && net.shapes[x.route]) || [] : bus ? [] : undefined);
     if (pts.length < 2) return;
     all.push(...pts);
-    rides.push({ x, pts, cols: rail ? [wtRailColor(x)] : [...new Set(wtRideLines(x).map((r) => lineInfo(r).color))] });
+    rides.push({ x, pts, cols: rail ? [wtRailColor(x)] : bus ? [wtBusColor(x)] : [...new Set(wtRideLines(x).map((r) => lineInfo(r).color))] });
     for (const id of ids.slice(1, -1)) { const ll = wtStopLL(id); if (ll) dots.push({ id, ll, small: true }); }
   });
   if (!all.length) return false;
@@ -1331,8 +1650,8 @@ function wtDrawWay(map, trip) {
   const labels = stops.map((s) => {
     const words = s.html.replace(/<span class="bullet[^>]*>[^<]*<\/span>/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
     // (A railroad's pill: its name measured with the words, and its padding, about 12px.)
-    const nb = (s.html.match(/class="bullet/g) || []).length + (s.html.match(/class="pl /g) || []).length * 0.6;
-    return { at: s.ll, stn: s.id, must: true, cls: `wt-l${s.role === 'start' ? ' here' : s.role === 'dest' ? ' wt-dest' : ''}`,
+    const nb = (s.html.match(/class="bullet/g) || []).length + (s.html.match(/class="pl /g) || []).length * 0.6 + (s.html.match(/class="bus-pl/g) || []).length * 0.9;
+    return { at: s.ll, stn: wtIsBus(s.id) ? null : s.id, must: true, cls: `wt-l${s.role === 'start' ? ' here' : s.role === 'dest' ? ' wt-dest' : ''}`,
       html: `${s.role === 'start' ? '★ ' : ''}${esc(s.name)}<small>${s.html}</small>`, w: wtLabelW(`${s.role === 'start' ? '★ ' : ''}${s.name}`, words, nb), h: 38 };
   });
   if (boat) labels.push({ at: wtMid(boat), must: true, cls: 'wt-l', html: `Staten Island Ferry<small>free, about 25 min</small>`, w: wtLabelW('Staten Island Ferry', 'free, about 25 min'), h: 38 });
@@ -1346,7 +1665,7 @@ function wtDrawWay(map, trip) {
     named.add(wtNm(d.id));
     L.marker(d.ll, { interactive: true, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="cm-name tap"${zoomAttr(d.id)}><span class="nm">${esc(wtNm(d.id))}</span></div>` }) }).addTo(names);
   }
-  stationEntrances(map, [...keyIds].filter((id) => !wtIsRail(id))); // (the subway's entrances: a railroad's aren't in the data)
+  stationEntrances(map, [...keyIds].filter((id) => !wtIsRail(id) && !wtIsBus(id))); // (the subway's entrances: a railroad's aren't in the data)
   // (The lines a label shouldn't cover.)
   const lines = [...rides.map((r) => r.pts), ...walks, ...(boat ? [boat] : []), ...(leadLine ? [leadLine] : [])];
   const sync = () => {
@@ -1452,14 +1771,14 @@ function wtPlaceLabels(map, layer, labels, lines, spots) {
 }
 // Under the map: what the lines mean, and the stations to zoom to.
 function wtUnderHtml(trip) {
-  const ch = trip.chain, ride = ch.find((x) => x.kind === 'ride' || x.kind === 'rail');
+  const ch = trip.chain, ride = ch.find((x) => x.kind === 'ride' || x.kind === 'rail' || x.kind === 'bus');
   const key = [
-    ride ? `<li><span class="sw" style="border-color:${esc(ride.kind === 'rail' ? wtRailColor(ride) : lineInfo(ride.route).color)}"></span>Ride, in the line’s colour</li>` : '',
+    ride ? `<li><span class="sw" style="border-color:${esc(ride.kind === 'rail' ? wtRailColor(ride) : ride.kind === 'bus' ? wtBusColor(ride) : lineInfo(ride.route).color)}"></span>Ride, in the line’s colour</li>` : '',
     ch.some((x) => x.kind === 'walk' || x.kind === 'ferry' || (x.walk && wtSN(x.walk.from) !== wtSN(x.walk.to))) || trip.startWalk || trip.endWalk ? '<li><span class="sw walk"></span>Walk</li>' : '',
     ch.some((x) => x.kind === 'ferry') ? '<li><span class="sw boat"></span>Staten Island Ferry</li>' : '',
     trip.lead ? '<li><span class="sw lead"></span>Into New York, drawn straight</li>' : '',
   ].join('');
-  const items = wtWayStops(trip).map((s) => ({ name: s.name, attr: s.id && !wtIsRail(s.id) ? zoomAttr(s.id) : zoomAt(s.ll), tagHtml: s.html, cls: s.role === 'start' ? 'here' : '' }));
+  const items = wtWayStops(trip).map((s) => ({ name: s.name, attr: s.id && !wtIsRail(s.id) && !wtIsBus(s.id) ? zoomAttr(s.id) : zoomAt(s.ll), tagHtml: s.html, cls: s.role === 'start' ? 'here' : '' }));
   return `<div id="wt-under"><ul class="cm-key wt-key">${key}</ul>${zoomListHtml(items)}</div>`;
 }
 function wtHideMap() {
@@ -1525,9 +1844,19 @@ function renderWhere() {
   const placeWalk = (dest.place || (f && f.place)) ? wtPlaceWalk(f, dest) : null;
   let walkBy = null; // (a railroad station a longer walk away: the ways, and the walk beside them)
   if (dest.place || (f && f.place)) {
-    const far = dest.place ? !dest.ids.length : !f.ids.length;
-    const which = dest.place && !dest.ids.length ? dest : f;
-    if (far && which && which.place) { say(`<p class="cm-live">No subway, Staten Island Railway, PATH or railroad station is within a ${WT_PLACE_WALK}-minute walk of ${esc(which.name)}.</p>`); return; }
+    // (The MTA's bus routes: to and from an address, loaded the first time one's asked for.)
+    if (wtBus === undefined) wtLoadBus();
+    // No station within a walk: a bus to one (or from one), if a stop's close
+    // enough; else it says so.
+    const which = dest.place && !dest.ids.length ? dest : f && f.place && !f.ids.length ? f : null;
+    if (which) {
+      if (wtBus === undefined) { say(`<p class="cm-live">Looking for buses near ${esc(which.name)}…</p>`); return; }
+      const byBus = wtBus && ((wtBusOpts(which, which === dest) || new Map()).size || (dest.place && f && f.place && wtBusDirect(f, dest).length));
+      if (!byBus) {
+        say(`<p class="cm-live">No subway, Staten Island Railway, PATH or railroad station is within a ${WT_PLACE_WALK}-minute walk of ${esc(which.name)}${wtBus ? `, and no bus ${which === dest ? 'from' : 'to'} one stops within ${wtA(WT_BUS_WALK)} ${WT_BUS_WALK}-minute walk` : ''}.${wtBus === null ? ' The MTA’s bus routes didn’t load, so buses aren’t included.' : ''}</p>`);
+        return;
+      }
+    }
     if (placeWalk != null && placeWalk <= 8) { say(`<p class="cm-live">${esc(dest.name)} is about ${wtA(placeWalk)} ${placeWalk}-min walk from ${f ? esc(f.name) : 'this board’s station'}: no train needed.</p>`); return; }
   } else {
     // (This board's own railroad station too: Penn Station's LIRR from Penn's board.)
@@ -1561,7 +1890,7 @@ function renderWhere() {
   const sfNote = !(stepFree && subwayAda) ? ''
     : dest.rail ? (wtRailStepFree(dest.ids[0]) ? '' : `<p class="air-note wt-sf">${SF_ICON} ${dest.rail === 'njt' ? `NJ Transit’s timetable doesn’t say which of its stations are step-free, so step-free mode leaves its trains out.`
       : dest.rail === 'path' ? `${esc(dest.name)} isn’t one of PATH’s elevator-accessible stations (PATH).` : `${esc(dest.name)} isn’t marked step-free in the ${esc(WT_RR[dest.rail].name)} timetable.`}</p>`)
-      : dest.ids.every((id) => adaOf(id) && adaOf(id).none) ? `<p class="air-note wt-sf">${SF_ICON} ${esc(dest.name)} isn’t step-free (MTA): no elevator or ramp to its platforms.</p>` : '';
+      : !dest.place && dest.ids.every((id) => adaOf(id) && adaOf(id).none) ? `<p class="air-note wt-sf">${SF_ICON} ${esc(dest.name)} isn’t step-free (MTA): no elevator or ramp to its platforms.</p>` : '';
   const priced = trips.filter((x) => x.fare != null);
   const fares = new Set(priced.map((x) => x.fare));
   if (whereSort === 'cheap' && fares.size > 1) trips.sort((a, b) => (a.fare ?? Infinity) - (b.fare ?? Infinity) || a.at - b.at);
@@ -1585,6 +1914,7 @@ function renderWhere() {
     : `No ${ctx.rail ? '' : 'subway '}trip there found from ${esc(wtFromName())} right now${stepFree && subwayAda ? ' that’s step-free all the way' : ''}. Lines may not be running at this hour, or not to there.`;
   const firstNote = nj ? 'Into New York: live from this board. ' : !f ? 'First train: live from this board where marked live. '
     : f.rail ? `From ${esc(f.name)}: the timetables, no live times. `
+      : f.place && !f.ids.length ? '' // (no station near it: a bus first, then the timetable)
       : fl.ok ? `First train: live from the MTA’s feed ${f.place ? 'near' : 'at'} ${esc(f.name)} where marked live. ` : `First train: the MTA’s live times ${f.place ? 'near' : 'at'} ${esc(f.name)} didn’t load, so it’s from the timetable too. `;
   // (Walks to and from an address: from the distance, about.)
   const walkNote = dest.place || (f && f.place) ? 'Walks to and from an address are worked out from the distance (about): allow longer. ' : '';
@@ -1598,6 +1928,9 @@ function renderWhere() {
     + (pathIn ? `PATH trains: PATH’s timetable${ctx.pathLive ? ', live at its station by this board where marked' : ''}; ${money(FARES.path)} a ride, changes between PATH trains free. ` : '')
     + `Walks to and from a ${rrs.length && pathIn ? 'railroad or PATH' : rrs.length ? 'railroad' : 'PATH'} station are worked out from the distance (about). `
     + (!rrs.length ? '' : priceable.length ? `${wtCap(and(priceable.map((rr) => WT_RR[rr].poss)))} fares from TrainTime${rails.has('njt') ? '; NJ Transit’s aren’t shown' : ''}. ` : 'NJ Transit’s fares aren’t shown. ');
+  // (Buses: the MTA's timetable, Bus Time's next bus where it's in; the walks to and from a stop, about.)
+  const buses = trips.flatMap((x) => x.chain.filter((c) => c.kind === 'bus'));
+  const busNote = buses.length ? 'Buses: the MTA’s bus timetable, the usual wait for how often each route runs at that hour, live from MTA Bus Time where marked live; local and Select Bus Service routes only. Walks to and from a bus stop are worked out from the distance (about). ' : '';
   const make = wtRouteHref(trips, dest);
   // (From an address or a railroad station, the board made is the subway
   // station's the first way starts at.)
@@ -1606,8 +1939,10 @@ function renderWhere() {
     : walkBy ? `<p class="wt-same">Or walk from ${esc(wtSN(walkBy[0]))}: about ${Math.max(1, Math.round(walkBy[1]))} min.</p>` : '';
   $('chg-below').innerHTML = sfNote + orWalk + (trips.length ? wtUnderHtml(sel) + trips.map(card).join('') : `<p class="cm-live">${none}</p>`)
     + (make ? `<p class="wt-make"><a class="wt-make-a" href="${esc(make)}">Make this a board</a><small>${esc(makeFrom)} to ${esc(dest.name)}: the trains there and at each change, with these ways, live.</small></p>` : '')
-    + `<p class="cm-live">${note}${firstNote}${walkNote}${railNote}Later trains (~): the MTA’s timetable, the usual wait for how often each line runs at this hour, and the MTA’s time to change; other lines’ service changes aren’t checked here. Fares from the MTA. Check before you travel.</p>`;
+    + `<p class="cm-live">${note}${firstNote}${walkNote}${busNote}${railNote}Later trains (~): the MTA’s timetable, the usual wait for how often each line runs at this hour, and the MTA’s time to change; other lines’ service changes aren’t checked here. Fares from the MTA. Check before you travel.</p>`;
   if (sel) wtShowMap(sel, dest); else wtHideMap();
+  // (Bus Time's next buses where the ways shown get on one: then these ways again.)
+  if (buses.length) wtBusAsk(buses.map((c) => String(wtBus.code[c.a])));
 }
 // Searching: the box, then what matches (or the last places picked).
 function wtSearchView(focus) {

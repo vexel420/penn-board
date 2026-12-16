@@ -656,7 +656,7 @@ module.exports = [
       t.check(fr.trips.length >= 1 && fr.trips.every((x) => x.from === '200 Eastern Parkway' && x.to === '350 5 Avenue' && x.walk >= 1 && x.walk <= 20), `the ways: a walk to a station near it, the trains, a walk to 350 5 Avenue (${fr.trips.map((x) => `walk ${x.walk} min first`).join('; ')})`);
       t.check(/^Walk to .+ \(about \d+ min\), then the /.test(f0[0] || '') && /, then walk to 350 5 Avenue \(about \d+ min\)$/.test(f0[f0.length - 2] || ''), `the fastest: the walk to the train first, the walk at the end (${f0.join(' | ')})`);
       t.check(/First train: live from the MTA’s feed near 200 Eastern Parkway where marked live\./.test(fr.note), 'the first train: live from the feed near it, where marked live');
-      t.check(fr.labels.some((x) => /^★ 200 Eastern Parkway ?Start here: walk to the train$/.test(x)) && fr.labels.some((x) => /^350 5 Avenue ?Where you’re going$/.test(x)) && fr.sig.startsWith(`${fk}>`), `the map: from the address to the address (${fr.labels.join(' | ')})`);
+      t.check(fr.labels.some((x) => /^★ 200 Eastern Parkway ?Start here: walk to the (train|bus)$/.test(x)) && fr.labels.some((x) => /^350 5 Avenue ?Where you’re going$/.test(x)) && fr.sig.startsWith(`${fk}>`), `the map: from the address to the address (${fr.labels.join(' | ')})`);
       t.check(/^Map of this way to 350 5 Avenue: a walk from 200 Eastern Parkway to .+, then a walk to 350 5 Avenue\.$/.test(fr.aria || ''), `the map in words (${fr.aria})`);
       const c2 = await clash();
       t.check(!c2.length, `its labels: none over another, the map's buttons or credits, or off it (${c2.join('; ')})`);
@@ -676,9 +676,9 @@ module.exports = [
       await p.fill('#wt-fq', 'breezy');
       await p.waitForFunction(() => document.querySelector('.wt-places [data-wt-from]'), null, { timeout: 10000 });
       await p.tap('.wt-places [data-wt-from]');
-      await p.waitForTimeout(500);
+      await p.waitForFunction(() => /^No subway/.test($('chg-below').textContent.trim()), null, { timeout: 30000 }).catch(() => {});
       const far = await p.evaluate(() => ({ text: $('chg-below').textContent.trim(), map: $('chg-map').hidden, n: document.querySelectorAll('#chg-below .wt-card').length }));
-      t.check(far.text === 'No subway, Staten Island Railway, PATH or railroad station is within a 20-minute walk of Breezy Point.' && far.map && !far.n, `Breezy Point: no station within a 20-minute walk, and it says so (${far.text})`);
+      t.check(far.text === 'No subway, Staten Island Railway, PATH or railroad station is within a 20-minute walk of Breezy Point, and no bus to one stops within an 8-minute walk.' && far.map && !far.n, `Breezy Point: no station within a 20-minute walk, nor a bus to one close by; it says so (${far.text})`);
       // Close enough to walk: from 1 Times Square to Times Sq-42 St.
       await p.tap('.wt-to [data-wt-search]');
       await p.fill('#wt-q', 'times sq');
@@ -1185,6 +1185,115 @@ module.exports = [
       t.check(nine.nine >= 1 && nine.nineSf === 0, `Hoboken to 9 St: PATH's train there; in step-free mode, none (${JSON.stringify(nine)})`);
       t.check(!hp.errors.length, `Hoboken: no errors${hp.errors.length ? `: ${hp.errors[0]}` : ''}`);
       await hp.close2();
+    },
+  },  {
+    // Route me, step 4: buses (owner, Dec 15: "incorporate all train subway
+    // and bus options across the networks in one place"). The MTA's local and
+    // Select Bus Service routes (docs/bus-routes.json, scripts/build-bus-routes.py):
+    // a bus for the first or last part of a way to or from a place, or all the
+    // way between two places. At noon on the next weekday (the page's clock set
+    // to it), the subway and buses only, no live trains; MTA Bus Time's next
+    // bus put in its place (wtBusLive), so no test depends on it.
+    name: 'Where to: buses (route me, step 4): the MTA’s routes, a bus to and from a place far from the subway, a bus all the way between two places, live from Bus Time, fares, the map',
+    async run(h, t) {
+      const AT_NOON = `(fn) => {
+        const realNow = Date.now, now = Math.floor(realNow() / 1000);
+        let k = 1;
+        while (k < 8 && subSched(nyNow(k)) !== 'weekday') k++;
+        let noon = now - (now % 60) - nyNow().mins * 60 + k * 86400 + 720 * 60;
+        noon += (720 - nyDayAt(noon).mins) * 60;
+        Date.now = () => noon * 1000;
+        try { return fn(noon); } finally { Date.now = realNow; }
+      }`;
+      const BUS_CTX = `(nowS) => ({ ...wtCtx(nowS, true), rail: false, railHere: new Set(), pathLive: null, live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false })`;
+      // Fresh Meadows, Queens: no station within a 20-minute walk. York Avenue
+      // and Amsterdam Avenue, Manhattan: across Central Park from each other.
+      const FM = 'a:40.73350,-73.78200:Queens:Fresh Meadows';
+      const YA = 'a:40.76850,-73.95300:Manhattan:York Avenue', AA = 'a:40.78100,-73.97900:Manhattan:Amsterdam Avenue';
+      const legsOf = `(x) => { const div = document.createElement('div'); if (x) div.innerHTML = wtLegsHtml(x); return [...div.querySelectorAll('li')].map((li) => li.lastElementChild.textContent.replace(/\\s+/g, ' ')); }`;
+      const p = await h.open('tsq.html', { settle: 2000 });
+      await loadAll(p);
+      await p.evaluate(() => { try { localStorage.removeItem('whereRecent'); } catch {} openWhere(); wtLoadBus(); });
+      await p.waitForFunction(() => wtBus !== undefined && wtStationList() && wtRailList().length > 300, null, { timeout: 60000 });
+      // The routes: local and Select Bus Service, no express (no official fare
+      // here); how many buses each hour on each kind of day; names as the
+      // MTA's files give them, in title case.
+      const d = await p.evaluate(() => {
+        const routes = Object.keys(wtBus.routes);
+        return { pats: wtBus.pats.length, routes: routes.length, stops: wtBus.code.length, exp: routes.filter((r) => /^(SIM|BXM|BM|QM|X)\d/i.test(r)),
+          hours: wtBus.pats.every((q) => ['weekday', 'saturday', 'sunday'].every((k) => q.counts[k].length === 28 && q.fac[k].length === 28)),
+          noon: wtBus.pats.filter((q) => q.counts.weekday[12] > 0).length, m86: wtBus.pats.filter((q) => q.route === 'M86-SBS').map((q) => q.cum[q.cum.length - 1]),
+          name: wtBusName('bus:401881'), heads: ['SELECT BUS YORKVILLE 1AV-92 ST CROSSTOWN', 'SELECT BUS SI MALL via HYLAN', 'RUSH LIJ HOSPITAL via UNION TPKE'].map(wtBusHead) };
+      });
+      t.check(d.routes > 200 && d.pats > 900 && d.stops > 10000 && !d.exp.length && d.hours && d.noon > 500, `the MTA's bus routes: ${d.routes} local and Select Bus Service routes, ${d.pats} patterns, ${d.stops} stops, no express; buses each hour of each kind of day (${d.noon} patterns at noon on a weekday)`);
+      t.check(d.m86.length >= 2 && d.m86.every((m) => m >= 15 && m <= 40), `the M86-SBS across 86 St at midday: ${d.m86.join('/')} min end to end`);
+      t.check(d.name === 'E 79 St/York Av' && d.heads.join('|') === 'Yorkville 1 Av-92 St Crosstown|SI Mall|LIJ Hospital', `a stop's name and where its buses go, in title case, initials kept (${d.name}; ${d.heads.join(' | ')})`);
+      // To Fresh Meadows: the subway, then a bus from a station; off near it, then the walk.
+      const to = await p.evaluate(`(${AT_NOON})((nowS) => {
+        const ctx = (${BUS_CTX})(nowS), dest = wtStation('${FM}'), trips = wtTrips(dest, nowS, ctx), x = trips[0];
+        return { ids: dest.ids.length, n: trips.length, all: trips.every((y) => y.chain[y.chain.length - 1].kind === 'bus' && y.toPlace && y.toPlace.name === 'Fresh Meadows' && y.endWalk <= 8),
+          kinds: x ? x.chain.map((c) => c.kind) : [], mins: x && Math.round((x.at - nowS) / 60), fare: x && x.fare, text: x && x.fareText, legs: (${legsOf})(x) };
+      })`);
+      const tl = to.legs;
+      t.check(to.ids === 0 && to.n >= 1 && to.all && to.kinds[0] === 'ride' && to.kinds[to.kinds.length - 1] === 'bus' && to.mins > 30 && to.mins < 120, `Times Sq to Fresh Meadows (no station within a 20-minute walk) at noon: the subway, then a bus, then a short walk (${to.kinds.join(' > ')}, ${to.mins} min; ${to.n} way(s))`);
+      t.check(/^Walk to .+ \(about \d+ min\), then the Q\d+[A-Z]* toward .+, \d+ stops? to .+ · about every \d+ min$/.test(tl[tl.length - 3] || '') && /^Get off at .+, then walk to Fresh Meadows \(about \d min\)$/.test(tl[tl.length - 2] || '') && tl[tl.length - 1] === 'Arrive at Fresh Meadows (estimated)', `its bus: the walk to its stop, the route, where it's going, the stops, how often; off, then the walk (${tl.slice(-3).join(' | ')})`);
+      t.check(to.fare === 3 && to.text === '$3.00 one way: the change between the bus and the subway is free', `its fare: one, the change free (${to.text})`);
+      // From Fresh Meadows: a bus to a station first, then the subway.
+      const fr = await p.evaluate(`(${AT_NOON})((nowS) => {
+        const keep = whereFrom;
+        whereFrom = '${FM}';
+        try {
+          const ctx = (${BUS_CTX})(nowS), dest = wtSearch('times sq').find((e) => !e.rail && e.lines.includes('7'));
+          const trips = wtTrips(dest, nowS, ctx), x = trips[0];
+          return { n: trips.length, all: trips.every((y) => y.chain[0].kind === 'bus' && y.fromPlace && y.fromPlace.name === 'Fresh Meadows' && y.startWalk <= 8), kinds: x ? x.chain.map((c) => c.kind) : [], text: x && x.fareText, legs: (${legsOf})(x) };
+        } finally { whereFrom = keep; }
+      })`);
+      t.check(fr.n >= 1 && fr.all && fr.kinds[0] === 'bus' && fr.kinds[1] === 'ride', `Fresh Meadows to Times Sq: a bus to a station first, then the subway (${fr.kinds.join(' > ')})`);
+      t.check(/^Walk to .+ \(about \d+ min\), then the Q\d+[A-Z]* toward .+, \d+ stops? to .+ · about every \d+ min$/.test(fr.legs[0] || '') && /^Walk to .+ \(about \d+ min\), then the .+ toward .+, \d+ stops? to /.test(fr.legs[1] || '') && fr.text === '$3.00 one way: the change between the bus and the subway is free', `its steps: the walk to the bus, the bus; the walk to the station, the train (${fr.legs.slice(0, 2).join(' | ')}; ${fr.text})`);
+      // York Avenue to Amsterdam Avenue: a bus all the way, across the park;
+      // Bus Time's next bus where it's boarded, 4 min after you're there: that one, live.
+      const xt = await p.evaluate(`(${AT_NOON})((nowS) => {
+        const keep = whereFrom;
+        whereFrom = '${YA}';
+        try {
+          const ctx = (${BUS_CTX})(nowS), dest = wtStation('${AA}');
+          const trips = wtTrips(dest, nowS, ctx), x = trips.find((y) => y.chain.length === 1 && y.chain[0].kind === 'bus'), leg = x && x.chain[0];
+          let live = null;
+          if (leg) {
+            const code = String(wtBus.code[leg.a]), ready = nowS + 60 + x.startWalk * 60;
+            wtBusLive.set(code, { t: nowS, buses: [{ rd: leg.rd, at: ready + 240 }] });
+            try {
+              const y = wtTrips(dest, nowS, ctx).find((z) => z.chain.length === 1 && z.chain[0].rd === leg.rd && z.chain[0].a === leg.a);
+              live = y && { live: y.live, dep: y.chain[0].dep - ready, leg: (${legsOf})(y)[0] };
+            } finally { wtBusLive.delete(code); }
+          }
+          return { n: trips.length, route: leg && leg.route, fare: x && x.fare, text: x && x.fareText, live, legs: (${legsOf})(x) };
+        } finally { whereFrom = keep; }
+      })`);
+      t.check(xt.n >= 1 && /^M\d+/.test(xt.route || '') && /^Walk to .+ \(about \d+ min\), then the M\d+[A-Z]* toward .+, \d+ stops? to .+ · about every \d+ min$/.test(xt.legs[0] || '') && /^Get off at .+, then walk to Amsterdam Avenue \(about \d min\)$/.test(xt.legs[1] || ''), `York Avenue to Amsterdam Avenue: a bus all the way, the ${xt.route} (${xt.legs.join(' | ')})`);
+      t.check(xt.fare === 3 && xt.text === '$3.00 one way', `its fare: the bus's (${xt.text})`);
+      t.check(!!xt.live && xt.live.live && xt.live.dep === 240 && / · live$/.test(xt.live.leg || ''), `Bus Time's next bus there, 4 min after you're at the stop: that one, live (${JSON.stringify(xt.live)})`);
+      // On the screen, at the real hour: each way with its bus; Bus Time asked
+      // for the stops they board at (the request put aside); the bus on the
+      // map in the blue of the boards' bus badges; no board made from them.
+      await p.evaluate((fm) => { window.__asked = []; wtBusAsk = (codes) => { window.__asked.push(...codes); }; whereFrom = null; whereKey = fm; whereSel = null; renderWhere(); }, FM);
+      await p.waitForFunction(() => !document.querySelector('#chg-below .wt-card') || (typeof changeMap !== 'undefined' && changeMap && changeMap._loaded && document.querySelector('#chg-map .cm-label.wt-l')), null, { timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(500);
+      const ui = await p.evaluate(() => {
+        const cols = new Set();
+        if (typeof changeMap !== 'undefined' && changeMap) changeMap.eachLayer((l) => { if (l instanceof L.Polyline && l.options && l.options.color) cols.add(String(l.options.color).toLowerCase()); });
+        const boards = whereTrips.flatMap((x) => x.chain.filter((c) => c.kind === 'bus').map((c) => String(wtBus.code[c.a])));
+        return { cards: [...document.querySelectorAll('#chg-below .wt-card')].map((c) => !!c.querySelector('.legs .bus-pl')), note: [...document.querySelectorAll('#chg-below .cm-live')].map((x) => x.textContent).join(' '),
+          asked: [...new Set(window.__asked)].sort().join(), boards: [...new Set(boards)].sort().join(), blue: cols.has('#0b5fa5'), make: !!document.querySelector('.wt-make'),
+          labels: [...document.querySelectorAll('#chg-map .cm-label')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), aria: ($('chg-map') && $('chg-map').getAttribute('aria-label')) || '' };
+      });
+      t.check(!ui.cards.length || (ui.cards.every(Boolean) && ui.asked === ui.boards && ui.blue && !ui.make && ui.labels.some((x) => /Walk here, then [A-Z]/.test(x)) && /the Q\S+ bus from .+ to .+, then a walk to Fresh Meadows\.$/.test(ui.aria)), `on the screen: ${ui.cards.length} way(s), each with its bus; Bus Time asked for where they board (${ui.asked}); the bus on the map, blue; no board made (${ui.labels.join(' | ')}; ${ui.aria})`);
+      t.check(!ui.cards.length || /Buses: the MTA’s bus timetable, the usual wait for how often each route runs at that hour, live from MTA Bus Time where marked live; local and Select Bus Service routes only\. Walks to and from a bus stop are worked out from the distance \(about\)\./.test(ui.note), 'where the buses\' times are from, and the walks to and from a stop: about');
+      // Too far from a station and from a bus to one: Breezy Point.
+      const far = await p.evaluate(() => { whereKey = 'a:40.55680,-73.92600:Queens:Breezy Point'; renderWhere(); return { text: $('chg-below').textContent.trim(), map: $('chg-map').hidden }; });
+      t.check(far.text === 'No subway, Staten Island Railway, PATH or railroad station is within a 20-minute walk of Breezy Point, and no bus from one stops within an 8-minute walk.' && far.map, `Breezy Point: no station within a 20-minute walk, nor a bus from one close by; it says so (${far.text})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
     },
   },
 ];

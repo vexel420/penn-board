@@ -2220,7 +2220,7 @@ The owner found today's leave-by line under every train confusing ("we need to r
     - ★ with its changes; Home's card with only its lines;
     - an unknown `to` giving Kings Hwy's own board.
   - a11y "a board made from a route": phone, Where to with Make this a board, and a computer.
-- **Next:** PATH, then buses (step 4). Addresses (step 2) and the railroads (step 4, both below) are built; addresses still need trying against the real GeoSearch.
+- **Next:** all four steps are built: addresses (step 2), the railroads, PATH and buses (step 4), each below. Addresses still need trying against the real GeoSearch (this build environment can't reach it).
 
 ### Where to: addresses (route me, step 2; owner, Dec 15: "I think having an address would be the best way to incorporate all train subway and bus options across the networks in one place")
 
@@ -2300,7 +2300,7 @@ The owner found today's leave-by line under every train confusing ("we need to r
   - a11y "Where to with the railroads …": Ronkonkoma with its pill in the search, and a way there by the LIRR with its map, at the same noon (Playwright's `page.clock.setFixedTime`).
   - where "From reads …", Kings Hwy's live trains: any line of the two feeds read counts, not only the B and the Q. On the night of Dec 15 a D sent along the Brighton line stopped there, and the check (B or Q only) failed on a real train.
 - **Not yet:**
-  - PATH: built next (below); then buses (MTA Bus Time).
+  - PATH: built next (below); then buses (below that).
   - The railroads' own service notices aren't checked.
   - A walk's "about" minutes include 2 to find the train, also when getting off.
 
@@ -2358,7 +2358,62 @@ The owner found today's leave-by line under every train confusing ("we need to r
 - **Not yet:**
   - PATH's live times are used only at the board's own station.
   - PATH's service notices aren't checked for a way.
-  - Next: buses (MTA Bus Time).
+  - Next: buses (below).
+
+### Where to: buses (route me, step 4, after PATH; the plan: "MTA Bus Time, live, for the first or last part of a trip")
+
+- **The routes** (`docs/bus-routes.json`):
+  - Built by scripts/build-bus-routes.py from the MTA's bus timetables (GTFS: gtfs_m, gtfs_bx, gtfs_b, gtfs_q, gtfs_si and gtfs_busco). The weekly data rebuild runs it ("Bus routes for Where to", continue-on-error, so a failure keeps last week's file) and commits `docs/*.json`.
+  - Local and Select Bus Service routes only. Express buses (SIM, BxM, QM, BM, X) are left out: the app has no official express fare.
+  - Dec 16: 268 routes, 1,205 patterns (a route, its direction and its stops in order), 12,789 stops; about 1.1 MB, 270 KB gzipped. The page loads it the first time a place is asked for in Where to (`wtLoadBus`), not before.
+  - For each pattern and kind of day (a Wednesday, Saturday and Sunday the files cover; a holiday follows the subway's rule, `subSched`):
+    - how many buses leave its first stop each hour, hours 0 to 27 (24 to 27: the next morning's early hours);
+    - how long its trips take that hour against midday (`fac`, in twentieths).
+  - The minutes between stops: the medians of midday weekday trips, else of up to 40 trips.
+  - The script reads stop_times as grouped by trip (it stops if they aren't), so it needs little memory.
+  - Names as the MTA's files give them, in title case, initials kept ("SI Mall", "LIJ Hospital"; `wtBusCase`). Where a bus goes leaves off "SELECT BUS", "LIMITED" or "RUSH" before it and "via …" after it (`wtBusHead`).
+- **The ways** (where.js, `wtBus*`):
+  - Buses only to or from a place (an address):
+    - the last part, from a subway station to near the place (`wtBusOpts(dest, true)`);
+    - the first part, from near the place to a subway station (`wtBusStarts`, starts for the router with the bus before them);
+    - all the way between two places (`wtBusDirect`: the quickest, and the next quickest when it's another route at most 10 min later).
+  - Bus stops within an 8-minute walk of the place (`WT_BUS_WALK`). A subway station within a 4-minute walk of a stop, and 2 min to or from its platform (`WT_BUS_STN`).
+  - No bus where walking between that station and the place is about as quick.
+  - A bus's time (`wtBusLeg`, as the subway's `netLeg`): the buses that hour on that route and direction that stop at both stops; half the time between them to wait, at most 30 min; the ride as long as that hour's trips take. None in the next two hours: no way by it.
+  - Fares (`wtTrip`): $3.00 (FARES.subway), one free transfer between the bus and the subway (or another local bus). A bus, the subway and a bus again is two fares, and the fare says so ("$6.00 one way: the change from the bus to the subway is free, the bus after it isn't"). With the Staten Island Railway: "the bus and Staten Island Railway fares", not added up.
+  - Which ways are shown, when a bus is in one of them (`wtTrips`, at the end):
+    - not a way another beats with fewer changes, as quick and no dearer (a fare not known, such as a railroad's, counts as dearer);
+    - not a way with a bus more than 15 min after the fastest.
+  - E.g. York Avenue to Amsterdam Avenue: the M79-SBS, then the M72; not the Q to Times Sq and the 2 back up.
+- **Live** (`wtBusAsk`, `wtBusLiveNext`):
+  - Once the ways are shown, MTA Bus Time's next buses are asked for at the stops where they board a bus: at most four at a time, each again once a minute old, through the relay's `/mta-bus-stop?stop=`. The key stays on the Worker; no Worker change was needed. Then the ways again.
+  - A bus of that route and direction due at the stop after you're there, read within the last 2 min: that one, "· live", and the way's tag is Live.
+- **Too far from a station:** the ways by bus, if a stop within 8 min has a bus to (or from) one. Else: "No subway, Staten Island Railway, PATH or railroad station is within a 20-minute walk of Breezy Point, and no bus from one stops within an 8-minute walk." While the routes load: "Looking for buses near …".
+- **Step-free mode:** the stations are checked as for the subway; the buses themselves aren't described. An address isn't said to be "not step-free".
+- **The steps:**
+  - "Walk to E 79 St/York Av (about 6 min), then the [M79 SBS] toward W Side Riverside Dr Crosstown, 9 stops to Columbus Av/W 80 St · about every 8 min" (or "· live");
+  - "Get off at Columbus Av/W 80 St, then walk to Amsterdam Avenue (about 6 min)".
+  - After the Staten Island Ferry, the walk to the bus is the bus's step.
+- **The note under the ways:** "Buses: the MTA's bus timetable, the usual wait for how often each route runs at that hour, live from MTA Bus Time where marked live; local and Select Bus Service routes only. Walks to and from a bus stop are worked out from the distance (about)."
+- **On the map:**
+  - A bus ride is drawn straight from stop to stop, with its stops as dots, in the blue of the boards' bus badges (#0b5fa5) for every route. The colours the MTA's files give the routes aren't used.
+  - "E 72 St/York Av · Walk here, then [M72]"; "Start here: walk to the bus".
+- **Not on a route board:** "Make this a board" uses the ways without a bus.
+- **About page:** MTA buses: "Also local and Select Bus Service buses in Where to, to and from an address: their routes and stops, how often each runs, the next bus live where marked".
+- **Tests:**
+  - where "buses (route me, step 4) …", at noon on the next weekday, the subway and buses only:
+    - the routes: no express, each hour of each kind of day, the M86-SBS across 86 St; names;
+    - Times Sq to Fresh Meadows (no station within 20 min): the subway, then a bus, its steps and fare;
+    - Fresh Meadows to Times Sq: a bus first;
+    - York Avenue to Amsterdam Avenue: a bus all the way; Bus Time's next bus put in its place (`wtBusLive`): live;
+    - on the screen, at the real hour, Bus Time's asks put aside: each way's bus, where Bus Time is asked, the blue line, no board made;
+    - Breezy Point.
+  - where "addresses …": Breezy Point's message names the buses; "Start here: walk to the train" or "the bus".
+  - a11y "Where to with the railroads, PATH and buses …": a way to Fresh Meadows with a bus, and its map.
+- **Not yet:**
+  - Express buses (no official fare in the app).
+  - A bus between two stations, or to or from a railroad or PATH station: only between the subway and a place.
+  - Bus service notices and detours aren't checked for a way.
 
 ### Two tests that depended on the hour (the full run at 4 AM, Dec 15)
 

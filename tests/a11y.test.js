@@ -219,7 +219,7 @@ module.exports = [
   {
     // Route me, step 4: the railroads in Where to, at noon on the next weekday
     // the three timetables cover (the same way whatever the hour of the run).
-    name: 'Accessibility: Where to with the railroads and PATH (a station with its pill in the search, a way by the LIRR, one by PATH, their maps)',
+    name: 'Accessibility: Where to with the railroads, PATH and buses (a station with its pill in the search, a way by the LIRR, one by PATH, one by bus, their maps)',
     async run(h, t) {
       if (!AXE) return;
       const p = await h.open('tsq.html', { settle: 3000 });
@@ -240,7 +240,8 @@ module.exports = [
       await p.click('#wt-results [data-wt="r:lirr:179"]');
       await p.waitForFunction(() => document.querySelector('#chg-below .wt-card .pl.p-lirr') && document.querySelector('#chg-map .cm-label.wt-l'), null, { timeout: 30000 }).catch(() => {});
       await p.waitForTimeout(800);
-      const way = await p.evaluate(() => ({ lirr: !!document.querySelector('#chg-below .wt-card .pl.p-lirr'), labels: document.querySelectorAll('#chg-map .cm-label.wt-l').length }));
+      // (Not there: what the sheet says instead, to tell why.)
+      const way = await p.evaluate(() => ({ lirr: !!document.querySelector('#chg-below .wt-card .pl.p-lirr'), labels: document.querySelectorAll('#chg-map .cm-label.wt-l').length, says: document.querySelector('#chg-below .wt-card .pl.p-lirr') ? '' : ($('chg-top').textContent + ' / ' + $('chg-below').textContent).replace(/\s+/g, ' ').slice(0, 300) }));
       t.check(way.lirr && way.labels > 0, `a way to Ronkonkoma by the LIRR, with its map (${JSON.stringify(way)})`);
       await axeCheck(p, t, 'Where to, a way by the LIRR, and its map');
       // PATH: its station in the search, with its pill; a way by PATH.
@@ -252,9 +253,17 @@ module.exports = [
       await p.click('#wt-results [data-wt="r:path:JSQ"]');
       await p.waitForFunction(() => document.querySelector('#chg-below .wt-card .pl.p-path') && document.querySelector('#chg-map .cm-label.wt-l'), null, { timeout: 30000 }).catch(() => {});
       await p.waitForTimeout(800);
-      const pw = await p.evaluate(() => ({ path: !!document.querySelector('#chg-below .wt-card .pl.p-path'), labels: document.querySelectorAll('#chg-map .cm-label.wt-l').length }));
+      const pw = await p.evaluate(() => ({ path: !!document.querySelector('#chg-below .wt-card .pl.p-path'), labels: document.querySelectorAll('#chg-map .cm-label.wt-l').length, says: document.querySelector('#chg-below .wt-card .pl.p-path') ? '' : ($('chg-top').textContent + ' / ' + $('chg-below').textContent).replace(/\s+/g, ' ').slice(0, 300) }));
       t.check(pw.path && pw.labels > 0, `a way to Journal Square by PATH, with its map (${JSON.stringify(pw)})`);
       await axeCheck(p, t, 'Where to, a way by PATH, and its map');
+      // A bus: to Fresh Meadows, Queens (no station within a 20-minute walk).
+      // (Bus Time's live times not asked for: the page's clock is at noon.)
+      await p.evaluate(() => { wtBusAsk = () => {}; whereKey = 'a:40.73350,-73.78200:Queens:Fresh Meadows'; whereSel = null; renderWhere(); });
+      await p.waitForFunction(() => document.querySelector('#chg-below .wt-card .legs .bus-pl') && document.querySelector('#chg-map .cm-label.wt-l .bus-pl'), null, { timeout: 60000 }).catch(() => {});
+      await p.waitForTimeout(800);
+      const bw = await p.evaluate(() => ({ bus: !!document.querySelector('#chg-below .wt-card .legs .bus-pl'), labels: document.querySelectorAll('#chg-map .cm-label.wt-l').length, says: document.querySelector('#chg-below .wt-card .legs .bus-pl') ? '' : ($('chg-top').textContent + ' / ' + $('chg-below').textContent).replace(/\s+/g, ' ').slice(0, 300) }));
+      t.check(bw.bus && bw.labels > 0, `a way to Fresh Meadows with a bus, with its map (${JSON.stringify(bw)})`);
+      await axeCheck(p, t, 'Where to, a way with a bus, and its map');
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
     },
