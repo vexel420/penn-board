@@ -250,7 +250,8 @@ module.exports = [
       const base = p.url().replace(/[^/]*$/, '');
       await p.evaluate(() => { try { for (const k of ['myBoards', 'myStations', 'whereRecent']) localStorage.removeItem(k); } catch {} openWhere(); });
       await p.waitForFunction(() => typeof wtStationList === 'function' && wtStationList() && document.getElementById('wt-q'), null, { timeout: 60000 });
-      const gc = await p.evaluate(() => (wtSearch('grand central').find((e) => /^Grand Central/.test(e.name)) || {}).key);
+      // (The subway's: once Metro-North's timetable is in, its Grand Central is listed too.)
+      const gc = await p.evaluate(() => (wtSearch('grand central').find((e) => /^Grand Central/.test(e.name) && !e.rail) || {}).key);
       await p.fill('#wt-q', 'grand central');
       await p.waitForTimeout(200);
       await p.tap(`#wt-results [data-wt="${gc}"]`);
