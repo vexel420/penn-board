@@ -216,7 +216,27 @@ let wtCoachLoading = null;
 const wtLoadCoach = () => wtCoachLoading || (wtCoachLoading = fetch('coach-timetable.json').then((x) => (x.ok ? x.json() : null)).catch(() => null).then((d) => { wtCoachTT = d; }));
 let wtNjbusTT;
 let wtNjbusLoading = null;
-const wtLoadNjbus = () => wtNjbusLoading || (wtNjbusLoading = fetch('njbus-timetable.json').then((x) => (x.ok ? x.json() : null)).catch(() => null).then((d) => { wtNjbusTT = d; }));
+const wtLoadNjbus = () => wtNjbusLoading || (wtNjbusLoading = fetch('njbus-timetable.json').then((x) => (x.ok ? x.json() : null)).catch(() => null).then((d) => { wtNjbusTT = wtUnpack(d); }));
+// A timetable written with shared patterns (NJ Transit's buses: the stops and
+// the minutes after the first, once in "pats"; a trip [pattern, its first
+// minute], scripts/build-coach-timetable.py --patterns): each trip whole again.
+// Its "board": the stops its buses are boarded at (its hubs, Newark Airport's
+// terminals, the light rail's stations), wtRailBoardOk.
+function wtUnpack(d) {
+  if (!d) return d;
+  if (d.pats) {
+    for (const t of d.trips) {
+      const [p, m] = t[4], [st, off] = d.pats[p], f = new Array(st.length * 2);
+      for (let i = 0; i < st.length; i++) { f[2 * i] = st[i]; f[2 * i + 1] = m + off[i]; }
+      t[4] = f;
+    }
+    delete d.pats;
+  }
+  if (d.board) d.boardAt = new Set(d.board);
+  return d;
+}
+// Where a bus of a timetable with a "board" list can be boarded (else anywhere).
+const wtRailBoardOk = (id) => { const r = wtRailOf(id), tt = r && wtRailTT(r.rr); return !tt || !tt.boardAt || tt.boardAt.has(r.id); };
 let wtBoatTT;
 let wtBoatLoading = null;
 const wtLoadBoat = () => wtBoatLoading || (wtBoatLoading = fetch('boat-timetable.json').then((x) => (x.ok ? x.json() : null)).catch(() => null).then((d) => { wtBoatTT = d; }));
@@ -307,33 +327,49 @@ function wtRailDeps(id, from, to) {
   return out;
 }
 // The walks between railroad stations and the subway's (and the other
-// railroads'): stop -> [[stop, min]], once the timetables are in.
+// railroads'): stop -> [[stop, min]], once the timetables are in. `all`: also
+// those to a stop where no bus is boarded (NJ Transit's), for the walk at
+// either end of a way (wtNear, wtWalkFrom); the search's own leave them out.
 let wtRailNear = null;
-function wtRailWalks(stop) {
+function wtRailWalks(stop, all = false) {
   const have = Object.keys(WT_RR).filter((rr) => wtRailTT(rr));
   const key = have.join(',');
   if (!wtRailNear || wtRailNear.key !== key) {
-    const map = new Map(), rails = [];
-    const add = (a, b, min) => { if (!map.has(a)) map.set(a, []); map.get(a).push([b, min]); };
+    const map = new Map(), every = new Map(), rails = [];
+    const put = (m, a, b, min) => { if (!m.has(a)) m.set(a, []); m.get(a).push([b, min]); };
+    const add = (a, b, min, both = true) => { put(every, a, b, min); if (both) put(map, a, b, min); };
     for (const rr of have) for (const [id, ll] of Object.entries(wtRailTT(rr).ll)) rails.push([`${rr}:${id}`, ll]);
     const subs = subwayData ? Object.keys(subwayData.stops).map((id) => [id, wtStopLL(id)]).filter((x) => x[1]) : [];
-    // (12 minutes' walk is under a kilometre: a box first.)
+    // (12 minutes' walk is under a kilometre: a box first, the stops in a grid
+    // of such boxes, so only those in the next boxes are looked at.)
     const close = (a, b) => Math.abs(a[0] - b[0]) < 0.012 && Math.abs(a[1] - b[1]) < 0.016;
-    for (const [r, ll] of rails) {
-      for (const [id, sl] of subs) {
+    const cell = (ll) => `${Math.floor(ll[0] / 0.012)},${Math.floor(ll[1] / 0.016)}`;
+    const grid = new Map();
+    for (const x of rails) { const c = cell(x[1]); if (!grid.has(c)) grid.set(c, []); grid.get(c).push(x); }
+    const near = (ll) => {
+      const out = [], a = Math.floor(ll[0] / 0.012), b = Math.floor(ll[1] / 0.016);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) out.push(...(grid.get(`${a + i},${b + j}`) || []));
+      return out;
+    };
+    // (Not to a stop where no bus is boarded, NJ Transit's: nothing to do there.)
+    const into = new Set(rails.filter(([r]) => wtRailBoardOk(r)).map(([r]) => r));
+    for (const [id, sl] of subs) {
+      for (const [r, ll] of near(sl)) {
         if (!close(ll, sl)) continue;
         const min = walkMin(ll, sl) + 2;
-        if (min <= WT_RAIL_WALK) { add(r, id, min); add(id, r, min); }
-      }
-      for (const [r2, l2] of rails) {
-        if (r2 === r || !close(ll, l2)) continue;
-        const min = walkMin(ll, l2) + 2;
-        if (min <= WT_RAIL_WALK) add(r, r2, min);
+        if (min <= WT_RAIL_WALK) { add(r, id, min); add(id, r, min, into.has(r)); }
       }
     }
-    wtRailNear = { key, map };
+    for (const [r, ll] of rails) {
+      for (const [r2, l2] of near(ll)) {
+        if (r2 === r || !close(ll, l2)) continue;
+        const min = walkMin(ll, l2) + 2;
+        if (min <= WT_RAIL_WALK) add(r, r2, min, into.has(r2));
+      }
+    }
+    wtRailNear = { key, map, every };
   }
-  return wtRailNear.map.get(stop) || [];
+  return (all ? wtRailNear.every : wtRailNear.map).get(stop) || [];
 }
 // This board's own railroad stations (Penn's LIRR and NJ Transit, Grand
 // Central's Metro-North and LIRR…): where its trips can start too.
@@ -875,6 +911,10 @@ function netRoute(ctx, starts) {
         // company's bus, or no railroad's train.)
         const rr = wtRailOf(s).rr;
         if ((ctx.noCoach && wtByCo(rr)) || (ctx.noRail && !wtByCo(rr) && rr !== 'path')) continue;
+        // (NJ Transit's buses: boarded at its hubs, Newark Airport's terminals
+        // and the light rail's stations, or where the way starts; not at every
+        // one of its 5,000 stops on the way, which would make the search slow.)
+        if (!first && !wtRailBoardOk(s)) continue;
         for (const e of wtRailDepsFrom(s, T)) {
           if (ctx.railCancel && ctx.railCancel.has(`${e.trip.rr}:${e.trip.train}`)) continue;
           let live = null, shift = 0;
@@ -1264,7 +1304,7 @@ function wtNear(D, ctx) {
   }
   // (And a railroad station a walk from it, or the subway's from a railroad
   // station: off there, then the walk, about.)
-  if (ctx.rail) for (const d of D) for (const [u, min] of wtRailWalks(d)) if (!D.has(u) && (!near.has(u) || min < near.get(u).min)) near.set(u, { d, min, about: true });
+  if (ctx.rail) for (const d of D) for (const [u, min] of wtRailWalks(d, true)) if (!D.has(u) && (!near.has(u) || min < near.get(u).min)) near.set(u, { d, min, about: true });
   return near;
 }
 // Where the trip starts (wtStartIds) that a walkway joins to this one: [stop, min], or null.
@@ -1275,7 +1315,7 @@ function wtWalkFrom(dest, rail, max = WT_RAIL_WALK) {
   for (const id of wtStartIds()) for (const [u, min] of subwayNet.xfer[id] || []) if (dest.ids.includes(u)) return [id, min];
   if (!rail) return null;
   let best = null;
-  for (const id of [...wtStartIds(), ...(whereFrom ? [] : wtRailHere())]) for (const [u, min] of wtRailWalks(id)) if (dest.ids.includes(u) && min <= max && (!best || min < best[1])) best = [id, min, true];
+  for (const id of [...wtStartIds(), ...(whereFrom ? [] : wtRailHere())]) for (const [u, min] of wtRailWalks(id, true)) if (dest.ids.includes(u) && min <= max && (!best || min < best[1])) best = [id, min, true];
   return best;
 }
 // The ways worth showing to a station: the fastest with each number of rides
@@ -1299,7 +1339,7 @@ function wtTrips(dest, nowS, ctx = wtCtx(nowS)) {
   const railTo = ctx.rail && (dest.rail || [...startIds].some(wtIsRail));
   // (A start a walkway joins to where it goes, or a railroad station that
   // close to it: a walk, no train; renderWhere says so.)
-  const touches = (s) => D.has(s.stop) || (subwayNet.xfer[s.stop] || []).some(([u]) => D.has(u)) || (railTo && wtRailWalks(s.stop).some(([u, min]) => D.has(u) && min <= WT_RAIL_NO_TRAIN));
+  const touches = (s) => D.has(s.stop) || (subwayNet.xfer[s.stop] || []).some(([u]) => D.has(u)) || (railTo && wtRailWalks(s.stop, true).some(([u, min]) => D.has(u) && min <= WT_RAIL_NO_TRAIN));
   for (const { lead, starts: all } of wtStarts(nowS, ctx, dest)) {
     // (A walk from where the trip starts: no train; renderWhere says so. A
     // bus to the station itself is a way there.)

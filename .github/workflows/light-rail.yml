@@ -41,7 +41,7 @@ jobs:
           python3 scripts/build-light-rail.py "$RUNNER_TEMP/njt-bus.zip"
           # (Its buses at the hubs, the 62 among them, and the light rail,
           # stop by stop, for Where to: owner, Dec 16, "incorporate the 62".)
-          python3 scripts/build-coach-timetable.py --out docs/njbus-timetable.json njt="$RUNNER_TEMP/njt-bus.zip"
+          python3 scripts/build-coach-timetable.py --out docs/njbus-timetable.json --patterns njt="$RUNNER_TEMP/njt-bus.zip"
 
       - name: Commit if anything changed
         run: |

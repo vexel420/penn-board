@@ -26,11 +26,14 @@ its bus timetable file (which holds the light rail too) comes only through
 the relay in GitHub Actions (.github/workflows/light-rail.yml), so the same
 script makes docs/njbus-timetable.json there:
 
-    python3 scripts/build-coach-timetable.py --out docs/njbus-timetable.json njt=njt-bus.zip
+    python3 scripts/build-coach-timetable.py --out docs/njbus-timetable.json --patterns njt=njt-bus.zip
 
 Of NJ Transit's, only the trips that stop at one of its hubs (NJT_HUBS, within
 HUB_M) or run on its light rail lines are kept: the whole system is too big
-for a phone.
+for a phone. Its buses are boarded in Where to only at those hubs and the
+light rail's stations ("board"), or where the trip starts. With --patterns, the
+stops and minutes many trips share are written once ("pats"): about 40,000
+trips are some 18 MB written out whole, about 5 MB this way.
 """
 import csv, datetime, io, json, math, re, sys, zipfile
 from collections import defaultdict
@@ -95,7 +98,20 @@ def tidy(s):
     s = re.sub(r'\s*\(gate [^)]*\)', '', re.sub(r'\s+', ' ', s), flags=re.I).strip()  # Port Authority's gates: one stop
     if s.isupper():
         s = ' '.join(w if len(w) <= 2 and w in ('NJ', 'NY', 'US', 'PA') else w.capitalize() for w in s.split())
+    s = s.rstrip('#').strip()  # (NJ Transit's "Harrison Ave At 6th St#")
+    s = re.sub(r'\((\w)', lambda m: '(' + m.group(1).upper(), s)  # "(raymond Blvd Side)"
+    s = re.sub(r'\bUs-(\d)', r'US-\1', s)
     return s.replace(' St.', ' St')
+
+
+EWR = (40.6895, -74.1745)
+
+
+def place(name, p):
+    """A stop's name with its place where it says too little: Newark Airport's "Terminal A"."""
+    if re.fullmatch(r'Terminal [A-Z]', name) and dist(p, EWR) <= 2500:
+        return 'Newark Airport ' + name
+    return name
 
 
 def main(args):
@@ -103,6 +119,10 @@ def main(args):
     if args and args[0] == '--out':
         OUT = Path(args[1]).resolve()
         args = args[2:]
+    patterns = bool(args and args[0] == '--patterns')
+    if patterns:
+        args = args[1:]
+    board = set()  # (NJ Transit: the stops its buses are boarded at in Where to)
     today = datetime.datetime.now(NY).date()
     horizon = {(today + datetime.timedelta(days=k)).strftime('%Y%m%d') for k in range(-1, DAYS)}
     cos, stops, stop_names, svc_ix, out = [], [], [], {}, []
@@ -149,7 +169,8 @@ def main(args):
         where = {}
         for s in rows(z, 'stops.txt'):
             if s.get('stop_lat') and s.get('stop_lon'):
-                where[s['stop_id']] = ((round(float(s['stop_lat']), 5), round(float(s['stop_lon']), 5)), tidy(s['stop_name']))
+                p = (round(float(s['stop_lat']), 5), round(float(s['stop_lon']), 5))
+                where[s['stop_id']] = (p, place(tidy(s['stop_name']), p))
         trips = {t['trip_id']: t for t in rows(z, 'trips.txt') if t['route_id'] in routes and sdates.get(t['service_id'])}
         at_hub = {sid for sid, (p, _) in where.items() if any(dist(p, h) <= HUB_M for h in NJT_HUBS)} if key == 'njt' else set()
         calls = defaultdict(list)
@@ -177,6 +198,8 @@ def main(args):
                 i = stop_of(name, p)
                 if i == last:
                     continue
+                if key == 'njt' and (s in at_hub or co != 'NJ Transit' or name.startswith('Newark Airport Terminal')):
+                    board.add(i)  # (a hub, Newark Airport's terminals, or the light rail's station)
                 flat += [i, mins(tm)]
                 last = i
             if len(flat) < 4:
@@ -204,6 +227,21 @@ def main(args):
     doc = {'built': datetime.datetime.now(NY).strftime('%Y-%m-%dT%H:%M%z'), 'cos': cos, 'stops': stops_list,
            'names': {code[i]: stop_names[i] for i in used}, 'll': {code[i]: list(stops[i]) for i in used},
            'svc': sorted(svc_ix, key=svc_ix.get), 'dates': {d: sorted(v) for d, v in sorted(dates.items())}, 'trips': out}
+    if board:
+        doc['board'] = sorted(code[i] for i in board if i in code)
+    if patterns:
+        # (NJ Transit's: the stops and the minutes after the first stop, shared by
+        # many trips, once in "pats"; a trip [pattern, its first minute]. Where to
+        # makes them whole again when the file comes in: board/where.js wtUnpack.)
+        pats, pix = [], {}
+        for t in out:
+            f = t[4]
+            k = (tuple(f[0::2]), tuple(x - f[1] for x in f[1::2]))
+            if k not in pix:
+                pix[k] = len(pats)
+                pats.append([list(k[0]), list(k[1])])
+            t[4] = [pix[k], f[1]]
+        doc['pats'] = pats
     OUT.write_text(json.dumps(doc, separators=(',', ':')))
     print(f'Wrote {OUT} ({OUT.stat().st_size // 1024} KB): {len(out)} trips, {len(used)} stops, {len(doc["dates"])} dates; {report}; {cos}')
 

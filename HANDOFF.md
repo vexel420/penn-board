@@ -2512,3 +2512,11 @@ The owner: "Can we add the new custom boards based on navigation to the desktop 
 - **Not used:** 130961 (Port Jervis and Pascack Valley, July 2025): NJ Transit's 2026 rider guides are newer and price those lines (`njtFare`).
 - **Notes:** Where to's railroad note, the airport sheet's and About's LIRR and Metro-North row say "or the MTA's fare charts when it doesn't answer".
 - **Tests:** where "the railroads' fares from the MTA's fare charts when TrainTime doesn't answer" (every station zoned, spot fares, one fare either way, Times Sq to Beacon $18.50 and to Ronkonkoma $16.00 off-peak with TrainTime refusing).
+
+## Dec 16: NJ Transit's buses, small and quick (its first real file was 18.7 MB)
+- **What happened:** the first `docs/njbus-timetable.json` light-rail.yml made from NJ Transit's bus file held 40,222 trips on 133 routes (nearly every route into Port Authority stops at a hub): 18.7 MB, about 4 MB sent, and each search in Where to took 2-4 s on a computer (0.25-0.5 s without it).
+- **The file:** `--patterns` (light-rail.yml passes it): the stops and the minutes after the first stop that trips share are written once (`pats`, 8,300 of them); a trip is `[pattern, first minute]`. About 5.9 MB, 1.1 MB sent. `wtUnpack` (board/where.js) makes the trips whole when it comes in. Also `board`: the stops its buses are boarded at, its hubs (NJT_HUBS), Newark Airport's terminals and the light rail's stations (107).
+- **The search:** an NJ Transit bus is boarded only at those stops or where the way starts (`wtRailBoardOk`); it's got off anywhere. The walks the search takes don't go to a stop where no bus is boarded; the walk at either end of a way can (`wtRailWalks(stop, true)`: wtNear, wtWalkFrom), so Times Sq to Montclair State is the 191 and a walk. The walks between stops are found in a grid (it was every pair). Searches: 0.3-0.6 s, the first of the day about 1.5 s (its index).
+- **Names:** "Terminal A" at Newark Airport is "Newark Airport Terminal A" (`place`), so it's found by "newark airport"; NJ Transit's trailing "#" and "(raymond Blvd Side)" tidied.
+- **The file committed with this change** was CI's, made over by the same rules (a one-off); light-rail.yml makes it from NJ Transit's file daily with the script.
+- **Tests:** where "NJ Transit's buses (the 62 to and from Newark Airport's terminals), boarded at its hubs, quick".

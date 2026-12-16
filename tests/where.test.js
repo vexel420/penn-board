@@ -1649,4 +1649,56 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    // The owner, Dec 16: "So yes incorporate the 62 ... as it's a main route to
+    // Newark". NJ Transit's buses and light rail (docs/njbus-timetable.json,
+    // made daily in light-rail.yml from its bus file, the stops and minutes
+    // trips share written once): the trips whole again; boarded only at its
+    // hubs, Newark Airport's terminals and the light rail's stations (or where
+    // the way starts), so the search stays quick; the 62 from Newark Penn to
+    // the airport's terminals, and back by way of the train to Times Sq. On the
+    // next weekday its file covers, at 8 AM.
+    name: 'Where to: NJ Transit\'s buses (the 62 to and from Newark Airport\'s terminals), boarded at its hubs, quick',
+    async run(h, t) {
+      const p = await h.open('tsq.html', { settle: 2000 });
+      await loadAll(p);
+      await p.evaluate(() => { openWhere(); });
+      await p.waitForFunction(() => wtStationList() && ['lirr', 'mnr', 'njt'].every((rr) => ttOf(rr)) && wtRailTT('path') && wtRailTT('njbus') && wtRailList().length > 300, null, { timeout: 120000 });
+      const r = await p.evaluate(() => {
+        const tt = wtRailTT('njbus'), names = Object.values(tt.names);
+        const out = { whole: tt.trips.every((x) => x[4].length >= 4 && x[4].length % 2 === 0) && !tt.pats, boardN: tt.boardAt ? tt.boardAt.size : 0,
+          hash: names.filter((n) => /#$/.test(n)).length, terms: names.filter((n) => /^Newark Airport Terminal [A-Z]$/.test(n)).length };
+        const brd = (n) => { const e = Object.entries(tt.names).find(([, x]) => x === n); return e ? wtRailBoardOk(`njbus:${e[0]}`) : null; };
+        out.board = [brd('Newark Penn Station'), brd('Newark Airport Terminal A'), brd('Port Authority Bus Terminal')];
+        const realNow = Date.now, now = Math.floor(realNow() / 1000);
+        const covered = (k) => (tt.dates[nyNow(k).date.replace(/-/g, '')] || []).length && (ttOf('njt').dates[nyNow(k).date.replace(/-/g, '')] || []).length;
+        let k = 1;
+        while (k < 8 && !(subSched(nyNow(k)) === 'weekday' && covered(k))) k++;
+        let at = now - (now % 60) - nyNow().mins * 60 + k * 86400 + 480 * 60;
+        at += (480 - nyDayAt(at).mins) * 60;
+        Date.now = () => at * 1000;
+        wtRailIx.clear();
+        try {
+          const way = (from, to) => {
+            whereFrom = wtSearch(from)[0].key;
+            const ctx = { ...wtCtx(at, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false };
+            const t0 = performance.now(), trips = wtTrips(wtSearch(to)[0], at, ctx), ms = Math.round(performance.now() - t0);
+            return { ms, ways: trips.map((x) => x.chain.filter((c) => c.kind === 'rail').map((c) => `${c.rr}:${c.route}`).join(' > ')) };
+          };
+          wtTrips(wtSearch('newark airport')[0], at, { ...wtCtx(at, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false });
+          out.to = way('newark penn', 'newark airport terminal a');
+          out.back = way('newark airport terminal b', 'times sq');
+        } finally { Date.now = realNow; wtRailIx.clear(); whereFrom = null; }
+        return out;
+      });
+      t.check(r.whole && r.boardN > 50, `its trips whole again, its stops to board at (${r.whole}, ${r.boardN})`);
+      t.check(r.board.join() === 'true,true,true', `boarded at Newark Penn, Newark Airport's Terminal A and Port Authority (${r.board.join()})`);
+      t.check(!r.hash && r.terms >= 3, `names as riders read them: no stray "#", "Newark Airport Terminal A/B/C" (${r.hash}, ${r.terms})`);
+      t.check(r.to.ways.some((w) => w === 'njbus:62'), `Newark Penn to Newark Airport Terminal A: the 62 (${r.to.ways.join(' | ')})`);
+      t.check(r.back.ways.some((w) => w.startsWith('njbus:62 > njt:')), `Terminal B to Times Sq: the 62 to Newark Penn, then the train (${r.back.ways.join(' | ')})`);
+      t.check(r.to.ms < 6000 && r.back.ms < 6000, `each way worked out quickly (${r.to.ms} ms, ${r.back.ms} ms)`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
 ];
