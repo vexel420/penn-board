@@ -6,8 +6,14 @@ from the schedule, switching to live times once a train is on the live board
 (matched by train number).
 
 {"penn": stop id, "stops": [stop ids], "svc": [service ids],
+ "names": {stop id: name}, "ll": {stop id: [lat, lng]}, "codes": {stop id: TrainTime's code},
+ "ada": [stop ids the timetable marks step-free],
  "dates": {"YYYYMMDD": [svc index, ...]},
  "trips": [[route id, headsign, train number, svc index, [stop index, minutes, stop index, minutes, ...]], ...]}
+
+Each station's name, where it is and its code (TrainTime's: "NYK", "0NY") are
+for Where to (route me, step 4: trips that ride the railroads, the walks to
+the subway, the fares from TrainTime).
 
 Minutes are after midnight of the service day and can pass 1440. Holidays and
 one-off changes come from the timetable's own calendar.
@@ -23,9 +29,9 @@ OUT = Path(__file__).resolve().parent.parent / 'docs' / 'lirr-timetable.json'
 PENN = '237'
 # The same file for Metro-North (owner, Nov 25: "Other options" at Grand
 # Central): --mnr writes docs/mnr-timetable.json, with Grand Central (stop 1)
-# as "penn" (the origin) and the station names (Metro-North has no lirr-data.json).
+# as "penn" (the origin), three weeks of dates (WEEKS3, below).
 MNR = ('1', Path(__file__).resolve().parent.parent / 'docs' / 'mnr-timetable.json')
-NAMES = False
+WEEKS3 = False
 
 
 def rows(z, name):
@@ -36,6 +42,16 @@ def rows(z, name):
 def mins(t):
     h, m, _ = map(int, t.split(':'))
     return h * 60 + m
+
+
+def stations(z, keep):
+    """The timetable's stations: name, where (5 decimals, about a metre), TrainTime's
+    code (the timetable's stop_code) and those it marks step-free (wheelchair_boarding 1)."""
+    st = [r for r in rows(z, 'stops.txt') if r['stop_id'] in keep]
+    return {'names': {r['stop_id']: r['stop_name'].strip() for r in st},
+            'll': {r['stop_id']: [round(float(r['stop_lat']), 5), round(float(r['stop_lon']), 5)] for r in st if r.get('stop_lat') and r.get('stop_lon')},
+            'codes': {r['stop_id']: r['stop_code'].strip() for r in st if (r.get('stop_code') or '').strip()},
+            'ada': [r['stop_id'] for r in st if (r.get('wheelchair_boarding') or '').strip() == '1']}
 
 
 def main(path):
@@ -67,7 +83,7 @@ def main(path):
         for _, sid, tm in cs:
             flat += [stop_ix.setdefault(sid, len(stop_ix)), mins(tm)]
         out.append([t['route_id'], t.get('trip_headsign', ''), t.get('trip_short_name', ''), svc_ix.setdefault(t['service_id'], len(svc_ix)), flat])
-    if NAMES:
+    if WEEKS3:
         # Metro-North's file gives each few dates their own service: keep the
         # next 3 weeks only (rebuilt weekly), so the file stays small for phones.
         today = datetime.date.today()
@@ -85,9 +101,8 @@ def main(path):
         out = [[r, h, n, svc_ix[svc_names[sv]], [v if i % 2 else new_stop[stop_names[v]] for i, v in enumerate(flat)]] for r, h, n, sv, flat in out]
         stop_ix = new_stop
     out.sort(key=lambda x: x[4][1])
-    names = {r['stop_id']: r['stop_name'].strip() for r in rows(z, 'stops.txt')} if NAMES else None
     doc = {'penn': PENN, 'stops': sorted(stop_ix, key=stop_ix.get), 'svc': sorted(svc_ix, key=svc_ix.get),
-           **({'names': {k: v for k, v in names.items() if k in stop_ix}} if names else {}),
+           **stations(z, stop_ix),
            'dates': {d: sorted(svc_ix[x] for x in v if x in svc_ix) for d, v in sorted(dates.items()) if v & set(svc_ix)},
            'trips': out}
     OUT.write_text(json.dumps(doc, separators=(',', ':')))
@@ -99,7 +114,7 @@ if __name__ == '__main__':
     args = sys.argv[1:]
     if args[:1] == ['--mnr']:
         PENN, OUT = MNR
-        NAMES = True
+        WEEKS3 = True
         args = args[1:]
     if len(args) != 1:
         sys.exit(__doc__)

@@ -36,6 +36,8 @@ function railFare(from, to) {
       const peak = pick(/^CityTicket Peak$/i) || pick(/^Peak$/i), off = pick(/^CityTicket Off-Peak$/i) || pick(/^Off-Peak$/i);
       railFares.set(k, peak || off ? { peak: (peak || off).cost / 100, off: (off || peak).cost / 100, city: /City/i.test((peak || off).ticket_name) } : null);
       if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport();
+      // (Where to's railroad ways too: board/where.js.)
+      if (typeof whereShown === 'function' && whereShown()) renderWhere();
     });
   return null;
 }

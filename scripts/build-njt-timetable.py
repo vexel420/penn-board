@@ -6,7 +6,8 @@ live once the train is on the board (matched by train number).
 
 Stations are NJ Transit's two-letter codes (the live board's STATION_2CHAR),
 so a delayed train's stops match exactly. Secaucus's upper and lower levels
-are one station ("SE"). Light rail is left out.
+are one station ("SE"). Light rail is left out. Each station's name and where
+it is ("ll": [lat, lng]) are for Where to (route me, step 4).
 
 The file comes from NJ Transit's developer API with the owner's login, through
 the relay's locked /njt-rail-gtfs route (the weekly rebuild proves it's this
@@ -63,10 +64,14 @@ def main(path):
         (dates[c['date']].add if c['exception_type'] == '1' else dates[c['date']].discard)(c['service_id'])
     code = {}
     stop_names = {}
+    where = {}
     for s in rows(z, 'stops.txt'):
         c = SAME.get(s['stop_code'], s['stop_code'])
         code[s['stop_id']] = c
         stop_names.setdefault(c, NAME_FIX.get(c) or title(s['stop_name']))
+        # (Where it is, for Where to's walks and map: a station's own row over a level's.)
+        if s.get('stop_lat') and s.get('stop_lon') and (c not in where or s['stop_code'] == c):
+            where[c] = [round(float(s['stop_lat']), 5), round(float(s['stop_lon']), 5)]
     routes = {r['route_id']: r['route_short_name'] for r in rows(z, 'routes.txt')}
     trips = {t['trip_id']: t for t in rows(z, 'trips.txt') if routes.get(t['route_id']) not in LIGHT_RAIL}
     calls = defaultdict(list)
@@ -84,6 +89,7 @@ def main(path):
         out.append([routes[t['route_id']], NAME_FIX.get(last) or title(t.get('trip_headsign', '')), t.get('trip_short_name', ''), svc_ix.setdefault(t['service_id'], len(svc_ix)), flat])
     out.sort(key=lambda x: x[4][1])
     doc = {'penn': PENN, 'stops': sorted(stop_ix, key=stop_ix.get), 'names': {c: stop_names.get(c, c) for c in stop_ix},
+           'll': {c: where[c] for c in stop_ix if c in where},
            'svc': sorted(svc_ix, key=svc_ix.get),
            'dates': {d: sorted(svc_ix[x] for x in v if x in svc_ix) for d, v in sorted(dates.items()) if v & set(svc_ix)},
            'trips': out}

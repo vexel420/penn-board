@@ -508,18 +508,23 @@ module.exports = [
         window.fetch = orig;
         const d = wtFromLiveData.get(f.key), now = Date.now() / 1000;
         const trains = [...d.by.entries()].flatMap(([k, l]) => l.map((x) => ({ k, ...x })));
-        return { urls, ok: d.ok, lines: [...d.lines], n: trains.length, bad: trains.filter((x) => !f.ids.includes(x.stops[0]) || x.k.split('|')[2] !== x.stops[0] || !['B', 'Q'].includes(x.k.split('|')[0]) || x.time < now - 90 || x.time > now + 3660 || x.stops.length < 2).length };
+        // (Any line of the two feeds read: a train sent along the Brighton line
+        // for work, as the D on the night of Dec 15, really stops there.)
+        const other = trains.filter((x) => !['B', 'Q'].includes(x.k.split('|')[0])).map((x) => x.k);
+        return { urls, ok: d.ok, lines: [...d.lines], n: trains.length, other: [...new Set(other)], bad: trains.filter((x) => !f.ids.includes(x.stops[0]) || x.k.split('|')[2] !== x.stops[0] || !'BDFMNQRW'.split('').includes(x.k.split('|')[0]) || x.time < now - 90 || x.time > now + 3660 || x.stops.length < 2).length };
       });
       t.check(feed.urls.map((u) => u.replace(/.*%2F/, '')).sort().join() === 'gtfs-bdfm,gtfs-nqrw' && feed.ok, `Kings Hwy (B, Q): the two feeds with its lines, no others (${feed.urls.map((u) => u.replace(/.*%2F/, '')).join()})`);
-      t.check(feed.lines.some((x) => /^Q\|/.test(x)) && feed.bad === 0, `its trains: boarded at Kings Hwy, the B or the Q, in the next hour (${feed.n} now; ${feed.lines.join()})`);
-      // Elmont: no subway here; From a station, the ways.
+      t.check(feed.lines.some((x) => /^Q\|/.test(x)) && feed.bad === 0, `its trains: boarded at Kings Hwy, the B or the Q (or a train of those feeds sent that way), in the next hour (${feed.n} now; ${feed.lines.join()}${feed.other.length ? `; also ${feed.other.join()}` : ''})`);
+      // Elmont: no subway here; its own LIRR trains (route me, step 4), once
+      // the LIRR's timetable is in. From a station, the ways from there.
       await p.evaluate(() => openWhere());
-      await p.waitForFunction(() => document.getElementById('wt-q'), null, { timeout: 20000 });
+      await p.waitForFunction(() => document.getElementById('wt-q') && ttOf('lirr') !== undefined, null, { timeout: 30000 });
       await p.fill('#wt-q', 'bedford av');
       await p.waitForTimeout(200);
       await p.press('#wt-q', 'Enter');
       await p.waitForTimeout(400);
-      t.check(/Or change From, above, to the station you’re starting from\./.test(await p.evaluate(() => $('chg-below').textContent)), 'Elmont: trips start on the subway, or change From');
+      const el0 = await p.evaluate(() => ({ text: $('chg-below').textContent, firsts: whereTrips.map((x) => (x.chain[0].kind === 'rail' ? x.chain[0].s : x.chain[0].kind)) }));
+      t.check(el0.firsts.length ? el0.firsts.every((s) => s === 'lirr:359') : /No trip there found from /.test(el0.text), `Elmont: the ways start on its own LIRR trains, from Elmont-UBS Arena (${el0.firsts.join() || el0.text.slice(0, 90)})`);
       const jk = await p.evaluate(() => { const f = wtSearch('jamaica 179').find((e) => e.lines.includes('F')); wtFromLiveData.set(f.key, { at: Date.now() + 3600e3, ok: false, by: new Map(), lines: new Set() }); return f.key; });
       await p.tap('.wt-from [data-wt-from-edit]');
       await p.fill('#wt-fq', 'jamaica 179');
@@ -673,7 +678,7 @@ module.exports = [
       await p.tap('.wt-places [data-wt-from]');
       await p.waitForTimeout(500);
       const far = await p.evaluate(() => ({ text: $('chg-below').textContent.trim(), map: $('chg-map').hidden, n: document.querySelectorAll('#chg-below .wt-card').length }));
-      t.check(far.text === 'No subway or Staten Island Railway station is within a 20-minute walk of Breezy Point.' && far.map && !far.n, `Breezy Point: no station within a 20-minute walk, and it says so (${far.text})`);
+      t.check(far.text === 'No subway, Staten Island Railway or railroad station is within a 20-minute walk of Breezy Point.' && far.map && !far.n, `Breezy Point: no station within a 20-minute walk, and it says so (${far.text})`);
       // Close enough to walk: from 1 Times Square to Times Sq-42 St.
       await p.tap('.wt-to [data-wt-search]');
       await p.fill('#wt-q', 'times sq');
@@ -686,7 +691,7 @@ module.exports = [
       await p.tap('.wt-places [data-wt-from]');
       await p.waitForTimeout(500);
       const close = await p.evaluate(() => ({ text: $('chg-below').textContent.trim(), map: $('chg-map').hidden }));
-      t.check(/^Times Sq-42 St is about a [1-8]-min walk from 1 Times Square: no train needed\.$/.test(close.text) && close.map, `1 Times Square to Times Sq-42 St: a walk, no train needed (${close.text})`);
+      t.check(/^Times Sq-42 St is about (a [1-7]|an 8)-min walk from 1 Times Square: no train needed\.$/.test(close.text) && close.map, `1 Times Square to Times Sq-42 St: a walk, no train needed (${close.text})`);
       // GeoSearch down: stations only, and it says so.
       await p.tap('.wt-to [data-wt-search]');
       await p.fill('#wt-q', 'fail here');
@@ -835,16 +840,188 @@ module.exports = [
       t.check(lead.dashed && lead.labels.some((x) => /into New York/.test(x)) && lead.labels.some((x) => /You are here/.test(x)), `the map: the way into New York dashed, from this board (${lead.labels.join(' | ')})`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
+      // A board with no subway (Elmont): its own LIRR trains, once the LIRR's
+      // timetable is in (route me, step 4); if it couldn't load, it says how.
       const u = await h.open('ubs.html', { settle: 1500 });
       await u.evaluate(() => openWhere());
-      await u.waitForFunction(() => document.getElementById('wt-q') && typeof subwayNet !== 'undefined' && subwayNet, null, { timeout: 20000 });
+      await u.waitForFunction(() => document.getElementById('wt-q') && typeof subwayNet !== 'undefined' && subwayNet && ttOf('lirr') !== undefined, null, { timeout: 30000 });
       await u.fill('#wt-q', 'bedford av');
       await u.waitForTimeout(200);
       await u.tap('#wt-results [data-wt] >> text=Bedford Av');
       await u.waitForTimeout(400);
-      t.check(/take the LIRR to Jamaica or Penn Station/.test(await u.evaluate(() => $('chg-below').textContent)), 'UBS Arena (no subway): take the LIRR to Jamaica or Penn Station first');
+      const ub = await u.evaluate(() => ({ text: $('chg-below').textContent, firsts: whereTrips.map((x) => (x.chain[0].kind === 'rail' ? x.chain[0].s : x.chain[0].kind)) }));
+      t.check(ub.firsts.length ? ub.firsts.every((s) => s === 'lirr:359') : /No trip there found from /.test(ub.text), `UBS Arena (no subway): the ways start on its own LIRR trains (${ub.firsts.join() || ub.text.slice(0, 90)})`);
+      const noTT = await u.evaluate(() => {
+        const real = lirrTT;
+        lirrTT = null;
+        try { renderWhere(); return $('chg-below').textContent; } finally { lirrTT = real; renderWhere(); }
+      });
+      t.check(/take the LIRR to Jamaica or Penn Station/.test(noTT), 'UBS Arena, the LIRR\'s timetable not loaded: take the LIRR to Jamaica or Penn Station first');
       t.check(!u.errors.length, `UBS Arena: no errors${u.errors.length ? `: ${u.errors[0]}` : ''}`);
       await u.close2();
+    },
+  },
+  {
+    // Owner, Dec 15 (route me, step 4): "incorporate all train subway and bus
+    // options across the networks in one place". The LIRR's, Metro-North's and
+    // NJ Transit's stations in the same search, and their trains in the ways:
+    // by each railroad's timetable (scripts/build-*-timetable.py: names, where,
+    // TrainTime's codes, step-free), the board's own trains live; a walk between
+    // a railroad station and the subway worked out from the distance (about).
+    // Routes at noon on the next weekday all three timetables cover (the page's
+    // clock set to it, so the railroads' days are that day too), no live
+    // trains: the same ways whenever the tests run. Fares: sample ones put in
+    // TrainTime's place (railFares), so no test depends on it.
+    name: 'Where to: the railroads (route me, step 4): their stations in the search, their trains in the ways, fares, peak, step-free, the map',
+    async run(h, t) {
+      const ready = (x) => x.waitForFunction(() => ['lirr', 'mnr', 'njt'].every((rr) => ttOf(rr)) && wtRailList().length > 300, null, { timeout: 60000 });
+      // In the page: noon on the next weekday the timetables cover; the work
+      // done with the clock there; and sample fares for the LIRR's stations.
+      const AT_NOON = `(fn) => {
+        const realNow = Date.now, now = Math.floor(realNow() / 1000);
+        const covered = (k) => ['lirr', 'mnr', 'njt'].every((rr) => (ttOf(rr).dates[nyNow(k).date.replace(/-/g, '')] || []).length);
+        let k = 1;
+        while (k < 8 && !(subSched(nyNow(k)) === 'weekday' && covered(k))) k++;
+        let noon = now - (now % 60) - nyNow().mins * 60 + k * 86400 + 720 * 60;
+        noon += (720 - nyDayAt(noon).mins) * 60;
+        Date.now = () => noon * 1000;
+        wtRailIx.clear();
+        try { return fn(noon); } finally { Date.now = realNow; wtRailIx.clear(); }
+      }`;
+      const FARES = `() => {
+        const c = ttOf('lirr').codes;
+        for (const a of Object.values(c)) {
+          railFares.set(a + '|' + c['179'], { peak: 21.25, off: 15.25, city: false });
+          railFares.set(a + '|' + c['102'], { peak: 7.25, off: 5.25, city: true });
+        }
+      }`;
+      const p = await h.open('tsq.html', { settle: 2000 });
+      await loadAll(p);
+      await p.evaluate(() => { try { localStorage.removeItem('whereRecent'); } catch {} openWhere(); });
+      await ready(p);
+      // The search: a railroad's station with its pill; Grand Central's three.
+      await p.fill('#wt-q', 'ronkonkoma');
+      await p.waitForTimeout(200);
+      const rk = await p.evaluate(() => [...document.querySelectorAll('#wt-results .wt-res')].map((b) => ({ key: b.dataset.wt, name: b.querySelector('.wt-nm b').textContent, pill: (b.querySelector('.wt-ln .pl') || {}).textContent })));
+      t.check(rk[0] && rk[0].name === 'Ronkonkoma' && rk[0].pill === 'LIRR' && rk[0].key === 'r:lirr:179', `"ronkonkoma": the LIRR's Ronkonkoma, with its pill (${JSON.stringify(rk)})`);
+      await p.fill('#wt-q', 'grand central');
+      await p.waitForTimeout(200);
+      const gc = await p.evaluate(() => [...document.querySelectorAll('#wt-results .wt-res')].slice(0, 3).map((b) => `${b.querySelector('.wt-nm b').textContent} · ${(b.querySelector('.wt-ln .pl') || {}).textContent || 'subway'}`));
+      t.check(['Grand Central · Metro-North', 'Grand Central-42 St · subway', 'Grand Central Madison · LIRR'].every((x) => gc.includes(x)), `"grand central": Metro-North's, the subway's and the LIRR's Grand Central Madison (${gc.join('; ')})`);
+      // A way to Ronkonkoma at noon: the subway, a walk (about), the LIRR.
+      await p.evaluate(`(${FARES})()`);
+      await p.evaluate(() => loadAda().then(() => true));
+      const w = await p.evaluate(`(${AT_NOON})((nowS) => {
+        const ctx = { ...wtCtx(nowS, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false };
+        const dest = wtStation('r:lirr:179'), trips = wtTrips(dest, nowS, ctx), x = trips[0];
+        window.wtRailTrip = x;
+        const ch = x ? x.chain : [], rail = ch.find((c) => c.kind === 'rail'), ride = ch.find((c) => c.kind === 'ride');
+        const div = document.createElement('div');
+        if (x) div.innerHTML = wtLegsHtml(x);
+        // (Peak: the MTA's rule, at times on that day and the Saturday after.)
+        const at = (hh, mm, dk = 0) => nowS + dk * 86400 + (hh * 60 + mm - 720) * 60;
+        let sat = 1; while (sat < 8 && nyDayAt(at(17, 30, sat)).day !== 'saturday') sat++;
+        const pk = (rr, a, b, ta, tb, flag) => wtRailPeak({ rr, fareFlag: flag || '', trip: { calls: [[a, ta], [b, tb]] } });
+        const peak = [pk('lirr', 'lirr:237', 'lirr:179', at(12, 0), at(13, 20)), pk('lirr', 'lirr:237', 'lirr:179', at(17, 30), at(18, 50)), pk('lirr', 'lirr:179', 'lirr:237', at(6, 40), at(8, 0)),
+          pk('lirr', 'lirr:179', 'lirr:237', at(9, 40), at(11, 0)), pk('mnr', 'mnr:1', 'mnr:149', at(7, 0), at(8, 40)), pk('njt', 'njt:NY', 'njt:TR', at(17, 30), at(19, 0)),
+          pk('lirr', 'lirr:237', 'lirr:179', at(17, 30, sat), at(18, 50, sat)), pk('lirr', 'lirr:237', 'lirr:179', at(12, 0), at(13, 20), 'peak')];
+        // Step-free: only stations the railroad's timetable marks step-free; NJ Transit's says none.
+        const sf = wtTrips(dest, nowS, { ...ctx, stepFree: true });
+        const tr = wtTrips(wtStation('r:njt:TR'), nowS, ctx), trSf = wtTrips(wtStation('r:njt:TR'), nowS, { ...ctx, stepFree: true });
+        return { n: trips.length, kinds: ch.map((c) => c.kind), ride: ride && { route: ride.route, s: ride.s, t: ride.t }, rail: rail && { s: rail.s, t: rail.t, rr: rail.rr, walk: rail.walk && { from: rail.walk.from, to: rail.walk.to, about: !!rail.walk.about }, line: wtRailLine(rail), live: rail.live, last: rail === ch[ch.length - 1] },
+          mins: x && (x.at - nowS) / 60, fare: x && x.fare, text: x && x.fareText, legs: [...div.querySelectorAll('li')].map((li) => li.textContent.replace(/\\s+/g, ' ')),
+          names: rail && [wtSN(rail.s), wtSN(rail.walk ? rail.walk.from : '')], peak,
+          sf: { n: sf.length, ok: sf.every((y) => y.chain.filter((c) => c.kind === 'rail').every((c) => wtRailStepFree(c.s) && wtRailStepFree(c.t))) },
+          tr: { n: tr.length, njt: tr.some((y) => y.chain.some((c) => c.rr === 'njt')), sfNjt: trSf.some((y) => y.chain.some((c) => c.rr === 'njt')) } };
+      })`);
+      const r = w.rail || {};
+      t.check(w.n >= 1 && r.rr === 'lirr' && r.t === 'lirr:179' && r.last && /^lirr:/.test(r.s) && w.ride && w.kinds[0] === 'ride', `Times Sq to Ronkonkoma at noon: the subway, then the LIRR to Ronkonkoma (${w.kinds.join(', ')}; ${w.ride && `${w.ride.route} ${w.ride.s}>${w.ride.t}`}; LIRR ${r.s}>${r.t})`);
+      t.check(!!r.walk && r.walk.about && r.walk.to === r.s && !/^lirr:/.test(r.walk.from) && !r.live && w.mins > 50 && w.mins < 160, `the walk from the subway to the LIRR (about), its train from the timetable, about ${Math.round(w.mins)} min in all (${JSON.stringify(r.walk)})`);
+      const railLeg = w.legs.find((x) => / then the LIRR toward /.test(x)) || '';
+      t.check(new RegExp(`Walk to ${w.names[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(about \\d+ min\\), then the LIRR toward .+ \\(${r.line ? `${r.line}, ` : ''}train \\d+\\), \\d+ stops to Ronkonkoma · the LIRR timetable$`).test(railLeg) && /^~/.test(railLeg) && /Arrive at Ronkonkoma \(estimated\)$/.test(w.legs[w.legs.length - 1]),
+        `the steps: walk to ${w.names[0]} (about), the LIRR toward its last stop, its line and number, from the timetable (${railLeg})`);
+      t.check(w.fare === 18.25 && w.text === '$18.25 one way: $15.25 LIRR, $3.00 for the subway', `its fare: the LIRR's off-peak (TrainTime's, here a sample) and the subway's (${w.text})`);
+      t.check(JSON.stringify(w.peak) === JSON.stringify([false, true, true, false, true, false, false, true]), `peak fares: leaving a terminal 4 to 8 PM or reaching one 6 to 10 AM on a weekday, Metro-North from Grand Central 6 to 9 AM; not at noon, on a Saturday or on NJ Transit; the board's own train says (${w.peak.join()})`);
+      t.check(w.sf.n >= 1 && w.sf.ok, `step-free: the LIRR's stations on the way all step-free in its timetable (${w.sf.n} ways)`);
+      t.check(w.tr.n >= 1 && w.tr.njt && !w.tr.sfNjt, `to Trenton: by NJ Transit; step-free, not (its timetable doesn't say) (${JSON.stringify(w.tr)})`);
+      // On the map: the LIRR along its track, in its branch's colour; where to walk to it.
+      await p.evaluate(() => wtShowMap(window.wtRailTrip, wtStation('r:lirr:179')));
+      await p.waitForFunction(() => typeof changeMap !== 'undefined' && changeMap && changeMap._loaded && [...document.querySelectorAll('#chg-map .cm-label')].some((x) => /Ronkonkoma/.test(x.textContent)), null, { timeout: 30000 });
+      await p.waitForTimeout(400);
+      const m = await p.evaluate(() => {
+        const x = window.wtRailTrip, rail = x.chain.find((c) => c.kind === 'rail'), col = wtRailColor(rail).toLowerCase();
+        let pts = 0;
+        changeMap.eachLayer((l) => { if (l instanceof L.Polyline && String(l.options.color).toLowerCase() === col) pts = Math.max(pts, l.getLatLngs().length); });
+        return { col, generic: col === WT_RR.lirr.color.toLowerCase(), pts, stops: rail.j - rail.i + 1, labels: [...document.querySelectorAll('#chg-map .cm-label')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()), aria: $('chg-map').getAttribute('aria-label'), board: wtSN(rail.s) };
+      });
+      t.check(m.pts > m.stops && !m.generic, `the LIRR's ride in its branch's colour (${m.col}), along its track: ${m.pts} points for ${m.stops} stops`);
+      t.check(m.labels.some((x) => x === `${m.board}Walk here, then LIRR`) && m.labels.some((x) => x === 'RonkonkomaGet off here'), `the labels: walk to ${m.board}, then the LIRR; get off at Ronkonkoma (${m.labels.join(' | ')})`);
+      t.check(new RegExp(`then the LIRR from ${m.board} to Ronkonkoma\\.$`).test(m.aria), `the map in words (${m.aria})`);
+      // The sheet, now: a railroad's station picked, its pill; its board, if it has one.
+      await p.evaluate(() => { whereKey = null; renderWhere(); });
+      await p.fill('#wt-q', 'penn station');
+      await p.waitForTimeout(200);
+      await p.tap('#wt-results [data-wt="r:lirr:237"]');
+      await p.waitForTimeout(600);
+      const pk = await p.evaluate(() => ({ pill: (document.querySelector('.wt-to .pl') || {}).textContent, board: (document.querySelector('.wt-to .wt-board') || {}).getAttribute ? document.querySelector('.wt-to .wt-board').getAttribute('href') : '', note: [...document.querySelectorAll('#chg-below > .cm-live')].map((x) => x.textContent).join(' '), rail: whereTrips.some((x) => x.chain.some((c) => c.kind === 'rail')), n: whereTrips.length }));
+      t.check(pk.pill === 'LIRR' && pk.board === 'index.html', `To Penn Station (LIRR): its pill, and Penn's board (${JSON.stringify({ pill: pk.pill, board: pk.board })})`);
+      t.check(!pk.rail || /Railroad trains: the LIRR’s timetable/.test(pk.note), `the note says where the railroad's times come from, when a way takes one (${pk.n} ways)`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+      // Penn's board: its own LIRR train live, a few minutes late, with its track and the board's fare flag; cancelled, not offered.
+      const q = await h.open('index.html', { settle: 2500 });
+      await loadAll(q);
+      await q.evaluate(() => openWhere());
+      await ready(q);
+      const lv = await q.evaluate(() => {
+        const nowS = Date.now() / 1000;
+        const e = wtRailDeps('lirr:237', nowS + 60, nowS + 2 * 3600)[0];
+        if (!e) return { none: true };
+        // (Its last stop that's in the search: not a yard.)
+        let last = null, dest = null;
+        for (let j = e.trip.calls.length - 1; j > e.i && !dest; j--) { last = e.trip.calls[j]; dest = wtStation(`r:lirr:${last[0].split(':')[1]}`); }
+        if (!dest) return { none: true };
+        const row = { carrier: 'lirr', train: e.trip.train, time: e.dep + 120, leaves: e.dep + 120, sched: e.dep, track: '19', tone: 'late', fare: 'peak' };
+        const real = board.departures;
+        board.departures = [row, ...(real || [])];
+        try {
+          const ctx = { ...wtCtx(nowS, true), closed: new Map() };
+          const first = (ts) => ts.find((y) => y.chain[0].kind === 'rail' && y.chain[0].s === 'lirr:237' && y.chain[0].train === e.trip.train);
+          const ts = wtTrips(dest, nowS, ctx), x = first(ts);
+          const faster = !x && ts.some((y) => y.at <= last[1] + 120);
+          const div = document.createElement('div');
+          if (x) div.innerHTML = wtLegsHtml(x);
+          row.tone = 'stop';
+          const gone = first(wtTrips(dest, nowS, ctx));
+          const tickets = x ? wtRailTickets(x.chain) : [];
+          return { train: e.trip.train, dest: dest && dest.name, x: x && { live: x.chain[0].live, late: x.chain[0].dep - e.dep, track: x.chain[0].track, arr: x.at - last[1], tag: x.live, peak: tickets[0] && tickets[0].peak, leg: (div.querySelector('li span:last-child') || {}).textContent }, gone: !!gone,
+            faster };
+        } finally { board.departures = real; }
+      });
+      t.check(lv.none || (lv.x ? lv.x.live && lv.x.late === 120 && lv.x.track === '19' && lv.x.arr === 120 && lv.x.tag && lv.x.peak && /LIRR at Penn Station toward .* · live, track 19$/.test(lv.x.leg) : lv.faster), `Penn: the board's LIRR train ${lv.train} to ${lv.dest}, live: 2 min late (its stops too), track 19, its fare flag (${JSON.stringify(lv.x || lv)})`);
+      t.check(!lv.gone, 'cancelled on the board: that train isn\'t offered');
+      t.check(!q.errors.length, `Penn: no errors${q.errors.length ? `: ${q.errors[0]}` : ''}`);
+      await q.close2();
+      // Secaucus to Jamaica at noon: NJ Transit from the board's own station
+      // (not again as its way into New York), the walk at Penn, the LIRR.
+      const s = await h.open('se.html', { settle: 2000 });
+      await loadAll(s);
+      await s.evaluate(() => openWhere());
+      await ready(s);
+      await s.evaluate(`(${FARES})()`);
+      const sj = await s.evaluate(`(${AT_NOON})((nowS) => {
+        const real = njIntoCity;
+        njIntoCity = (n) => [{ to: 'penn', at: n + 20 * 60, legs: [[n + 5 * 60, 'NJ Transit train 1 to New York Penn Station']], fare: null, paid: 'NJ Transit', words: 'the NJ Transit fare to New York', live: true }];
+        try {
+          const ctx = { ...wtCtx(nowS, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false };
+          const trips = wtTrips(wtStation('r:lirr:102'), nowS, ctx), x = trips[0];
+          return { n: trips.length, lead: trips.some((y) => y.lead), legs: x && x.chain.map((c) => c.kind === 'rail' ? c.rr + ' ' + c.s + '>' + c.t + (c.walk ? ' after a walk from ' + c.walk.from + (c.walk.about ? ' (about)' : '') : '') : c.kind), text: x && x.fareText, fare: x && x.fare };
+        } finally { njIntoCity = real; }
+      })`);
+      t.check(sj.n >= 1 && !sj.lead && sj.legs && sj.legs[0] === 'njt njt:SE>njt:NY' && /^lirr lirr:237>lirr:102 after a walk from njt:NY \(about\)$/.test(sj.legs[1]), `Secaucus to Jamaica: NJ Transit to New York Penn Station, a walk, the LIRR; not again by its way in (${JSON.stringify(sj.legs)})`);
+      t.check(sj.fare === null && sj.text === 'The NJ Transit fare to New York Penn Station, plus $5.25 LIRR CityTicket', `its fare: NJ Transit's not shown, the LIRR's CityTicket (${sj.text})`);
+      t.check(!s.errors.length, `Secaucus: no errors${s.errors.length ? `: ${s.errors[0]}` : ''}`);
+      await s.close2();
     },
   },
 ];

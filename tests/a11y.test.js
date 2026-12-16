@@ -217,6 +217,37 @@ module.exports = [
     },
   },
   {
+    // Route me, step 4: the railroads in Where to, at noon on the next weekday
+    // the three timetables cover (the same way whatever the hour of the run).
+    name: 'Accessibility: Where to with the railroads (a station with its pill in the search, a way by the LIRR, its map)',
+    async run(h, t) {
+      if (!AXE) return;
+      const p = await h.open('tsq.html', { settle: 3000 });
+      await p.evaluate(() => openWhere());
+      await p.waitForFunction(() => typeof wtRailList === 'function' && ['lirr', 'mnr', 'njt'].every((rr) => ttOf(rr)) && wtRailList().length > 300 && document.getElementById('wt-q'), null, { timeout: 60000 });
+      const noon = await p.evaluate(() => {
+        const now = Math.floor(Date.now() / 1000), covered = (k) => ['lirr', 'mnr', 'njt'].every((rr) => (ttOf(rr).dates[nyNow(k).date.replace(/-/g, '')] || []).length);
+        let k = 1;
+        while (k < 8 && !(subSched(nyNow(k)) === 'weekday' && covered(k))) k++;
+        let s = now - (now % 60) - nyNow().mins * 60 + k * 86400 + 720 * 60;
+        s += (720 - nyDayAt(s).mins) * 60;
+        return s;
+      });
+      await p.clock.setFixedTime(noon * 1000);
+      await p.fill('#wt-q', 'ronkonkoma');
+      await p.waitForFunction(() => document.querySelector('#wt-results [data-wt="r:lirr:179"] .wt-ln .pl'), null, { timeout: 10000 }).catch(() => {});
+      await axeCheck(p, t, 'Where to, a railroad’s station found, with its pill');
+      await p.click('#wt-results [data-wt="r:lirr:179"]');
+      await p.waitForFunction(() => document.querySelector('#chg-below .wt-card .pl.p-lirr') && document.querySelector('#chg-map .cm-label.wt-l'), null, { timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(800);
+      const way = await p.evaluate(() => ({ lirr: !!document.querySelector('#chg-below .wt-card .pl.p-lirr'), labels: document.querySelectorAll('#chg-map .cm-label.wt-l').length }));
+      t.check(way.lirr && way.labels > 0, `a way to Ronkonkoma by the LIRR, with its map (${JSON.stringify(way)})`);
+      await axeCheck(p, t, 'Where to, a way by the LIRR, and its map');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     name: 'Accessibility: on a computer, the board, its rail and Find a board',
     async run(h, t) {
       if (!AXE) return;

@@ -2220,7 +2220,7 @@ The owner found today's leave-by line under every train confusing ("we need to r
     - ★ with its changes; Home's card with only its lines;
     - an unknown `to` giving Kings Hwy's own board.
   - a11y "a board made from a route": phone, Where to with Make this a board, and a computer.
-- **Next:** the railroads and PATH, then buses (step 4). Addresses (step 2, below) are built; they still need trying against the real GeoSearch.
+- **Next:** PATH, then buses (step 4). Addresses (step 2) and the railroads (step 4, both below) are built; addresses still need trying against the real GeoSearch.
 
 ### Where to: addresses (route me, step 2; owner, Dec 15: "I think having an address would be the best way to incorporate all train subway and bus options across the networks in one place")
 
@@ -2230,7 +2230,7 @@ The owner found today's leave-by line under every train confusing ("we need to r
   - From a place, each of those platforms is a start, at now + 1 min + its walk (`wtStarts`). The first train is live from the MTA's feeds for the lines there, as From a station (`wtReadFromLive` now keeps a row for each of the place's stations a train calls at).
   - To a place, any of its platforms can end the trip, plus the walk from there (`wtTrips`: an `out` label at the arrival plus the walk; the fastest wins).
   - The steps: "Walk to Eastern Pkwy-Brooklyn Museum (about 2 min), then the 2…" and, at the end, "Get off at 34 St-Herald Sq, then walk to 350 5 Avenue (about 4 min)", "Arrive at 350 5 Avenue (estimated)". The note under the ways adds "Walks to and from an address are worked out from the distance (about): allow longer."
-  - "Or walk: about 11 min." when the whole trip is a 20-minute walk or less; 8 or less, "… is about a 6-min walk from …: no train needed." instead of ways. No station within 20 minutes: "No subway or Staten Island Railway station is within a 20-minute walk of Breezy Point."
+  - "Or walk: about 11 min." when the whole trip is a 20-minute walk or less; 8 or less, "… is about a 6-min walk from …: no train needed." instead of ways. No station within 20 minutes: "No subway, Staten Island Railway or railroad station is within a 20-minute walk of Breezy Point." (A place's stations: the four closest subway complexes and, once their timetables are in, the three closest railroad stations.)
 - **On the map:** the walks dashed; the place's own dot and label ("★ 200 Eastern Parkway · Start here: walk to the train"; "350 5 Avenue · Where you're going", dark); the station before it "Get off, walk about 4 min". In words: "…, then a walk to 350 5 Avenue."
 - **Boards:** an address has no Board link. Make this a board from an address starts at the station the first way starts at ("Eastern Pkwy-Brooklyn Museum to 14 St-Union Sq: …"); there's none to an address (a route board's `to` is a station complex).
 - **Labels on the Where to map** (every way; found with addresses): `wtLabelW` measures a label's two lines in their own fonts (canvas `measureText`). `textWidth`, the name's per-letter guess, made "Start here: walk to the train" half as wide again as drawn, so a label left of its stop sat well away from it. Labels also keep off the map's buttons and credits, score a spot by the pixels of line it covers (each short stretch of track counted one before, so a few pixels of a bend outweighed covering another label), and try spots a row up or down beside the stop, so an address and the station by it each get a label. The fit (`wtFit`) now goes out to zoom 9: at 10, Times Sq to Tottenville didn't fit and its end sat under the map's credits.
@@ -2242,6 +2242,67 @@ The owner found today's leave-by line under every train confusing ("we need to r
     - From "eastern": the ways from 200 Eastern Parkway, the walk first, the note, the map.
     - Make this a board from an address; Breezy Point (too far); 1 Times Square to Times Sq-42 St (a walk); GeoSearch down; what GeoSearch was asked.
   - a11y "Where to with addresses"; smoke "About and data sources" checks the GeoSearch row and the privacy line.
+
+### Where to: the railroads (route me, step 4; owner, Dec 15: "incorporate all train subway and bus options across the networks in one place")
+
+- **Stations to search** (`docs/board/where.js`, "the railroads (route me, step 4)"):
+  - The LIRR's, Metro-North's and NJ Transit's, from their timetables (`docs/lirr-timetable.json`, `mnr-timetable.json`, `njt-timetable.json`). They load when Where to opens (`wtRailLoad`, rail-help.js `loadTT`); Metro-North's is about 1.3 MB.
+  - Each timetable now carries its stations' names, where they are (`ll`), TrainTime's codes (`codes`, LIRR and Metro-North) and which are step-free (`ada`: GTFS wheelchair_boarding 1; NJ Transit's GTFS doesn't say). Built by scripts/build-lirr-timetable.py (`stations()`) and build-njt-timetable.py; the old fields are unchanged.
+  - A station is the stop `<railroad>:<id>` ("lirr:237" is Penn Station, "njt:NY" is New York Penn Station). Its search entry is `r:<railroad>:<id>` (`wtRailList`): one per station, with its railroad's pill, busier first by trains today, no yards.
+  - The LIRR's Grand Central terminal is "Grand Central Madison" (`WT_RAIL_NAMES`; its timetable says "Grand Central"). "grand central" lists Metro-North's Grand Central, the subway's Grand Central-42 St and the LIRR's Grand Central Madison.
+- **The ways** (`netRoute`):
+  - A railroad station is boarded by its timetable's trains in the next two hours (`wtRailDeps`: an index per railroad per day, from yesterday's after-midnight trains to tomorrow's, binary-searched). A ride offers each later stop of that train.
+  - A change between one railroad's trains takes its own time (rail-help.js `TT`: 3 min, NJ Transit 4).
+  - A walk between a railroad station and the subway, or another railroad's station, is worked out from the distance (`walkMin` plus 2 min to find the train, at most 12: `wtRailWalks`) and marked about.
+- **The board's own trains, live:**
+  - From this board's railroad stations (`wtRailHere`: Penn's LIRR and NJ Transit, Grand Central's Metro-North and LIRR, Jamaica's, Elmont's…), the train on the board by its number (`wtRailLive`). It gets its live time (its later stops that much later), its track and its fare flag. A train gone or cancelled isn't offered.
+  - These stations are starts too (`wtStarts`). From them the walk to the subway is left out where the board has subway stations, since the board's own stations start that.
+  - Elmont, with no subway, now starts from its LIRR station. Until the LIRR timetable is in, it says "Loading the railroad's timetable…"; if the timetable can't load, the old "take the LIRR to Jamaica or Penn Station" message.
+  - A New Jersey board, going to a railroad station, starts from its own NJ Transit station, beside its PATH ways into New York. Its NJ Transit ways in are dropped so the same train isn't listed twice.
+- **From a railroad station:** the timetables, no live times ("From Penn Station: the timetables, no live times.").
+- **The steps:**
+  - "[LIRR] at Penn Station toward Ronkonkoma (Ronkonkoma Branch, train 1980), 13 stops to Ronkonkoma · live, track 19", or "· the LIRR timetable", marked ~.
+  - "Walk to Penn Station (about 5 min), then the [LIRR] toward …"; "Change to the [LIRR] toward …".
+  - The line's name comes from the railroad's map data (maps.js `railNet`: lirr-data.json, and mnr-data.json, loaded when Where to opens). Otherwise rail-help.js `MNR_ROUTE_NAMES` or bus-finder.js `NJT_LINE_NAMES`.
+- **Fares** (`wtRailTickets`, `wtTrip`):
+  - One ticket per railroad, from where you get on its trains to where you get off (changes within it on one ticket), plus the subway's $3.00 (no free transfer).
+  - The LIRR's and Metro-North's come from TrainTime by its codes (airport.js `railFare`: asked once, and Where to is drawn again when it's in), CityTicket where TrainTime gives it.
+  - Peak: the board's own train's flag; otherwise the MTA's rule (`wtRailPeak`):
+    - weekday trains scheduled to reach a New York City terminal 6–10 AM or leave one 4–8 PM;
+    - on Metro-North, also trains leaving Grand Central 6–9 AM;
+    - holidays are off-peak.
+    - The terminals (`WT_RR.terms`): Penn, Grand Central Madison, Atlantic Terminal, Hunterspoint Av and Long Island City; Grand Central and Harlem-125 St.
+  - NJ Transit's fares aren't in its timetable: "the NJ Transit fare to Trenton", with no price.
+  - Examples: "$18.25 one way: $15.25 LIRR, $3.00 for the subway"; "The NJ Transit fare to New York Penn Station, plus $5.25 LIRR CityTicket"; after a way into New York, "(PATH, LIRR, subway)".
+- **Step-free mode:** only railroad stations their timetable marks step-free. NJ Transit's marks none, so its trains are left out, and the note at the top says so.
+- **Messages:**
+  - A railroad station 8 minutes' walk or less from the start: "… is about a 6-min walk from this board's station, …: no train needed." Further (up to 12): the ways, and "Or walk from …: about 11 min."
+  - "No trip there found …" once the railroads are in (before that, "No subway trip there found …").
+  - "an 8-min walk", "an 11-min walk" (`wtA`; addresses said "a 8-min walk").
+- **The note under the ways:** "Railroad trains: the LIRR's timetable, this board's own trains live where marked; walks to and from a railroad station are worked out from the distance (about). The LIRR's fares from TrainTime." Metro-North's and NJ Transit's read the same way; NJ Transit's adds "NJ Transit's aren't shown".
+- **On the map:**
+  - A railroad's ride runs along its line's track, from lirr-data.json and mnr-data.json (`wtRidePts` with the line's paths; Times Sq to Ronkonkoma: 61 points for 14 stops). NJ Transit's tracks aren't in the data, so its rides are straight from stop to stop.
+  - The ride is in its line's colour (`wtRailColor`), with its pill halfway along; "Penn Station · Walk here, then [LIRR]".
+  - No entrances for railroad stations (the data has only the subway's).
+- **Boards:** a railroad station's Board link goes to the hub whose railroad stop it is (Penn Station's LIRR → index.html), and there's none for this board's own. Make this a board uses only the subway's ways.
+- **About page:**
+  - LIRR and Metro-North: "Also trips by train in Where to, with their stations, step-free access and fares".
+  - NJ Transit: "… (its fares aren't shown)".
+- **Tests:**
+  - where "the railroads (route me, step 4) …", at noon on the next weekday all three timetables cover (the page's clock set to it):
+    - The search, and Times Sq to Ronkonkoma by the 1, a walk and the LIRR: its steps, and its fare with sample TrainTime fares.
+    - Peak cases; step-free; to Trenton by NJ Transit (left out when step-free).
+    - The map along the track in the branch's colour, its labels and its words.
+    - To Penn Station: its pill and its board.
+    - Penn's own LIRR train live, 2 min late on track 19 with its fare flag; cancelled, it isn't offered.
+    - Secaucus to Jamaica by NJ Transit, a walk and the LIRR (once, not again by its way in), and its fare.
+  - where "From reads …" and "New Jersey boards …": Elmont's ways from its own LIRR station; UBS Arena with the LIRR's timetable not loaded.
+  - a11y "Where to with the railroads …": Ronkonkoma with its pill in the search, and a way there by the LIRR with its map, at the same noon (Playwright's `page.clock.setFixedTime`).
+  - where "From reads …", Kings Hwy's live trains: any line of the two feeds read counts, not only the B and the Q. On the night of Dec 15 a D sent along the Brighton line stopped there, and the check (B or Q only) failed on a real train.
+- **Not yet:**
+  - PATH needs its full timetable (the schedule build keeps only 33 St); then buses (MTA Bus Time).
+  - The railroads' own service notices aren't checked.
+  - A walk's "about" minutes include 2 to find the train, also when getting off.
 
 ### Two tests that depended on the hour (the full run at 4 AM, Dec 15)
 
