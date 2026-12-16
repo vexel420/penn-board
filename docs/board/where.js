@@ -2206,7 +2206,7 @@ function renderWhere() {
   const railNote = !rails.size ? '' : (rrs.length ? `Railroad trains: ${and(rrs.map((rr) => WT_RR[rr].poss))} timetable${rrs.length > 1 ? 's' : ''}${[...ctx.railHere].some((id) => wtRailOf(id).rr !== 'path') ? ', this board’s own trains live where marked' : ''}. ` : '')
     + (pathIn ? `PATH trains: PATH’s timetable${ctx.pathLive ? ', live at its station by this board where marked' : ''}; ${money(FARES.path)} a ride, changes between PATH trains free. ` : '')
     + `Walks to and from a ${rrs.length && pathIn ? 'railroad or PATH' : rrs.length ? 'railroad' : 'PATH'} station are worked out from the distance (about). `
-    + (!rrs.length ? '' : priceable.length ? `${wtCap(and(priceable.map((rr) => WT_RR[rr].poss)))} fares from TrainTime${rails.has('njt') ? '; NJ Transit’s aren’t shown' : ''}. ` : 'NJ Transit’s fares aren’t shown. ');
+    + (!rrs.length ? '' : `${priceable.length ? `${wtCap(and(priceable.map((rr) => WT_RR[rr].poss)))} fares from TrainTime${rails.has('njt') ? '; ' : '. '}` : ''}${rails.has('njt') ? `NJ Transit’s from its rail rider guides (fares from July 1, 2026), where they price the trip. ` : ''}`);
   // (Buses: the MTA's timetable, Bus Time's next bus where it's in; the walks to and from a stop, about.)
   const buses = trips.flatMap((x) => x.chain.filter((c) => c.kind === 'bus'));
   const busNote = buses.length ? `Buses: the MTA’s bus timetable, the usual wait for how often each route runs at that hour, live from MTA Bus Time where marked live${buses.some((c) => wtBusExp(c.route)) ? `; an express bus is ${money(FARES.expressBus)}, and from the subway or a local bus the difference (the MTA’s fare tariff)` : ''}. Walks to and from a bus stop are worked out from the distance (about). ` : '';
