@@ -659,7 +659,8 @@ module.exports = [
       t.check(r.here === 'hsq' && r.mine === 'nyp,gct,tsq' && r.groups === 'rail,subway,venue', `This board (not starred), your boards, and the three groups (${JSON.stringify(r)})`);
       await d.waitForFunction(() => ['nyp', 'gct', 'tsq'].every((id) => /\d/.test((document.querySelector(`#sw-rail [data-sub="${id}"]`) || {}).textContent || '')), null, { timeout: 90000 }).catch(() => {});
       const lines = await d.evaluate(() => ['nyp', 'gct', 'tsq', 'hsq'].map((id) => `${id}: ${(document.querySelector(`#sw-rail [data-sub="${id}"]`) || {}).textContent}`));
-      t.check(lines.every((x) => /\d/.test(x)), `each board's next departure or train, live (${lines.join(' | ')})`);
+      // (A train due this minute reads "now": live too.)
+      t.check(lines.every((x) => /\d|\bnow\b/.test(x)), `each board's next departure or train, live (${lines.join(' | ')})`);
       await d.click('#sw-rail details[data-grp="subway"] summary'); await d.waitForTimeout(200);
       const sub = await d.evaluate(() => { const g = document.querySelector('#sw-rail details[data-grp="subway"]'); return { open: g.open, n: g.querySelectorAll('.sw-rb').length, count: +g.querySelector('em').textContent, kept: localStorage.getItem('railGroup:subway') }; });
       t.check(sub.open && sub.n === sub.count && sub.n >= 20 && sub.kept === '1', `Subway stations folds open in place, every one listed (${JSON.stringify(sub)})`);
