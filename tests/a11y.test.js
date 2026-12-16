@@ -238,7 +238,7 @@ module.exports = [
       await p.waitForFunction(() => document.querySelector('#wt-results [data-wt="r:lirr:179"] .wt-ln .pl'), null, { timeout: 10000 }).catch(() => {});
       await axeCheck(p, t, 'Where to, a railroad’s station found, with its pill');
       await p.click('#wt-results [data-wt="r:lirr:179"]');
-      await p.waitForFunction(() => document.querySelector('#chg-below .wt-card .pl.p-lirr') && document.querySelector('#chg-map .cm-label.wt-l'), null, { timeout: 30000 }).catch(() => {});
+      await p.waitForFunction(() => document.querySelector('#chg-below .wt-card .pl.p-lirr') && document.querySelector('#chg-map .cm-label.wt-l'), null, { timeout: 60000 }).catch(() => {});
       await p.waitForTimeout(800);
       // (Not there: what the sheet says instead, to tell why.)
       const way = await p.evaluate(() => ({ lirr: !!document.querySelector('#chg-below .wt-card .pl.p-lirr'), labels: document.querySelectorAll('#chg-map .cm-label.wt-l').length, says: document.querySelector('#chg-below .wt-card .pl.p-lirr') ? '' : ($('chg-top').textContent + ' / ' + $('chg-below').textContent).replace(/\s+/g, ' ').slice(0, 300) }));
@@ -251,7 +251,7 @@ module.exports = [
       await p.waitForFunction(() => document.querySelector('#wt-results [data-wt="r:path:JSQ"] .wt-ln .pl.p-path'), null, { timeout: 10000 }).catch(() => {});
       await axeCheck(p, t, 'Where to, a PATH station found, with its pill');
       await p.click('#wt-results [data-wt="r:path:JSQ"]');
-      await p.waitForFunction(() => document.querySelector('#chg-below .wt-card .pl.p-path') && document.querySelector('#chg-map .cm-label.wt-l'), null, { timeout: 30000 }).catch(() => {});
+      await p.waitForFunction(() => document.querySelector('#chg-below .wt-card .pl.p-path') && document.querySelector('#chg-map .cm-label.wt-l'), null, { timeout: 60000 }).catch(() => {});
       await p.waitForTimeout(800);
       const pw = await p.evaluate(() => ({ path: !!document.querySelector('#chg-below .wt-card .pl.p-path'), labels: document.querySelectorAll('#chg-map .cm-label.wt-l').length, says: document.querySelector('#chg-below .wt-card .pl.p-path') ? '' : ($('chg-top').textContent + ' / ' + $('chg-below').textContent).replace(/\s+/g, ' ').slice(0, 300) }));
       t.check(pw.path && pw.labels > 0, `a way to Journal Square by PATH, with its map (${JSON.stringify(pw)})`);

@@ -998,7 +998,11 @@ module.exports = [
           row.tone = 'stop';
           const gone = first(wtTrips(dest, nowS, ctx));
           const tickets = x ? wtRailTickets(x.chain) : [];
-          return { train: e.trip.train, dest: dest && dest.name, x: x && { live: x.chain[0].live, late: x.chain[0].dep - e.dep, track: x.chain[0].track, arr: x.at - last[1], tag: x.live, peak: tickets[0] && tickets[0].peak, leg: (div.querySelector('li span:last-child') || {}).textContent }, gone: !!gone,
+          // (arr: at the stop where the way gets off that train. In the evening
+          // the quickest way can change at Jamaica to a faster train, as CI's
+          // run at 10:19 PM on Dec 15 did: 192 two stops, then on to Babylon.)
+          const r0 = x && x.chain[0];
+          return { train: e.trip.train, dest: dest && dest.name, x: x && { live: r0.live, late: r0.dep - e.dep, track: r0.track, arr: r0.at - r0.trip.calls[r0.j][1], tag: x.live, peak: tickets[0] && tickets[0].peak, leg: (div.querySelector('li span:last-child') || {}).textContent }, gone: !!gone,
             faster };
         } finally { board.departures = real; }
       });
