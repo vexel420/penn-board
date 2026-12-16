@@ -2220,7 +2220,7 @@ The owner found today's leave-by line under every train confusing ("we need to r
     - ★ with its changes; Home's card with only its lines;
     - an unknown `to` giving Kings Hwy's own board.
   - a11y "a board made from a route": phone, Where to with Make this a board, and a computer.
-- **Next:** all four steps are built: addresses (step 2), the railroads, PATH and buses (step 4), each below. Addresses still need trying against the real GeoSearch (this build environment can't reach it).
+- **Done:** all four steps are built and live: addresses (step 2), the railroads, PATH and buses (step 4), each below. Addresses were tried against the real GeoSearch on Dec 16 (below).
 
 ### Where to: addresses (route me, step 2; owner, Dec 15: "I think having an address would be the best way to incorporate all train subway and bus options across the networks in one place")
 
@@ -2235,12 +2235,16 @@ The owner found today's leave-by line under every train confusing ("we need to r
 - **Boards:** an address has no Board link. Make this a board from an address starts at the station the first way starts at ("Eastern Pkwy-Brooklyn Museum to 14 St-Union Sq: …"); there's none to an address (a route board's `to` is a station complex).
 - **Labels on the Where to map** (every way; found with addresses): `wtLabelW` measures a label's two lines in their own fonts (canvas `measureText`). `textWidth`, the name's per-letter guess, made "Start here: walk to the train" half as wide again as drawn, so a label left of its stop sat well away from it. Labels also keep off the map's buttons and credits, score a spot by the pixels of line it covers (each short stretch of track counted one before, so a few pixels of a bend outweighed covering another label), and try spots a row up or down beside the stop, so an address and the station by it each get a label. The fit (`wtFit`) now goes out to zoom 9: at 10, Times Sq to Tottenville didn't fit and its end sat under the map's credits.
 - **Privacy:** the About page lists NYC GeoSearch as the source for addresses and says what's typed in Where to is also sent to it from the browser.
-- **Not yet tried against the real GeoSearch:** this build environment can't reach geosearch.planninglabs.nyc (the proxy answers 403). The page reads GeoSearch's GeoJSON as documented (features with `[lng, lat]` and `properties.name`, `label`, `borough`). The tests use a stand-in (`tests/geosearch-fake.js`: real places where they are, in that form), and every test page answers GeoSearch with nothing found (`tests/lib.js` `GEOSEARCH`) unless a test answers for it, so no test depends on the network. Once the host is allowed here, try a few addresses against the real service.
+- **Tried against the real GeoSearch (Dec 16, once the owner allowed geosearch.planninglabs.nyc in this build environment):**
+  - It answers as the page reads it (features with `[lng, lat]` and `properties.name`, `label`, `borough`), with `access-control-allow-origin: *`, so riders' browsers can ask it from the boards' site.
+  - Tried in Where to, from Times Sq's board: "350 5th ave" (350 5 Avenue, Manhattan and Brooklyn; the Q one stop, then a 4-min walk), "200 eastern parkway" (the Q and the 2, or the B41, live), "barclays center", "yankee stadium", "350 5" (five addresses); From "1 bay street staten island" (the ferry first, then the 4, the N, the 1 or the M55).
+  - Found: GeoSearch can give one place under several names at the same spot ("barclays center": Barclay's Center, Barclays Center, Barclays Center Nets Arena and two more; "yankee stadium": Yankee Stadium and The Yankee Stadium). The list now keeps one per spot, GeoSearch's first (`wtGeoAsk`).
+  - The tests still use a stand-in (`tests/geosearch-fake.js`: real places where they are, in that form), and every test page answers GeoSearch with nothing found (`tests/lib.js` `GEOSEARCH`) unless a test answers for it, so no test depends on the network.
 - **Tests:**
   - where "addresses (route me, step 2) …":
     - To "350 5": the list; the To line; the ways to 34 St-Herald Sq and the walk; Or walk; no board; Recent; the map's labels and words; no label over another or the map's buttons.
     - From "eastern": the ways from 200 Eastern Parkway, the walk first, the note, the map.
-    - Make this a board from an address; Breezy Point (too far); 1 Times Square to Times Sq-42 St (a walk); GeoSearch down; what GeoSearch was asked.
+    - Make this a board from an address; Breezy Point (too far); 1 Times Square to Times Sq-42 St (a walk); GeoSearch down; "barclays": two names at one spot, listed once; what GeoSearch was asked.
   - a11y "Where to with addresses"; smoke "About and data sources" checks the GeoSearch row and the privacy line.
 
 ### Where to: the railroads (route me, step 4; owner, Dec 15: "incorporate all train subway and bus options across the networks in one place")

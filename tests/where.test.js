@@ -698,9 +698,15 @@ module.exports = [
       await p.waitForFunction(() => document.querySelector('#chg-below .wt-geo-off'), null, { timeout: 10000 });
       const down = await p.evaluate(() => $('chg-below').textContent);
       t.check(/No station by that name\./.test(down) && /Addresses can’t be looked up right now \(NYC GeoSearch didn’t answer\): stations only\./.test(down), `GeoSearch down: stations only, and it says so (${down})`);
+      // One place per spot: GeoSearch can name a place several ways where it
+      // stands ("barclays center", Dec 16: five names); its first is kept.
+      await p.fill('#wt-q', 'barclays');
+      await p.waitForFunction(() => document.querySelector('.wt-places [data-wt]'), null, { timeout: 10000 }).catch(() => {});
+      const one = await p.evaluate(() => ({ st: [...document.querySelectorAll('#wt-results .wt-list:not(.wt-places) [data-wt] .wt-nm b')].map((x) => x.textContent), places: [...document.querySelectorAll('.wt-places [data-wt]')].map((b) => b.querySelector('.wt-nm b').textContent) }));
+      t.check(one.st.includes('Atlantic Av-Barclays Ctr') && one.places.length === 1 && one.places[0] === "Barclay's Center", `"barclays": the station, and the arena once, by GeoSearch's first name (${JSON.stringify(one)})`);
       // GeoSearch: asked once for each thing typed (then remembered), only that.
-      const typed = ['350 5', 'eastern', 'union sq', 'breezy', 'times sq', 'fail here'];
-      t.check(asked.every((x) => typed.includes(x)) && ['350 5', 'eastern', 'breezy', 'times sq', 'fail here'].every((x) => asked.filter((y) => y === x).length === 1), `GeoSearch asked once for each, only what was typed (${asked.join(' | ')})`);
+      const typed = ['350 5', 'eastern', 'union sq', 'breezy', 'times sq', 'fail here', 'barclays'];
+      t.check(asked.every((x) => typed.includes(x)) && ['350 5', 'eastern', 'breezy', 'times sq', 'fail here', 'barclays'].every((x) => asked.filter((y) => y === x).length === 1), `GeoSearch asked once for each, only what was typed (${asked.join(' | ')})`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
     },

@@ -907,8 +907,11 @@ async function wtGeoAsk(q, k) {
       const name = wtTitle(String(pr.name || String(pr.label || '').split(',')[0]).replace(/[:\s]+/g, ' ').trim()).slice(0, 80);
       const boro = String(pr.borough || '').replace(/[^A-Za-z ]/g, '').trim().slice(0, 20);
       if (!name || !wtInCity(ll)) continue;
-      const key = wtPlaceKey(ll, boro, name);
-      if (!places.some((x) => x.key === key)) places.push({ key, name, boro });
+      // (One place per spot: GeoSearch can give a place under several names
+      // where it stands, as "Barclay's Center", "Barclays Center" and
+      // "Barclays Center Nets Arena" (Dec 16). Its first, the best match, is kept.)
+      const key = wtPlaceKey(ll, boro, name), spot = `a:${ll[0].toFixed(5)},${ll[1].toFixed(5)}:`;
+      if (!places.some((x) => x.key.startsWith(spot))) places.push({ key, name, boro });
       if (places.length >= 5) break;
     }
     entry = { at: Date.now(), places };
