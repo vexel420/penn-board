@@ -226,6 +226,21 @@ function wtRailLoad() {
 // Each railroad's trains from each station, by time: yesterday's (after
 // midnight), today's and tomorrow's, worked out once a day.
 const wtRailIx = new Map(); // rr -> { tt, day, at: Map(stop -> [{ dep, trip, i }]) }
+// The trains from a railroad station after T: those in the next two hours,
+// and for each line and way from here (its next stop) with none then, its
+// first in the next day (Hoboken at 5 AM: the Port Jervis line's first at 8:25).
+function wtRailDepsFrom(id, T) {
+  const near = wtRailDeps(id, T - 3600, T + 2 * 3600);
+  const key = (e) => `${e.trip.route}|${e.trip.calls[e.i + 1][0]}`;
+  const have = new Set(near.filter((e) => e.dep >= T).map(key)), out = near.slice();
+  for (const e of wtRailDeps(id, T + 2 * 3600, T + 24 * 3600)) {
+    const k = key(e);
+    if (have.has(k)) continue;
+    have.add(k);
+    out.push(e);
+  }
+  return out;
+}
 function wtRailDeps(id, from, to) {
   const r = wtRailOf(id), tt = r && wtRailTT(r.rr);
   if (!tt || !(tt.dates || r.rr === 'path')) return [];
@@ -816,11 +831,14 @@ function netRoute(ctx, starts) {
         }
       }
       // A railroad: its timetable's trains from here in the next two hours;
-      // from this board's own station, the board's train, live (a late one:
-      // its stops that much later, about).
+      // none then (owner, Dec 16, W 4 St to Sloatsburg at 4:34 AM: "There
+      // should be a route always even if it is the following day"): the first
+      // train from here in the next day, and those in the hour after it. From
+      // this board's own station, the board's train, live (a late one: its
+      // stops that much later, about).
       if (wtIsRail(s)) {
         if (!ctx.rail || (ctx.stepFree && !wtRailStepFree(s))) continue;
-        for (const e of wtRailDeps(s, T - 3600, T + 2 * 3600)) {
+        for (const e of wtRailDepsFrom(s, T)) {
           if (ctx.railCancel && ctx.railCancel.has(`${e.trip.rr}:${e.trip.train}`)) continue;
           let live = null, shift = 0;
           if (e.trip.rr !== 'path') live = first && ctx.railHere.has(s) ? wtRailLive(e.trip, e.dep) : null;

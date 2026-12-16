@@ -1468,4 +1468,37 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    // The owner, W 4 St to Sloatsburg at 4:34 AM: "There should be a route
+    // always even if it is the following day we have all of the schedule data".
+    // The first train there leaves Hoboken hours later; it's found (with PATH
+    // or the subway to it), at 4:34 AM and at 1:30 AM on a weekday, no live data.
+    name: 'Where to: always a way, the first train hours later (W 4 St to Sloatsburg before dawn)',
+    async run(h, t) {
+      const p = await h.open('tsq.html', { settle: 2000 });
+      await loadAll(p);
+      await p.evaluate(() => { openWhere(); });
+      await p.waitForFunction(() => wtStationList() && ['lirr', 'mnr', 'njt'].every((rr) => ttOf(rr)) && wtRailTT('path') && wtRailList().length > 300, null, { timeout: 90000 });
+      const r = await p.evaluate(() => [[4, 34], [1, 30]].map(([hh, mm]) => {
+        const realNow = Date.now, now = Math.floor(realNow() / 1000);
+        const covered = (k) => (ttOf('njt').dates[nyNow(k).date.replace(/-/g, '')] || []).length;
+        let k = 1;
+        while (k < 8 && !(subSched(nyNow(k)) === 'weekday' && covered(k))) k++;
+        let at = now - (now % 60) - nyNow().mins * 60 + k * 86400 + (hh * 60 + mm) * 60;
+        at += (hh * 60 + mm - nyDayAt(at).mins) * 60;
+        Date.now = () => at * 1000;
+        wtRailIx.clear();
+        try {
+          whereFrom = wtSearch('w 4 st')[0].key;
+          const ctx = { ...wtCtx(at, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false };
+          const dest = wtSearch('sloatsburg').find((e) => e.rail);
+          const trips = wtTrips(dest, at, ctx);
+          return { when: `${hh}:${mm}`, n: trips.length, rail: trips.map((x) => x.chain.some((c) => c.kind === 'rail' && c.rr === 'njt')), late: trips.map((x) => Math.round((x.at - at) / 60)) };
+        } finally { Date.now = realNow; wtRailIx.clear(); whereFrom = null; }
+      }));
+      for (const x of r) t.check(x.n > 0 && x.rail.every(Boolean) && x.late.every((m) => m < 24 * 60), `at ${x.when}: a way by NJ Transit, the first train hours later (${x.n} way(s), ${x.late.join(', ')} min)`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
 ];

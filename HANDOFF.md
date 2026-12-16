@@ -2255,7 +2255,7 @@ The owner found today's leave-by line under every train confusing ("we need to r
   - A station is the stop `<railroad>:<id>` ("lirr:237" is Penn Station, "njt:NY" is New York Penn Station). Its search entry is `r:<railroad>:<id>` (`wtRailList`): one per station, with its railroad's pill, busier first by trains today, no yards.
   - The LIRR's Grand Central terminal is "Grand Central Madison" (`WT_RAIL_NAMES`; its timetable says "Grand Central"). "grand central" lists Metro-North's Grand Central, the subway's Grand Central-42 St and the LIRR's Grand Central Madison.
 - **The ways** (`netRoute`):
-  - A railroad station is boarded by its timetable's trains in the next two hours (`wtRailDeps`: an index per railroad per day, from yesterday's after-midnight trains to tomorrow's, binary-searched). A ride offers each later stop of that train.
+  - A railroad station is boarded by its timetable's trains in the next two hours (`wtRailDeps`: an index per railroad per day, from yesterday's after-midnight trains to tomorrow's, binary-searched), and, for each line and way from there (its next stop) with no train then, its first train in the next day (`wtRailDepsFrom`; see Dec 16). A ride offers each later stop of that train.
   - A change between one railroad's trains takes its own time (rail-help.js `TT`: 3 min, NJ Transit 4).
   - A walk between a railroad station and the subway, or another railroad's station, is worked out from the distance (`walkMin` plus 2 min to find the train, at most 12: `wtRailWalks`) and marked about.
 - **The board's own trains, live:**
@@ -2480,3 +2480,9 @@ The owner: "Can we add the new custom boards based on navigation to the desktop 
   - The chip and list are drawn again only when they change, so the chip keeps its focus through the 20-second refresh.
 - **Notices' [S]:** the MTA writes the shuttle as [S]; Home's cards and list now draw it as the shuttle's grey S (summary.js `noticeHtml`).
 - **Tests:** smoke "Home: your routes, added with a tap; the alerts on your boards …" (sample alerts put in place of `BoardSummary.get`).
+
+## Dec 16: always a way (owner, W 4 St to Sloatsburg at 4:34 AM: "There should be a route always even if it is the following day we have all of the schedule data")
+- The cause: a railroad station was boarded only by trains in the next two hours. Before dawn the Port Jervis line's first train (Hoboken 8:25, Secaucus 8:36) was past that, so no way.
+- `wtRailDepsFrom(id, T)` (docs/board/where.js): the next two hours' trains as before, and for each line and way out of the station (route plus next stop) that has none then, its first train in the next 24 hours. So the first train toward anywhere is found, even the next day, and the planner's usual choice of the earliest arrival does the rest (PATH to Hoboken, then the 8:25: 9:19 at Sloatsburg).
+- Still two-hour horizons: the subway (`netLeg`, which runs all night) and buses (`wtBusLeg`); a bus line not running for hours isn't used, the subway or a railroad is.
+- **Test:** where "always a way, the first train hours later": W 4 St to Sloatsburg at 4:34 AM and 1:30 AM on a weekday the NJ Transit timetable covers.
