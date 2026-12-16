@@ -46,10 +46,14 @@ NY = ZoneInfo('America/New_York')
 # Coach USA's file covers the whole country: its New York area companies.
 COACH_USA = {'ShortLine Hudson': 'ShortLine', 'Suburban Transit': 'Suburban Transit', 'Community Coach': 'Community Coach',
              'Rockland Coaches': 'Rockland Coaches', 'Orange Westchester Link': 'Orange Westchester Link'}
-NAMES = {'academy': 'Academy', 'lakeland': 'Lakeland', 'transbridge': 'Trans-Bridge Lines'}
+NAMES = {'academy': 'Academy', 'lakeland': 'Lakeland', 'transbridge': 'Trans-Bridge Lines', 'nycferry': 'NYC Ferry', 'nyw': 'NY Waterway'}
+LONG_NAMES = {'coachusa', 'nycferry', 'nyw'}  # (their route's name is its long name)
+BOATS = {'nycferry', 'nyw'}  # (their files' boats only: not their shuttle buses)
 NJT_LINES = {'HBLR': 'Hudson-Bergen Light Rail', 'NLR': 'Newark Light Rail'}
 NJT_SKIP = {'RVLN'}  # the River Line, Camden to Trenton
 HUB_M = 400
+# The ferries the same way (docs/boat-timetable.json, the weekly rebuild's ferry step):
+#     python3 scripts/build-coach-timetable.py --out docs/boat-timetable.json nycferry=nycferry.zip nyw=nywaterway.zip
 NJT_HUBS = [  # where riders change: the terminals and the stations by them
     (40.7568, -73.9919),   # Port Authority Bus Terminal
     (40.8490, -73.9389),   # George Washington Bridge Bus Station
@@ -125,9 +129,9 @@ def main(args):
             an = agency.get(r.get('agency_id', ''), next(iter(agency.values()), ''))
             sn = (r.get('route_short_name') or '').strip()
             co = COACH_USA.get(an) if key == 'coachusa' else (None if sn in NJT_SKIP else NJT_LINES.get(sn, 'NJ Transit')) if key == 'njt' else NAMES.get(key, an)
-            if co:
+            if co and not (key in BOATS and r.get('route_type') not in ('4', '1200')):
                 # (Coach USA's short name is the company's; its long name the route: "300 - NYC - Middletown".)
-                nm = r.get('route_long_name') if key == 'coachusa' else r.get('route_short_name') or r.get('route_long_name')
+                nm = r.get('route_long_name') if key in LONG_NAMES else r.get('route_short_name') or r.get('route_long_name')
                 routes[r['route_id']] = (co, (nm or '').strip())
         days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
         sdates = defaultdict(set)

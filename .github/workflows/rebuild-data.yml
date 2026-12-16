@@ -136,6 +136,8 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/nycferry.zip" http://nycferry.connexionz.net/rtt/public/resource/gtfs.zip
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/nywaterway.zip" http://data.trilliumtransit.com/gtfs/nywaterway-nj-us/nywaterway-nj-us.zip
           python3 scripts/build-ferries.py "$RUNNER_TEMP/nycferry.zip" "$RUNNER_TEMP/nywaterway.zip"
+          # (Their boats stop by stop, for Where to.)
+          python3 scripts/build-coach-timetable.py --out docs/boat-timetable.json nycferry="$RUNNER_TEMP/nycferry.zip" nyw="$RUNNER_TEMP/nywaterway.zip"
 
       - name: Staten Island Ferry timetable (NYC DOT)
         # nyc.gov refuses automated downloads, so NYC DOT's file comes from the

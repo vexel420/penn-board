@@ -1549,4 +1549,46 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    // The ferries (owner, Dec 16: "plan to integrate as many options as we
+    // have data on"): NYC Ferry's and NY Waterway's boats from their timetables
+    // (docs/boat-timetable.json). At 9 AM and noon on a weekday they cover: W 4
+    // St to Port Imperial (NY Waterway from W 39th St) and to Governors Island
+    // (only by boat); the shuttle buses in their files left out.
+    name: 'Where to: the ferries (NY Waterway to Port Imperial, NYC Ferry to Governors Island)',
+    async run(h, t) {
+      const p = await h.open('tsq.html', { settle: 2000 });
+      await loadAll(p);
+      await p.evaluate(() => { openWhere(); wtLoadBoat(); });
+      await p.waitForFunction(() => wtStationList() && ['lirr', 'mnr', 'njt'].every((rr) => ttOf(rr)) && wtRailTT('path') && wtRailTT('boat'), null, { timeout: 90000 });
+      const r = await p.evaluate(() => [[540, 'port imperial'], [720, 'governors island']].map(([m, q]) => {
+        const realNow = Date.now, now = Math.floor(realNow() / 1000);
+        const covered = (k) => (wtRailTT('boat').dates[nyNow(k).date.replace(/-/g, '')] || []).length;
+        let k = 1;
+        while (k < 8 && !(subSched(nyNow(k)) === 'weekday' && covered(k))) k++;
+        let at = now - (now % 60) - nyNow().mins * 60 + k * 86400 + m * 60;
+        at += (m - nyDayAt(at).mins) * 60;
+        Date.now = () => at * 1000;
+        wtRailIx.clear();
+        try {
+          whereFrom = wtSearch('w 4 st')[0].key;
+          const ctx = { ...wtCtx(at, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false };
+          const dest = wtSearch(q).find((e) => e.rail === 'boat');
+          const trips = wtTrips(dest, at, ctx);
+          const boat = trips.find((x) => x.chain.some((c) => c.rr === 'boat'));
+          const d = document.createElement('div');
+          if (boat) d.innerHTML = wtLegsHtml(boat);
+          return { q, dest: dest && dest.name, co: dest && dest.co, n: trips.length, legs: [...d.querySelectorAll('li')].map((li) => li.textContent.replace(/\s+/g, ' ')), fare: boat && boat.fareText };
+        } finally { Date.now = realNow; wtRailIx.clear(); whereFrom = null; }
+      }));
+      const [pi, gi] = r;
+      t.check(pi.dest === 'Port Imperial' && /NY Waterway/.test(pi.co) && pi.legs.some((x) => /then the NY Waterway toward Port Imperial .*1 stop to Port Imperial · the NY Waterway timetable/.test(x)), `W 4 St to Port Imperial: NY Waterway's boat (${pi.legs.join(' / ')})`);
+      t.check(/^The NY Waterway fare to Port Imperial, plus \$3\.00 for the subway$/.test(pi.fare || ''), `its fare: NY Waterway's, not shown (${pi.fare})`);
+      t.check(gi.dest === 'Governors Island' && gi.legs.some((x) => /then the NYC Ferry toward .*Governors Island · the NYC Ferry timetable/.test(x)), `to Governors Island: NYC Ferry's boat (${gi.legs.join(' / ')})`);
+      const names = await p.evaluate(() => Object.values(wtRailTT('boat').names));
+      t.check(!names.some((n) => /River Road|Rockaway Beach Boulevard/.test(n)), 'the shuttle buses in their files are left out');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
 ];
