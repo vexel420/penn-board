@@ -148,7 +148,8 @@ module.exports = [
       t.check(gl.some((x) => /Derby-Shelton/.test(x) && /Buses/.test(x)), 'an affected station labelled Buses');
       t.check(/Metro-North/.test(head) && /Waterbury Line/.test(head) && /Buses replace trains/.test(head), `header and key (${head.slice(0, 120)})`);
       await g.click('#chg-top .cm-go');
-      await g.waitForTimeout(800);
+      // (Under a full run's load the list can take longer than a moment: wait for it.)
+      await g.waitForFunction(() => document.querySelectorAll('#chg-below .cm-stn').length >= 8, null, { timeout: 15000 }).catch(() => {});
       const v2 = await g.evaluate(() => ({ cards: [...document.querySelectorAll('#chg-below .cm-stn')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), back: $('chg-top').textContent }));
       t.check(v2.cards.length === 8 && /Waterbury/.test(v2.cards[0]), `getting around it: the 8 stations with their lines (${v2.cards[0]})`);
       t.check(/Whole line/.test(v2.back), 'back to the whole line');
