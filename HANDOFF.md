@@ -2305,7 +2305,7 @@ The owner found today's leave-by line under every train confusing ("we need to r
   - where "From reads …", Kings Hwy's live trains: any line of the two feeds read counts, not only the B and the Q. On the night of Dec 15 a D sent along the Brighton line stopped there, and the check (B or Q only) failed on a real train.
 - **Not yet:**
   - PATH: built next (below); then buses (below that).
-  - The railroads' own service notices aren't checked.
+  - The railroads' own service notices: checked since Dec 16 (below, "express buses … notices").
   - A walk's "about" minutes include 2 to find the train, also when getting off.
 
 ### Where to: PATH (route me, step 4, after the railroads)
@@ -2361,14 +2361,13 @@ The owner found today's leave-by line under every train confusing ("we need to r
   - a11y "Where to with the railroads and PATH …": Journal Square with its pill in the search, and a way there by PATH with its map.
 - **Not yet:**
   - PATH's live times are used only at the board's own station.
-  - PATH's service notices aren't checked for a way.
-  - Next: buses (below).
+  - PATH's service notices: checked since Dec 16 (below, "express buses … notices").
 
 ### Where to: buses (route me, step 4, after PATH; the plan: "MTA Bus Time, live, for the first or last part of a trip")
 
 - **The routes** (`docs/bus-routes.json`):
   - Built by scripts/build-bus-routes.py from the MTA's bus timetables (GTFS: gtfs_m, gtfs_bx, gtfs_b, gtfs_q, gtfs_si and gtfs_busco). The weekly data rebuild runs it ("Bus routes for Where to", continue-on-error, so a failure keeps last week's file) and commits `docs/*.json`.
-  - Local and Select Bus Service routes only. Express buses (SIM, BxM, QM, BM, X) are left out: the app has no official express fare.
+  - Local, Select Bus Service and (since Dec 16) express routes (SIM, BxM, QM, BM, X); `express` lists the express ones. Where a stop lets people only on or only off (the GTFS `pickup_type`/`drop_off_type` 1), its pattern's `flags` say so, a digit a stop: 1 off only, 2 on only.
   - Dec 16: 268 routes, 1,205 patterns (a route, its direction and its stops in order), 12,789 stops; about 1.1 MB, 270 KB gzipped. The page loads it the first time a place is asked for in Where to (`wtLoadBus`), not before.
   - For each pattern and kind of day (a Wednesday, Saturday and Sunday the files cover; a holiday follows the subway's rule, `subSched`):
     - how many buses leave its first stop each hour, hours 0 to 27 (24 to 27: the next morning's early hours);
@@ -2398,7 +2397,7 @@ The owner found today's leave-by line under every train confusing ("we need to r
   - "Walk to E 79 St/York Av (about 6 min), then the [M79 SBS] toward W Side Riverside Dr Crosstown, 9 stops to Columbus Av/W 80 St · about every 8 min" (or "· live");
   - "Get off at Columbus Av/W 80 St, then walk to Amsterdam Avenue (about 6 min)".
   - After the Staten Island Ferry, the walk to the bus is the bus's step.
-- **The note under the ways:** "Buses: the MTA's bus timetable, the usual wait for how often each route runs at that hour, live from MTA Bus Time where marked live; local and Select Bus Service routes only. Walks to and from a bus stop are worked out from the distance (about)."
+- **The note under the ways:** "Buses: the MTA's bus timetable, the usual wait for how often each route runs at that hour, live from MTA Bus Time where marked live (and, since Dec 16, "; express buses take their own fare, not shown here" when a way has one). Walks to and from a bus stop are worked out from the distance (about)."
 - **On the map:**
   - A bus ride is drawn straight from stop to stop, with its stops as dots, in the blue of the boards' bus badges (#0b5fa5) for every route. The colours the MTA's files give the routes aren't used.
   - "E 72 St/York Av · Walk here, then [M72]"; "Start here: walk to the bus".
@@ -2406,7 +2405,7 @@ The owner found today's leave-by line under every train confusing ("we need to r
 - **About page:** MTA buses: "Also local and Select Bus Service buses in Where to, to and from an address: their routes and stops, how often each runs, the next bus live where marked".
 - **Tests:**
   - where "buses (route me, step 4) …", at noon on the next weekday, the subway and buses only:
-    - the routes: no express, each hour of each kind of day, the M86-SBS across 86 St; names;
+    - the routes: local, SBS and express, each hour of each kind of day, the M86-SBS across 86 St; names;
     - Times Sq to Fresh Meadows (no station within 20 min): the subway, then a bus, its steps and fare;
     - Fresh Meadows to Times Sq: a bus first;
     - York Avenue to Amsterdam Avenue: a bus all the way; Bus Time's next bus put in its place (`wtBusLive`): live;
@@ -2414,10 +2413,31 @@ The owner found today's leave-by line under every train confusing ("we need to r
     - Breezy Point.
   - where "addresses …": Breezy Point's message names the buses; "Start here: walk to the train" or "the bus".
   - a11y "Where to with the railroads, PATH and buses …": a way to Fresh Meadows with a bus, and its map.
-- **Not yet:**
-  - Express buses (no official fare in the app).
-  - A bus between two stations, or to or from a railroad or PATH station: only between the subway and a place.
-  - Bus service notices and detours aren't checked for a way.
+- **Not yet:** built Dec 16 (next section).
+
+### Where to: express buses, a bus between two stations, service notices (owner, Dec 16)
+
+The owner: "Build these: Express buses aren't in Where to … A bus can't be used between two stations, or to or from a railroad or PATH station … Bus detours and the railroads' and PATH's own service notices aren't checked when suggesting a way."
+
+- **Express buses:**
+  - In `docs/bus-routes.json` (Dec 16: 345 routes, 77 express, 1,424 patterns, 13,463 stops, about 1.3 MB). A bus is taken only where it lets people on and got off only where it lets them off (`wtBusOn`, `wtBusOff`): the BM1 toward Manhattan isn't boarded at E 23 St and 1 Av.
+  - Fare (`wtTrip`): "The MTA's express bus fare[, with the subway fare | the local bus fare] (express bus fares aren't shown here)", no price and no total: the app's fare table has no official express fare, and mta.info can't be reached from here. With the Staten Island Railway: "the express bus and Staten Island Railway fares".
+  - The note under the ways adds "; express buses take their own fare, not shown here" when a way has one.
+- **A bus between two stations, and to or from a railroad or PATH station** (`wtBusHops`, `netRoute`):
+  - From any station the router reaches (subway, Staten Island Railway, the railroads, PATH): the bus stops within 4 min of it (+2 to the platform), each pattern through them, and the stations within 4 min of its later stops; the quickest of each route to each station, rides up to 60 min. Not to the same station complex, a station joined by a walkway, or where walking is about as quick.
+  - A bus in the middle of a way: one per way, and none where the way already has a bus from or to a place; the walk from its stop to the station is "about". A way with one is kept only if it beats the others by 3 min (`WT_BUS_EDGE`). Not offered last to a place (the bus to a place does that).
+  - The fare counts each run of subway and each bus: two take one fare, three "the change from the X to the Y is free, the Z after it isn't", more "N fares, each with one free change".
+  - E.g. Kings Hwy (B Q) to Kings Hwy (F): the B82 SBS, 21 min, $3.00. From Jamaica-179 St, the Q3 to Hollis (LIRR).
+  - Stop names: "KINGS HWY/McDONALD AV" now "Kings Hwy/McDonald Av" (all capitals first, then title case, Mc kept).
+- **Service notices** (`wtNotes`, `wtLoadNotes`, `wtNoteParse`, `wtTripNotes`):
+  - Read when Where to shows ways, again after 5 min: the MTA's bus alerts (api-endpoint.mta.info, camsys bus-alerts), the LIRR's and Metro-North's (through the relay's `/alerts/lirr|mnr`, else api-endpoint), and PATH's (the relay's `/path-alerts`, `PennFeeds.parsePathAlerts`, urgent ones, not elevators). Only those in effect now; not ones that say the change is over or only add trains.
+  - On each way's card: "Service notices for this way", each with its route's badge or the railroad's pill (`wtNotesHtml`, `.wt-notes`): a bus route's notices; PATH's; a railroad's about that train, or its line or stations (not timetable or elevator ones, unless about that train).
+  - A train its railroad says is cancelled isn't used (`wtNoteCancels`: the LIRR's trip id ends in the train number; Metro-North's "train #1643").
+  - A bus stop isn't used when a notice for that route names both its streets and says closed, skipped, bypassed, moved, detoured or no service (`wtBusShut`). A detour elsewhere on the route is shown, not worked out: Bus Time doesn't say where a detoured bus goes.
+  - The note under the ways: "The MTA's bus, LIRR and Metro-North notices and PATH's are checked: a way shows those in effect for it; a cancelled train or a closed bus stop isn't used." Before they load: "The buses' and railroads' service notices haven't loaded yet."
+- **About page:** MTA buses now names express buses and the notices.
+- **Tests:** where "express buses, a bus between two stations …" (noon on the next weekday the railroads' timetables cover; the notices put in place): BM1 boarding; Hylan Blvd to Times Sq by the SIM1C, fare named; Kings Hwy to Kings Hwy by the B82 SBS, its steps and fare; a B82 notice shown, and a stop closed by one not used; Jamaica-179 St to an LIRR station by bus; an LIRR train cancelled, the next one taken; a notice about another train not shown; Metro-North's "train #1643"; PATH's notice; a feed parsed. Every other where test sets `wtNotes` empty first (`loadAll`).
+- **Not yet** (in the plan doc, "For later review"): express bus fares in dollars; where a detoured bus goes.
 
 ### Tests that depended on the hour or a busy machine (full runs, Dec 15 and 16; CI, Dec 16)
 

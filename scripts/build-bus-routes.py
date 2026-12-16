@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build docs/bus-routes.json: the MTA's local and Select Bus Service routes,
-for Where to (route me, step 4: buses for the first or last part of a way to
-or from an address; docs/board/where.js).
+"""Build docs/bus-routes.json: the MTA's local, Select Bus Service and express
+routes, for Where to (route me, step 4: buses for the first or last part of a
+way to or from an address, and between two stations; docs/board/where.js).
 
     python3 scripts/build-bus-routes.py gtfs_m.zip gtfs_bx.zip gtfs_b.zip gtfs_q.zip gtfs_si.zip gtfs_busco.zip
 
@@ -20,8 +20,14 @@ From the MTA's bus timetables (GTFS), for a weekday, a Saturday and a Sunday
   - how long its trips take in each hour, against those minutes, as one
     character an hour: chr(48 + round(20 * ratio)), '0' with no buses.
 
-Express buses (SIM, BxM, QM, BM, X) are left out: their fare isn't in the
-app's fare table.
+- pats[i][7]: where its buses don't let people on or off, one character a
+  stop (1: no getting off, 2: no getting on, 3: neither; GTFS pickup_type
+  and drop_off_type 1), or '' when they do everywhere. Express buses (SIM,
+  BxM, QM, BM, X) mostly only pick up on one side of the river and only drop
+  off on the other.
+- express: the express routes (owner, Dec 16: build them in). Their fare
+  isn't in the app's fare table (no official source reachable), so Where to
+  names it without a price.
 """
 import csv, io, json, re, statistics, sys, zipfile
 from collections import defaultdict
@@ -86,7 +92,7 @@ def main(zips):
         trips = {}
         for t in rows(z, 'trips.txt'):
             r = rinfo.get(t['route_id'])
-            if not r or EXPRESS.match(r[0]) or not on.get(t['service_id']):
+            if not r or not on.get(t['service_id']):
                 continue
             trips[t['trip_id']] = (r, t.get('direction_id') or '0', (t.get('trip_headsign') or '').strip(), on[t['service_id']])
         for s in rows(z, 'stops.txt'):
@@ -99,7 +105,8 @@ def main(zips):
             calls.sort()
             (short, colour, long), d, head, kinds = tr
             routes.setdefault(short, [colour, long])
-            key = (short, d, tuple(c[1] for c in calls))
+            flags = ''.join(str(c[3]) for c in calls)
+            key = (short, d, tuple(c[1] for c in calls), flags if flags.strip('0') else '')
             p = pats.get(key)
             if not p:
                 p = pats[key] = {'heads': defaultdict(int), 'counts': {k: [0] * HOURS for k in SVC}, 'dur': {k: defaultdict(list) for k in SVC}, 'mid': [], 'any': []}
@@ -126,15 +133,17 @@ def main(zips):
                     sys.exit(f'{path}: stop_times.txt is not grouped by trip ({tid})')
                 cur, calls = tid, []
             if tid in trips:
-                calls.append((int(st['stop_sequence']), st['stop_id'], mins(st['departure_time'] or st['arrival_time'])))
+                # (1: no getting off here, 2: no getting on, 3: neither.)
+                fl = (1 if (st.get('drop_off_type') or '0').strip() == '1' else 0) + (2 if (st.get('pickup_type') or '0').strip() == '1' else 0)
+                calls.append((int(st['stop_sequence']), st['stop_id'], mins(st['departure_time'] or st['arrival_time']), fl))
         if cur is not None:
             done(cur, calls)
         print(f'{path}: {len(trips)} trips on the days used', file=sys.stderr)
 
-    used = sorted({s for (_, _, ss) in pats for s in ss}, key=lambda s: (stops[s][0], stops[s][1]))
+    used = sorted({s for (_, _, ss, _) in pats for s in ss}, key=lambda s: (stops[s][0], stops[s][1]))
     idx = {s: i for i, s in enumerate(used)}
     out_pats = []
-    for (short, d, ss), p in sorted(pats.items()):
+    for (short, d, ss, flags), p in sorted(pats.items()):
         sample = p['mid'] or p['any']
         cum = [round(statistics.median(o[i] for o in sample)) for i in range(len(ss))]
         for i in range(1, len(cum)):
@@ -150,7 +159,7 @@ def main(zips):
                 f += chr(48 + max(1, min(74, round(20 * statistics.median(ds) / base)))) if ds else '0'
             factors.append(f)
         head = max(p['heads'].items(), key=lambda x: x[1])[0]
-        out_pats.append([short, int(d), head, [idx[s] for s in ss], deltas, counts, factors])
+        out_pats.append([short, int(d), head, [idx[s] for s in ss], deltas, counts, factors, flags])
     doc = {
         'source': 'The MTA’s bus timetables (GTFS)',
         'built': datetime.now(timezone.utc).strftime('%Y-%m-%d'),
@@ -163,6 +172,7 @@ def main(zips):
             'name': [stops[s][2] for s in used],
         },
         'routes': dict(sorted(routes.items())),
+        'express': sorted(r for r in routes if EXPRESS.match(r)),
         'pats': out_pats,
     }
     OUT.write_text(json.dumps(doc, separators=(',', ':'), ensure_ascii=False))

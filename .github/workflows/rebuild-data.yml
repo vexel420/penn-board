@@ -55,7 +55,7 @@ jobs:
       - name: When the buses on the boards run (late nights, like the subway; express buses, Staten Island's included)
         run: python3 scripts/build-bus-hours.py "$RUNNER_TEMP"/gtfs_m.zip "$RUNNER_TEMP"/gtfs_bx.zip "$RUNNER_TEMP"/gtfs_q.zip "$RUNNER_TEMP"/gtfs_b.zip "$RUNNER_TEMP"/gtfs_busco.zip "$RUNNER_TEMP"/gtfs_si.zip
 
-      - name: Bus routes for Where to (local and Select Bus Service, to and from an address)
+      - name: Bus routes for Where to (local, Select Bus Service and express)
         continue-on-error: true
         run: python3 scripts/build-bus-routes.py "$RUNNER_TEMP"/gtfs_m.zip "$RUNNER_TEMP"/gtfs_bx.zip "$RUNNER_TEMP"/gtfs_b.zip "$RUNNER_TEMP"/gtfs_q.zip "$RUNNER_TEMP"/gtfs_si.zip "$RUNNER_TEMP"/gtfs_busco.zip
 

@@ -926,6 +926,10 @@ a.bus-pl:hover, a.bus-pl:focus-visible { outline: 2px solid var(--gold); outline
 .p-sif { background: #c4540f; } /* (as .p-ferry: white type at 4.5:1; the map's line stays #c2571b) */
 .wt-sf { margin-top: .4rem; }
 .wt-same { margin: .5rem 0 0; font-size: .85rem; color: var(--dim); }
+/* Service notices for a way (bus detours, railroad and PATH notices): under its steps. */
+.wt-notes { list-style: none; margin: .45rem 0 0; padding: .45rem .6rem; border-left: 3px solid var(--amber, #f2a900); background: rgba(242, 169, 0, .08); border-radius: 4px; font-size: .82rem; }
+.wt-notes li + li { margin-top: .3rem; }
+.wt-note-who { margin-right: .25rem; }
 .wt-sf .ic { width: 1em; height: 1em; vertical-align: -.15em; }
 /* Where to's map (Dec 15, "for people who are visual learners"): the way
    picked, over the list of ways; shorter than a service-change map so the

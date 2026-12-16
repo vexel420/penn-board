@@ -4,7 +4,11 @@
 // timetable, without live trains, so they don't depend on the hour the tests
 // run; the sheet is checked with the board's own live data.
 const { geoRoute } = require('./geosearch-fake');
+// (The service notices for the ways: none, not read, so no test depends on
+// what the MTA, the LIRR, Metro-North or PATH say today; a test sets its own.)
 const loadAll = (p) => p.evaluate(async () => {
+  wtNotes = { bus: [], lirr: [], mnr: [], path: [] };
+  wtNotesAt = Date.now() + 1e12;
   loadSubwayData();
   await loadSubwayNet();
   await new Promise((r) => { const t = setInterval(() => { if (subwayData) { clearInterval(t); r(); } }, 50); });
@@ -1225,9 +1229,9 @@ module.exports = [
       await loadAll(p);
       await p.evaluate(() => { try { localStorage.removeItem('whereRecent'); } catch {} openWhere(); wtLoadBus(); });
       await p.waitForFunction(() => wtBus !== undefined && wtStationList() && wtRailList().length > 300, null, { timeout: 60000 });
-      // The routes: local and Select Bus Service, no express (no official fare
-      // here); how many buses each hour on each kind of day; names as the
-      // MTA's files give them, in title case.
+      // The routes: local, Select Bus Service and express (owner, Dec 16); how
+      // many buses each hour on each kind of day; names as the MTA's files
+      // give them, in title case.
       const d = await p.evaluate(() => {
         const routes = Object.keys(wtBus.routes);
         return { pats: wtBus.pats.length, routes: routes.length, stops: wtBus.code.length, exp: routes.filter((r) => /^(SIM|BXM|BM|QM|X)\d/i.test(r)),
@@ -1235,7 +1239,7 @@ module.exports = [
           noon: wtBus.pats.filter((q) => q.counts.weekday[12] > 0).length, m86: wtBus.pats.filter((q) => q.route === 'M86-SBS').map((q) => q.cum[q.cum.length - 1]),
           name: wtBusName('bus:401881'), heads: ['SELECT BUS YORKVILLE 1AV-92 ST CROSSTOWN', 'SELECT BUS SI MALL via HYLAN', 'RUSH LIJ HOSPITAL via UNION TPKE'].map(wtBusHead) };
       });
-      t.check(d.routes > 200 && d.pats > 900 && d.stops > 10000 && !d.exp.length && d.hours && d.noon > 500, `the MTA's bus routes: ${d.routes} local and Select Bus Service routes, ${d.pats} patterns, ${d.stops} stops, no express; buses each hour of each kind of day (${d.noon} patterns at noon on a weekday)`);
+      t.check(d.routes > 280 && d.pats > 1100 && d.stops > 10000 && d.exp.length > 60 && d.hours && d.noon > 500, `the MTA's bus routes: ${d.routes} local, Select Bus Service and express routes (${d.exp.length} express), ${d.pats} patterns, ${d.stops} stops; buses each hour of each kind of day (${d.noon} patterns at noon on a weekday)`);
       t.check(d.m86.length >= 2 && d.m86.every((m) => m >= 15 && m <= 40), `the M86-SBS across 86 St at midday: ${d.m86.join('/')} min end to end`);
       t.check(d.name === 'E 79 St/York Av' && d.heads.join('|') === 'Yorkville 1 Av-92 St Crosstown|SI Mall|LIJ Hospital', `a stop's name and where its buses go, in title case, initials kept (${d.name}; ${d.heads.join(' | ')})`);
       // To Fresh Meadows: the subway, then a bus from a station; off near it, then the walk.
@@ -1298,10 +1302,123 @@ module.exports = [
           labels: [...document.querySelectorAll('#chg-map .cm-label')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), aria: ($('chg-map') && $('chg-map').getAttribute('aria-label')) || '' };
       });
       t.check(!ui.cards.length || (ui.cards.every(Boolean) && ui.asked === ui.boards && ui.blue && !ui.make && ui.labels.some((x) => /Walk here, then [A-Z]/.test(x)) && /the Q\S+ bus from .+ to .+, then a walk to Fresh Meadows\.$/.test(ui.aria)), `on the screen: ${ui.cards.length} way(s), each with its bus; Bus Time asked for where they board (${ui.asked}); the bus on the map, blue; no board made (${ui.labels.join(' | ')}; ${ui.aria})`);
-      t.check(!ui.cards.length || /Buses: the MTA’s bus timetable, the usual wait for how often each route runs at that hour, live from MTA Bus Time where marked live; local and Select Bus Service routes only\. Walks to and from a bus stop are worked out from the distance \(about\)\./.test(ui.note), 'where the buses\' times are from, and the walks to and from a stop: about');
+      t.check(!ui.cards.length || /Buses: the MTA’s bus timetable, the usual wait for how often each route runs at that hour, live from MTA Bus Time where marked live\. Walks to and from a bus stop are worked out from the distance \(about\)\./.test(ui.note), 'where the buses\' times are from, and the walks to and from a stop: about');
       // Too far from a station and from a bus to one: Breezy Point.
       const far = await p.evaluate(() => { whereKey = 'a:40.55680,-73.92600:Queens:Breezy Point'; renderWhere(); return { text: $('chg-below').textContent.trim(), map: $('chg-map').hidden }; });
       t.check(far.text === 'No subway, Staten Island Railway, PATH or railroad station is within a 20-minute walk of Breezy Point, and no bus from one stops within an 8-minute walk.' && far.map, `Breezy Point: no station within a 20-minute walk, nor a bus from one close by; it says so (${far.text})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    // Owner, Dec 16: "Build these: Express buses aren't in Where to … A bus
+    // can't be used between two stations, or to or from a railroad or PATH
+    // station … Bus detours and the railroads' and PATH's own service notices
+    // aren't checked". Express routes (where they let people on and off, their
+    // fare named, no price); a bus between two stations and to a railroad
+    // station; the MTA's bus, LIRR and Metro-North notices and PATH's, put in
+    // place (wtNotes), so no test depends on them. At noon on the next weekday
+    // the railroads' timetables cover, no live trains or buses.
+    name: 'Where to: express buses, a bus between two stations or to a railroad station, and the service notices checked',
+    async run(h, t) {
+      const AT_NOON = `(fn) => {
+        const realNow = Date.now, now = Math.floor(realNow() / 1000);
+        const covered = (k) => ['lirr', 'mnr'].every((rr) => (ttOf(rr).dates[nyNow(k).date.replace(/-/g, '')] || []).length);
+        let k = 1;
+        while (k < 8 && !(subSched(nyNow(k)) === 'weekday' && covered(k))) k++;
+        let noon = now - (now % 60) - nyNow().mins * 60 + k * 86400 + 720 * 60;
+        noon += (720 - nyDayAt(noon).mins) * 60;
+        Date.now = () => noon * 1000;
+        wtRailIx.clear();
+        try { return fn(noon); } finally { Date.now = realNow; wtRailIx.clear(); whereFrom = null; }
+      }`;
+      const CTX = `(nowS, rail) => ({ ...wtCtx(nowS, true), rail, railHere: new Set(), pathLive: null, live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false })`;
+      const legsOf = `(x) => { const div = document.createElement('div'); if (x) div.innerHTML = wtLegsHtml(x); return [...div.querySelectorAll('li')].map((li) => li.lastElementChild.textContent.replace(/\\s+/g, ' ')); }`;
+      const p = await h.open('tsq.html', { settle: 2000 });
+      await loadAll(p);
+      await p.evaluate(() => { try { localStorage.removeItem('whereRecent'); } catch {} openWhere(); wtLoadBus(); });
+      await p.waitForFunction(() => wtBus !== undefined && wtStationList() && ['lirr', 'mnr', 'njt'].every((rr) => ttOf(rr)) && wtRailList().length > 300, null, { timeout: 90000 });
+      const r = await p.evaluate(`(${AT_NOON})((noon) => {
+        const ctxOf = ${CTX}, legs = ${legsOf}, ctx = ctxOf(noon, false);
+        const out = {};
+        // Express: where a route lets people on (BM1 toward Manhattan: none at
+        // E 23 St and 1 Av, where it only lets them off), and its fare named.
+        const ps = wtBus.pats.filter((q) => q.rd === 'BM1|1' && q.fl);
+        const q = ps.find((x) => wtBusLeg(ctx, x.rd, x.stops[0], x.stops[x.stops.length - 1], noon));
+        const off = q && q.stops.find((i) => String(wtBus.name[i]).startsWith('E 23 ST/1 AV'));
+        out.bm1 = { pats: ps.length, leg: !!q, off: off != null && wtBus.byRd.get('BM1|1').every((x) => { const ix = x.stops.indexOf(off); return ix < 0 || !wtBusOn(x, ix); }),
+          fromOff: off != null ? wtBusLeg(ctx, 'BM1|1', off, q.stops[q.stops.length - 1], noon) : 'none' };
+        whereFrom = 'a:40.54000,-74.16500:Staten Island:Hylan Blvd';
+        const hy = wtTrips(wtSearch('times sq')[0], noon, ctx);
+        out.hylan = hy.map((x) => ({ chain: x.chain.map((c) => c.kind + ':' + (c.route || '')).join(' > '), fare: x.fare, text: x.fareText }));
+        // A bus between two stations: Kings Hwy (B Q) to Kings Hwy (F), the B82 SBS.
+        const kh = wtSearch('kings hwy');
+        const bq = kh.find((e) => !e.rail && e.lines.includes('B')), fF = kh.find((e) => !e.rail && e.lines.includes('F'));
+        whereFrom = bq.key;
+        const k1 = wtTrips(fF, noon, ctx), kb = k1.find((x) => x.chain.some((c) => c.kind === 'bus' && c.mid));
+        out.kh = kb && { chain: kb.chain.map((c) => c.kind + ':' + (c.route || '')).join(' > '), fare: kb.fare, text: kb.fareText, legs: legs(kb), min: Math.round((kb.at - noon) / 60) };
+        // A notice for that route: on the way, and its stop closed: not used.
+        const bus = kb && kb.chain.find((c) => c.kind === 'bus');
+        if (bus) {
+          const nm = wtBus.name[bus.a];
+          out.stop = nm;
+          wtNotes = { bus: [{ id: 'b1', type: 'Detour', head: 'B82 SBS buses are detoured near Coney Island Av', desc: '', routes: ['B82-SBS'], stops: [], trips: [] }], lirr: [], mnr: [], path: [] };
+          out.note = wtTripNotes(kb).map((n) => n.text);
+          const div = document.createElement('div'); div.innerHTML = wtNotesHtml(kb);
+          out.noteHtml = div.firstElementChild ? div.firstElementChild.getAttribute('aria-label') + ' | ' + div.textContent : '';
+          const streets = String(nm).split('/').map((x) => x.trim());
+          wtNotes = { bus: [{ id: 'b2', type: 'Stops Skipped', head: 'Southbound and westbound B82 SBS buses will not stop at ' + streets[0] + ' and ' + streets[1], desc: '', routes: ['B82-SBS'], stops: [], trips: [] }], lirr: [], mnr: [], path: [] };
+          const c2 = ctxOf(noon, false);
+          out.shut = wtBusShut(c2, bus.rd, bus.a);
+          out.shutLeg = wtBusLeg(c2, bus.rd, bus.a, bus.b, noon);
+          out.after = wtTrips(fF, noon, c2).filter((x) => x.chain.some((c) => c.kind === 'bus' && c.a === bus.a && c.rd === bus.rd)).length;
+          wtNotes = { bus: [], lirr: [], mnr: [], path: [] };
+        }
+        // A bus to a railroad station: from Jamaica-179 St, the LIRR's stations.
+        const j = wtSearch('jamaica-179 st')[0];
+        out.toRail = j ? [...new Set(j.ids.flatMap((id) => wtBusHops(id)).filter((o) => wtIsRail(o.S)).map((o) => o.S))] : [];
+        // The LIRR: a train its notice says is cancelled isn't used; another notice for the train taken shows.
+        whereFrom = null;
+        const rc = ctxOf(noon, true), dest = wtStation('r:lirr:179');
+        const t1 = wtTrips(dest, noon, rc)[0], rail1 = t1 && t1.chain.find((c) => c.kind === 'rail');
+        out.train1 = rail1 ? rail1.train : '';
+        if (rail1) {
+          wtNotes = { bus: [], lirr: [{ id: 'l1', type: 'Cancellations', head: 'The ' + rail1.train + ' train is cancelled', desc: '', routes: [], stops: [], trips: ['GO203_26_' + rail1.train] }], mnr: [], path: [] };
+          out.cancels = [...wtNoteCancels()];
+          const t2 = wtTrips(dest, noon, ctxOf(noon, true))[0], rail2 = t2 && t2.chain.find((c) => c.kind === 'rail');
+          out.train2 = rail2 ? rail2.train : '';
+          wtNotes = { bus: [], lirr: [{ id: 'l2', type: 'Delays', head: 'Train ' + out.train1 + ' is running 10 minutes late', desc: '', routes: [], stops: [], trips: [] }, { id: 'l3', type: 'Delays', head: 'Train 9999 is running late', desc: '', routes: [], stops: [], trips: [] }], mnr: [], path: [] };
+          out.lnotes = wtTripNotes(t1).map((n) => n.text);
+        }
+        // Metro-North's words: "train #1643".
+        out.mnr = wtNoteTrains({ trips: [], head: 'The 12:43 PM train #1643 from Grand Central is cancelled', desc: '' }, 'mnr');
+        // PATH: its urgent notices on a way that rides it.
+        const pt = wtTrips(wtStation('r:path:JSQ'), noon, ctxOf(noon, true))[0];
+        wtNotes = { bus: [], lirr: [], mnr: [], path: [{ id: 'p1', text: 'JSQ-33 trains are running with delays', urgent: true }] };
+        out.path = pt ? wtTripNotes(pt).map((n) => n.text) : null;
+        wtNotes = { bus: [], lirr: [], mnr: [], path: [] };
+        // Parsing a feed: in effect now; a notice that says the change is over isn't one.
+        const feed = { entity: [
+          { id: 'a', alert: { active_period: [{ start: noon - 3600, end: noon + 3600 }], informed_entity: [{ route_id: 'M15+' }], header_text: { translation: [{ language: 'en', text: 'M15 SBS buses are detoured' }] }, 'transit_realtime.mercury_alert': { alert_type: 'Detour' } } },
+          { id: 'b', alert: { active_period: [{ start: noon + 7200, end: noon + 9000 }], informed_entity: [{ route_id: 'M15' }], header_text: { translation: [{ language: 'en', text: 'Later' }] } } },
+          { id: 'c', alert: { active_period: [{ start: noon - 3600 }], informed_entity: [{ route_id: 'M15' }], header_text: { translation: [{ language: 'en', text: 'Normal service has resumed' }] } } }] };
+        out.parsed = wtNoteParse(feed, noon).map((n) => n.id + ':' + n.routes.join(','));
+        return out;
+      })`);
+      t.check(r.bm1.pats && r.bm1.leg && r.bm1.off && r.bm1.fromOff === null, `the BM1 toward Manhattan: rides at noon, but not from E 23 St and 1 Av, where it only lets people off (${JSON.stringify(r.bm1)})`);
+      const hy = r.hylan[0];
+      t.check(hy && /^bus:SIM/.test(hy.chain) && hy.fare === null && /^The MTA’s express bus fare, with the subway fare \(express bus fares aren’t shown here\)$/.test(hy.text), `Hylan Blvd, Staten Island, to Times Sq: an express bus, then the subway; its fare named, no price (${JSON.stringify(r.hylan.slice(0, 2))})`);
+      t.check(r.kh && /^bus:B82-SBS > walk:$/.test(r.kh.chain), `Kings Hwy (B Q) to Kings Hwy (F): the B82 SBS between them (${r.kh && r.kh.chain}, ${r.kh && r.kh.min} min)`);
+      t.check(r.kh && r.kh.fare === 3 && /^\$3\.00 one way/.test(r.kh.text), `the bus between two stations: one fare (${r.kh && r.kh.text})`);
+      t.check(r.kh && r.kh.legs.some((x) => /^Walk to .+ \(about \d+ min\), then the B82/.test(x)) && r.kh.legs.some((x) => /^Walk to Kings Hwy \(about \d+ min\)/.test(x)) && !r.kh.legs.some((x) => /[A-Z]{4,}\/|\/[A-Z]{4,}/.test(x)) && r.kh.legs.some((x) => /Kings Hwy\/McDonald Av/.test(x)), `its steps: a walk to the stop, the bus, a walk to the station (about); stop names not in capitals (${r.kh && r.kh.legs.join(' / ')})`);
+      t.check(r.note && r.note.length === 1 && /detoured/.test(r.note[0]) && /^Service notices for this way \| .*detoured/.test(r.noteHtml), `a notice for the B82 SBS shows on the way (${r.noteHtml})`);
+      t.check(r.shut === true && r.shutLeg === null && r.after === 0, `a notice that buses won't stop at ${r.stop}: that stop isn't used (${r.shut}, ${r.after} way(s) still from it)`);
+      t.check(r.toRail.some((x) => /^lirr:/.test(x)), `a bus from Jamaica-179 St to an LIRR station (${r.toRail.slice(0, 6).join(', ')})`);
+      t.check(r.train1 && r.cancels.includes(`lirr:${r.train1}`) && r.train2 && r.train2 !== r.train1, `the LIRR's train ${r.train1} cancelled: not used, train ${r.train2} instead`);
+      t.check(r.lnotes && r.lnotes.length === 1 && r.lnotes[0].includes(r.train1), `a notice about the train taken shows, not one about another train (${JSON.stringify(r.lnotes)})`);
+      t.check(r.mnr.join() === 'mnr:1643', `Metro-North's "train #1643" (${r.mnr.join()})`);
+      t.check(r.path && r.path.join() === 'JSQ-33 trains are running with delays', `PATH's urgent notice on a way by PATH (${JSON.stringify(r.path)})`);
+      t.check(r.parsed.join(' ') === 'a:M15-SBS', `a feed's notices: the one in effect now, its route M15 SBS; not one later, nor one that says it's over (${r.parsed.join(' ')})`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
     },
