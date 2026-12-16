@@ -76,6 +76,8 @@ jobs:
           get lakeland.zip https://www.njtransit.com/LakelandBusLines_bus_data.zip
           get transbridge.zip https://www.njtransit.com/Trans-Bridge_bus_data.zip
           python3 scripts/build-pabt-departures.py coachusa="$T/coachusa.zip" greyhound="$T/greyhound.zip" trailways="$T/trailways.zip" fullington="$T/fullington.zip" academy="$T/academy.zip" lakeland="$T/lakeland.zip" transbridge="$T/transbridge.zip"
+          # (The same companies' timetables, stop by stop, for Where to.)
+          python3 scripts/build-coach-timetable.py coachusa="$T/coachusa.zip" academy="$T/academy.zip" lakeland="$T/lakeland.zip" transbridge="$T/transbridge.zip"
 
       - name: Bus to Islip airport (Suffolk County Transit route 6)
         continue-on-error: true

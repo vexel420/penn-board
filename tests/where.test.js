@@ -1496,11 +1496,55 @@ module.exports = [
           return { when: `${hh}:${mm}`, n: trips.length, rail: trips.map((x) => x.chain.some((c) => c.kind === 'rail' && c.rr === 'njt')), late: trips.map((x) => Math.round((x.at - at) / 60)), fares: trips.map((x) => x.fareText) };
         } finally { Date.now = realNow; wtRailIx.clear(); whereFrom = null; }
       }));
-      for (const x of r) t.check(x.n > 0 && x.rail.every(Boolean) && x.late.every((m) => m < 24 * 60), `at ${x.when}: a way by NJ Transit, the first train hours later (${x.n} way(s), ${x.late.join(', ')} min)`);
+      // (A ShortLine bus beside it, once the bus companies' timetable is in: the next test.)
+      for (const x of r) t.check(x.n > 0 && x.rail.some(Boolean) && x.late.every((m) => m < 24 * 60), `at ${x.when}: a way by NJ Transit, the first train hours later (${x.n} way(s), ${x.late.join(', ')} min)`);
       // NJ Transit's fares (owner, Dec 16, its rider guides, effective July 1, 2026).
       t.check(r[0].fares.some((f) => /^\$14\.00 one way: \$3\.00 PATH, \$11\.00 NJ Transit/.test(f)), `PATH to Hoboken and NJ Transit's Hoboken to Sloatsburg fare, $11.00 (${r[0].fares.join(' | ')})`);
       const nf = await p.evaluate(() => ({ s: [['HB', 'XG'], ['NY', 'XG'], ['NY', 'PO'], ['NY', 'SV'], ['ND', 'EO'], ['NY', 'GL'], ['NP', 'HG'], ['NA', 'TR'], ['NP', 'NA'], ['NA', 'NY'], ['NY', 'BH'], ['SE', 'XG'], ['NY', 'AC']].map(([a, b]) => njtFare(a, b)), ewr: [FARES.njtEwr, FARES.njtNewarkEwr] }));
       t.check(nf.s.join() === '11,14.8,24.05,11.55,2.65,19.5,14.6,23.9,12.4,17.5,20.35,,' && nf.ewr.join() === '17.5,12.4', `NJ Transit's fares from its guides, one a line, the Newark Airport ones $17.50 and $12.40; pairs they don't price, none (${nf.s.join()} | ${nf.ewr.join()})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    // The owner, Dec 16: "Ideally we want to incorporate any options we have
+    // in the where to. For example sloatsburg would make sense to include coach
+    // USA". The bus companies' own timetables (docs/coach-timetable.json): W 4 St
+    // to Sloatsburg at 7 AM on a weekday both covers, a way by ShortLine from
+    // Port Authority and one by NJ Transit's train; a company's stop in the search.
+    name: 'Where to: the bus companies (ShortLine to Sloatsburg beside NJ Transit), their stops in the search',
+    async run(h, t) {
+      const p = await h.open('tsq.html', { settle: 2000 });
+      await loadAll(p);
+      await p.evaluate(() => { openWhere(); wtLoadCoach(); });
+      await p.waitForFunction(() => wtStationList() && ['lirr', 'mnr', 'njt'].every((rr) => ttOf(rr)) && wtRailTT('path') && wtRailTT('coach') && wtRailList().length > 1000, null, { timeout: 90000 });
+      const r = await p.evaluate(() => {
+        const realNow = Date.now, now = Math.floor(realNow() / 1000);
+        const covered = (k) => ['njt', 'coach'].every((rr) => ((rr === 'coach' ? wtRailTT('coach') : ttOf(rr)).dates[nyNow(k).date.replace(/-/g, '')] || []).length);
+        let k = 1;
+        while (k < 8 && !(subSched(nyNow(k)) === 'weekday' && covered(k))) k++;
+        let at = now - (now % 60) - nyNow().mins * 60 + k * 86400 + 420 * 60;
+        at += (420 - nyDayAt(at).mins) * 60;
+        Date.now = () => at * 1000;
+        wtRailIx.clear();
+        try {
+          whereFrom = wtSearch('w 4 st')[0].key;
+          const ctx = { ...wtCtx(at, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false };
+          const dest = wtSearch('sloatsburg').find((e) => e.rail === 'njt');
+          const trips = wtTrips(dest, at, ctx);
+          const legs = (x) => { const d = document.createElement('div'); d.innerHTML = wtLegsHtml(x); return [...d.querySelectorAll('li')].map((li) => li.textContent.replace(/\s+/g, ' ')); };
+          const bus = trips.find((x) => x.chain.some((c) => c.kind === 'rail' && c.rr === 'coach'));
+          const train = trips.find((x) => x.chain.some((c) => c.kind === 'rail' && c.rr === 'njt'));
+          const stop = wtSearch('mill st sloatsburg').find((e) => e.rail === 'coach');
+          return { n: trips.length, bus: bus && { legs: legs(bus), fare: bus.fareText, co: bus.chain.find((c) => c.rr === 'coach').co }, train: train && train.fareText,
+            stop: stop && { name: stop.name, co: stop.co }, sf: wtTrips(dest, at, { ...ctx, stepFree: true }).some((x) => x.chain.some((c) => c.rr === 'coach')) };
+        } finally { Date.now = realNow; wtRailIx.clear(); whereFrom = null; }
+      });
+      t.check(r.bus && r.bus.co === 'ShortLine' && r.bus.legs.some((x) => /Walk to Port Authority Bus Terminal \(about \d+ min\), then the ShortLine toward .+ \(route .+\), \d+ stops? to .*Sloatsburg · the ShortLine timetable/.test(x)) && r.bus.legs.some((x) => /Walk to Sloatsburg \(about \d+ min\)/.test(x)), `a way by ShortLine from Port Authority, a walk to the station at the end (${r.bus && r.bus.legs.join(' / ')})`);
+      t.check(r.bus && /^The ShortLine fare to .*Sloatsburg, plus \$3\.00 for the subway$/.test(r.bus.fare), `its fare: the company's, not given in its file (${r.bus && r.bus.fare})`);
+      t.check(!!r.train && /NJ Transit/.test(r.train), `NJ Transit's train beside it (${r.train})`);
+      t.check(r.stop && /Sloatsburg/.test(r.stop.name) && /ShortLine/.test(r.stop.co), `a company's stop in the search, its company named (${JSON.stringify(r.stop)})`);
+      t.check(r.sf === false, 'step-free mode leaves the companies\' buses out (their timetables don\'t say)');
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
     },

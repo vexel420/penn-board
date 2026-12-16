@@ -182,20 +182,42 @@ const WT_RR = {
   mnr: { name: 'Metro-North', poss: 'Metro-North’s', pill: 'p-mnr', color: '#00843d', terms: ['1', '4'] },
   njt: { name: 'NJ Transit', poss: 'NJ Transit’s', pill: 'p-njt', color: '#8a3db5', terms: [] },
   path: { name: 'PATH', poss: 'PATH’s', pill: 'p-path', color: '#d93a30', terms: [] },
+  // The commuter bus companies (owner, Dec 16: "sloatsburg would make sense to
+  // include coach USA"): ShortLine, Rockland Coaches, Suburban Transit,
+  // Community Coach, Academy, Lakeland, Trans-Bridge, from their own timetable
+  // files (docs/coach-timetable.json, scripts/build-coach-timetable.py), as a
+  // railroad's: "coach:<stop>", each trip with its company (trip.co). No fares
+  // (their files don't give them) and no step-free stops (none are claimed).
+  coach: { name: 'Bus', poss: 'the bus companies’', pill: 'p-coach', color: '#7a5c2e', terms: [], bus: true },
+  // NJ Transit's buses (the 62 to Newark Airport…) and its light rail
+  // (Hudson-Bergen, Newark), from NJ Transit's bus timetable file, which only
+  // the daily light rail workflow can fetch (docs/njbus-timetable.json, the
+  // same script with njt=): the same way, each trip with its line (trip.co).
+  njbus: { name: 'NJ Transit', poss: 'NJ Transit’s', pill: 'p-njt', color: '#8a3db5', terms: [], bus: true },
 };
+// A company's or NJ Transit's bus (or light rail), not a railroad's train.
+const wtByCo = (rr) => !!(WT_RR[rr] && WT_RR[rr].bus);
 const WT_RAIL_WALK = 12; // minutes (the 2 to find the train in them): the stations a railroad station walks to
-const wtRailOf = (id) => { const m = /^(lirr|mnr|njt|path):([A-Za-z0-9]{1,8})$/.exec(id || ''); return m ? { rr: m[1], id: m[2] } : null; };
+const wtRailOf = (id) => { const m = /^(lirr|mnr|njt|path|coach|njbus):([A-Za-z0-9]{1,8})$/.exec(id || ''); return m ? { rr: m[1], id: m[2] } : null; };
 const wtIsRail = (id) => !!wtRailOf(id);
 // PATH's timetable (Where to's own: the boards show PATH from path-schedule.json
 // and PATH's live times). undefined: not asked for or not in yet; null: couldn't load.
 let wtPathTT;
 let wtPathLoading = null;
 const wtLoadPath = () => wtPathLoading || (wtPathLoading = fetch('path-timetable.json').then((x) => (x.ok ? x.json() : null)).catch(() => null).then((d) => { wtPathTT = d; }));
-const wtTTOf = (rr) => (rr === 'path' ? wtPathTT : typeof ttOf === 'function' ? ttOf(rr) : null);
+// The bus companies' timetable, the same way.
+let wtCoachTT;
+let wtCoachLoading = null;
+const wtLoadCoach = () => wtCoachLoading || (wtCoachLoading = fetch('coach-timetable.json').then((x) => (x.ok ? x.json() : null)).catch(() => null).then((d) => { wtCoachTT = d; }));
+let wtNjbusTT;
+let wtNjbusLoading = null;
+const wtLoadNjbus = () => wtNjbusLoading || (wtNjbusLoading = fetch('njbus-timetable.json').then((x) => (x.ok ? x.json() : null)).catch(() => null).then((d) => { wtNjbusTT = d; }));
+const wtTTOf = (rr) => (rr === 'path' ? wtPathTT : rr === 'coach' ? wtCoachTT : rr === 'njbus' ? wtNjbusTT : typeof ttOf === 'function' ? ttOf(rr) : null);
 // A railroad's timetable, once it's in with its stations (else null).
 const wtRailTT = (rr) => { const tt = wtTTOf(rr); return tt && tt.ll && tt.names ? tt : null; };
 // The minimum time to change between two trains of a railroad (seconds).
-const wtRailChange = (rr) => (rr === 'path' ? AIR_MIN.change * 60 : TT[rr].change);
+// (A change to a company's bus: 5 minutes, to find its gate or stop.)
+const wtRailChange = (rr) => (rr === 'path' ? AIR_MIN.change * 60 : wtByCo(rr) ? 300 : TT[rr].change);
 // A railroad's services on a day: by its timetable's calendar; PATH's by the
 // kind of day (the subway's holidays as a Sunday, as the boards' PATH times).
 function wtRailSvc(rr, tt, k) {
@@ -210,7 +232,9 @@ const wtRailNm = (rr, id, tt) => WT_RAIL_NAMES[`${rr}:${id}`] || (tt && tt.names
 const wtRailName = (id) => { const r = wtRailOf(id), tt = r && wtRailTT(r.rr); return tt ? wtRailNm(r.rr, r.id, tt) : ''; };
 // A stop's name: the subway's, or the railroad's.
 const wtSN = (id) => (wtIsRail(id) ? wtRailName(id) : wtIsBus(id) ? wtBusName(id) : stationName(id));
-const wtRailPill = (rr) => `<span class="pl ${WT_RR[rr].pill}">${WT_RR[rr].name}</span>`;
+// (A company's bus: its company's name, ShortLine, Academy…)
+const wtRailPill = (rr, co) => `<span class="pl ${WT_RR[rr].pill}">${esc(wtByCo(rr) && co ? co : WT_RR[rr].name)}</span>`;
+const wtRailCo = (x) => (wtByCo(x.rr) && x.co ? x.co : WT_RR[x.rr].name);
 const wtRailStepFree = (id) => { const r = wtRailOf(id), tt = r && wtRailTT(r.rr); return !!(tt && (tt.ada || []).includes(r.id)); };
 // The timetables, asked for when Where to opens (Metro-North's is the
 // biggest, about 1.3 MB, so not before); the list again as each comes in.
@@ -218,7 +242,7 @@ let wtRailAsked = false;
 function wtRailLoad() {
   if (wtRailAsked || typeof loadTT !== 'function') return;
   wtRailAsked = true;
-  for (const rr of Object.keys(WT_RR)) (rr === 'path' ? wtLoadPath() : loadTT(rr)).then(() => { if (whereShown()) renderWhere(); });
+  for (const rr of Object.keys(WT_RR)) (rr === 'path' ? wtLoadPath() : rr === 'coach' ? wtLoadCoach() : rr === 'njbus' ? wtLoadNjbus() : loadTT(rr)).then(() => { if (whereShown()) renderWhere(); });
   // (Metro-North's lines, for its line names, colours and track on the map;
   // the LIRR's every board loads, maps.js.)
   if (typeof loadMnrData === 'function') loadMnrData().catch(() => {});
@@ -252,11 +276,11 @@ function wtRailDeps(id, from, to) {
       const svc = wtRailSvc(r.rr, tt, k);
       if (!svc.size) continue;
       const midnight = nowS + k * 86400 - nyNow().mins * 60 - (nowS % 60);
-      for (const [route, head, train, sv, flat] of tt.trips) {
+      for (const [route, head, train, sv, flat, co] of tt.trips) {
         if (!svc.has(sv)) continue;
         const calls = [];
         for (let x = 0; x < flat.length; x += 2) calls.push([`${r.rr}:${tt.stops[flat[x]]}`, midnight + flat[x + 1] * 60]);
-        const trip = { rr: r.rr, route, head, train: trainNo(train), calls };
+        const trip = { rr: r.rr, route, head, train: trainNo(train), calls, ...(tt.cos ? { co: tt.cos[co] } : {}) };
         for (let i = 0; i < calls.length - 1; i++) {
           if (!at.has(calls[i][0])) at.set(calls[i][0], []);
           at.get(calls[i][0]).push({ dep: calls[i][1], trip, i });
@@ -362,6 +386,7 @@ function wtRailLine(x) {
   if (n && n.routes[x.route].name) return n.routes[x.route].name;
   if (x.rr === 'mnr') return typeof MNR_ROUTE_NAMES !== 'undefined' && MNR_ROUTE_NAMES[x.route] ? `${MNR_ROUTE_NAMES[x.route][0]} Line` : '';
   if (x.rr === 'njt') return (typeof NJT_LINE_NAMES !== 'undefined' && NJT_LINE_NAMES[x.route]) || '';
+  if (wtByCo(x.rr)) return x.route && x.route !== x.co ? `route ${x.route}` : '';
   return '';
 }
 const wtRailColor = (x) => {
@@ -838,6 +863,10 @@ function netRoute(ctx, starts) {
       // stops that much later, about).
       if (wtIsRail(s)) {
         if (!ctx.rail || (ctx.stepFree && !wtRailStepFree(s))) continue;
+        // (The other kind of way, asked for at the end of wtTrips: no bus
+        // company's bus, or no railroad's train.)
+        const rr = wtRailOf(s).rr;
+        if ((ctx.noCoach && wtByCo(rr)) || (ctx.noRail && !wtByCo(rr) && rr !== 'path')) continue;
         for (const e of wtRailDepsFrom(s, T)) {
           if (ctx.railCancel && ctx.railCancel.has(`${e.trip.rr}:${e.trip.train}`)) continue;
           let live = null, shift = 0;
@@ -861,7 +890,7 @@ function netRoute(ctx, starts) {
           for (let j = e.i + 1; j < calls.length; j++) {
             const t = calls[j][0];
             if (ctx.stepFree && !wtRailStepFree(t)) continue;
-            offer(t, { at: calls[j][1] + late, kind: 'rail', rr: e.trip.rr, route: e.trip.route, head: e.trip.head, train: e.trip.train, s, t, dep, live: !!live, track: live ? live.track : '', fareFlag: live ? live.fare : '', stops: j - e.i, trip: e.trip, i: e.i, j, walk, prev: lab, n: k });
+            offer(t, { at: calls[j][1] + late, kind: 'rail', rr: e.trip.rr, co: e.trip.co, route: e.trip.route, head: e.trip.head, train: e.trip.train, s, t, dep, live: !!live, track: live ? live.track : '', fareFlag: live ? live.fare : '', stops: j - e.i, trip: e.trip, i: e.i, j, walk, prev: lab, n: k });
           }
         }
         continue;
@@ -971,12 +1000,16 @@ function wtRailList() {
   if (wtRailSt && wtRailSt.key === key) return wtRailSt.list;
   const list = [];
   for (const rr of have) {
-    const tt = wtRailTT(rr), svc = wtRailSvc(rr, tt, 0), n = new Map();
-    for (const [, , , sv, flat] of tt.trips) if (svc.has(sv)) for (let i = 0; i < flat.length; i += 2) n.set(flat[i], (n.get(flat[i]) || 0) + 1);
+    const tt = wtRailTT(rr), svc = wtRailSvc(rr, tt, 0), n = new Map(), cos = new Map();
+    for (const [, , , sv, flat, co] of tt.trips) {
+      // (A company's stop: the companies whose buses stop there, any day.)
+      if (tt.cos) for (let i = 0; i < flat.length; i += 2) { if (!cos.has(flat[i])) cos.set(flat[i], new Set()); cos.get(flat[i]).add(tt.cos[co]); }
+      if (svc.has(sv)) for (let i = 0; i < flat.length; i += 2) n.set(flat[i], (n.get(flat[i]) || 0) + 1);
+    }
     tt.stops.forEach((id, ix) => {
       const name = tt.names[id] && wtRailNm(rr, id, tt);
       if (!name || !tt.ll[id] || /\byard\b/i.test(name)) return;
-      list.push({ key: `r:${rr}:${id}`, rail: rr, ids: [`${rr}:${id}`], name, names: [name], lines: [], boro: '', trains: n.get(ix) || 0, norm: [wtNorm(name)], ll: tt.ll[id] });
+      list.push({ key: `r:${rr}:${id}`, rail: rr, ids: [`${rr}:${id}`], name, names: [name], lines: [], boro: '', trains: n.get(ix) || 0, norm: [wtNorm(name)], ll: tt.ll[id], ...(cos.has(ix) ? { co: [...cos.get(ix)].join(', ') } : {}) });
     });
   }
   wtRailSt = { key, list };
@@ -1367,6 +1400,20 @@ function wtTrips(dest, nowS, ctx = wtCtx(nowS)) {
       .sort((a, b) => a.fare - b.fare || a.at - b.at)[0];
     if (alt) res.push(alt);
   }
+  // As many kinds of way as there are (owner, Dec 16: "We want this tool to
+  // be as diverse as possible"): where the ways take a bus company's bus, the
+  // best way without one too (W 4 St to Sloatsburg: ShortLine, and the train
+  // from Hoboken); where they take a railroad's train and no bus company's,
+  // the best way by a company's bus instead. Each at most two hours after the
+  // first way there.
+  const isCoach = (x) => x.chain.some((c) => c.kind === 'rail' && wtByCo(c.rr));
+  const isTrain = (x) => x.chain.some((c) => c.kind === 'rail' && !wtByCo(c.rr) && c.rr !== 'path');
+  if (ctx.rail && !ctx.noCoach && !ctx.noRail && (wtRailTT('coach') || wtRailTT('njbus'))) {
+    const other = res.some(isCoach) ? { noCoach: true } : res.some(isTrain) ? { noRail: true } : null;
+    const alt = other && wtTrips(dest, nowS, { ...ctx, ...other }).filter((x) => x.at - first <= 7200 && (other.noCoach ? !isCoach(x) : isCoach(x)))
+      .sort((a, b) => a.at - b.at)[0];
+    if (alt && !res.some((x) => x.at === alt.at && x.chain.length === alt.chain.length)) res.push(alt);
+  }
   return res.sort((a, b) => a.at - b.at);
 }
 // The same stations by another line, the times about the same (the N or the Q
@@ -1407,8 +1454,8 @@ function wtRailTickets(chain) {
   for (const x of chain) {
     if (x.kind !== 'rail') continue;
     const last = out[out.length - 1];
-    if (last && last.rr === x.rr && last.t === x.s) { last.t = x.t; last.peak = last.peak || wtRailPeak(x); continue; }
-    out.push({ rr: x.rr, s: x.s, t: x.t, peak: wtRailPeak(x) });
+    if (last && last.rr === x.rr && !wtByCo(x.rr) && last.t === x.s) { last.t = x.t; last.peak = last.peak || wtRailPeak(x); continue; }
+    out.push({ rr: x.rr, co: x.co, s: x.s, t: x.t, peak: wtRailPeak(x) });
   }
   return out.map((k) => {
     const R = WT_RR[k.rr], to = wtRailName(k.t);
@@ -1419,6 +1466,7 @@ function wtRailTickets(chain) {
       return { ...k, cost: f, words: f == null ? `the NJ Transit fare to ${to}` : `${money(f)} NJ Transit (bought before boarding; $5 more on the train)` };
     }
     if (k.rr === 'path') return { ...k, cost: FARES.path, words: `${money(FARES.path)} PATH` };
+    if (wtByCo(k.rr)) return { ...k, cost: null, words: `the ${k.co || WT_RR[k.rr].name} fare to ${to}` };
     const tt = wtRailTT(k.rr), a = tt.codes[wtRailOf(k.s).id], b = tt.codes[wtRailOf(k.t).id];
     const f = typeof railFare === 'function' ? railFare(a, b) : null;
     return { ...k, cost: railCost(f, k.peak), words: railFareText(f, k.peak, R.name, to) };
@@ -1516,7 +1564,7 @@ function wtTrip(lab, lead, from, to) {
   const tickets = wtRailTickets(chain);
   // (What the fare pays for: each railroad, then the subway.)
   const mta = [...(sir.length || sub.length ? ['subway'] : []), ...(buses ? ['bus'] : [])];
-  const what = [...tickets.map((k) => WT_RR[k.rr].name), ...mta];
+  const what = [...tickets.map((k) => (wtByCo(k.rr) && k.co) || WT_RR[k.rr].name), ...mta];
   if (tickets.length) {
     const parts = [...tickets, ...(mta.length ? [{ cost: fare, words: fare == null ? text : `${money(fare)} for the ${mta.join(' and the ')}` }] : [])];
     const all = parts.every((x) => x.cost != null);
@@ -1622,7 +1670,7 @@ const wtBoardLink = (st) => { const href = wtBoardHref(st); return href ? `<a cl
 // The From line over the search, or over the station picked.
 function wtFromRowHtml() {
   const f = wtFromSt();
-  return `<div class="wt-from"><span class="wt-to-k">From</span><span class="wt-to-n"><b>${f && f.place ? WT_PIN : ''}${esc(wtFromName())}</b>${f && !f.place ? `<span class="wt-ln">${f.rail ? wtRailPill(f.rail) : wtBullets(f.lines)}</span>` : ''}<small>${f ? esc(wtBoroName(f)) : 'this board'}</small></span>${wtBoardLink(f)}<button type="button" class="wt-change" data-wt-from-edit aria-label="Change start">Change</button></div>`;
+  return `<div class="wt-from"><span class="wt-to-k">From</span><span class="wt-to-n"><b>${f && f.place ? WT_PIN : ''}${esc(wtFromName())}</b>${f && !f.place ? `<span class="wt-ln">${f.rail ? wtRailPill(f.rail, f.co) : wtBullets(f.lines)}</span>` : ''}<small>${f ? esc(wtBoroName(f)) : 'this board'}</small></span>${wtBoardLink(f)}<button type="button" class="wt-change" data-wt-from-edit aria-label="Change start">Change</button></div>`;
 }
 
 // ---------- the sheet ----------
@@ -1667,8 +1715,8 @@ function wtLegsHtml(trip) {
     if (x.kind === 'rail') {
       const what = [wtRailLine(x), x.train ? `train ${x.train}` : ''].filter(Boolean).join(', ');
       const at = i === 0 && !trip.startWalk && !x.walk ? ` at ${esc(wtSN(x.s))}` : '';
-      const how = x.live ? ` · <span class="sb-live">live</span>${x.track ? `, track ${esc(x.track)}` : ''}` : ` · the ${esc(WT_RR[x.rr].name)} timetable`;
-      items.push([x.dep, `${pre}${wtRailPill(x.rr)}${at} toward ${esc(x.head || wtSN(x.trip.calls[x.trip.calls.length - 1][0]))}${what ? ` (${esc(what)})` : ''}${post}, ${x.stops} stop${x.stops === 1 ? '' : 's'} to <b>${esc(wtSN(x.t))}</b>${how}`, !x.live]);
+      const how = x.live ? ` · <span class="sb-live">live</span>${x.track ? `, track ${esc(x.track)}` : ''}` : ` · the ${esc(wtRailCo(x))} timetable`;
+      items.push([x.dep, `${pre}${wtRailPill(x.rr, x.co)}${at} toward ${esc(x.head || wtSN(x.trip.calls[x.trip.calls.length - 1][0]))}${what ? ` (${esc(what)})` : ''}${post}, ${x.stops} stop${x.stops === 1 ? '' : 's'} to <b>${esc(wtSN(x.t))}</b>${how}`, !x.live]);
       return;
     }
     const lines = [x.route, ...(x.alts || [])].map((r) => lineName(r)).join(' or the ');
@@ -1773,7 +1821,7 @@ const wtTripSig = (x) => `${x.lead ? `${x.lead.paid}>${x.lead.to}|` : ''}${x.cha
 const wtNm = (id) => wtSN(id).replace(/-/g, '–');
 const wtRideLines = (x) => [x.route, ...(x.alts || [])];
 // (A railroad's train: its railroad's pill.)
-const wtBul = (x) => (x.kind === 'rail' ? wtRailPill(x.rr) : x.kind === 'bus' ? busBadgeText(x.route) : wtRideLines(x).map((r) => bulletHtml(r, 'tiny')).join(''));
+const wtBul = (x) => (x.kind === 'rail' ? wtRailPill(x.rr, x.co) : x.kind === 'bus' ? busBadgeText(x.route) : wtRideLines(x).map((r) => bulletHtml(r, 'tiny')).join(''));
 // The stops of a ride, from where you get on to where you get off: the live
 // train's own, else the timetable's pattern that makes that many stops (a
 // railroad's train: its own, from the timetable).
@@ -1859,7 +1907,7 @@ function wtWayStops(trip) {
 // For a screen reader: the map in words (the steps are listed with each way).
 function wtMapText(trip, dest) {
   const parts = trip.chain.map((x) => (x.kind === 'ride' ? `the ${wtRideLines(x).map((r) => lineInfo(r).label).join(' or ')} from ${stationName(x.s)} to ${stationName(x.t)}`
-    : x.kind === 'rail' ? `the ${WT_RR[x.rr].name} from ${wtSN(x.s)} to ${wtSN(x.t)}`
+    : x.kind === 'rail' ? `the ${wtRailCo(x)} from ${wtSN(x.s)} to ${wtSN(x.t)}`
       : x.kind === 'bus' ? `the ${x.route} bus from ${wtSN(x.s)} to ${wtSN(x.t)}`
       : x.kind === 'ferry' ? `the Staten Island Ferry to ${WT_FERRY[x.to].name}` : `a walk to ${wtSN(x.t)}`));
   if (trip.lead) parts.unshift(`${trip.lead.paid} into New York`);
@@ -2116,7 +2164,7 @@ function renderWhere() {
   if (whereFrom && !wtFromSt()) whereFrom = null; // (a station no longer listed)
   const f = wtFromSt();
   const nowS = Date.now() / 1000;
-  $('chg-top').innerHTML = `${wtFromRowHtml()}<div class="wt-to"><span class="wt-to-k">To</span><span class="wt-to-n"><b>${dest.place ? WT_PIN : ''}${esc(dest.name)}</b>${dest.place ? '' : `<span class="wt-ln">${dest.rail ? wtRailPill(dest.rail) : wtBullets(dest.lines)}</span>`}<small>${esc(wtBoroName(dest))}</small></span>${wtBoardLink(dest)}<button type="button" class="wt-change" data-wt-search aria-label="Change destination">Change</button></div>`;
+  $('chg-top').innerHTML = `${wtFromRowHtml()}<div class="wt-to"><span class="wt-to-k">To</span><span class="wt-to-n"><b>${dest.place ? WT_PIN : ''}${esc(dest.name)}</b>${dest.place ? '' : `<span class="wt-ln">${dest.rail ? wtRailPill(dest.rail, dest.co) : wtBullets(dest.lines)}</span>`}<small>${esc(wtBoroName(dest))}</small></span>${wtBoardLink(dest)}<button type="button" class="wt-change" data-wt-search aria-label="Change destination">Change</button></div>`;
   // An address at either end: a walk when it's close (about, from the distance), else the ways and the walk beside them.
   const placeWalk = (dest.place || (f && f.place)) ? wtPlaceWalk(f, dest) : null;
   let walkBy = null; // (a railroad station a longer walk away: the ways, and the walk beside them)
@@ -2168,7 +2216,8 @@ function renderWhere() {
   // accessibility page lists.)
   const sfNote = !(stepFree && subwayAda) ? ''
     : dest.rail ? (wtRailStepFree(dest.ids[0]) ? '' : `<p class="air-note wt-sf">${SF_ICON} ${dest.rail === 'njt' ? `NJ Transit’s timetable doesn’t say which of its stations are step-free, so step-free mode leaves its trains out.`
-      : dest.rail === 'path' ? `${esc(dest.name)} isn’t one of PATH’s elevator-accessible stations (PATH).` : `${esc(dest.name)} isn’t marked step-free in the ${esc(WT_RR[dest.rail].name)} timetable.`}</p>`)
+      : dest.rail === 'path' ? `${esc(dest.name)} isn’t one of PATH’s elevator-accessible stations (PATH).`
+      : wtByCo(dest.rail) ? `${dest.rail === 'coach' ? 'The bus companies’ timetables don’t' : 'NJ Transit’s bus timetable doesn’t'} say which of ${dest.rail === 'coach' ? 'their' : 'its'} buses and stops are step-free, so step-free mode leaves them out.` : `${esc(dest.name)} isn’t marked step-free in the ${esc(WT_RR[dest.rail].name)} timetable.`}</p>`)
       : !dest.place && dest.ids.every((id) => adaOf(id) && adaOf(id).none) ? `<p class="air-note wt-sf">${SF_ICON} ${esc(dest.name)} isn’t step-free (MTA): no elevator or ramp to its platforms.</p>` : '';
   const priced = trips.filter((x) => x.fare != null);
   const fares = new Set(priced.map((x) => x.fare));
@@ -2201,9 +2250,12 @@ function renderWhere() {
   // live; the walks to and from them, about; the fares TrainTime gives.)
   // (PATH: its timetable, its live times at this board's PATH station, its fare.)
   const and = (a) => (a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
-  const rrs = [...rails].filter((rr) => rr !== 'path'), pathIn = rails.has('path');
+  const rrs = [...rails].filter((rr) => rr !== 'path' && !wtByCo(rr)), pathIn = rails.has('path');
+  // (The bus companies: their own timetables, no live times or fares.)
+  const cos = [...new Set(trips.flatMap((x) => x.chain.filter((c) => c.kind === 'rail' && wtByCo(c.rr)).map((c) => c.co || WT_RR[c.rr].name)))];
+  const coachNote = cos.length ? `${and(cos)}: ${cos.length > 1 ? 'their own timetables' : 'its own timetable'}, no live times; fares aren’t shown (they aren’t in ${cos.length > 1 ? 'the timetables' : 'the timetable'}). Walks to and from a stop are worked out from the distance (about). ` : '';
   const priceable = rrs.filter((rr) => rr !== 'njt');
-  const railNote = !rails.size ? '' : (rrs.length ? `Railroad trains: ${and(rrs.map((rr) => WT_RR[rr].poss))} timetable${rrs.length > 1 ? 's' : ''}${[...ctx.railHere].some((id) => wtRailOf(id).rr !== 'path') ? ', this board’s own trains live where marked' : ''}. ` : '')
+  const railNote = !(rrs.length || pathIn) ? '' : (rrs.length ? `Railroad trains: ${and(rrs.map((rr) => WT_RR[rr].poss))} timetable${rrs.length > 1 ? 's' : ''}${[...ctx.railHere].some((id) => wtRailOf(id).rr !== 'path') ? ', this board’s own trains live where marked' : ''}. ` : '')
     + (pathIn ? `PATH trains: PATH’s timetable${ctx.pathLive ? ', live at its station by this board where marked' : ''}; ${money(FARES.path)} a ride, changes between PATH trains free. ` : '')
     + `Walks to and from a ${rrs.length && pathIn ? 'railroad or PATH' : rrs.length ? 'railroad' : 'PATH'} station are worked out from the distance (about). `
     + (!rrs.length ? '' : `${priceable.length ? `${wtCap(and(priceable.map((rr) => WT_RR[rr].poss)))} fares from TrainTime${rails.has('njt') ? '; ' : '. '}` : ''}${rails.has('njt') ? `NJ Transit’s from its rail rider guides (fares from July 1, 2026), where they price the trip. ` : ''}`);
@@ -2220,7 +2272,7 @@ function renderWhere() {
     : walkBy ? `<p class="wt-same">Or walk from ${esc(wtSN(walkBy[0]))}: about ${Math.max(1, Math.round(walkBy[1]))} min.</p>` : '';
   $('chg-below').innerHTML = sfNote + orWalk + (trips.length ? wtUnderHtml(sel) + trips.map(card).join('') : `<p class="cm-live">${none}</p>`)
     + (make ? `<p class="wt-make"><a class="wt-make-a" href="${esc(make)}">Make this a board</a><small>${esc(makeFrom)} to ${esc(dest.name)}: the trains there and at each change, with these ways, live.</small></p>` : '')
-    + `<p class="cm-live">${note}${firstNote}${walkNote}${busNote}${railNote}${notesNote}Later trains (~): the MTA’s timetable, the usual wait for how often each line runs at this hour, and the MTA’s time to change; other lines’ service changes aren’t checked here. Fares from the MTA. Check before you travel.</p>`;
+    + `<p class="cm-live">${note}${firstNote}${walkNote}${busNote}${railNote}${coachNote}${notesNote}Later trains (~): the MTA’s timetable, the usual wait for how often each line runs at this hour, and the MTA’s time to change; other lines’ service changes aren’t checked here. Fares from the MTA. Check before you travel.</p>`;
   if (sel) wtShowMap(sel, dest); else wtHideMap();
   // (Bus Time's next buses where the ways shown get on one: then these ways again.)
   if (buses.length) wtBusAsk(buses.map((c) => String(wtBus.code[c.a])));
@@ -2267,7 +2319,7 @@ function wtResults() {
   const q = ($(from ? 'wt-fq' : 'wt-q') || {}).value || '';
   const attr = from ? 'data-wt-from' : 'data-wt';
   const row = (e) => (e.place ? `<li><button type="button" class="wt-res wt-place" ${attr}="${esc(e.key)}"><span class="wt-nm"><b>${WT_PIN}${esc(e.name)}</b><small>Address</small></span><small class="wt-boro">${esc(wtBoroName(e))}</small></button></li>`
-    : `<li><button type="button" class="wt-res" ${attr}="${esc(e.key)}"><span class="wt-nm"><b>${esc(e.name)}</b>${e.names.length > 1 ? `<small>also ${esc(e.names.slice(1).join(', '))}</small>` : ''}</span><span class="wt-ln">${e.rail ? wtRailPill(e.rail) : wtBullets(e.lines)}</span><small class="wt-boro">${esc(WT_BORO[e.boro] || '')}</small></button></li>`);
+    : `<li><button type="button" class="wt-res" ${attr}="${esc(e.key)}"><span class="wt-nm"><b>${esc(e.name)}</b>${e.names.length > 1 ? `<small>also ${esc(e.names.slice(1).join(', '))}</small>` : ''}</span><span class="wt-ln">${e.rail ? wtRailPill(e.rail, e.co) : wtBullets(e.lines)}</span><small class="wt-boro">${esc(WT_BORO[e.boro] || '')}</small></button></li>`);
   let html;
   if (!wtStationList()) {
     loadSubwayNet(); loadSubwayData();
