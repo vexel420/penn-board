@@ -59,6 +59,7 @@
       ? 'Drag ≡ to reorder, or use its arrow keys. Swipe a card left, or tap ×, to remove it.'
       : f.length ? `Cards follow your starred boards, up to ${sixWord}. Tap a card to open its board; hold one, or <button type="button" class="home-edit" id="home-edit">Edit</button>, to reorder.` : '';
     updateSum();
+    drawRoutes();
   }
   // Only a card's body (its departures), as its data comes in.
   function updateBody(id) {
@@ -71,7 +72,7 @@
   // ---- At the top: the alerts on your boards, and a track just posted ----
   function updateSum() {
     const el = $('home-sum'), nowS = Date.now() / 1000;
-    if (editing) { el.innerHTML = ''; return; }
+    if (editing) { el.innerHTML = ''; el.dataset.html = ''; drawAlerts([]); return; }
     let alerts = 0, track = null;
     for (const id of swFavs()) {
       const d = BoardSummary.get(id);
@@ -80,10 +81,57 @@
       const r = d.deps.find((x) => x.track && x.at >= nowS - 60);
       if (r && r.at - nowS < 30 * 60 && (!track || r.at < track.at)) track = { ...r, h: swHub(id) };
     }
+    const list = alertList();
+    alerts = list.length;
+    if (!alerts && alertsOpen) alertsOpen = false;
     const chips = [];
-    if (alerts) chips.push(`<span class="home-chip al"><span aria-hidden="true">⚠</span> ${alerts} alert${alerts === 1 ? '' : 's'} on your boards</span>`);
+    if (alerts) chips.push(`<button type="button" class="home-chip al" id="home-al" aria-expanded="${alertsOpen}" aria-controls="home-alerts"><span aria-hidden="true">⚠</span> ${alerts} alert${alerts === 1 ? '' : 's'} on your boards <span class="home-chev" aria-hidden="true">${alertsOpen ? '▴' : '▾'}</span></button>`);
     if (track) chips.push(`<span class="home-chip ok">${swEsc(track.h.short || track.h.tab.label)} · ${track.bus ? 'gate' : 'track'} ${swEsc(track.track)} posted</span>`);
-    el.innerHTML = chips.join('');
+    // (Drawn again only when it changes, so the chip keeps its focus.)
+    const html = chips.join('');
+    if (el.dataset.html !== html) { const had = document.activeElement && document.activeElement.id === 'home-al'; el.innerHTML = html; el.dataset.html = html; if (had && $('home-al')) $('home-al').focus({ preventScroll: true }); }
+    drawAlerts(list);
+  }
+  // ---- The alerts on your boards (owner, Dec 16: "click on the alerts on
+  // your boards to see the alerts"): every notice in effect on your starred
+  // boards, each once, the boards it's on beside it, the most pressing first.
+  let alertsOpen = false;
+  function alertList() {
+    const by = new Map();
+    for (const id of swFavs()) {
+      const d = BoardSummary.get(id), h = swHub(id);
+      if (!d || !h) continue;
+      for (const n of d.notes || (d.alert ? [{ text: d.alert, urgent: d.alertUrgent }] : [])) {
+        const k = String(n.text).replace(/\s+/g, ' ').trim();
+        if (!k) continue;
+        if (!by.has(k)) by.set(k, { text: n.text, urgent: false, hubs: [] });
+        const a = by.get(k);
+        a.urgent = a.urgent || n.urgent;
+        if (!a.hubs.includes(h)) a.hubs.push(h);
+      }
+    }
+    return [...by.values()].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0));
+  }
+  function drawAlerts(list) {
+    const box = $('home-alerts');
+    if (editing || !alertsOpen || !list.length) { box.hidden = true; box.innerHTML = ''; box.dataset.html = ''; return; }
+    const html = `<ul class="ha-list">${list.map((a) => `<li class="ha${a.urgent ? ' urgent' : ''}"><p class="ha-t"><span aria-hidden="true">⚠</span> ${BoardSummary.noticeHtml(a.text)}</p>`
+      + `<p class="ha-on">On ${a.hubs.map((h) => `<a href="${swEsc(h.page)}">${swEsc(swName(h))}</a>`).join(', ')}</p></li>`).join('')}</ul>`;
+    box.hidden = false;
+    if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+  }
+
+  // ---- Your routes: boards made from a route, opened on this device, not on Home yet ----
+  function drawRoutes() {
+    const box = $('home-routes'), favs = swFavs();
+    const rs = editing ? [] : swRoutesRead().filter((h) => !favs.includes(h.id));
+    if (!rs.length) { box.hidden = true; box.innerHTML = ''; return; }
+    const full = favs.length >= SW_MAX;
+    box.hidden = false;
+    box.innerHTML = `<h2 class="hr-h" id="home-routes-h">Your routes</h2><p class="hr-note">Boards you made from a route in Where to, on this device.${full ? ` Home has ${sixWord} boards: remove one to add a route.` : ''}</p>`
+      + `<ul class="hr-list">${rs.map((h) => `<li class="hr" style="${cardStyle(h)}"><a class="hr-a" href="${swEsc(h.page)}">${head(h)}</a>`
+        + `<button type="button" class="hr-add" data-route-add="${swEsc(h.id)}"${full ? ' disabled' : ''} aria-label="Add ${swEsc(swName(h))} to Home">+ Add to Home</button>`
+        + `<button type="button" class="hr-x" data-route-forget="${swEsc(h.id)}" aria-label="Forget ${swEsc(swName(h))}">×</button></li>`).join('')}</ul>`;
   }
 
   // ---- Live data: every board, every 30 seconds while Home is in sight ----
@@ -120,6 +168,15 @@
   const say = (msg) => { const n = $('home-live'); if (n) n.textContent = msg; };
   document.addEventListener('click', (e) => {
     if (e.target.closest('#home-edit')) { setEditing(true); return; }
+    if (e.target.closest('#home-al')) { alertsOpen = !alertsOpen; updateSum(); if (alertsOpen) say(`${alertList().length} alerts shown below`); return; }
+    const ra = e.target.closest('[data-route-add]');
+    if (ra) {
+      const id = ra.dataset.routeAdd, h = swRoutesRead().find((x) => x.id === id);
+      if (swStarRoute(id)) { say(`${h ? swName(h) : 'The route'} added to Home`); window.dispatchEvent(new CustomEvent('sw-added', { detail: id })); }
+      return;
+    }
+    const rf = e.target.closest('[data-route-forget]');
+    if (rf) { const h = swRoutesRead().find((x) => x.id === rf.dataset.routeForget); if (h) swRouteKeep(h, false); drawRoutes(); return; }
     if (e.target.closest('#home-done')) { setEditing(false); return; }
     const x = e.target.closest('[data-remove]');
     if (x) { removeBoard(x.dataset.remove); return; }
@@ -229,6 +286,7 @@
   window.addEventListener('sw-boards', () => { render(); loadAll(); });
   // (A board just added from "+ Add a board": scrolled to.)
   window.addEventListener('sw-added', (e) => { const c = cardsEl.querySelector(`.hc[data-hub="${e.detail}"]`); if (c) { c.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const a = c.querySelector('a.hc-h'); if (a) a.focus({ preventScroll: true }); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && alertsOpen && !editing) { alertsOpen = false; updateSum(); const c = $('home-al'); if (c) c.focus(); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && editing && !document.querySelector('#sw-sheet:not([hidden]), #sw-pal:not([hidden])')) setEditing(false); });
 
   document.body.insertAdjacentHTML('beforeend', '<p class="home-vh" id="home-live" aria-live="polite"></p>');

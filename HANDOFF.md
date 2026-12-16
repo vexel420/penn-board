@@ -2466,3 +2466,17 @@ The owner sent the MTA's Passenger Tariff (mta.info/document/195636) and its Sup
 
 - logic "Daytime service: a heads-up the hour before the first train …" and "Game day at Citi Field …" put sample trains on the board with a getter on `board.subway`. A refresh (every 20 s) swaps in a new `board` object (refresh.js), so the getter went with the old one and the real trains came back: the 3:50 AM read was empty in two full runs (G on Dec 14, X on Dec 15). Both tests now stop refreshes while their trains are pinned (`refresh = () => Promise.resolve()`, after any refresh still loading), and the Citi Field test puts `refresh` back after. Any new test that pins `board.subway` needs the same.
 - smoke "Computer: the rail of boards …": once in the same run (X, Dec 15), "» opens it over the board" found the rail open but the focus not on its » button. It passed in the six full runs before and three runs on its own. It failed again in run AD (Dec 15, two of three runs on their own), and the cause was found: leave-by option B's countdown redrew every second (`setInterval(renderLeaveFor)`), and each timed redraw (scroll.js `quietRun`) let go of a focused button, so the rail's » lost the focus within a second. Now a timed redraw lets go of a focused button only on touch screens (`TAP_FOCUS`, `(hover: none)`), and the countdown ticks only while it shows.
+
+### Home: your routes and the alerts on your boards (owner, Dec 16)
+
+The owner: "Can we add the new custom boards based on navigation to the desktop home page?" and "I also want to be able to click on the 'alerts on your boards' to see the alerts".
+
+- **Your routes** (boards.js `swRouteKeep`, `swRoutesRead`, `swStarRoute`; home.js `drawRoutes`):
+  - A board made from a route (Where to's "Make this a board", `station.html?s=…&to=…`) is remembered on this device when its page opens (`myRoutes`, the eight latest).
+  - Home lists those not on Home yet under "Your routes", below the cards: its tile and name (a link to the board), "+ Add to Home" (stars it, so it gets a live card like any board; disabled when Home has six), and × to forget it. Taken off Home, it's listed again.
+  - On phones and computers alike; nothing is listed when there are none.
+- **The alerts on your boards** (summary.js keeps every notice in effect, `notes`, up to 40; home.js `alertList`, `drawAlerts`):
+  - The chip is a button now (`#home-al`, `aria-expanded`): it opens a list under it, each alert once (the same notice on two boards counts once, so the chip's number may be lower than before), the most pressing first, with "On Penn Station, Grand Central" as links to those boards. Tap again or Escape to close.
+  - The chip and list are drawn again only when they change, so the chip keeps its focus through the 20-second refresh.
+- **Notices' [S]:** the MTA writes the shuttle as [S]; Home's cards and list now draw it as the shuttle's grey S (summary.js `noticeHtml`).
+- **Tests:** smoke "Home: your routes, added with a tap; the alerts on your boards …" (sample alerts put in place of `BoardSummary.get`).

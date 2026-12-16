@@ -180,6 +180,58 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 16: "add the new custom boards based on navigation to the
+    // desktop home page" and "click on the 'alerts on your boards' to see the
+    // alerts". A board made from a route, once opened, is listed on Home under
+    // Your routes with "+ Add to Home"; the alerts chip opens every alert on
+    // your boards, each once, with the boards it's on (sample alerts put in).
+    name: 'Home: your routes, added with a tap; the alerts on your boards, opened from the chip',
+    async run(h, t) {
+      const p = await h.open('stg.html', { settle: 300 });
+      await p.evaluate(() => { try { localStorage.removeItem('myBoards'); localStorage.removeItem('myRoutes'); localStorage.removeItem('myStations'); } catch {} });
+      await p.goto(p.url().replace(/[^/]*$/, 'station.html?s=127&to=c120'));
+      await p.waitForTimeout(1500);
+      const kept = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('myRoutes') || '{}')).join());
+      t.check(kept === 'r-127-c120', `the route board, opened, is remembered on this device (${kept})`);
+      await p.goto(p.url().replace(/[^/]*$/, 'home.html'));
+      await p.waitForFunction(() => !document.getElementById('home-routes').hidden, null, { timeout: 15000 }).catch(() => {});
+      const r = await p.evaluate(() => ({ h: (document.getElementById('home-routes-h') || {}).textContent, rows: [...document.querySelectorAll('.hr')].map((x) => ({ name: x.querySelector('.hc-name b').textContent, href: x.querySelector('a.hr-a').getAttribute('href'), add: x.querySelector('.hr-add').textContent, label: x.querySelector('.hr-add').getAttribute('aria-label') })) }));
+      t.check(r.h === 'Your routes' && r.rows.length === 1 && r.rows[0].name === 'Times Sq–42 St to Bedford Av' && /^station\.html\?s=127&to=c120/.test(r.rows[0].href) && r.rows[0].add === '+ Add to Home' && r.rows[0].label === 'Add Times Sq–42 St to Bedford Av to Home', `Your routes: the board, its link, "+ Add to Home" (${JSON.stringify(r)})`);
+      await p.tap('.hr-add'); await p.waitForTimeout(800);
+      const a = await p.evaluate(() => ({ favs: JSON.parse(localStorage.getItem('myBoards') || '[]').join(), card: !!document.querySelector('.hc[data-hub="r-127-c120"] a.hc-h'), routes: document.getElementById('home-routes').hidden }));
+      t.check(a.favs === 'nyp,gct,tsq,r-127-c120' && a.card && a.routes, `added: its card on Home, and no longer under Your routes (${JSON.stringify(a)})`);
+      await p.reload(); await p.waitForTimeout(800);
+      t.check(await p.evaluate(() => !!document.querySelector('.hc[data-hub="r-127-c120"]')), 'still there after a reload');
+      // Taken off Home: listed again; × forgets it.
+      await p.evaluate(() => swStar('r-127-c120')); await p.waitForTimeout(300);
+      t.check(await p.evaluate(() => document.querySelectorAll('.hr').length === 1), 'taken off Home: under Your routes again');
+      await p.tap('.hr-x'); await p.waitForTimeout(300);
+      t.check(await p.evaluate(() => document.getElementById('home-routes').hidden && localStorage.getItem('myRoutes') === '{}'), '× forgets it');
+      // The alerts: sample ones on Penn and Grand Central (one on both).
+      await p.evaluate(() => {
+        const get = BoardSummary.get;
+        const notes = { nyp: [{ text: 'No [2] between Chambers St and Atlantic Av', urgent: true }, { text: 'Elevators out at 34 St', urgent: false }], gct: [{ text: 'Elevators out at 34 St', urgent: false }, { text: '[S] runs overnight', urgent: false }] };
+        BoardSummary.get = (id) => { const d = get(id) || { deps: [], lines: [] }; return { ...d, deps: d.deps || [], notes: notes[id] || [] }; };
+        window.dispatchEvent(new Event('sw-boards'));
+      });
+      await p.waitForTimeout(400);
+      const chip = await p.evaluate(() => { const c = document.getElementById('home-al'); return c && { tag: c.tagName, text: c.textContent.trim(), exp: c.getAttribute('aria-expanded'), ctl: c.getAttribute('aria-controls'), list: document.getElementById('home-alerts').hidden }; });
+      t.check(chip && chip.tag === 'BUTTON' && /^⚠ 3 alerts on your boards/.test(chip.text) && chip.exp === 'false' && chip.ctl === 'home-alerts' && chip.list, `the chip: a button, 3 alerts (each once), closed (${JSON.stringify(chip)})`);
+      await p.tap('#home-al'); await p.waitForTimeout(300);
+      const l = await p.evaluate(() => ({ exp: document.getElementById('home-al').getAttribute('aria-expanded'), shown: !document.getElementById('home-alerts').hidden,
+        items: [...document.querySelectorAll('#home-alerts .ha')].map((x) => ({ urgent: x.classList.contains('urgent'), bullets: [...x.querySelectorAll('.bullet')].map((b) => b.textContent).join(), text: x.querySelector('.ha-t').textContent.trim(), on: [...x.querySelectorAll('.ha-on a')].map((a) => `${a.textContent}>${a.getAttribute('href')}`).join() })) }));
+      t.check(l.exp === 'true' && l.shown && l.items.length === 3 && l.items[0].urgent && l.items[0].bullets === '2', `opened: the alerts, the most pressing first, the [2] as its bullet (${JSON.stringify(l.items[0])})`);
+      const both = l.items.find((x) => /Elevators/.test(x.text)), sh = l.items.find((x) => /overnight/.test(x.text));
+      t.check(both && both.on === 'Penn Station>index.html,Grand Central>gct.html' && sh && sh.bullets === 'S', `one alert on two boards: once, with both, each a link; the MTA's [S] as the shuttle's S (${JSON.stringify(l.items.slice(1))})`);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+      t.check(await p.evaluate(() => document.getElementById('home-alerts').hidden && document.getElementById('home-al').getAttribute('aria-expanded') === 'false'), 'Escape closes it');
+      t.check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scrolling');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.evaluate(() => { try { localStorage.removeItem('myBoards'); localStorage.removeItem('myRoutes'); localStorage.removeItem('myStations'); } catch {} });
+      await p.close2();
+    },
+  },
+  {
     // Route me, step 3 (owner, Dec 15: "non hub boards can exist if you are seeking
     // directions"): a board for any subway station, station.html?s=<stop id>, made from
     // the MTA's list of stations (subway-stations.js) and that station's own timetable

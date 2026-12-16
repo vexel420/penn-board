@@ -24,7 +24,8 @@
     return `<span class="bullet ${cls}${lab.length > 2 ? ' wide' : ''}" style="background:${LINE[r] || '#6b7a70'};color:${DARK_TEXT.has(r) ? '#111' : '#fff'}" aria-label="${esc(lab)} train">${esc(lab)}</span>`;
   };
   // A notice's words, with the MTA's [A] line codes drawn as bullets.
-  const noticeHtml = (text) => esc(text).replace(/\[([A-Z0-9]{1,3})\]/g, (m, r) => (LINE[route0(r)] ? bullet(r, 'inl') : m));
+  // (The MTA writes a shuttle [S]: drawn as the shuttles' grey S.)
+  const noticeHtml = (text) => esc(text).replace(/\[([A-Z0-9]{1,3})\]/g, (m, r) => (r === 'S' ? bullet('GS', 'inl') : LINE[route0(r)] ? bullet(r, 'inl') : m));
   const plainNotice = (text) => String(text || '').replace(/\[([A-Z0-9]{1,3})\]/g, '$1');
   const clockText = (t) => {
     const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(new Date(t * 1000));
@@ -77,7 +78,9 @@
     const rail = (h.rails || []).length > 0 || !!h.busTerminal;
     const notices = noticesNow(b);
     const out = { id: h.id, at: b.at || nowS, rail, deps: rail ? nextDepartures(b, nowS, 3) : [], lines: [],
-      alerts: notices.length, alert: notices[0] ? notices[0].text : '', alertUrgent: !!(notices[0] && notices[0].urgent) };
+      alerts: notices.length, alert: notices[0] ? notices[0].text : '', alertUrgent: !!(notices[0] && notices[0].urgent),
+      // (Every notice in effect, for Home's list of the alerts on your boards.)
+      notes: notices.slice(0, 40).map((n) => ({ text: n.text, urgent: !!n.urgent })) };
     // Subway boards, and rail boards with no departures in the next while (late at night): their subway.
     if (!rail || !out.deps.length) out.lines = nextByLine(h, b, nowS, 3);
     const src = b.sources || {};

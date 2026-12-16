@@ -2237,6 +2237,33 @@ body.leave-b #rows li.row:not(.departed):not(.stop) { cursor: pointer; }
 .home-sum:empty { display: none; }
 .home-chip { font: 700 .82rem "Archivo", sans-serif; border-radius: 999px; padding: .38rem .7rem; background: #2a2116; color: #ffb627; border: 1px solid #5a4523; }
 .home-chip.ok { background: #16261d; color: #9fd8a8; border-color: #2c5a3a; }
+.home-chip.al { cursor: pointer; }
+.home-chip.al:hover { background: #3a2c17; }
+.home-chip.al:focus-visible { outline: 2px solid #ffb627; outline-offset: 2px; }
+.home-chev { margin-left: .2rem; font-size: .75em; }
+/* The alerts on your boards, opened from the chip: each once, its boards beside it. */
+.home-alerts { margin: 0 0 1rem; border: 1px solid #5a4523; border-radius: 14px; background: #1d1810; padding: .3rem .9rem; max-height: 60vh; overflow-y: auto; }
+.ha-list { list-style: none; margin: 0; padding: 0; }
+.ha { padding: .65rem 0; }
+.ha + .ha { border-top: 1px solid #3a2e1c; }
+.ha-t { margin: 0; color: #f3e6cf; font: 600 .9rem/1.4 "Archivo", sans-serif; }
+.ha-t > span[aria-hidden] { color: #ffb627; }
+.ha.urgent .ha-t > span[aria-hidden] { color: #ff8a7a; }
+.ha-on { margin: .25rem 0 0; color: #b9ab92; font-size: .8rem; }
+.ha-on a { color: #ffb627; }
+/* Your routes: boards made from a route on this device, not on Home yet. */
+.home-routes { margin: 1.2rem 0 0; }
+.hr-h { font: 800 1rem "Archivo", sans-serif; color: #f3efe6; margin: 0 0 .2rem; }
+.hr-note { margin: 0 0 .6rem; color: #a9b3ad; font-size: .82rem; }
+.hr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.hr { display: flex; align-items: center; gap: .4rem; border-radius: 12px; background: var(--hc-bg); color: var(--hc-ink); padding: .35rem .4rem .35rem .6rem; box-shadow: inset 0 -3px 0 var(--hc-stripe, transparent); }
+.hr-a { flex: 1; min-width: 0; display: flex; align-items: center; gap: .55rem; color: inherit; text-decoration: none; padding: .25rem 0; }
+.hr-a .hc-name { min-width: 0; }
+.hr-a .hc-name b, .hr-a .hc-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hr-add { flex: none; font: 700 .8rem "Archivo", sans-serif; border-radius: 999px; padding: .45rem .7rem; border: 1px solid currentColor; background: rgba(0,0,0,.18); color: inherit; cursor: pointer; min-height: 36px; }
+.hr-add:disabled { opacity: .5; cursor: default; }
+.hr-x { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: transparent; color: inherit; font-size: 1.2rem; cursor: pointer; }
+.hr-add:focus-visible, .hr-x:focus-visible, .hr-a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .home-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: .8rem; align-items: start; }
 .hc { background: #1c2922; border: 1px solid #2c3b33; border-radius: 16px; overflow: hidden; -webkit-touch-callout: none; }
 .hc-h { display: flex; align-items: center; gap: .65rem; padding: .65rem .8rem; background: var(--hc-bg); color: var(--hc-ink); text-decoration: none;

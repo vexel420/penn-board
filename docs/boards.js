@@ -96,6 +96,34 @@ function swStar(id) {
 }
 // (A starred station's own page keeps its settings up to date.)
 if (SW_HERE_STATION && swFavs().includes(SW_HERE_STATION.id)) swStationKeep(SW_HERE_STATION, true);
+// Your routes (owner, Dec 16: "add the new custom boards based on navigation
+// to the desktop home page"): each board made from a route (Where to's "Make
+// this a board") is remembered on this device when opened, the eight latest,
+// so Home can list them and add one with a tap.
+const SW_ROUTES_MAX = 8;
+const swRoutesRead = () => {
+  try {
+    const x = JSON.parse(localStorage.getItem('myRoutes') || '{}');
+    return Object.values(x && typeof x === 'object' ? x : {})
+      .filter((r) => r && r.h && r.h.kind === 'station' && r.h.tab && Array.isArray(r.h.stations) && r.h.route && /^[A-Z0-9]{2,5}$/.test(r.h.stop || '')
+        && /^c\d{1,5}$/.test(r.h.route.to || '') && r.h.id === `r-${r.h.stop}-${r.h.route.to}`)
+      .sort((a, b) => (b.at || 0) - (a.at || 0)).map((r) => ({ ...r.h, page: swStationPage(r.h), eventVenues: /^$/ }));
+  } catch { return []; }
+};
+function swRouteKeep(h, on) {
+  let all = {};
+  try { const x = JSON.parse(localStorage.getItem('myRoutes') || '{}'); if (x && typeof x === 'object') all = x; } catch {}
+  if (on) all[h.id] = { at: Date.now(), h: JSON.parse(JSON.stringify({ ...h, page: undefined, stationTables: undefined, eventVenues: undefined })) };
+  else delete all[h.id];
+  const keep = Object.entries(all).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, SW_ROUTES_MAX);
+  try { localStorage.setItem('myRoutes', JSON.stringify(Object.fromEntries(keep))); } catch {}
+}
+if (SW_HERE_STATION && SW_HERE_STATION.route) swRouteKeep(SW_HERE_STATION, true);
+// Star a remembered route board from Home (not one of this page's boards yet).
+function swStarRoute(id) {
+  if (!swHub(id)) { const h = swRoutesRead().find((x) => x.id === id); if (!h) return false; SWITCH_HUBS.push(h); }
+  return swFavs().includes(id) || swStar(id);
+}
 // Move a starred board to place i (0 = first).
 function swMove(id, i) {
   const f = swFavs().filter((x) => x !== id);
