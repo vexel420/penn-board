@@ -219,7 +219,7 @@ module.exports = [
   {
     // Route me, step 4: the railroads in Where to, at noon on the next weekday
     // the three timetables cover (the same way whatever the hour of the run).
-    name: 'Accessibility: Where to with the railroads (a station with its pill in the search, a way by the LIRR, its map)',
+    name: 'Accessibility: Where to with the railroads and PATH (a station with its pill in the search, a way by the LIRR, one by PATH, their maps)',
     async run(h, t) {
       if (!AXE) return;
       const p = await h.open('tsq.html', { settle: 3000 });
@@ -243,6 +243,18 @@ module.exports = [
       const way = await p.evaluate(() => ({ lirr: !!document.querySelector('#chg-below .wt-card .pl.p-lirr'), labels: document.querySelectorAll('#chg-map .cm-label.wt-l').length }));
       t.check(way.lirr && way.labels > 0, `a way to Ronkonkoma by the LIRR, with its map (${JSON.stringify(way)})`);
       await axeCheck(p, t, 'Where to, a way by the LIRR, and its map');
+      // PATH: its station in the search, with its pill; a way by PATH.
+      await p.evaluate(() => { whereKey = null; renderWhere(); });
+      await p.waitForFunction(() => wtRailTT('path') && document.getElementById('wt-q'), null, { timeout: 60000 });
+      await p.fill('#wt-q', 'journal square');
+      await p.waitForFunction(() => document.querySelector('#wt-results [data-wt="r:path:JSQ"] .wt-ln .pl.p-path'), null, { timeout: 10000 }).catch(() => {});
+      await axeCheck(p, t, 'Where to, a PATH station found, with its pill');
+      await p.click('#wt-results [data-wt="r:path:JSQ"]');
+      await p.waitForFunction(() => document.querySelector('#chg-below .wt-card .pl.p-path') && document.querySelector('#chg-map .cm-label.wt-l'), null, { timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(800);
+      const pw = await p.evaluate(() => ({ path: !!document.querySelector('#chg-below .wt-card .pl.p-path'), labels: document.querySelectorAll('#chg-map .cm-label.wt-l').length }));
+      t.check(pw.path && pw.labels > 0, `a way to Journal Square by PATH, with its map (${JSON.stringify(pw)})`);
+      await axeCheck(p, t, 'Where to, a way by PATH, and its map');
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
     },

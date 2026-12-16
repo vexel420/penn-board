@@ -2230,7 +2230,7 @@ The owner found today's leave-by line under every train confusing ("we need to r
   - From a place, each of those platforms is a start, at now + 1 min + its walk (`wtStarts`). The first train is live from the MTA's feeds for the lines there, as From a station (`wtReadFromLive` now keeps a row for each of the place's stations a train calls at).
   - To a place, any of its platforms can end the trip, plus the walk from there (`wtTrips`: an `out` label at the arrival plus the walk; the fastest wins).
   - The steps: "Walk to Eastern Pkwy-Brooklyn Museum (about 2 min), then the 2…" and, at the end, "Get off at 34 St-Herald Sq, then walk to 350 5 Avenue (about 4 min)", "Arrive at 350 5 Avenue (estimated)". The note under the ways adds "Walks to and from an address are worked out from the distance (about): allow longer."
-  - "Or walk: about 11 min." when the whole trip is a 20-minute walk or less; 8 or less, "… is about a 6-min walk from …: no train needed." instead of ways. No station within 20 minutes: "No subway, Staten Island Railway or railroad station is within a 20-minute walk of Breezy Point." (A place's stations: the four closest subway complexes and, once their timetables are in, the three closest railroad stations.)
+  - "Or walk: about 11 min." when the whole trip is a 20-minute walk or less; 8 or less, "… is about a 6-min walk from …: no train needed." instead of ways. No station within 20 minutes: "No subway, Staten Island Railway, PATH or railroad station is within a 20-minute walk of Breezy Point." (A place's stations: the four closest subway complexes and, once their timetables are in, the three closest railroad or PATH stations.)
 - **On the map:** the walks dashed; the place's own dot and label ("★ 200 Eastern Parkway · Start here: walk to the train"; "350 5 Avenue · Where you're going", dark); the station before it "Get off, walk about 4 min". In words: "…, then a walk to 350 5 Avenue."
 - **Boards:** an address has no Board link. Make this a board from an address starts at the station the first way starts at ("Eastern Pkwy-Brooklyn Museum to 14 St-Union Sq: …"); there's none to an address (a route board's `to` is a station complex).
 - **Labels on the Where to map** (every way; found with addresses): `wtLabelW` measures a label's two lines in their own fonts (canvas `measureText`). `textWidth`, the name's per-letter guess, made "Start here: walk to the train" half as wide again as drawn, so a label left of its stop sat well away from it. Labels also keep off the map's buttons and credits, score a spot by the pixels of line it covers (each short stretch of track counted one before, so a few pixels of a bend outweighed covering another label), and try spots a row up or down beside the stop, so an address and the station by it each get a label. The fit (`wtFit`) now goes out to zoom 9: at 10, Times Sq to Tottenville didn't fit and its end sat under the map's credits.
@@ -2300,9 +2300,65 @@ The owner found today's leave-by line under every train confusing ("we need to r
   - a11y "Where to with the railroads …": Ronkonkoma with its pill in the search, and a way there by the LIRR with its map, at the same noon (Playwright's `page.clock.setFixedTime`).
   - where "From reads …", Kings Hwy's live trains: any line of the two feeds read counts, not only the B and the Q. On the night of Dec 15 a D sent along the Brighton line stopped there, and the check (B or Q only) failed on a real train.
 - **Not yet:**
-  - PATH needs its full timetable (the schedule build keeps only 33 St); then buses (MTA Bus Time).
+  - PATH: built next (below); then buses (MTA Bus Time).
   - The railroads' own service notices aren't checked.
   - A walk's "about" minutes include 2 to find the train, also when getting off.
+
+### Where to: PATH (route me, step 4, after the railroads)
+
+- **Its timetable** (`docs/path-timetable.json`):
+  - Built by scripts/build-path-schedule.py, with path-schedule.json, from PATH's own schedule pages on panynj.gov. The weekly data rebuild runs it and commits `docs/*.json`.
+  - Every train of the regular weekday, Saturday and Sunday timetables, with its time at each station. `trips`: service, where it's headed, '', day, then station and minutes in turn; after midnight is +1440.
+  - Counts (the timetable effective Nov 16, 2026): 954 weekday trains, 519 on each weekend day.
+  - The five services and their colours (`routes`): Newark–World Trade Center, Hoboken–World Trade Center, Journal Square–33 St, Hoboken–33 St, and Journal Square–33 St (via Hoboken), the late-night and weekend one.
+  - The 13 stations, where they are (as maps.js `PATH_STATIONS`), and which are step-free (`ada`):
+    - the elevator-accessible stations PATH's accessibility page lists: now 33 St, Exchange Place, Grove St, Harrison, Hoboken, Journal Square, Newport, Newark and World Trade Center;
+    - if that sentence can't be read, the last file's list is kept.
+  - Which day's timetable: the subway's holiday rule (subway.js `pathKey`), as for the board's PATH times.
+- **Stations to search:** `r:path:<code>` ("r:path:HOB" is Hoboken), with the PATH pill, beside the railroads'. "hoboken" lists PATH's and NJ Transit's.
+- **The ways:**
+  - PATH's trains in the next two hours, as a railroad's (`wtRailDeps`, `wtRailSvc`).
+  - A change between PATH trains takes 3 min (`AIR_MIN.change`, `wtRailChange`).
+  - Walks to and from the subway are worked out from the distance (about), e.g. "Walk to World Trade Center (about 6 min), then the [PATH] toward Newark Penn Station (Newark–World Trade Center), 3 stops to Journal Square · the PATH timetable".
+- **Live at the board's PATH station** (`wtPathLiveMap`):
+  - Boards with PATH list its next trains by where they go and when, with no train numbers (board.path). The station is `HUB.pathStation`, or 33 St at Penn, a block away.
+  - Each live train takes the timetable's train to the same end, and the same way (via Hoboken or not), nearest its time and within 15 min.
+  - A matched train is live, and its later stops are that much later.
+  - A timetable train before the last live one to the same end, with no live time, isn't offered (it's gone).
+  - Boarded later along the line, a matched train is as late as at the board's station.
+  - From a station picked under From (even the board's own PATH station), PATH's timetable only, as for the railroads (`wtCtx`).
+- **Fares** (`wtRailTickets`):
+  - $3.00 a ride (airport.js `FARES.path`); changes between PATH trains are free.
+  - With the subway there's no free transfer: "$6.00 one way: $3.00 PATH, $3.00 for the subway".
+- **Step-free mode:** only PATH's elevator-accessible stations. To another, the note says "9 St isn't one of PATH's elevator-accessible stations (PATH)."
+- **New Jersey boards** (Hoboken, Newark Penn, Harrison):
+  - PATH from the board's own PATH station is a start.
+  - Once PATH's timetable is in, the board's ways into New York by PATH (airport-hubs.js `njIntoCity`) are dropped, so the same train isn't listed twice. Until it's in, they're used as before.
+- **The note under the ways:** "PATH trains: PATH's timetable, live at its station by this board where marked; $3.00 a ride, changes between PATH trains free." The railroads' sentences stay for their own trains.
+- **On the map:**
+  - A ride is drawn in its service's colour, straight from stop to stop (the data has no PATH track), with its pill: "33 St · Walk here, then [PATH]".
+  - A PATH station's Board link goes to its board: Newark Penn's to np.html (not the Prudential Center's), 14 St to av6.html, Harrison to sis.html. Stations without a board (Grove St…) have none.
+- **Also:**
+  - A walk between two stations of the same name, such as PATH's 23 St and the subway's 23 St, says "Walk to 23 St (about 3 min), then …", not "a 3-min walk to its platform".
+  - The search's first line names PATH: "a LIRR, Metro-North, NJ Transit or PATH station".
+- **Step lists (all of them, also the airport sheet's):**
+  - The rule that dims a step's time (style.css `.legs li > span:first-child`) also caught a pill at the start of a step's text, and turned its white type ivory. PATH's red fell to 3.8:1, and Metro-North's, Amtrak's and the ferry's were also under 4.5. It now applies to the li's own spans only.
+  - The Staten Island Ferry's pill in Where to (`.p-sif`) is now the app's ferry orange, #c4540f, for white type at 4.5:1. The map's line stays #c2571b.
+- **About page:** PATH: "Also trips by PATH in Where to, with its stations, its step-free stations (PATH's accessibility page) and its fare".
+- **Tests:**
+  - where "PATH (route me, step 4) …", at noon on the next weekday:
+    - the timetable: its services, its rides and its step-free stations;
+    - the search;
+    - Times Sq to Journal Square by the subway, a walk and PATH, with its fare and its step;
+    - step-free mode and its note; the boards; the map;
+    - Herald Sq: 33 St's live train a minute late, also at Journal Square, and the timetable's train before it not offered; from 33 St picked under From, the timetable;
+    - Hoboken to Times Sq from PATH's Hoboken station (not again by its way in), and to 9 St (none when step-free).
+  - where "New Jersey boards …" holds PATH's timetable back, to keep testing the ways into New York.
+  - a11y "Where to with the railroads and PATH …": Journal Square with its pill in the search, and a way there by PATH with its map.
+- **Not yet:**
+  - PATH's live times are used only at the board's own station.
+  - PATH's service notices aren't checked for a way.
+  - Next: buses (MTA Bus Time).
 
 ### Two tests that depended on the hour (the full run at 4 AM, Dec 15)
 

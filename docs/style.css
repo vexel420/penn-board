@@ -560,8 +560,9 @@ button.late-pill { border: 0; font: inherit; font-size: .72rem; font-weight: 700
 .tag-fast { background: #1f3a2a; color: var(--go); } .tag-cheap { background: #3a321a; color: var(--gold); } .tag-live { background: #1f2d3a; color: #a9cdf0; }
 .legs { margin: .35rem 0 0; padding: 0; list-style: none; font-size: .88rem; }
 .legs li { display: grid; grid-template-columns: 4.4rem 1fr; gap: .5rem; padding: .12rem 0; }
-.legs li span:first-child { color: var(--dim); }
-.legs li:last-child span:last-child { color: var(--dim); }
+/* (A step's time and, on its last step, its text: the li's own spans, not a pill in the step.) */
+.legs li > span:first-child { color: var(--dim); }
+.legs li:last-child > span:last-child { color: var(--dim); }
 .pl { display: inline-block; padding: 0 .35rem; border-radius: 3px; font-size: .72rem; font-weight: 800; color: #fff; }
 .p-lirr { background: #1f56c8; } .p-air { background: #555; } .p-njt { background: #8a3db5; } .p-amtrak { background: #1c7a8c; } .p-sbs { background: #0b5fa5; }
 .opt-card .air-fare { color: var(--dim); font-size: .8rem; margin-top: .25rem; }
@@ -633,7 +634,7 @@ body[data-side="buses"] .bus-part { display: block; }
 :root { --dim: #c4ccc2; }
 /* Messages: one color. */
 .none-row, .none-row .how, .none-row .src, .cm-sum, .cm-dir, .opt-h span, .drop-n small, .bf-get .dim, .bf-bus .sub,
-.skip-bus .sb-dim, .legs li span:first-child, .legs li:last-child span:last-child, .opt-card .air-fare, .bf-intro,
+.skip-bus .sb-dim, .legs li > span:first-child, .legs li:last-child > span:last-child, .opt-card .air-fare, .bf-intro,
 .every-sub, .sched-note, .meta, details.via summary, .status small, .time span, details.row-alert .ra-n { color: var(--ivory); }
 /* Purposeful gray stays: departed rows, not-running bullets, crossed-off stops, fine print. */
 .row.departed .place, .row.departed .time b, .status.departed, details.via s, .foot, .cm-live { color: #9aa79b; }
@@ -919,10 +920,10 @@ a.bus-pl:hover, a.bus-pl:focus-visible { outline: 2px solid var(--gold); outline
 .wt-fsearch { display: flex; align-items: center; gap: .5rem; }
 .wt-fsearch .wt-q { flex: 1; min-width: 0; }
 .tag-few { background: #2a2f3d; color: #c9d2f0; }
-.wt-card .legs li span:first-child { white-space: nowrap; }
+.wt-card .legs li > span:first-child { white-space: nowrap; }
 .wt-about { color: var(--dim); margin-right: .05em; }
 .wt-card .legs b { font-weight: 700; color: var(--ivory); }
-.p-sif { background: #c2571b; }
+.p-sif { background: #c4540f; } /* (as .p-ferry: white type at 4.5:1; the map's line stays #c2571b) */
 .wt-sf { margin-top: .4rem; }
 .wt-same { margin: .5rem 0 0; font-size: .85rem; color: var(--dim); }
 .wt-sf .ic { width: 1em; height: 1em; vertical-align: -.15em; }

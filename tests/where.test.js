@@ -678,7 +678,7 @@ module.exports = [
       await p.tap('.wt-places [data-wt-from]');
       await p.waitForTimeout(500);
       const far = await p.evaluate(() => ({ text: $('chg-below').textContent.trim(), map: $('chg-map').hidden, n: document.querySelectorAll('#chg-below .wt-card').length }));
-      t.check(far.text === 'No subway, Staten Island Railway or railroad station is within a 20-minute walk of Breezy Point.' && far.map && !far.n, `Breezy Point: no station within a 20-minute walk, and it says so (${far.text})`);
+      t.check(far.text === 'No subway, Staten Island Railway, PATH or railroad station is within a 20-minute walk of Breezy Point.' && far.map && !far.n, `Breezy Point: no station within a 20-minute walk, and it says so (${far.text})`);
       // Close enough to walk: from 1 Times Square to Times Sq-42 St.
       await p.tap('.wt-to [data-wt-search]');
       await p.fill('#wt-q', 'times sq');
@@ -815,6 +815,10 @@ module.exports = [
       // Two ways in (as njIntoCity gives them): NJ Transit to Penn Station, fare not
       // known here, and PATH to World Trade Center, $3.00.
       await p.evaluate(() => {
+        // (PATH's own timetable held back: its ways in by PATH, as while it
+        // loads; with it in, PATH from the board's PATH station: the PATH test.)
+        wtPathLoading = Promise.resolve();
+        wtPathTT = null;
         window.njIntoCity = (nowS) => [
           { to: 'penn', at: nowS + 25 * 60, legs: [[nowS + 5 * 60, 'NJ Transit train 3900 to New York Penn Station']], fare: null, paid: 'NJ Transit', words: 'the NJ Transit fare to New York', live: true },
           { to: 'wtc', at: nowS + 32 * 60, legs: [[nowS + 4 * 60, 'PATH to World Trade Center']], fare: 3, paid: 'PATH', words: '$3.00 for PATH', live: true },
@@ -1022,6 +1026,165 @@ module.exports = [
       t.check(sj.fare === null && sj.text === 'The NJ Transit fare to New York Penn Station, plus $5.25 LIRR CityTicket', `its fare: NJ Transit's not shown, the LIRR's CityTicket (${sj.text})`);
       t.check(!s.errors.length, `Secaucus: no errors${s.errors.length ? `: ${s.errors[0]}` : ''}`);
       await s.close2();
+    },
+  },
+  {
+    // Route me, step 4: PATH, from its own timetable (docs/path-timetable.json,
+    // scripts/build-path-schedule.py), at noon on the next weekday (the page's
+    // clock set to it); live at the board's PATH station (board.path, as
+    // PATH's feed gives it: where each train goes and when, no numbers).
+    name: 'Where to: PATH (route me, step 4): its timetable, its stations in the search, a way by the subway and PATH, its fare, step-free, live at the board’s PATH station, from Hoboken, the map',
+    async run(h, t) {
+      const AT_NOON = `(fn) => {
+        const realNow = Date.now, now = Math.floor(realNow() / 1000);
+        let k = 1;
+        while (k < 8 && pathKey(nyNow(k)) !== 'weekday') k++;
+        let noon = now - (now % 60) - nyNow().mins * 60 + k * 86400 + 720 * 60;
+        noon += (720 - nyDayAt(noon).mins) * 60;
+        Date.now = () => noon * 1000;
+        wtRailIx.clear();
+        try { return fn(noon); } finally { Date.now = realNow; wtRailIx.clear(); }
+      }`;
+      const ready = (x) => x.waitForFunction(() => wtRailTT('path') && wtRailList().some((e) => e.rail === 'path'), null, { timeout: 60000 });
+      const p = await h.open('tsq.html', { settle: 2000 });
+      await loadAll(p);
+      await p.evaluate(() => { try { localStorage.removeItem('whereRecent'); } catch {} openWhere(); });
+      await ready(p);
+      await p.evaluate(() => loadAda().then(() => true));
+      // The timetable: PATH's five services on each kind of day; its rides
+      // as PATH's own; its step-free stations, from PATH's accessibility page.
+      const tt = await p.evaluate(() => {
+        const d = wtRailTT('path'), S = d.stops;
+        const ride = (r, a, b) => {
+          const out = new Set();
+          for (const [route, , , sv, f] of d.trips) {
+            if (route !== r || d.svc[sv] !== 'weekday') continue;
+            const ia = f.findIndex((v, i) => i % 2 === 0 && S[v] === a), ib = f.findIndex((v, i) => i % 2 === 0 && S[v] === b);
+            if (ia >= 0 && ib > ia) out.add(f[ib + 1] - f[ia + 1]);
+          }
+          return [...out].sort((x, y) => x - y);
+        };
+        return { svc: d.svc.join(), routes: Object.keys(d.routes).sort().join(), days: d.svc.map((x, i) => d.trips.filter((tr) => tr[3] === i).length), ada: d.ada, stops: S,
+          hob33: ride('HOB-33', 'HOB', '33S'), hobWtc: ride('HOB-WTC', 'HOB', 'WTC'), nwkWtc: ride('NWK-WTC', 'NWK', 'WTC') };
+      });
+      t.check(tt.svc === 'weekday,saturday,sunday' && tt.routes === 'HOB-33,HOB-WTC,JSQ-33,JSQ-33H,NWK-WTC' && tt.days.every((n) => n > 300), `PATH's timetable: its five services, each kind of day (${tt.routes}; ${tt.days.join('/')} trains)`);
+      t.check(tt.hob33.length && tt.hob33.every((m) => m >= 14 && m <= 17) && tt.hobWtc.length && tt.hobWtc.every((m) => m >= 10 && m <= 13) && tt.nwkWtc.length && tt.nwkWtc.every((m) => m >= 22 && m <= 32), `its rides as PATH's (Hoboken–33 St ${tt.hob33.join('/')} min, Hoboken–World Trade Center ${tt.hobWtc.join('/')}, Newark–World Trade Center ${tt.nwkWtc.join('/')})`);
+      t.check(tt.ada.length >= 5 && tt.ada.every((c) => tt.stops.includes(c)) && ['WTC', '33S', 'HOB', 'NWK'].every((c) => tt.ada.includes(c)), `step-free: PATH's elevator-accessible stations (${tt.ada.join()})`);
+      // The search: PATH's Hoboken and NJ Transit's, each with its pill.
+      await p.fill('#wt-q', 'hoboken');
+      await p.waitForTimeout(200);
+      const hb = await p.evaluate(() => [...document.querySelectorAll('#wt-results .wt-res')].map((b) => `${b.dataset.wt}|${b.querySelector('.wt-nm b').textContent}|${(b.querySelector('.wt-ln .pl') || {}).textContent || ''}`));
+      t.check(hb.includes('r:path:HOB|Hoboken|PATH') && hb.some((x) => /^r:njt:[A-Z]+\|Hoboken\|NJ Transit$/.test(x)), `"hoboken": PATH's and NJ Transit's, each with its pill (${hb.join('; ')})`);
+      // Times Sq to Journal Square at noon: the subway, then PATH; $3.00 each.
+      const w = await p.evaluate(`(${AT_NOON})((nowS) => {
+        const ctx = { ...wtCtx(nowS, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false, pathLive: null };
+        const trips = wtTrips(wtStation('r:path:JSQ'), nowS, ctx), x = trips[0];
+        const div = document.createElement('div');
+        if (x) div.innerHTML = wtLegsHtml(x);
+        const pr = x ? x.chain.filter((c) => c.kind === 'rail') : [];
+        return { n: trips.length, kinds: x ? x.chain.map((c) => (c.kind === 'rail' ? c.rr : c.kind)) : [], last: pr.length ? pr[pr.length - 1].t : '', lines: pr.map((c) => wtRailLine(c) + ' ' + wtRailColor(c)),
+          mins: x && Math.round((x.at - nowS) / 60), fare: x && x.fare, text: x && x.fareText, legs: [...div.querySelectorAll('li')].map((li) => li.textContent.replace(/\\s+/g, ' ')) };
+      })`);
+      t.check(w.n >= 1 && w.kinds[0] === 'ride' && w.kinds.includes('path') && w.last === 'path:JSQ' && w.mins > 15 && w.mins < 60, `Times Sq to Journal Square at noon: the subway, then PATH (${w.kinds.join(' > ')}, ${w.mins} min)`);
+      t.check(w.fare === 6 && w.text === '$6.00 one way: $3.00 PATH, $3.00 for the subway', `its fare: PATH's and the subway's, no free change between them (${w.text})`);
+      t.check(w.legs.some((l) => /PATH toward .+ \((Newark–World Trade Center|Journal Square–33 St|Hoboken–33 St|Hoboken–World Trade Center)\), \d+ stops? to Journal Square · the PATH timetable$/.test(l)) && w.lines.length && w.lines.every((l) => / #[0-9A-F]{6}$/i.test(l)), `its PATH ride: toward where, its line and colour, PATH's timetable (${w.legs.join(' / ')}; ${w.lines.join(', ')})`);
+      // Step-free: 9 St isn't one of PATH's elevator-accessible stations,
+      // Hoboken is (9 St's PATH trains: from Hoboken, below).
+      const sf = await p.evaluate(`(${AT_NOON})((nowS) => {
+        const ctx = { ...wtCtx(nowS, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), pathLive: null, stepFree: true };
+        const hob = wtTrips(wtStation('r:path:HOB'), nowS, ctx).filter((y) => y.chain.some((c) => c.kind === 'rail' && c.rr === 'path' && c.t === 'path:HOB')).length;
+        return { hob, free: [wtRailStepFree('path:09S'), wtRailStepFree('path:HOB')] };
+      })`);
+      t.check(sf.free[0] === false && sf.free[1] === true && sf.hob >= 1, `step-free: 9 St isn't one of PATH's step-free stations, Hoboken is, a PATH train there (${JSON.stringify(sf)})`);
+      const sfNote = await p.evaluate(() => {
+        const was = stepFree;
+        stepFree = true;
+        try { whereKey = 'r:path:09S'; renderWhere(); return ($('chg-below').querySelector('.wt-sf') || {}).textContent || ''; } finally { stepFree = was; whereKey = null; renderWhere(); }
+      });
+      t.check(/^.?\s*9 St isn’t one of PATH’s elevator-accessible stations \(PATH\)\.$/.test(sfNote.trim()), `step-free mode, to 9 St: it says so (${sfNote.trim()})`);
+      // A PATH station's board: Newark Penn's (not the Prudential Center's), 14 St's, Harrison's; Grove St has none.
+      const links = await p.evaluate(() => ['NWK', '14S', 'HAR', 'GRV'].map((c) => wtBoardHref(wtStation(`r:path:${c}`))));
+      t.check(links.join() === 'np.html,av6.html,sis.html,', `a PATH station's board (${links.join()})`);
+      // On the map, at the real hour: the PATH ride in its line's colour.
+      await p.fill('#wt-q', 'journal square');
+      await p.waitForTimeout(200);
+      await p.tap('#wt-results [data-wt="r:path:JSQ"]');
+      await p.waitForFunction(() => !document.querySelector('#chg-below .wt-card') || (typeof changeMap !== 'undefined' && changeMap && changeMap._loaded && document.querySelector('#chg-map .cm-label.wt-l')), null, { timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(500);
+      const m = await p.evaluate(() => {
+        const cols = new Set(), pathCols = Object.values(wtRailTT('path').routes).map((r) => r.color.toUpperCase());
+        if (typeof changeMap !== 'undefined' && changeMap) changeMap.eachLayer((l) => { if (l instanceof L.Polyline && l.options && l.options.color) cols.add(String(l.options.color).toUpperCase()); });
+        return { cards: document.querySelectorAll('#chg-below .wt-card').length, path: [...cols].filter((c) => pathCols.includes(c)), labels: [...document.querySelectorAll('#chg-map .cm-label')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), aria: ($('chg-map') && $('chg-map').getAttribute('aria-label')) || '' };
+      });
+      t.check(!m.cards || (m.path.length >= 1 && m.labels.some((x) => /PATH/.test(x)) && /the PATH from .+ to Journal Square\.$/.test(m.aria)), `the map: the PATH ride in its line's colour, its labels (${m.path.join()}; ${m.labels.join(' | ')}; ${m.aria})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+      // Herald Sq, at PATH's 33 St: a train to Journal Square on PATH's live
+      // list a minute after the timetable's second: that one, live; the first,
+      // matched by no live time, isn't offered.
+      const q = await h.open('hsq.html', { settle: 2000 });
+      await loadAll(q);
+      await q.evaluate(() => openWhere());
+      await ready(q);
+      const lv = await q.evaluate(`(${AT_NOON})((nowS) => {
+        const real = board.path;
+        const deps = wtRailDeps('path:33S', nowS + 120, nowS + 3600).filter((e) => wtPathKey(e.trip) === 'JSQ|false');
+        const [a, b] = deps;
+        if (!b) return { none: true };
+        board.path = [{ dest: 'Journal Square', colors: ['ff9900'], time: b.dep + 60 }];
+        try {
+          const ctx = { ...wtCtx(nowS, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false };
+          const ts = wtTrips(wtStation('r:path:JSQ'), nowS, ctx);
+          const direct = ts.filter((y) => y.chain.length === 1 && y.chain[0].kind === 'rail' && y.chain[0].s === 'path:33S');
+          const x = direct[0], div = document.createElement('div');
+          if (x) div.innerHTML = wtLegsHtml(x);
+          const end = b.trip.calls[b.trip.calls.length - 1][1];
+          // (From a station picked under From, even 33 St: the timetable, as the railroads.)
+          const keep = whereFrom;
+          whereFrom = 'r:path:33S';
+          let from;
+          try { from = wtCtx(nowS, true).pathLive; } finally { whereFrom = keep; }
+          return { from, at: ctx.pathLive && ctx.pathLive.at, n: ts.length, x: x && { live: x.chain[0].live, dep: x.chain[0].dep - b.dep, late: x.at - end, tag: x.live, leg: (div.querySelector('li span:last-child') || {}).textContent }, early: ts.some((y) => y.chain[0].kind === 'rail' && y.chain[0].s === 'path:33S' && y.chain[0].dep === a.dep) };
+        } finally { board.path = real; }
+      })`);
+      t.check(!lv.none && lv.at === 'path:33S' && lv.x && lv.x.live && lv.x.dep === 60 && lv.x.late === 60 && lv.x.tag && /PATH at 33 St toward Journal Square \(Journal Square–33 St\), \d+ stops to Journal Square · live$/.test(lv.x.leg || '') && !lv.early, `Herald Sq: PATH's live train from 33 St, a minute late to Journal Square too; the timetable's train before it not offered (${JSON.stringify(lv)})`);
+      t.check(lv.from === null, `Herald Sq, from 33 St picked under From: PATH's timetable, not the board's live times (${JSON.stringify(lv.from)})`);
+      t.check(!q.errors.length, `Herald Sq: no errors${q.errors.length ? `: ${q.errors[0]}` : ''}`);
+      await q.close2();
+      // Hoboken to Times Sq: from PATH's Hoboken station, not again by the
+      // way in by PATH the board gives (njIntoCity).
+      const hp = await h.open('hb.html', { settle: 2000 });
+      await loadAll(hp);
+      await hp.evaluate(() => openWhere());
+      await ready(hp);
+      const hw = await hp.evaluate(`(${AT_NOON})((nowS) => {
+        const realIn = njIntoCity, realPath = board.path;
+        njIntoCity = (n) => [{ to: 'wtc', at: n + 20 * 60, legs: [[n + 5 * 60, 'PATH to World Trade Center']], fare: 3, paid: 'PATH', words: '$3.00 for PATH', live: true }];
+        board.path = [];
+        try {
+          const ctx = { ...wtCtx(nowS, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false };
+          const dest = wtSearch('times sq').find((e) => !e.rail && e.lines.includes('7'));
+          const starts = wtStarts(nowS, ctx, dest).map((g) => (g.lead ? 'lead:' + g.lead.paid : g.starts.map((s) => s.stop).join('+')));
+          const ts = wtTrips(dest, nowS, ctx), x = ts[0];
+          return { starts, n: ts.length, lead: ts.some((y) => y.lead), first: x ? (x.chain[0].kind === 'rail' ? x.chain[0].rr + ' ' + x.chain[0].s : x.chain[0].kind) : '', text: x && x.fareText };
+        } finally { njIntoCity = realIn; board.path = realPath; }
+      })`);
+      t.check(hw.starts.join() === 'path:HOB' && hw.n >= 1 && !hw.lead && hw.first === 'path path:HOB' && hw.text === '$6.00 one way: $3.00 PATH, $3.00 for the subway', `Hoboken to Times Sq: PATH from Hoboken, then the subway; not again by its way in by PATH (${JSON.stringify(hw)})`);
+      // Hoboken to 9 St: PATH's train there; in step-free mode, none (9 St
+      // isn't one of PATH's elevator-accessible stations).
+      const nine = await hp.evaluate(`(${AT_NOON})((nowS) => {
+        const realIn = njIntoCity, realPath = board.path;
+        njIntoCity = () => [];
+        board.path = [];
+        try {
+          const ctx = { ...wtCtx(nowS, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), pathLive: null };
+          const by = (step) => wtTrips(wtStation('r:path:09S'), nowS, { ...ctx, stepFree: step }).filter((y) => y.chain.some((c) => c.kind === 'rail' && c.rr === 'path' && c.t === 'path:09S')).length;
+          return { nine: by(false), nineSf: by(true) };
+        } finally { njIntoCity = realIn; board.path = realPath; }
+      })`);
+      t.check(nine.nine >= 1 && nine.nineSf === 0, `Hoboken to 9 St: PATH's train there; in step-free mode, none (${JSON.stringify(nine)})`);
+      t.check(!hp.errors.length, `Hoboken: no errors${hp.errors.length ? `: ${hp.errors[0]}` : ''}`);
+      await hp.close2();
     },
   },
 ];
