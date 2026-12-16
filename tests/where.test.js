@@ -1507,6 +1507,64 @@ module.exports = [
     },
   },
   {
+    // The owner, Dec 16, sent the MTA's fare charts (mta.info/document/194866,
+    // 194931, 194936, 194941, 194946): the LIRR's and Metro-North's fares when
+    // TrainTime doesn't answer (railChartFare, airport.js). Its zones for every
+    // station the timetables have (not the yards), spot fares from each chart,
+    // one fare either way; and in Where to, TrainTime refusing, Times Sq to
+    // Beacon and to Ronkonkoma at noon on a weekday priced by the charts.
+    name: 'Where to: the railroads\' fares from the MTA\'s fare charts when TrainTime doesn\'t answer',
+    async run(h, t) {
+      const p = await h.open('tsq.html', { settle: 2000 });
+      await loadAll(p);
+      await p.evaluate(() => { openWhere(); });
+      await p.waitForFunction(() => wtStationList() && ['lirr', 'mnr', 'njt'].every((rr) => ttOf(rr)) && wtRailTT('path') && wtRailList().length > 300, null, { timeout: 90000 });
+      const z = await p.evaluate(() => {
+        const out = { none: [], asym: 0 };
+        for (const rr of ['lirr', 'mnr']) {
+          const tt = ttOf(rr), codes = Object.entries(tt.names).filter(([, n]) => !/Yard|Facility/.test(n)).map(([id, n]) => [tt.codes[id], n]);
+          for (const [c, n] of codes) if (!RAIL_CHART.zones[rr].has(c)) out.none.push(n);
+          for (const [a] of codes) for (const [b] of codes) if (JSON.stringify(railChartFare(a, b)) !== JSON.stringify(railChartFare(b, a))) out.asym++;
+        }
+        const f = (a, b) => { const x = railChartFare(a, b); return x ? `${x.peak}/${x.off}` : '-'; };
+        out.spot = [['NYK', 'RON'], ['JAM', 'NYK'], ['MTK', 'NYK'], ['HVL', 'RON'], ['0NY', '0BC'], ['0NY', '0HL'], ['1WP', '1FO'], ['1FO', '2NR'], ['0YK', '1WP'], ['2SM', '0NY'], ['2SM', '4DN'], ['5WB', '2BP'], ['NYK', '0NY']].map(([a, b]) => f(a, b)).join(' ');
+        return out;
+      });
+      t.check(!z.none.length, `a zone for every LIRR and Metro-North station (${z.none.join(', ') || 'all'})`);
+      t.check(!z.asym, `one fare either way (${z.asym} pairs differ)`);
+      t.check(z.spot === '21.5/16 7.25/5.25 33/24.5 6.5/6.5 25/18.5 7.25/5.25 4.5/4.5 3.5/3.5 - 17.75/13.25 5.75/5.75 3.5/3.5 -', `the charts' fares: Penn-Ronkonkoma, Jamaica, Montauk, Hicksville-Ronkonkoma, Grand Central-Beacon, -Harlem, White Plains-Fordham, Fordham-New Rochelle, Yonkers-White Plains (two lines: none), Stamford, Stamford-Danbury, Waterbury-Bridgeport, the LIRR to Metro-North (none) (${z.spot})`);
+      // TrainTime refusing: the ways priced by the charts once it has answered.
+      const r = await p.evaluate(async () => {
+        const realFetch = window.fetch;
+        window.fetch = (u, o) => (String(u).includes('mylirr.org/fares') ? Promise.resolve(new Response('', { status: 503 })) : realFetch(u, o));
+        railFares.clear();
+        const realNow = Date.now, now = Math.floor(realNow() / 1000);
+        const covered = (k) => ['lirr', 'mnr'].every((rr) => (ttOf(rr).dates[nyNow(k).date.replace(/-/g, '')] || []).length);
+        let k = 1;
+        while (k < 8 && !(subSched(nyNow(k)) === 'weekday' && covered(k))) k++;
+        let at = now - (now % 60) - nyNow().mins * 60 + k * 86400 + 720 * 60;
+        at += (720 - nyDayAt(at).mins) * 60;
+        const ways = () => {
+          Date.now = () => at * 1000;
+          wtRailIx.clear();
+          try {
+            const ctx = { ...wtCtx(at, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false };
+            return ['beacon', 'ronkonkoma'].map((q) => wtTrips(wtSearch(q).find((e) => e.rail), at, ctx).map((x) => x.fareText));
+          } finally { Date.now = realNow; wtRailIx.clear(); }
+        };
+        ways();
+        await new Promise((res) => setTimeout(res, 1500));
+        const out = ways();
+        window.fetch = realFetch;
+        return out;
+      });
+      t.check(r[0].some((f) => /\$18\.50 Metro-North\b/.test(f || '')), `Beacon: Metro-North's off-peak fare from Grand Central on its chart, $18.50 (${r[0].join(' | ')})`);
+      t.check(r[1].some((f) => /\$16\.00 LIRR\b/.test(f || '')), `Ronkonkoma: the LIRR's off-peak fare from zone 1 to zone 10, $16.00 (${r[1].join(' | ')})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // The owner, Dec 16: "Ideally we want to incorporate any options we have
     // in the where to. For example sloatsburg would make sense to include coach
     // USA". The bus companies' own timetables (docs/coach-timetable.json): W 4 St

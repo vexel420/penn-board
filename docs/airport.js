@@ -60,9 +60,111 @@ const NJT_FARES = (() => {
 })();
 // The one-way fare between two NJ Transit stations (codes), or null.
 const njtFare = (a, b) => NJT_FARES.get(`${a}|${b}`) ?? NJT_FARES.get(`${b}|${a}`) ?? null;
+// When TrainTime doesn't answer: the MTA's own fare charts (sent by the
+// owner, Dec 16): the LIRR's station fares (mta.info/document/194866, from
+// Jan 4, 2026), Metro-North's to and from Grand Central and Harlem-125 St
+// (194931; the New Haven Line's, 194941, its Connecticut stations from July 1,
+// 2026) and between two other stations (194936; the New Haven Line's, 194946,
+// from July 1, 2026). A station's zone (by TrainTime's code), then the
+// one-way adult fare between the two zones, peak and off-peak. Within the LIRR's
+// zones 4-14 one fare at any time (the chart's note); Metro-North's fares
+// between two stations outside zone 1 are one fare at any time, and only along
+// one line (the Hudson, the Harlem, the New Haven and its branches); other
+// pairs aren't priced. The charts have no CityTicket.
+const RAIL_ZONE_ROWS = {
+  lirr: '1:NYK,GCT,ATL,NAV,ENY,HPA,LIC,WDD,FHL,KGN,SSM 3:JAM,LMR,LTN,ROS,HOL,QVG,SAB,FLS,MHL,BDY,ADL,BSD,DGL,LNK 4:GBN,HWT,WMR,CHT,LCE,IWD,FRY,LYN,VSM,WWD,MVN,LVW,HGN,WHD,SMR,NBD,GCY,CLP,HEM,EMT,BRS,FPK,NHP,MAV,MIN,EWN,GNK,MHT,PDM,PWS 7:CAV,ERY,ODE,IPK,LBH,RVC,BWN,FPT,MRK,BMR,WGH,SFD,MQA,MPK,CPL,WBY,HVL,BPG,FMD,SYT,ABT,RSN,GVL,GHD,SCF,GST,GCV,LVL,OBY 9:AVL,CPG,LHT,BTA,PLN,WYD,DPK,CSH,HUN,GWN,NPT 10:BSR,ISP,GRV,ODL,SVL,PGE,BWD,CI,RON,MFD,KPK,STN,SJM,BK,PJN 12:BPT,MSY,SPK,YPK 14:WHN,HBY,SHN,BHN,EHN,AGT,MTK,RHD,MAK,SHD,GPT',
+  mnr: '1:0NY,0HL 2:0YS,0MH,0UH,0MB,0DV,0RV,1ML,1TR,1FO,1BG,1WG,1WN,1WF 3:0LU,0YK,0GD,0GY,1MW,1FW,1BX,1TK,1CW 4:0HS,0DF,0AR,0IV,1SC,1HA,1WP,1NW 5:0TT,0PM,0SB,0OS,0HM,1VA,1MP,1HN,1PV,1CQ 6:0CT,0PE,1MK,1BH,1KA,1GO 7:0MN,0GA,0CS,1PY,1CF,1BW,1BR 8:0BC,0NM,1PA,1PW,1AT 9:0PO,1WI,1DO 10:1TM,1WA 11:1FO 12:2ME,2PH,2NR 13:2LA,2MA,2HS 14:2RY,2PC 15:2GN,2CC,2RS,2OG 16:2SM,2NO,2DA,2RO 17:2SN,2EN 18:2WP,2GF,2SP,2FF,2FM 19:2BP 20:2SR,2MI 21:2WH,2NH,2SS 31:3GB,3SD,3TH,3NC 41:4M7,4WI,4CA 42:4BV,4RD,4BE,4DN 51:5DB,5AN,5SY,5BF,5NG,5WB',
+};
+// LIRR: zone -> peak, then off-peak, to zones 1 3 4 7 9 10 12 14.
+const LIRR_ZONE_FARE_ROWS = `
+1 7.25 7.25 13.50 15.25 18.25 21.50 25.50 33.00 / 5.25 5.25 10.00 11.25 13.50 16.00 18.75 24.50
+3 7.25 6.00 9.00 10.75 13.25 16.50 22.00 28.25 / 5.25 4.50 6.75 8.00 9.75 12.25 16.25 21.00
+4 13.50 9.00 3.75 3.75 6.50 8.25 12.25 19.50 / 10.00 6.75 3.75 3.75 6.50 8.25 12.25 19.50
+7 15.25 10.75 3.75 3.75 3.75 6.50 10.75 18.00 / 11.25 8.00 3.75 3.75 3.75 6.50 10.75 18.00
+9 18.25 13.25 6.50 3.75 3.75 3.75 8.25 14.75 / 13.50 9.75 6.50 3.75 3.75 3.75 8.25 14.75
+10 21.50 16.50 8.25 6.50 3.75 3.75 3.75 10.50 / 16.00 12.25 8.25 6.50 3.75 3.75 3.75 10.50
+12 25.50 22.00 12.25 10.75 8.25 3.75 3.75 7.25 / 18.75 16.25 12.25 10.75 8.25 3.75 3.75 7.25
+14 33.00 28.25 19.50 18.00 14.75 10.50 7.25 3.75 / 24.50 21.00 19.50 18.00 14.75 10.50 7.25 3.75`;
+// Metro-North: zone -> peak/off-peak to and from zone 1 (Grand Central, Harlem-125 St).
+const MNR_GCT_FARES = '1:7.25/5.25 2:7.25/5.25 3:12.50/9.25 4:13.75/10.25 5:16.00/11.75 6:19.00/14.00 7:21.75/16.00 8:25.00/18.50 9:28.25/21.00 10:29.75/22.00 '
+  + '11:7.25/5.25 12:12.25/9.00 13:13.75/10.25 14:15.00/11.00 15:16.00/11.75 16:17.75/13.25 17:19.00/14.00 18:20.75/15.25 19:22.75/16.75 20:24.25/18.00 21:27.25/20.25 31:17.75/13.25 41:19.75/14.50 42:20.75/15.25 51:24.25/18.00';
+// Metro-North between two stations outside zone 1: zone -> one-way to each zone
+// of its chart (the Hudson and Harlem lines' 2-10; the New Haven Line's 11-21,
+// 31, 41, 42, 51; - where the chart has none).
+const MNR_INTER_ROWS = `
+2 3.50 3.50 4.50 6.25 8.75 12.50 15.75 18.25 19.50
+3 3.50 3.50 3.50 5.50 8.00 9.75 14.25 16.75 17.25
+4 4.50 3.50 3.50 3.50 6.50 8.50 12.50 15.00 15.75
+5 6.25 5.50 3.50 3.50 3.50 7.25 9.00 13.00 14.00
+6 8.75 8.00 6.50 3.50 3.50 3.50 7.25 9.00 10.75
+7 12.50 9.75 8.50 7.25 3.50 3.50 4.50 7.00 8.00
+8 15.75 14.25 12.50 9.00 7.25 4.50 3.50 4.50 5.00
+9 18.25 16.75 15.00 13.00 9.00 7.00 4.50 3.50 3.50
+10 19.50 17.25 15.75 14.00 10.75 8.00 5.00 3.50 3.50
+11 - 3.50 4.50 5.75 6.00 7.25 8.50 10.25 12.00 13.50 16.50 7.25 9.00 11.75 14.50
+12 3.50 3.50 3.50 4.25 5.75 7.25 8.50 10.25 12.00 13.50 16.50 7.25 9.00 10.25 13.75
+13 4.50 3.50 3.50 4.25 4.50 6.00 7.25 8.75 10.50 12.00 15.00 6.00 7.50 9.00 13.00
+14 5.75 4.25 4.25 3.50 4.25 5.75 7.00 8.50 10.00 11.50 14.50 5.75 7.25 8.50 12.25
+15 6.00 5.75 4.50 4.25 3.50 3.50 4.25 5.50 7.25 8.75 11.75 3.50 4.75 7.00 9.25
+16 7.25 7.25 6.00 5.75 3.50 3.50 3.50 3.50 5.50 7.00 9.50 3.50 4.25 5.75 7.75
+17 8.50 8.50 7.25 7.00 4.25 3.50 3.50 3.50 4.50 5.50 8.50 4.25 3.50 4.25 7.25
+18 10.25 10.25 8.75 8.50 5.50 3.50 3.50 3.50 3.50 4.25 6.50 5.50 4.25 6.00 6.00
+19 12.00 12.00 10.50 10.00 7.25 5.50 4.50 3.50 - 3.50 4.50 7.00 5.50 7.25 3.50
+20 13.50 13.50 12.00 11.50 8.75 7.00 5.50 4.25 3.50 3.50 4.25 7.50 6.00 7.50 3.50
+21 16.50 16.50 15.00 14.50 11.75 9.50 8.50 6.50 4.50 4.25 3.50 10.25 8.50 10.50 7.25
+31 7.25 7.25 6.00 5.75 3.50 3.50 4.25 5.50 7.00 7.50 10.25 3.50 5.50 7.00 9.25
+41 9.00 9.00 7.50 7.25 4.75 4.25 3.50 4.25 5.50 6.00 8.50 5.50 3.25 3.25 8.50
+42 11.75 10.25 9.00 8.50 7.00 5.75 4.25 6.00 7.25 7.50 10.50 7.00 3.25 3.25 10.50
+51 14.50 13.75 13.00 12.25 9.25 7.75 7.25 6.00 3.50 3.50 7.25 9.25 8.50 10.50 3.25`;
+const RAIL_CHART = (() => {
+  const zones = {};
+  for (const [rr, rows] of Object.entries(RAIL_ZONE_ROWS)) {
+    const m = (zones[rr] = new Map());
+    for (const part of rows.split(' ')) {
+      const [z, codes] = part.split(':');
+      for (const c of codes.split(',')) m.set(c, [...(m.get(c) || []), Number(z)]);
+    }
+  }
+  const fares = new Map(); // "rr|zone|zone" -> { peak, off }
+  const LIRR_COLS = [1, 3, 4, 7, 9, 10, 12, 14];
+  for (const row of LIRR_ZONE_FARE_ROWS.trim().split('\n')) {
+    const [a, b] = row.split(' / '), [z, ...pk] = a.trim().split(/\s+/), off = b.trim().split(/\s+/);
+    LIRR_COLS.forEach((c, i) => fares.set(`lirr|${z}|${c}`, { peak: Number(pk[i]), off: Number(off[i]) }));
+  }
+  for (const part of MNR_GCT_FARES.split(' ')) {
+    const [z, v] = part.split(':'), [peak, off] = v.split('/').map(Number);
+    fares.set(`mnr|1|${z}`, { peak, off });
+    fares.set(`mnr|${z}|1`, { peak, off });
+  }
+  const HH = [2, 3, 4, 5, 6, 7, 8, 9, 10], NH = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 31, 41, 42, 51];
+  for (const row of MNR_INTER_ROWS.trim().split('\n')) {
+    const [z, ...v] = row.trim().split(/\s+/);
+    (Number(z) < 11 ? HH : NH).forEach((c, i) => { if (v[i] !== '-') fares.set(`mnr|${z}|${c}`, { peak: Number(v[i]), off: Number(v[i]) }); });
+  }
+  return { zones, fares };
+})();
+// A Metro-North station's line, for the fares between two stations outside
+// zone 1: TrainTime's codes start 0 on the Hudson, 1 on the Harlem, 2-5 on the
+// New Haven Line and its branches (Fordham, in both, is zone 11 on the New Haven).
+const mnrLineOf = (code, z) => (z >= 11 ? 'nh' : code[0]);
+// The chart's one-way fare between two stations (TrainTime's codes): { peak,
+// off, city: false, chart: true }, or null.
+function railChartFare(a, b) {
+  for (const rr of ['lirr', 'mnr']) {
+    const Z = RAIL_CHART.zones[rr], za = Z.get(a), zb = Z.get(b);
+    if (!za || !zb) continue;
+    for (const x of za) for (const y of zb) {
+      if (rr === 'mnr' && x !== 1 && y !== 1 && mnrLineOf(a, x) !== mnrLineOf(b, y)) continue;
+      const f = RAIL_CHART.fares.get(`${rr}|${x}|${y}`);
+      if (f) return { ...f, city: false, chart: true };
+    }
+  }
+  return null;
+}
 // LIRR and Metro-North fares: the railroads' own, from the MTA's TrainTime
 // (the same source as the board's trains), one-way adult, CityTicket where it
-// applies (within the city). Cached for the visit. null while loading.
+// applies (within the city); else the MTA's fare charts (railChartFare, above).
+// Cached for the visit. null while loading.
 const railFares = new Map(); // "from|to" -> { peak, off, city } | 'loading' | null
 function railFare(from, to) {
   if (!from || !to) return null;
@@ -75,7 +177,8 @@ function railFare(from, to) {
       const f = ((d && d.fares) || []).filter((x) => x.ticket_type === 'ONE_WAY' && x.rider_category !== 'REDUCED');
       const pick = (re) => f.find((x) => re.test(x.ticket_name));
       const peak = pick(/^CityTicket Peak$/i) || pick(/^Peak$/i), off = pick(/^CityTicket Off-Peak$/i) || pick(/^Off-Peak$/i);
-      railFares.set(k, peak || off ? { peak: (peak || off).cost / 100, off: (off || peak).cost / 100, city: /City/i.test((peak || off).ticket_name) } : null);
+      // (No fare from TrainTime: the MTA's fare charts, railChartFare.)
+      railFares.set(k, peak || off ? { peak: (peak || off).cost / 100, off: (off || peak).cost / 100, city: /City/i.test((peak || off).ticket_name) } : railChartFare(from, to));
       if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport();
       // (Where to's railroad ways too: board/where.js.)
       if (typeof whereShown === 'function' && whereShown()) renderWhere();
@@ -660,7 +763,7 @@ function renderAirport() {
     <ul class="legs">${x.legs.map(([t, txt]) => `<li><span>${hm(t)}</span><span>${txt}</span></li>`).join('')}<li><span>${hm(x.at)}</span><span>Arrive at ${lgaT || x.term || 'the airport'} (estimated)</span></li></ul>
     <div class="air-fare">${x.fareText || (x.fare != null ? `${money(x.fare)} one way` : '')}</div>${x.note ? `<div class="air-note">${x.note}</div>` : ''}</div>`).join('')
     : `<p class="cm-live">${airportPick === 'SWF' ? 'No connection to Stewart in the next day: the shuttle to the terminal runs only at certain times.' : (airportPick === 'ISP' && (typeof lirrTT === 'undefined' || lirrTT === undefined) ? 'Looking up the next trains in the LIRR timetable…' : (HUB.venue && HUB.venue.eventOnly ? `No trains from ${esc(HUB_AIR.from)} right now: NJ Transit runs trains here only for events.` : `No trains to there are listed from ${HUB_AIR.from} right now.`))}</p>`)
-    + '<p class="cm-live">First train: live times from the board. Buses: live from MTA Bus Time when marked live. Connections use usual times. Fares from the MTA (LIRR and Metro-North from TrainTime), the Port Authority, PATH and NJ Transit; Newark Airport Express and Coach USA times are Coach USA’s schedule; Metro-North is live from TrainTime; the Stewart shuttle is Leprechaun Lines’ schedule; the Islip bus is Suffolk County Transit’s. Check before you travel.</p>';
+    + '<p class="cm-live">First train: live times from the board. Buses: live from MTA Bus Time when marked live. Connections use usual times. Fares from the MTA (LIRR and Metro-North from TrainTime, or the MTA’s fare charts when it doesn’t answer), the Port Authority, PATH and NJ Transit; Newark Airport Express and Coach USA times are Coach USA’s schedule; Metro-North is live from TrainTime; the Stewart shuttle is Leprechaun Lines’ schedule; the Islip bus is Suffolk County Transit’s. Check before you travel.</p>';
 }
 function openAirport() {
   changeOpen = { id: 'airport', view: 1 };
