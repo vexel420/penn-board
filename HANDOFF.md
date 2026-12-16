@@ -2422,8 +2422,8 @@ The owner found today's leave-by line under every train confusing ("we need to r
 ### Tests that depended on the hour or a busy machine (full runs, Dec 15 and 16; CI, Dec 16)
 
 - (Dec 16) where "the railroads …", Penn's own LIRR train live: it checked the way's arrival against that train's own arrival at its last stop. CI's run at 10:19 PM on Dec 15 failed it: the quickest way took train 192 two stops to Jamaica, then changed to a faster train to Babylon (6 min sooner). The test now checks the 2 min at the stop where the way gets off that train.
+- (Dec 16) smoke "A board made from a route …": near midnight in full run AM, the route board's card for the 6 at Bleecker St had no Uptown column: no uptown 6 was reported for a moment (a minute later: trains in 6, 9 and 16 min). A way with no train reported and no notice has no column, and a card with none says "No trains reported right now." (subway.js). The test now takes that, as long as each card shows only its own way and one card has a column.
 - (Dec 16) a11y "Where to with the railroads, PATH and buses …": once in full run AJ, while other tests ran beside it on this machine, neither the LIRR way nor PATH's showed within 30 s; never on its own (7 and 9 runs). It now waits up to 60 s, and says what the sheet showed when a way is missing.
-
 - smoke "Citi Bike (sample feed) …": from 1 to 5 AM Moynihan is closed, so Penn's ways out change (`HUB.boardFromClosed`) and the docks for each way out with them. The test now keeps Moynihan open for its checks.
 - airport "Harrison: Newark Airport by PATH …": since the Q70 and M60 go by the timetable at night, the way to LaGuardia waits for `airport-bus-legs.json` (the sheet draws again when it's in). The test asked for the ways straight after the page opened and found none for LaGuardia; it now loads the timetable first. (Checked at 3:30, 4:25, 4:45 AM and noon: a way by the E and the Q70 each time.)
 

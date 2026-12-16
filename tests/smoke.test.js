@@ -275,13 +275,23 @@ module.exports = [
         title: document.title, h1: document.querySelector('.mast h1').textContent, kicker: (document.querySelector('.mast-kicker') || {}).textContent, id: HUB.id, boro: HUB.boro,
         stations: HUB.stations.map((x) => `${x.id}:${x.lines.join('')}${x.change ? `:${x.only.dir}` : ''}`).join(),
         cards: [...document.querySelectorAll('#subway section.stn')].map((c) => `${c.getAttribute('aria-label')} [${[...c.querySelectorAll('.dir h3')].map((x) => x.textContent.trim()).join('/')}]`),
+        cardsX: [...document.querySelectorAll('#subway section.stn')].map((c) => ({ label: c.getAttribute('aria-label'), heads: [...c.querySelectorAll('.dir h3')].map((x) => x.textContent.trim()), empty: !!c.querySelector('.empty') })),
         lines: [...document.querySelectorAll('#subway section.stn')].slice(1).map((c) => [...new Set([...c.querySelectorAll('.bullet')].map((b) => b.textContent))].join('')),
         head: (document.querySelector('#route .route-h') || {}).textContent, hidden: document.getElementById('route').hidden,
         ways: [...document.querySelectorAll('#route .route-way')].map((c) => ({ t: (c.querySelector('.t') || {}).textContent, sig: (c.querySelector('[data-route-map]') || { dataset: {} }).dataset.routeMap, first: (c.querySelector('.legs li') || {}).textContent })),
       }));
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
       t.check(r.title === 'Kings Hwy to Grand Central–42 St · your route' && /Kings Hwy/.test(r.h1) && r.kicker === 'Your route · Brooklyn to Grand Central–42 St' && r.id === `r-D35-${gc}` && r.boro === 'Brooklyn', `its name: Kings Hwy, your route to Grand Central (${JSON.stringify([r.title, r.kicker, r.id])})`);
-      t.check(r.stations === 'D35:BQ,637:6:N,635:5:N' && r.cards.join(' | ') === 'B, Q trains [Manhattan/Southbound] | Change at Bleecker St: the 6, Uptown [Uptown] | Change at 14 St–Union Sq: the 5, Uptown [Uptown]', `Kings Hwy both ways, then each change: the line boarded there, the way it goes (${r.cards.join(' | ')})`);
+      // (Each card shows only its own way. A way with no train reported and no
+      // notice has no column, and a card with none says "No trains reported
+      // right now.": full run AM, near midnight on Dec 15, met that for the 6 at
+      // Bleecker St for a moment, the 6 running and live a minute later.)
+      const want = [['B, Q trains', ['Manhattan', 'Southbound']], ['Change at Bleecker St: the 6, Uptown', ['Uptown']], ['Change at 14 St–Union Sq: the 5, Uptown', ['Uptown']]];
+      const shapeOk = r.cardsX.length === want.length && want.every(([label, ways], i) => {
+        const c = r.cardsX[i];
+        return c.label === label && c.heads.every((x, j) => ways.includes(x) && (j === 0 || ways.indexOf(c.heads[j - 1]) < ways.indexOf(x))) && (c.heads.length > 0 || c.empty);
+      });
+      t.check(r.stations === 'D35:BQ,637:6:N,635:5:N' && shapeOk && r.cardsX.some((c) => c.heads.length), `Kings Hwy both ways, then each change: the line boarded there, the way it goes (${r.cards.join(' | ')})`);
       t.check(r.lines.join() === '6,5', `at Union Sq the 5 only, not the 4 or 6 (${r.lines.join()})`);
       t.check(!r.hidden && /^Your route\s*to Grand Central–42 St$/.test(r.head || '') && r.ways.length >= 1 && r.ways.length <= 3 && r.ways.every((w) => /^\d+ min$|^\d+ h \d\d$/.test(w.t || '') && w.sig && /^\d{1,2}:\d\d [AP]M/.test(w.first || '')), `on top, the ways there now (${r.ways.map((w) => `${w.t}: ${w.first}`).join(' / ')})`);
       // Show on map: Where to, from Kings Hwy, that way on the map.
