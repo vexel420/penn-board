@@ -1,6 +1,5 @@
-# Temporary probe (branch claude/lr-probe only; deleted after): which stop
-# numbers NJ Transit's bus timetable gives the light rail, and whether NJ
-# Transit's bus departure screens (getBusDV, relay /njt-bus-stop) list trains.
+# Temporary probe (branch claude/lr-probe only; deleted after): does NJ
+# Transit's GTFS-realtime (bus G2 and rail) carry the light rail?
 name: Light rail probe
 on:
   push:
@@ -14,30 +13,44 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Probe
         run: |
+          pip install -q gtfs-realtime-bindings==1.0.0
           T=$(curl -fsSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=penn-board-relay" | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')
-          curl -fsSL --retry 2 -H "Authorization: Bearer $T" -o "$RUNNER_TEMP/b.zip" https://penn-board-relay.pennstationboard.workers.dev/njt-bus-gtfs
-          python3 - "$RUNNER_TEMP/b.zip" > out.txt <<'PY'
-          import csv, io, sys, zipfile
-          z = zipfile.ZipFile(sys.argv[1])
+          R=https://penn-board-relay.pennstationboard.workers.dev
+          curl -fsSL --retry 2 -H "Authorization: Bearer $T" -o "$RUNNER_TEMP/b.zip" $R/njt-bus-gtfs
+          for s in bus rail; do for f in trip veh; do
+            curl -sS -H "Authorization: Bearer $T" -o "$RUNNER_TEMP/$s-$f.pb" -w "$s $f %{http_code} %{content_type} %{size_download}\n" "$R/njt-rt-probe?src=$s&feed=$f" >> out.txt
+          done; done
+          python3 - "$RUNNER_TEMP" >> out.txt 2>&1 <<'PY'
+          import csv, io, sys, zipfile, collections
+          from google.transit import gtfs_realtime_pb2 as rt
+          d = sys.argv[1]
+          z = zipfile.ZipFile(d + '/b.zip')
           rows = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8-sig'))
-          print('files', z.namelist())
-          rt = {r['route_id']: r for r in rows('routes.txt')}
-          lr = {k: v for k, v in rt.items() if v.get('route_type') in ('0', '900') or v.get('route_short_name') in ('HBLR', 'NLR', 'RVL')}
-          for v in lr.values(): print('route', dict(v))
-          trips = {r['trip_id']: r['route_id'] for r in rows('trips.txt') if r['route_id'] in lr}
-          seen = {}
-          for r in rows('stop_times.txt'):
-              if r['trip_id'] in trips: seen.setdefault(r['stop_id'], set()).add(rt[trips[r['trip_id']]]['route_short_name'])
-          for s in rows('stops.txt'):
-              if s['stop_id'] in seen: print('stop', s['stop_id'], s.get('stop_code'), s['stop_name'], s['stop_lat'], s['stop_lon'], sorted(seen[s['stop_id']]))
+          trips = {r['trip_id']: r['route_id'] for r in rows('trips.txt')}
+          lr = {'HBLR', 'NLR', 'RvLN'}
+          for s in ('bus', 'rail'):
+              for f in ('trip', 'veh'):
+                  raw = open(f'{d}/{s}-{f}.pb', 'rb').read()
+                  m = rt.FeedMessage()
+                  try: m.ParseFromString(raw)
+                  except Exception as e: print(s, f, 'not protobuf', raw[:300]); continue
+                  print('==', s, f, 'entities', len(m.entity), 'ts', m.header.timestamp)
+                  routes = collections.Counter()
+                  shown = 0
+                  for e in m.entity:
+                      t = e.trip_update.trip if e.HasField('trip_update') else e.vehicle.trip
+                      r = t.route_id or trips.get(t.trip_id, '?')
+                      routes[r] += 1
+                      if (r in lr or trips.get(t.trip_id) in lr) and shown < 4:
+                          shown += 1; print('LR', str(e)[:900].replace('\n', ' | '))
+                  print('routes', routes.most_common(12), 'light rail:', {k: routes[k] for k in lr}, 'lr by trip_id:', sum(1 for e in m.entity if trips.get((e.trip_update.trip if e.HasField('trip_update') else e.vehicle.trip).trip_id) in lr))
+                  if m.entity: print('sample', str(m.entity[0])[:600].replace('\n', ' | '))
           PY
-          for s in $(grep '^stop ' out.txt | grep -i 'HOBOKEN\|PENN STATION\|EXCHANGE\|NEWPORT\|BROAD' | awk '{print $2, $3}'); do
-            case "$s" in *[!0-9]*) continue;; esac
-            echo "== getBusDV $s" >> out.txt
-            curl -s "https://penn-board-relay.pennstationboard.workers.dev/njt-bus-stop?stop=$s" | head -c 3000 >> out.txt; echo >> out.txt
-          done
           git add out.txt
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Probe output"
           git push -q
