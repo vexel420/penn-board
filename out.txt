@@ -1,0 +1,3 @@
+bus-trip-1.pb 1797528773 {'bus trips': 1074, 'bus with vehicle': 1074, 'bus stu NO_DATA': 11654, 'bus trips with times': 1063, 'bus stu SCHEDULED': 49111, 'LR trips': 36, 'LR with vehicle': 36, 'LR stu NO_DATA': 517}
+bus-trip-2.pb 1797528824 {'bus trips': 1075, 'bus with vehicle': 1075, 'bus stu NO_DATA': 11768, 'bus trips with times': 1063, 'bus stu SCHEDULED': 49017, 'LR trips': 36, 'LR with vehicle': 36, 'LR stu NO_DATA': 517}
+bus-trip-3.pb 1797528892 {'bus trips': 1070, 'bus with vehicle': 1070, 'bus stu NO_DATA': 11577, 'bus trips with times': 1058, 'bus stu SCHEDULED': 48585, 'LR trips': 37, 'LR with vehicle': 37, 'LR stu NO_DATA': 510}
