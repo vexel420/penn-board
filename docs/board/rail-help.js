@@ -1023,7 +1023,8 @@ function renderSiFerry() {
 // ---------- Light rail (Hoboken, Newark Penn; owner, Dec 12) ----------
 // docs/lightrail-data.json (scripts/build-light-rail.py, daily): NJ Transit's
 // scheduled light rail departures from its bus timetable, by service pattern
-// and date. NJ Transit publishes no live light rail data, so these are
+// and date. NJ Transit publishes no live light rail data (checked Dec 17:
+// its GTFS-realtime lists the trips with no times), so these are
 // scheduled times, and a date the file doesn't cover shows none.
 const LR_AHEAD_MIN = 90;
 let lrData, lrLoading = null;

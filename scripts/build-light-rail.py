@@ -3,7 +3,8 @@
 possible"): the Hudson-Bergen Light Rail from Hoboken Terminal and the Newark
 Light Rail from Newark Penn, for the Hoboken and Newark Penn boards.
 
-NJ Transit publishes no live light rail data we know of; its schedules are in
+NJ Transit publishes no live light rail data (checked Dec 17, HANDOFF.md: its
+GTFS-realtime lists the trips with no times); its schedules are in
 its bus timetable (GTFS, developer portal: GTFSG2/getGTFS), routes HBLR and NLR.
 The relay downloads that file with the owner's login (/njt-bus-gtfs, locked to
 this repository's workflows), and .github/workflows/light-rail.yml runs this
