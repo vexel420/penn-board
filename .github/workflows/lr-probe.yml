@@ -21,35 +21,27 @@ jobs:
           pip install -q gtfs-realtime-bindings==1.0.0
           T=$(curl -fsSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=penn-board-relay" | python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])')
           R=https://penn-board-relay.pennstationboard.workers.dev
-          curl -fsSL --retry 2 -H "Authorization: Bearer $T" -o "$RUNNER_TEMP/b.zip" $R/njt-bus-gtfs
-          for s in bus rail; do for f in trip veh; do
-            curl -sS -H "Authorization: Bearer $T" -o "$RUNNER_TEMP/$s-$f.pb" -w "$s $f %{http_code} %{content_type} %{size_download}\n" "$R/njt-rt-probe?src=$s&feed=$f" >> out.txt
-          done; done
+          for k in 1 2 3; do
+            curl -sS -H "Authorization: Bearer $T" -o "$RUNNER_TEMP/bus-trip-$k.pb" "$R/njt-rt-probe?src=bus&feed=trip"
+            sleep 60
+          done
           python3 - "$RUNNER_TEMP" >> out.txt 2>&1 <<'PY'
-          import csv, io, sys, zipfile, collections
+          import collections, glob, sys
           from google.transit import gtfs_realtime_pb2 as rt
-          d = sys.argv[1]
-          z = zipfile.ZipFile(d + '/b.zip')
-          rows = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), 'utf-8-sig'))
-          trips = {r['trip_id']: r['route_id'] for r in rows('trips.txt')}
-          lr = {'HBLR', 'NLR', 'RvLN'}
-          for s in ('bus', 'rail'):
-              for f in ('trip', 'veh'):
-                  raw = open(f'{d}/{s}-{f}.pb', 'rb').read()
-                  m = rt.FeedMessage()
-                  try: m.ParseFromString(raw)
-                  except Exception as e: print(s, f, 'not protobuf', raw[:300]); continue
-                  print('==', s, f, 'entities', len(m.entity), 'ts', m.header.timestamp)
-                  routes = collections.Counter()
-                  shown = 0
-                  for e in m.entity:
-                      t = e.trip_update.trip if e.HasField('trip_update') else e.vehicle.trip
-                      r = t.route_id or trips.get(t.trip_id, '?')
-                      routes[r] += 1
-                      if (r in lr or trips.get(t.trip_id) in lr) and shown < 4:
-                          shown += 1; print('LR', str(e)[:900].replace('\n', ' | '))
-                  print('routes', routes.most_common(12), 'light rail:', {k: routes[k] for k in lr}, 'lr by trip_id:', sum(1 for e in m.entity if trips.get((e.trip_update.trip if e.HasField('trip_update') else e.vehicle.trip).trip_id) in lr))
-                  if m.entity: print('sample', str(m.entity[0])[:600].replace('\n', ' | '))
+          for f in sorted(glob.glob(sys.argv[1] + '/bus-trip*.pb')):
+              m = rt.FeedMessage(); m.ParseFromString(open(f, 'rb').read())
+              c = collections.Counter()
+              for e in m.entity:
+                  t = e.trip_update.trip
+                  g = 'LR' if t.route_id in ('HBLR', 'NLR', 'RvLN') else 'bus'
+                  c[g + ' trips'] += 1
+                  timed = [u for u in e.trip_update.stop_time_update if u.HasField('arrival') or u.HasField('departure')]
+                  if timed: c[g + ' trips with times'] += 1
+                  if t.schedule_relationship == 3: c[g + ' cancelled'] += 1
+                  if e.trip_update.HasField('vehicle'): c[g + ' with vehicle'] += 1
+                  for u in e.trip_update.stop_time_update: c[g + ' stu ' + rt.TripUpdate.StopTimeUpdate.ScheduleRelationship.Name(u.schedule_relationship)] += 1
+                  if g == 'LR' and timed and c['shown'] < 3: c['shown'] += 1; print('LR timed', str(e)[:700].replace(chr(10), ' | '))
+              print(f.split('/')[-1], m.header.timestamp, dict(c))
           PY
           git add out.txt
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Probe output"
