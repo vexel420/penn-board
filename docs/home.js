@@ -69,24 +69,16 @@
   }
   function updateBodies() { swFavs().forEach(updateBody); updateSum(); }
 
-  // ---- At the top: the alerts on your boards, and a track just posted ----
+  // ---- At the top: the alerts on your boards ----
+  // (A "track posted" chip, the next posted track on any saved board, was
+  // taken out: owner, Dec 17, "it serves no real purpose".)
   function updateSum() {
-    const el = $('home-sum'), nowS = Date.now() / 1000;
+    const el = $('home-sum');
     if (editing) { el.innerHTML = ''; el.dataset.html = ''; drawAlerts([]); return; }
-    let alerts = 0, track = null;
-    for (const id of swFavs()) {
-      const d = BoardSummary.get(id);
-      if (!d) continue;
-      alerts += d.alerts || 0;
-      const r = d.deps.find((x) => x.track && x.at >= nowS - 60);
-      if (r && r.at - nowS < 30 * 60 && (!track || r.at < track.at)) track = { ...r, h: swHub(id) };
-    }
-    const list = alertList();
-    alerts = list.length;
+    const list = alertList(), alerts = list.length;
     if (!alerts && alertsOpen) alertsOpen = false;
     const chips = [];
     if (alerts) chips.push(`<button type="button" class="home-chip al" id="home-al" aria-expanded="${alertsOpen}" aria-controls="home-alerts"><span aria-hidden="true">⚠</span> ${alerts} alert${alerts === 1 ? '' : 's'} on your boards <span class="home-chev" aria-hidden="true">${alertsOpen ? '▴' : '▾'}</span></button>`);
-    if (track) chips.push(`<span class="home-chip ok">${swEsc(track.h.short || track.h.tab.label)} · ${track.bus ? 'gate' : 'track'} ${swEsc(track.track)} posted</span>`);
     // (Drawn again only when it changes, so the chip keeps its focus.)
     const html = chips.join('');
     if (el.dataset.html !== html) { const had = document.activeElement && document.activeElement.id === 'home-al'; el.innerHTML = html; el.dataset.html = html; if (had && $('home-al')) $('home-al').focus({ preventScroll: true }); }

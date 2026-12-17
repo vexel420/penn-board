@@ -217,6 +217,8 @@ module.exports = [
       await p.waitForTimeout(400);
       const chip = await p.evaluate(() => { const c = document.getElementById('home-al'); return c && { tag: c.tagName, text: c.textContent.trim(), exp: c.getAttribute('aria-expanded'), ctl: c.getAttribute('aria-controls'), list: document.getElementById('home-alerts').hidden }; });
       t.check(chip && chip.tag === 'BUTTON' && /^⚠ 3 alerts on your boards/.test(chip.text) && chip.exp === 'false' && chip.ctl === 'home-alerts' && chip.list, `the chip: a button, 3 alerts (each once), closed (${JSON.stringify(chip)})`);
+      // (No "track posted" chip beside it: owner, Dec 17, "it serves no real purpose".)
+      t.check(await p.evaluate(() => document.querySelectorAll('#home-sum .home-chip').length === 1 && !/posted/.test(document.getElementById('home-sum').textContent)), 'only the alerts chip at the top, no "track posted" chip');
       await p.tap('#home-al'); await p.waitForTimeout(300);
       const l = await p.evaluate(() => ({ exp: document.getElementById('home-al').getAttribute('aria-expanded'), shown: !document.getElementById('home-alerts').hidden,
         items: [...document.querySelectorAll('#home-alerts .ha')].map((x) => ({ urgent: x.classList.contains('urgent'), bullets: [...x.querySelectorAll('.bullet')].map((b) => b.textContent).join(), text: x.querySelector('.ha-t').textContent.trim(), on: [...x.querySelectorAll('.ha-on a')].map((a) => `${a.textContent}>${a.getAttribute('href')}`).join() })) }));

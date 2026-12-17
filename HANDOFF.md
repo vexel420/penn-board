@@ -2520,3 +2520,7 @@ The owner: "Can we add the new custom boards based on navigation to the desktop 
 - **Names:** "Terminal A" at Newark Airport is "Newark Airport Terminal A" (`place`), so it's found by "newark airport"; NJ Transit's trailing "#" and "(raymond Blvd Side)" tidied.
 - **The file committed with this change** was CI's, made over by the same rules (a one-off); light-rail.yml makes it from NJ Transit's file daily with the script.
 - **Tests:** where "NJ Transit's buses (the 62 to and from Newark Airport's terminals), boarded at its hubs, quick".
+
+## Dec 17: Home's "track posted" chip taken out (owner: "I think it should be removed from the homepage it serves no real purpose")
+- It showed the next train with a posted track on any saved board within 30 minutes ("Secaucus · track B posted"), not one the rider follows: noise beside the board cards, which show the tracks. `updateSum` (home.js) now draws only the alerts chip; `.home-chip.ok` gone from style.css.
+- **Tests:** smoke "Home: your routes … the alerts on your boards, opened from the chip" checks the alerts chip is the only one.
