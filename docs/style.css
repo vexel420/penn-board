@@ -2556,3 +2556,5 @@ html.flap::view-transition-new(root) { mask-size: 100% 0%; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .15s; }
 }
+/* A notice's own map, the MTA's (Where to, Dec 22). */
+.wt-note-map { color: var(--gold); font-weight: 700; white-space: nowrap; text-underline-offset: 2px; }

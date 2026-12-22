@@ -775,9 +775,29 @@ const WT_NOTE_FEEDS = {
 };
 let wtNotes = null, wtNotesAt = 0, wtNotesLoading = null;
 const wtNoteText = (t) => { const tr = (t && t.translation) || []; return String((tr.find((x) => x.language === 'en') || tr.find((x) => !/html/.test(x.language || '')) || {}).text || '').replace(/\s+/g, ' ').trim(); };
+// A notice's own map (Dec 22, "show where a detoured bus goes"): the MTA
+// links each detour's map, a picture on its alerts file server, from the
+// notice ("See detour map"). Neither the alerts feed nor Bus Time gives the
+// detour's streets as a line to draw (HANDOFF.md, Dec 22). The link is kept
+// only when it's an image or PDF there, over https.
+const WT_NOTE_MAP_HOST = /^(alerts\.)?files\.mta\.info$/;
+function wtNoteMap(a) {
+  for (const f of [a.description_text, a.header_text]) {
+    for (const tr of (f && f.translation) || []) {
+      if (!/html/.test(tr.language || '')) continue;
+      for (const m of String(tr.text || '').matchAll(/href\s*=\s*["']([^"']{10,400})["']/gi)) {
+        try {
+          const u = new URL(m[1].replace(/&amp;/g, '&'));
+          if (u.protocol === 'https:' && WT_NOTE_MAP_HOST.test(u.hostname) && /\.(png|jpe?g|gif|webp|pdf)$/i.test(u.pathname)) return u.href;
+        } catch {}
+      }
+    }
+  }
+  return '';
+}
 // (A notice that says the change is over, or only adds trains, isn't one to warn of.)
 const WT_NOTE_SKIP = /extra service|no longer|resumed|has resumed|concluded|restored|normal service/i;
-// Notices in effect now: [{ id, type, head, desc, routes (upper case), stops, trips }].
+// Notices in effect now: [{ id, type, head, desc, map (its map's address, or ''), routes (upper case), stops, trips }].
 function wtNoteParse(feed, nowS) {
   const out = [];
   for (const e of (feed && feed.entity) || []) {
@@ -788,7 +808,7 @@ function wtNoteParse(feed, nowS) {
     const ie = a.informed_entity || [];
     const head = wtNoteText(a.header_text), type = String(meta.alert_type || '');
     if (!head || WT_NOTE_SKIP.test(`${type} ${head}`)) continue;
-    out.push({ id: String(e.id), type, head, desc: wtNoteText(a.description_text),
+    out.push({ id: String(e.id), type, head, desc: wtNoteText(a.description_text), map: wtNoteMap(a),
       routes: [...new Set(ie.map((x) => x.route_id || (x.trip && x.trip.route_id)).filter(Boolean).map((r) => String(r).replace(/\+$/, '-SBS').toUpperCase()))],
       stops: ie.map((x) => x.stop_id).filter(Boolean).map(String),
       trips: ie.map((x) => x.trip && x.trip.trip_id).filter(Boolean).map(String) });
@@ -843,7 +863,7 @@ function wtNoteCancels() {
 function wtTripNotes(trip) {
   if (!wtNotes) return [];
   const out = [], seen = new Set();
-  const add = (n, who) => { if (seen.has(n.id)) return; seen.add(n.id); out.push({ who, text: n.head || n.text }); };
+  const add = (n, who) => { if (seen.has(n.id)) return; seen.add(n.id); out.push({ who, text: n.head || n.text, map: n.map || '', detour: /detour/i.test(`${n.type} ${n.head} ${n.desc}`) }); };
   for (const x of trip.chain) {
     if (x.kind === 'bus') { for (const n of wtNotes.bus) if (n.routes.includes(String(x.route).toUpperCase())) add(n, busBadgeText(x.route)); continue; }
     if (x.kind !== 'rail') continue;
@@ -2364,7 +2384,9 @@ function renderWhere() {
 // The notices for a way, under its steps (wtTripNotes).
 function wtNotesHtml(trip) {
   const ns = wtTripNotes(trip);
-  return ns.length ? `<ul class="wt-notes" aria-label="Service notices for this way">${ns.map((n) => `<li><span class="wt-note-who">${n.who}</span> ${esc(n.text)}</li>`).join('')}</ul>` : '';
+  // (The notice's own map, the MTA's, where it links one: a new tab.)
+  const map = (n) => (n.map ? ` <a class="wt-note-map" href="${esc(n.map)}" target="_blank" rel="noopener">${n.detour ? 'Detour map' : 'Map'} (MTA)<span class="sr">, opens in a new tab</span></a>` : '');
+  return ns.length ? `<ul class="wt-notes" aria-label="Service notices for this way">${ns.map((n) => `<li><span class="wt-note-who">${n.who}</span> ${esc(n.text)}${map(n)}</li>`).join('')}</ul>` : '';
 }
 // Searching: the box, then what matches (or the last places picked).
 function wtSearchView(focus) {

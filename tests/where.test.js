@@ -1437,10 +1437,17 @@ module.exports = [
         };
         // Parsing a feed: in effect now; a notice that says the change is over isn't one.
         const feed = { entity: [
-          { id: 'a', alert: { active_period: [{ start: noon - 3600, end: noon + 3600 }], informed_entity: [{ route_id: 'M15+' }], header_text: { translation: [{ language: 'en', text: 'M15 SBS buses are detoured' }] }, 'transit_realtime.mercury_alert': { alert_type: 'Detour' } } },
+          { id: 'a', alert: { active_period: [{ start: noon - 3600, end: noon + 3600 }], informed_entity: [{ route_id: 'M15+' }], header_text: { translation: [{ language: 'en', text: 'M15 SBS buses are detoured' }] }, description_text: { translation: [{ language: 'en', text: 'See detour map' }, { language: 'en-html', text: '<p><a href="https://alerts.files.mta.info/m15_water main break-2.png">See detour map</a></p>' }] }, 'transit_realtime.mercury_alert': { alert_type: 'Detour' } } },
+          { id: 'd', alert: { active_period: [{ start: noon - 3600 }], informed_entity: [{ route_id: 'B6' }], header_text: { translation: [{ language: 'en', text: 'B6 buses are detoured' }, { language: 'en-html', text: '<a href="http://alerts.files.mta.info/b6.png">map</a> <a href="https://example.com/b6.png">map</a> <a href="https://alerts.files.mta.info/b6.html">page</a>' }] } } },
           { id: 'b', alert: { active_period: [{ start: noon + 7200, end: noon + 9000 }], informed_entity: [{ route_id: 'M15' }], header_text: { translation: [{ language: 'en', text: 'Later' }] } } },
           { id: 'c', alert: { active_period: [{ start: noon - 3600 }], informed_entity: [{ route_id: 'M15' }], header_text: { translation: [{ language: 'en', text: 'Normal service has resumed' }] } } }] };
-        out.parsed = wtNoteParse(feed, noon).map((n) => n.id + ':' + n.routes.join(','));
+        const parsed = wtNoteParse(feed, noon);
+        out.parsed = parsed.filter((n) => n.id !== 'd').map((n) => n.id + ':' + n.routes.join(','));
+        // Each detour's own map, the MTA's, linked from the notice (Dec 22); only an image or PDF on its alerts file server, over https.
+        out.maps = parsed.map((n) => n.id + ':' + n.map);
+        const keepNotes = wtNotes;
+        wtNotes = { bus: parsed, lirr: [], mnr: [], path: [] };
+        try { const div = document.createElement('div'); div.innerHTML = wtNotesHtml({ chain: [{ kind: 'bus', route: 'M15-SBS' }] }); const a = div.querySelector('a.wt-note-map'); out.mapLink = a && { href: a.getAttribute('href'), text: a.textContent, tab: a.target, rel: a.rel }; } finally { wtNotes = keepNotes; }
         return out;
       })`);
       t.check(r.bm1.pats && r.bm1.leg && r.bm1.off && r.bm1.fromOff === null, `the BM1 toward Manhattan: rides at noon, but not from E 23 St and 1 Av, where it only lets people off (${JSON.stringify(r.bm1)})`);
@@ -1453,6 +1460,8 @@ module.exports = [
       t.check(r.kh && /^bus:B82-SBS > walk:$/.test(r.kh.chain), `Kings Hwy (B Q) to Kings Hwy (F): the B82 SBS between them (${r.kh && r.kh.chain}, ${r.kh && r.kh.min} min)`);
       t.check(r.kh && r.kh.fare === 3 && /^\$3\.00 one way/.test(r.kh.text), `the bus between two stations: one fare (${r.kh && r.kh.text})`);
       t.check(r.kh && r.kh.legs.some((x) => /^Walk to .+ \(about \d+ min\), then the B82/.test(x)) && r.kh.legs.some((x) => /^Walk to Kings Hwy \(about \d+ min\)/.test(x)) && !r.kh.legs.some((x) => /[A-Z]{4,}\/|\/[A-Z]{4,}/.test(x)) && r.kh.legs.some((x) => /Kings Hwy\/McDonald Av/.test(x)), `its steps: a walk to the stop, the bus, a walk to the station (about); stop names not in capitals (${r.kh && r.kh.legs.join(' / ')})`);
+      t.check(JSON.stringify(r.maps) === JSON.stringify(['a:https://alerts.files.mta.info/m15_water%20main%20break-2.png', 'd:']), `a detour's own map from the notice; not over http, from another site or not a picture (${JSON.stringify(r.maps)})`);
+      t.check(r.mapLink && r.mapLink.href === 'https://alerts.files.mta.info/m15_water%20main%20break-2.png' && r.mapLink.text === 'Detour map (MTA), opens in a new tab' && r.mapLink.tab === '_blank' && r.mapLink.rel === 'noopener', `the way's notice links it: "Detour map (MTA)" (${JSON.stringify(r.mapLink)})`);
       t.check(r.note && r.note.length === 1 && /detoured/.test(r.note[0]) && /^Service notices for this way \| .*detoured/.test(r.noteHtml), `a notice for the B82 SBS shows on the way (${r.noteHtml})`);
       t.check(r.shut === true && r.shutLeg === null && r.after === 0, `a notice that buses won't stop at ${r.stop}: that stop isn't used (${r.shut}, ${r.after} way(s) still from it)`);
       t.check(r.toRail.some((x) => /^lirr:/.test(x)), `a bus from Jamaica-179 St to an LIRR station (${r.toRail.slice(0, 6).join(', ')})`);
