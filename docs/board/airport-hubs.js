@@ -129,12 +129,21 @@ function pennAirportOptions(code, nowS) {
   }
   return o;
 }
-// PATH's live departures at any station (relay /path), for the World Trade Center route.
-let pathFeedAll = null, pathFeedAt = 0;
+// PATH's live departures at any station (relay /path), for the World Trade
+// Center route and Where to's PATH trains (where.js wtPathLiveMap).
+// pathFeedGot: when it came in (ms).
+let pathFeedAll = null, pathFeedAt = 0, pathFeedGot = 0;
 function loadPathFeed() {
   if (!window.PENN_RELAY || Date.now() - pathFeedAt < 20000) return;
   pathFeedAt = Date.now();
-  fetch(`${window.PENN_RELAY}/path`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => { pathFeedAll = d; if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport(); }).catch(() => {});
+  fetch(`${window.PENN_RELAY}/path`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    if (!d) return;
+    const first = !pathFeedAll;
+    pathFeedAll = d; pathFeedGot = Date.now();
+    if (changeOpen && changeOpen.id === 'airport' && $('change').open) renderAirport();
+    // (Where to, open on a way: once, when PATH's times first come in.)
+    if (first && typeof whereShown === 'function' && whereShown() && typeof whereKey !== 'undefined' && whereKey) renderWhere();
+  }).catch(() => {});
 }
 function pathFromStation(station, destRe, after) {
   const st = ((pathFeedAll && pathFeedAll.results) || []).find((r) => r.consideredStation === station);

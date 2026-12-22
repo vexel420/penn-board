@@ -383,35 +383,62 @@ function wtRailHere() {
   if (HUB.path && HUB.pathStation) out.push(`path:${HUB.pathStation}`);
   return out.filter((id) => wtStopLL(id));
 }
-// PATH's live times at the board's PATH station (board.path, feeds.js
-// parsePath: where each train is going and when it leaves; PATH's have no
-// numbers): each matched to the timetable's train to the same end leaving
-// closest to it, within 15 minutes (by way of Hoboken or not, as it says,
-// else 10 minutes more apart). A timetable train there before the last
-// listed to the same end that no live time matched isn't running then.
-// { at (the station), used (trip -> live time), last ("end|via" -> the last
-// live time) }, or null.
+// PATH's live times at every PATH station (Dec 22, "use PATH's live times in
+// Where to trips beyond the board's own PATH station"): PATH's whole feed
+// (relay /path, airport-hubs.js loadPathFeed; each time from PATH's own
+// "lastUpdated" and seconds to go), and at the board's own PATH station the
+// board's (board.path, feeds.js parsePath: fresher). Where each train is going
+// and when it leaves; PATH's have no numbers: each matched to the timetable's
+// train to the same end leaving closest to it, within 15 minutes (by way of
+// Hoboken or not, as it says, else 10 minutes more apart). A timetable train
+// there before the last listed to the same end that no live time matched
+// isn't running then. Map: station ("path:GRV") -> { used (trip -> live
+// time), last ("end|via" -> the last live time) }, or null.
 const wtPathEnd = (d) => (/world trade/i.test(d) ? 'WTC' : /\b33/.test(d) ? '33S' : /journal/i.test(d) ? 'JSQ' : /newark/i.test(d) ? 'NWK' : /harrison/i.test(d) ? 'HAR' : /hoboken/i.test(d) ? 'HOB' : '');
 const wtPathKey = (trip) => `${wtRailOf(trip.calls[trip.calls.length - 1][0]).id}|${trip.route === 'JSQ-33H'}`;
-function wtPathLiveMap(nowS) {
-  const at = HUB.path ? `path:${HUB.pathStation || '33S'}` : null;
-  const list = (typeof board !== 'undefined' && board && board.path) || [];
-  if (!at || !list.length || !wtRailTT('path')) return null;
-  const deps = wtRailDeps(at, nowS - 1800, nowS + 3 * 3600), used = new Map(), last = new Map();
-  for (const l of list.filter((x) => x.time >= nowS - 60).sort((a, b) => a.time - b.time)) {
-    const end = wtPathEnd(l.dest || ''), via = /via hoboken/i.test(l.dest || '');
-    if (!end) continue;
-    const k = `${end}|${via}`;
-    last.set(k, Math.max(last.get(k) || 0, l.time));
-    let best = null;
-    for (const e of deps) {
-      if (used.has(e.trip) || wtPathKey(e.trip).split('|')[0] !== end) continue;
-      const d = Math.abs(e.dep - l.time) + ((e.trip.route === 'JSQ-33H') !== via ? 600 : 0);
-      if (d <= 900 && (!best || d < best.d)) best = { e, d };
+// PATH's feed, station by station: Map "path:XXX" -> [{ dest, time }].
+function wtPathFeedLists(nowS) {
+  const out = new Map();
+  const all = typeof pathFeedAll !== 'undefined' && pathFeedAll && Date.now() - pathFeedGot < 3 * 60000 ? pathFeedAll : null;
+  for (const r of (all && all.results) || []) {
+    const list = [];
+    for (const m of (r.destinations || []).flatMap((d) => d.messages || [])) {
+      const secs = parseInt(m.secondsToArrival, 10);
+      if (!(secs >= 0)) continue;
+      // (From when PATH worked it out; the time it came in if that's not usable.)
+      const up = Date.parse(m.lastUpdated || '') / 1000;
+      const from = up && Math.abs(up - nowS) < 300 ? up : pathFeedGot / 1000;
+      list.push({ dest: m.headSign || m.target || '', time: from + secs });
     }
-    if (best) used.set(best.e.trip, l.time);
+    if (list.length && /^[0-9A-Z]{3}$/.test(r.consideredStation || '')) out.set(`path:${r.consideredStation}`, list);
   }
-  return { at, used, last };
+  const own = (typeof board !== 'undefined' && board && board.path) || [];
+  if (HUB.path && own.length) out.set(`path:${HUB.pathStation || '33S'}`, own);
+  return out;
+}
+function wtPathLiveMap(nowS) {
+  const tt = wtRailTT('path');
+  if (!tt) return null;
+  const out = new Map();
+  for (const [at, list] of wtPathFeedLists(nowS)) {
+    if (!tt.ll[at.slice(5)]) continue;
+    const deps = wtRailDeps(at, nowS - 1800, nowS + 3 * 3600), used = new Map(), last = new Map();
+    for (const l of list.filter((x) => x.time >= nowS - 60).sort((a, b) => a.time - b.time)) {
+      const end = wtPathEnd(l.dest || ''), via = /via hoboken/i.test(l.dest || '');
+      if (!end) continue;
+      const k = `${end}|${via}`;
+      last.set(k, Math.max(last.get(k) || 0, l.time));
+      let best = null;
+      for (const e of deps) {
+        if (used.has(e.trip) || wtPathKey(e.trip).split('|')[0] !== end) continue;
+        const d = Math.abs(e.dep - l.time) + ((e.trip.route === 'JSQ-33H') !== via ? 600 : 0);
+        if (d <= 900 && (!best || d < best.d)) best = { e, d };
+      }
+      if (best) used.set(best.e.trip, l.time);
+    }
+    out.set(at, { used, last });
+  }
+  return out.size ? out : null;
 }
 // The train on this board (by its number), not gone or cancelled: its live
 // time and track; or null.
@@ -920,15 +947,17 @@ function netRoute(ctx, starts) {
           let live = null, shift = 0;
           if (e.trip.rr !== 'path') live = first && ctx.railHere.has(s) ? wtRailLive(e.trip, e.dep) : null;
           else if (ctx.pathLive) {
-            // (PATH at the board's own PATH station, also after a walk to it:
-            // live. A train live there, boarded further on: as late there too.)
-            const t = ctx.pathLive.used.get(e.trip);
-            if (s === ctx.pathLive.at) {
-              if (t != null) live = { time: t, track: '', fare: '', gone: false };
-              else if (e.dep <= (ctx.pathLive.last.get(wtPathKey(e.trip)) || 0)) continue;
-            } else if (t != null) {
-              const b = e.trip.calls.findIndex((c) => c[0] === ctx.pathLive.at);
-              if (b >= 0 && b < e.i) shift = Math.max(0, t - e.trip.calls[b][1]);
+            // (PATH, at any of its stations PATH's feed lists, after a walk
+            // or a change too: live. At one it doesn't: as late as the train
+            // was at the last station before that listed it.)
+            const here = ctx.pathLive.get(s), t = here && here.used.get(e.trip);
+            if (t != null) live = { time: t, track: '', fare: '', gone: false };
+            else if (here && e.dep <= (here.last.get(wtPathKey(e.trip)) || 0)) continue;
+            else if (!here) {
+              for (let b = e.i - 1; b >= 0; b--) {
+                const m = ctx.pathLive.get(e.trip.calls[b][0]), u = m && m.used.get(e.trip);
+                if (u != null) { shift = Math.max(0, u - e.trip.calls[b][1]); break; }
+              }
             }
           }
           if (live && live.gone) continue;
@@ -1208,6 +1237,8 @@ async function wtGeoAsk(q, k) {
 // The first train's live times: the board's own, or, from a station picked
 // under From, the MTA's feed for that station's lines (wtFromLive).
 function wtCtx(nowS, rail = false) {
+  // (PATH's live times at all its stations: asked for again every 20 s at most.)
+  if (rail && typeof loadPathFeed === 'function') loadPathFeed();
   const days = new Map();
   const day = (k) => { if (!days.has(k)) { const x = nyNow(k); days.set(k, typeof subSched === 'function' ? subSched(x) : x.day); } return days.get(k); };
   const f = wtFromSt(), fl = f && !f.rail && wtFromLive(f);
@@ -1218,8 +1249,9 @@ function wtCtx(nowS, rail = false) {
     ferry: typeof siFerryNext === 'function' && typeof sifData !== 'undefined' && !!sifData,
     // (The railroads: in Where to, once a timetable is in; the board's own
     // railroad stations, where its trains are live, and PATH's live times at
-    // its PATH station. From a station picked under From: the timetables.)
-    rail: rail && wtRailList().length > 0, railHere: new Set(rail && !f ? wtRailHere() : []), pathLive: rail && !f ? wtPathLiveMap(nowS) : null,
+    // every PATH station (Dec 22). From a station picked under From: the
+    // railroads' timetables, PATH's live times.)
+    rail: rail && wtRailList().length > 0, railHere: new Set(rail && !f ? wtRailHere() : []), pathLive: rail ? wtPathLiveMap(nowS) : null,
     // (Buses, once their routes are in: to and from an address, and between
     // two stations. The notices: bus stops closed now, railroad trains cancelled.)
     bus: rail && !!wtBus, busShut: rail && wtNotes ? wtNotes.bus : null, railCancel: rail ? wtNoteCancels() : null };
@@ -2308,7 +2340,7 @@ function renderWhere() {
   const coachNote = cos.length ? `${and(cos)}: ${cos.length > 1 ? 'their own timetables' : 'its own timetable'}, no live times; fares aren’t shown (they aren’t in ${cos.length > 1 ? 'the timetables' : 'the timetable'}). Walks to and from a ${trips.some((x) => x.chain.some((c) => c.rr === 'boat')) ? 'stop or pier' : 'stop'} are worked out from the distance (about). ` : '';
   const priceable = rrs.filter((rr) => rr !== 'njt');
   const railNote = !(rrs.length || pathIn) ? '' : (rrs.length ? `Railroad trains: ${and(rrs.map((rr) => WT_RR[rr].poss))} timetable${rrs.length > 1 ? 's' : ''}${[...ctx.railHere].some((id) => wtRailOf(id).rr !== 'path') ? ', this board’s own trains live where marked' : ''}. ` : '')
-    + (pathIn ? `PATH trains: PATH’s timetable${ctx.pathLive ? ', live at its station by this board where marked' : ''}; ${money(FARES.path)} a ride, changes between PATH trains free. ` : '')
+    + (pathIn ? `PATH trains: PATH’s timetable${ctx.pathLive ? ', PATH’s live times where marked' : ''}; ${money(FARES.path)} a ride, changes between PATH trains free. ` : '')
     + `Walks to and from a ${rrs.length && pathIn ? 'railroad or PATH' : rrs.length ? 'railroad' : 'PATH'} station are worked out from the distance (about). `
     + (!rrs.length ? '' : `${priceable.length ? `${wtCap(and(priceable.map((rr) => WT_RR[rr].poss)))} fares from TrainTime, or the MTA’s fare charts (January 2026, the New Haven Line’s Connecticut fares July 2026) when it doesn’t answer${rails.has('njt') ? '; ' : '. '}` : ''}${rails.has('njt') ? `NJ Transit’s from its rail rider guides (fares from July 1, 2026), where they price the trip. ` : ''}`);
   // (Buses: the MTA's timetable, Bus Time's next bus where it's in; the walks to and from a stop, about.)

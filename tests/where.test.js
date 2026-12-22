@@ -1047,7 +1047,7 @@ module.exports = [
     // scripts/build-path-schedule.py), at noon on the next weekday (the page's
     // clock set to it); live at the board's PATH station (board.path, as
     // PATH's feed gives it: where each train goes and when, no numbers).
-    name: 'Where to: PATH (route me, step 4): its timetable, its stations in the search, a way by the subway and PATH, its fare, step-free, live at the board’s PATH station, from Hoboken, the map',
+    name: 'Where to: PATH (route me, step 4): its timetable, its stations in the search, a way by the subway and PATH, its fare, step-free, live at its stations (the board’s and PATH’s whole feed), from Hoboken, the map',
     async run(h, t) {
       const AT_NOON = `(fn) => {
         const realNow = Date.now, now = Math.floor(realNow() / 1000);
@@ -1141,7 +1141,8 @@ module.exports = [
       await q.evaluate(() => openWhere());
       await ready(q);
       const lv = await q.evaluate(`(${AT_NOON})((nowS) => {
-        const real = board.path;
+        const real = board.path, realAll = pathFeedAll, realGot = pathFeedGot;
+        pathFeedAll = null;
         const deps = wtRailDeps('path:33S', nowS + 120, nowS + 3600).filter((e) => wtPathKey(e.trip) === 'JSQ|false');
         const [a, b] = deps;
         if (!b) return { none: true };
@@ -1153,16 +1154,29 @@ module.exports = [
           const x = direct[0], div = document.createElement('div');
           if (x) div.innerHTML = wtLegsHtml(x);
           const end = b.trip.calls[b.trip.calls.length - 1][1];
-          // (From a station picked under From, even 33 St: the timetable, as the railroads.)
+          // (From a station picked under From: PATH's live times too, Dec 22.)
           const keep = whereFrom;
           whereFrom = 'r:path:33S';
           let from;
-          try { from = wtCtx(nowS, true).pathLive; } finally { whereFrom = keep; }
-          return { from, at: ctx.pathLive && ctx.pathLive.at, n: ts.length, x: x && { live: x.chain[0].live, dep: x.chain[0].dep - b.dep, late: x.at - end, tag: x.live, leg: (div.querySelector('li span:last-child') || {}).textContent }, early: ts.some((y) => y.chain[0].kind === 'rail' && y.chain[0].s === 'path:33S' && y.chain[0].dep === a.dep) };
-        } finally { board.path = real; }
+          try { const pl = wtCtx(nowS, true).pathLive; from = pl ? [...pl.keys()] : null; } finally { whereFrom = keep; }
+          // PATH's whole feed (relay /path), no board times: the same train,
+          // live from the feed, at 33 St and at Grove St.
+          board.path = [];
+          const up = new Date(nowS * 1000).toISOString();
+          const g = b.trip.calls.find((c) => c[0] === 'path:GRV');
+          pathFeedAll = { results: [
+            { consideredStation: '33S', destinations: [{ label: 'ToNJ', messages: [{ headSign: 'Journal Square', target: 'JSQ', secondsToArrival: String(b.dep + 60 - nowS), lastUpdated: up }] }] },
+            { consideredStation: 'GRV', destinations: [{ label: 'ToNJ', messages: g ? [{ headSign: 'Journal Square', target: 'JSQ', secondsToArrival: String(g[1] + 120 - nowS), lastUpdated: up }] : [] }] }] };
+          pathFeedGot = Date.now();
+          const fm = wtPathLiveMap(nowS), fx = wtTrips(wtStation('r:path:JSQ'), nowS, { ...ctx, pathLive: fm }).find((y) => y.chain.length === 1 && y.chain[0].kind === 'rail' && y.chain[0].s === 'path:33S');
+          const feed = { at: fm ? [...fm.keys()].sort() : null, s33: fm && fm.get('path:33S') && fm.get('path:33S').used.get(b.trip) - b.dep, grv: g && fm && fm.get('path:GRV') ? fm.get('path:GRV').used.get(b.trip) - g[1] : null, live: fx && fx.chain[0].live, dep: fx && fx.chain[0].dep - b.dep };
+          return { from, feed, at: ctx.pathLive && ctx.pathLive.has('path:33S') ? 'path:33S' : '', n: ts.length, x: x && { live: x.chain[0].live, dep: x.chain[0].dep - b.dep, late: x.at - end, tag: x.live, leg: (div.querySelector('li span:last-child') || {}).textContent }, early: ts.some((y) => y.chain[0].kind === 'rail' && y.chain[0].s === 'path:33S' && y.chain[0].dep === a.dep) };
+        } finally { board.path = real; pathFeedAll = realAll; pathFeedGot = realGot; }
       })`);
       t.check(!lv.none && lv.at === 'path:33S' && lv.x && lv.x.live && lv.x.dep === 60 && lv.x.late === 60 && lv.x.tag && /PATH at 33 St toward Journal Square \(Journal Square–33 St\), \d+ stops to Journal Square · live$/.test(lv.x.leg || '') && !lv.early, `Herald Sq: PATH's live train from 33 St, a minute late to Journal Square too; the timetable's train before it not offered (${JSON.stringify(lv)})`);
-      t.check(lv.from === null, `Herald Sq, from 33 St picked under From: PATH's timetable, not the board's live times (${JSON.stringify(lv.from)})`);
+      t.check(Array.isArray(lv.from) && lv.from.includes('path:33S'), `Herald Sq, from 33 St picked under From: PATH's live times there too (${JSON.stringify(lv.from)})`);
+      t.check(lv.feed && JSON.stringify(lv.feed.at) === JSON.stringify(['path:33S', 'path:GRV']) && lv.feed.s33 === 60 && lv.feed.grv === 120 && lv.feed.live && lv.feed.dep === 60,
+        `PATH's whole feed: live times at any of its stations (33 St and Grove St here), the way from 33 St live from it (${JSON.stringify(lv.feed)})`);
       t.check(!q.errors.length, `Herald Sq: no errors${q.errors.length ? `: ${q.errors[0]}` : ''}`);
       await q.close2();
       // Hoboken to Times Sq: from PATH's Hoboken station, not again by the
