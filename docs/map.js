@@ -9,6 +9,9 @@
 // three groups; Stadiums lists the venues with something on today first.
 // Opened from Home, the rail on a computer (map.html?from=<board>), "Change
 // board" on a phone (the same), and Find a board (map.html?q=<what was typed>).
+// The search also finds a New York City address or place (Dec 22): NYC
+// GeoSearch, as Where to's, asked from the rider's browser; picked, the boards
+// nearest it by straight-line distance, and a pin on the map, as Near me.
 (function () {
   const $ = (id) => document.getElementById(id);
   const P = new URLSearchParams(location.search);
@@ -57,6 +60,8 @@
   let query = (P.get('q') || '').trim();
   let sel = null; // the board in the card (its key)
   let you = null; // [lat, lng] while Near me is on
+  let place = null; // { ll, name, boro }: an address picked (the list sorted from it while Near me is off)
+  const orig = () => you || (place && place.ll);
   // The map's first view is set in the frame after it's made (the sheet laid
   // out first). Until then nothing is drawn: Leaflet can't place a pin on a
   // map with no view, and today's games or Near me's location can arrive first.
@@ -90,6 +95,71 @@
   // The list's own order: the menus' (rail and bus, Manhattan, the boroughs, stadiums).
   const ORDER = new Map(SW_SECTIONS.flatMap(([, hs]) => hs).map((h, i) => [h.id, i]));
 
+  // ---- Addresses: NYC GeoSearch (the Department of City Planning's; free, no key) ----
+  const GEO = 'https://geosearch.planninglabs.nyc/v2/autocomplete';
+  // (GeoSearch covers New York City only: the five boroughs, roughly.)
+  const inCity = (ll) => ll[0] > 40.47 && ll[0] < 40.93 && ll[1] > -74.27 && ll[1] < -73.68;
+  // GeoSearch writes addresses in capitals: "350 5 AVENUE" -> "350 5 Avenue".
+  const titled = (x) => (/[a-z]/.test(x) ? x : x.toLowerCase().replace(/(^|[\s\-/(])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(\d+)(St|Nd|Rd|Th)\b/g, (m, n, x2) => n + x2.toLowerCase()));
+  const geoKey = (q) => q.toLowerCase().replace(/\s+/g, ' ').trim();
+  const geoAsked = new Map(); // what was typed -> { places } or { failed, at }
+  let geoTimer = 0, geoShown = [];
+  // The places found for what's typed (at most three), [] for none, null while asked.
+  function geoFor(q) {
+    const k = geoKey(q);
+    if (k.length < 3) return [];
+    const got = geoAsked.get(k);
+    if (got && !(got.failed && Date.now() - got.at > 60000)) return got.places || [];
+    clearTimeout(geoTimer);
+    geoTimer = setTimeout(() => geoAsk(q, k), 350);
+    return null;
+  }
+  async function geoAsk(q, k) {
+    let entry;
+    try {
+      const r = await fetch(`${GEO}?text=${encodeURIComponent(q.trim().slice(0, 100))}`, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error(`${r.status}`);
+      const j = await r.json(), places = [];
+      for (const ft of (j && Array.isArray(j.features) ? j.features : [])) {
+        const c = ft && ft.geometry && ft.geometry.coordinates, pr = (ft && ft.properties) || {};
+        if (!Array.isArray(c) || !Number.isFinite(+c[0]) || !Number.isFinite(+c[1])) continue;
+        const ll = [+c[1], +c[0]];
+        const name = titled(String(pr.name || String(pr.label || '').split(',')[0]).replace(/\s+/g, ' ').trim()).slice(0, 80);
+        const boro = String(pr.borough || '').replace(/[^A-Za-z ]/g, '').trim().slice(0, 20);
+        // (One place per spot: GeoSearch can name one place several ways.)
+        if (!name || !inCity(ll) || places.some((x) => miles(x.ll, ll) < 0.01)) continue;
+        places.push({ ll, name, boro });
+        if (places.length >= 3) break;
+      }
+      entry = { places };
+    } catch (e) {
+      console.warn('Map, GeoSearch:', e);
+      entry = { failed: true, at: Date.now() };
+    }
+    geoAsked.set(k, entry);
+    if (geoAsked.size > 40) geoAsked.delete(geoAsked.keys().next().value);
+    if (geoKey(query) === k && !sel) renderSheet();
+  }
+  const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" fill="currentColor"/></svg>';
+  // The addresses under the boards found: each with the board nearest it.
+  function geoHtml() {
+    geoShown = [];
+    if (!query) return '';
+    const got = geoFor(query);
+    if (got === null) return '<p class="mp-geo-wait">Looking for an address…</p>';
+    const g = geoAsked.get(geoKey(query));
+    if (g && g.failed) return '<p class="mp-geo-wait">Addresses can’t be looked up right now (NYC GeoSearch didn’t answer).</p>';
+    if (!got.length) return '';
+    geoShown = got;
+    const all = entriesFor('all');
+    const rows = got.map((pl, i) => {
+      const n = [...all].sort((a, b) => miles(pl.ll, a.h.ll) - miles(pl.ll, b.h.ll))[0];
+      const sub = `${pl.boro ? `${pl.boro} · ` : ''}${n ? `nearest board ${swName(n.h)}, ${miText(miles(pl.ll, n.h.ll))}` : ''}`;
+      return `<li><button type="button" class="mp-row mp-addr" data-place="${i}"><span class="mp-pin">${PIN}</span><span class="mp-rt"><b>${swEsc(pl.name)}</b><small>${swEsc(sub)}</small></span><span class="mp-ds">›</span></button></li>`;
+    });
+    return `<div class="mp-sh-h mp-geo-h"><h3>Addresses and places</h3><span>NYC GeoSearch</span></div><ul class="mp-list">${rows.join('')}</ul>`;
+  }
+
   // ---- The sheet: the list, or the board tapped ----
   const evRight = (on) => (on.when.startsWith('Today ') ? on.when.slice(6) : on.when.startsWith('Event trains') ? 'Event trains' : on.when);
   function rowHtml(e, ds, dsCls = '') {
@@ -106,10 +176,13 @@
       head = ['Today at the venues', n ? `${n} with something on` : 'Nothing on today'];
       return { head, rows: list.map((e) => rowHtml(e, e.on && e.on.today ? evRight(e.on) : '›', e.on && e.on.today ? ' ev' : '')) };
     }
-    if (you) {
-      if (!query) list = [...list].sort((a, b) => miles(you, a.h.ll) - miles(you, b.h.ll));
-      head = [query ? `Boards matching “${query}”` : 'Near you', 'straight-line distance'];
-      return { head, rows: list.map((e) => rowHtml(e, miText(miles(you, e.h.ll)))) };
+    const o = orig();
+    if (o) {
+      if (!query) list = [...list].sort((a, b) => miles(o, a.h.ll) - miles(o, b.h.ll));
+      head = [query ? `Boards matching “${query}”` : you ? 'Near you' : `Nearest to ${place.name}`, 'straight-line distance'];
+      // (An address picked: a way back to the whole list.)
+      if (!you) note = `<p class="mp-near"><button type="button" class="mp-near-b" data-unplace>× Clear ${swEsc(place.name)}</button></p>`;
+      return { head, note, rows: list.map((e) => rowHtml(e, miText(miles(o, e.h.ll)))) };
     }
     if (query) head = [`Boards matching “${query}”`, `${list.length}`];
     else {
@@ -122,7 +195,8 @@
   function cardHtml(e) {
     const h = e.h, on = e.on, mine = swFavs().includes(h.id);
     const name = e.alias || (filter === 'venue' && h.venue && h.venue.name) || swName(h);
-    const sub = e.alias ? `The ${h.tab.label} board · ${h.tab.serves}` : `${h.tab.serves}${you ? ` · ${miText(miles(you, h.ll))} away` : ''}`;
+    const o = orig();
+    const sub = e.alias ? `The ${h.tab.label} board · ${h.tab.serves}` : `${h.tab.serves}${o ? ` · ${miText(miles(o, h.ll))} ${you ? 'away' : `from ${place.name}`}` : ''}`;
     return `<div class="mp-card"><div class="mp-card-h">${hubTile(h)}<span class="mp-ct"><h2 id="mp-sh-t" tabindex="-1">${swEsc(name)}</h2><small>${swEsc(sub)}</small></span><button type="button" class="mp-x" data-close aria-label="Back to the list">×</button></div>
       ${on && (on.today || on.soon) ? `<p class="mp-on">${swEsc(on.when)}${on.title ? ` · ${swEsc(on.title)}` : ''}</p>` : ''}
       <div class="mp-card-b" data-body="${h.id}" tabindex="0" role="region" aria-label="${swEsc(`Next at ${swName(h)}`)}">${BoardSummary.bodyHtml(h.id)}</div>
@@ -136,14 +210,15 @@
     if (e) { sh.innerHTML = cardHtml(e); return; }
     sel = null;
     const { head, note, rows } = listHtml();
+    const geo = geoHtml();
     sh.innerHTML = `<div class="mp-sh-h"><h2 id="mp-sh-t">${swEsc(head[0])}</h2><span>${swEsc(head[1])}</span></div>
       ${say ? `<p class="mp-say" role="status">${swEsc(say)}</p>` : ''}${note || ''}
-      ${rows.length ? `<ul class="mp-list">${rows.join('')}</ul>` : `<p class="mp-none">No board matches “${swEsc(query)}”. Try a station, a line (L, 7, PATH) or an area (Midtown, Queens).</p>`}`;
-    $('mp-live').textContent = rows.length ? `${rows.length} board${rows.length === 1 ? '' : 's'}` : 'No board matches';
+      ${rows.length ? `<ul class="mp-list">${rows.join('')}</ul>` : `<p class="mp-none">No board matches “${swEsc(query)}”. Try a station, a line (L, 7, PATH), an area (Midtown, Queens) or a New York City address.</p>`}${geo}`;
+    $('mp-live').textContent = `${rows.length ? `${rows.length} board${rows.length === 1 ? '' : 's'}` : 'No board matches'}${geoShown.length ? `, ${geoShown.length} address${geoShown.length === 1 ? '' : 'es'}` : ''}`;
   }
 
   // ---- The map ----
-  let map = null, layer = null, youMk = null, clusters = [], hintDone = false;
+  let map = null, layer = null, youMk = null, placeMk = null, clusters = [], hintDone = false;
   const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
   const bottomPad = () => (DESK.matches ? 30 : sheet.offsetHeight + 24);
@@ -206,6 +281,8 @@
     }
     if (youMk) { youMk.remove(); youMk = null; }
     if (you && !youIn) youMk = L.marker(you, { icon: L.divIcon({ className: 'mp-mk', html: '<span class="mp-you" role="img" aria-label="You are here"></span>', iconSize: null }), interactive: false, keyboard: false, zIndexOffset: 800 }).addTo(map);
+    if (placeMk) { placeMk.remove(); placeMk = null; }
+    if (place && !you) placeMk = L.marker(place.ll, { icon: L.divIcon({ className: 'mp-mk', html: `<span class="mp-place" role="img" aria-label="${swEsc(place.name)}">${PIN}</span>`, iconSize: null }), interactive: false, keyboard: false, zIndexOffset: 900 }).addTo(map);
     const hint = $('mp-hint');
     hint.textContent = `${DESK.matches ? 'Click' : 'Tap'} a number to zoom in`;
     hint.hidden = hintDone || !clusters.length;
@@ -222,11 +299,12 @@
     if (list.length === 1) { showAt(list[0].h.ll, 15); return; }
     map.fitBounds(L.latLngBounds(list.map((e) => e.h.ll)), { ...pads(), maxZoom: 15 });
   }
-  // With Near me on: you and the three boards nearest you.
+  // With Near me on (or an address picked): you (or it) and the three boards nearest.
   function fitNear() {
-    if (!map || !mapReady || !you) return;
-    const near = [...shown()].sort((a, b) => miles(you, a.h.ll) - miles(you, b.h.ll)).slice(0, 3);
-    map.fitBounds(L.latLngBounds([you, ...near.map((e) => e.h.ll)]), { ...pads(), maxZoom: 15 });
+    const o = orig();
+    if (!map || !mapReady || !o) return;
+    const near = [...shown()].sort((a, b) => miles(o, a.h.ll) - miles(o, b.h.ll)).slice(0, 3);
+    map.fitBounds(L.latLngBounds([o, ...near.map((e) => e.h.ll)]), { ...pads(), maxZoom: 15 });
   }
   function initMap() {
     if (!window.L) throw new Error('no Leaflet');
@@ -269,7 +347,7 @@
     sel = null; say = '';
     renderSheet();
     draw();
-    if (move) { if (you && !query) fitNear(); else fitTo(shown()); }
+    if (move) { if (orig() && !query) fitNear(); else fitTo(shown()); }
   }
   let qTimer = 0;
   function setQuery(q) {
@@ -280,7 +358,7 @@
     renderSheet();
     draw();
     clearTimeout(qTimer);
-    qTimer = setTimeout(() => { if (query) fitTo(shown()); else if (you) fitNear(); else fitTo(shown()); }, 250);
+    qTimer = setTimeout(() => { if (query) fitTo(shown()); else if (orig()) fitNear(); else fitTo(shown()); }, 250);
   }
   function setLoc() {
     locBtn.setAttribute('aria-pressed', String(!!you));
@@ -291,6 +369,7 @@
     locBtn.textContent = '◎ Finding you…';
     navigator.geolocation.getCurrentPosition((pos) => {
       you = [pos.coords.latitude, pos.coords.longitude];
+      place = null;
       say = '';
       swSet('mapNear', '1');
       setLoc();
@@ -305,6 +384,27 @@
       say = err && err.code === 1 ? 'Location is off for this site. Allow it in your browser’s settings to list the boards nearest you.' : 'Couldn’t find where you are just now. Try again in a moment.';
       renderSheet();
     }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 120000 });
+  }
+  // An address picked: the boards nearest it (Near me off), the search cleared.
+  function pickPlace(pl) {
+    if (!pl) return;
+    place = pl;
+    if (you) { you = null; swSet('mapNear', ''); setLoc(); }
+    query = ''; qIn.value = '';
+    if (filter === 'venue') filter = 'all';
+    document.querySelectorAll('.mp-chips [data-f]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === filter)));
+    sel = null; say = '';
+    renderSheet();
+    draw();
+    fitNear();
+    const t = $('mp-sh-t'); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); }
+  }
+  function unplace() {
+    place = null;
+    renderSheet();
+    draw();
+    fitTo(shown());
+    qIn.focus({ preventScroll: true });
   }
   function nearOff() {
     you = null;
@@ -327,6 +427,9 @@
       return;
     }
     if (t.closest('[data-close]')) { unselect(); return; }
+    const ad = t.closest('[data-place]');
+    if (ad) { pickPlace(geoShown[+ad.dataset.place]); return; }
+    if (t.closest('[data-unplace]')) { unplace(); return; }
     const f = t.closest('.mp-chips [data-f]');
     if (f) { setFilter(f.dataset.f); return; }
     if (t.closest('#mp-loc')) { if (you) nearOff(); else locate(false); return; }
@@ -345,7 +448,8 @@
   });
   qIn.addEventListener('input', () => setQuery(qIn.value));
   qIn.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); const first = shown()[0]; if (first) select(first.key); }
+    // (No board found: the first address.)
+    if (e.key === 'Enter') { e.preventDefault(); const first = shown()[0]; if (first) select(first.key); else if (geoShown[0]) pickPlace(geoShown[0]); }
   });
   document.addEventListener('keydown', (e) => {
     const pal = $('sw-pal');

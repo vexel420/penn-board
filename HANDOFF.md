@@ -2540,3 +2540,10 @@ The owner: "Can we add the new custom boards based on navigation to the desktop 
 - **Matching** (`wtPathLiveMap`, now a Map station -> { used, last }): as before, at each station: a live time to the timetable's train to the same end within 15 minutes; a timetable train before the last live one to that end, unmatched, isn't offered.
 - **Search:** a PATH train boarded at any listed station, after a walk or a change too, is live there; at a station the feed doesn't list, as late as at the last listed station before it. From a station or address picked under From too (the railroads still go by their timetables there). The note says "PATH's live times where marked". Where to opened on a way redraws once when the feed first comes in.
 - **Tests:** where "PATH (route me, step 4)…": from 33 St under From, live; a made-up feed for 33 St and Grove St matches the same train at both, and the way from 33 St is live from it.
+
+## Dec 22: the map of the boards finds an address (asked: "Searching the map by address … using NYC GeoSearch")
+- **map.js:** what's typed (3 letters or more) also goes to NYC GeoSearch (the same autocomplete Where to uses, from the rider's browser, 350 ms after the typing stops; answers kept per text, a failure asked again after a minute). Up to three places, one per spot, New York City only, under the boards found ("Addresses and places"), each with the board nearest it. ↵ with no board found picks the first.
+- **Picked:** like Near me, from the address: "Nearest to 350 5 Avenue", by straight-line distance; a pin on the map (`.mp-place`); the map fits it and the three nearest boards; a board's card says "N mi from …"; "× Clear …" goes back to every board. Near me and an address replace each other. Nothing is saved.
+- **GeoSearch down:** "Addresses can't be looked up right now (NYC GeoSearch didn't answer)."; the boards are still searched.
+- **About:** the Addresses row and the privacy line name the map's search too.
+- **Tests:** smoke "Map of the boards: an address in the search…" (GeoSearch faked, tests/geosearch-fake.js); About's check updated.

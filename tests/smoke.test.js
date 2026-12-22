@@ -1,4 +1,5 @@
 // Every board loads, draws its main parts, and nothing throws.
+const { geoRoute } = require('./geosearch-fake');
 const BOARDS = [
   { page: 'index.html', name: 'Penn', main: '#rows' },
   { page: 'gct.html', name: 'Grand Central', main: '#rows' },
@@ -644,6 +645,50 @@ module.exports = [
     },
   },
   {
+    // Dec 22 ("Searching the map by address"): the map's search finds a New
+    // York City address too (NYC GeoSearch, faked: tests/geosearch-fake.js);
+    // picked, the boards nearest it and a pin, as Near me.
+    name: 'Map of the boards: an address in the search (NYC GeoSearch), the boards nearest it, cleared again; GeoSearch down',
+    async run(h, t) {
+      const asked = [];
+      const p = await h.open('stg.html', { settle: 300, routes: [geoRoute(asked)] });
+      await p.evaluate(() => { try { localStorage.removeItem('mapNear'); } catch {} });
+      const base = p.url().replace(/[^/]*$/, '');
+      await p.goto(base + 'map.html');
+      await p.waitForFunction(() => document.querySelectorAll('.mp-chip, .mp-clu').length > 3, null, { timeout: 60000 });
+      await p.tap('#mp-q'); await p.keyboard.type('350 5 av');
+      await p.waitForFunction(() => document.querySelector('.mp-addr'), null, { timeout: 15000 }).catch(() => {});
+      const found = await p.evaluate(() => ({ addr: [...document.querySelectorAll('.mp-addr')].map((r) => r.innerText.replace(/\s+/g, ' ').trim()), head: (document.querySelector('.mp-geo-h') || {}).innerText, none: !!document.querySelector('.mp-none'), live: document.getElementById('mp-live').textContent }));
+      t.check(found.addr.length === 1 && /^350 5 Avenue Manhattan · nearest board .+, \d\.\d mi ›$/.test(found.addr[0]) && /Addresses and places/.test(found.head || '') && found.none && /1 address$/.test(found.live) && asked.some((x) => /^350 5/.test(x)),
+        `"350 5 av": no board, the address found, with the board nearest it (${JSON.stringify(found)})`);
+      await p.keyboard.press('Enter'); await p.waitForTimeout(800);
+      const near = await p.evaluate(() => {
+        const ll = [40.748441, -73.985664], R = 3958.8, r = Math.PI / 180;
+        const mi = (b) => { const dLa = (b[0] - ll[0]) * r, dLo = (b[1] - ll[1]) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(ll[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+        const want = [...SWITCH_HUBS].sort((a, b) => mi(a.ll) - mi(b.ll)).slice(0, 3).map((x) => x.id).join();
+        return { head: document.getElementById('mp-sh-t').textContent, rows: [...document.querySelectorAll('.mp-row[data-key]')].slice(0, 3).map((x) => x.dataset.key).join(), want, ds: (document.querySelector('.mp-row[data-key] .mp-ds') || {}).textContent, pin: !!document.querySelector('.mp-place'), q: document.getElementById('mp-q').value, clear: (document.querySelector('[data-unplace]') || {}).textContent, loc: document.getElementById('mp-loc').getAttribute('aria-pressed') };
+      });
+      t.check(near.head === 'Nearest to 350 5 Avenue' && near.rows === near.want && /^\d\.\d mi$/.test(near.ds || '') && near.pin && near.q === '' && near.clear === '× Clear 350 5 Avenue' && near.loc === 'false',
+        `↵: the boards nearest it by straight-line distance, a pin on the map (${JSON.stringify(near)})`);
+      // A board tapped: how far from the address.
+      await p.tap('.mp-row[data-key]'); await p.waitForTimeout(500);
+      t.check(await p.evaluate(() => / mi from 350 5 Avenue$/.test(document.querySelector('.mp-card-h small').textContent)), 'its card: how far from the address');
+      await p.tap('[data-close]'); await p.waitForTimeout(300);
+      await p.tap('[data-unplace]'); await p.waitForTimeout(500);
+      t.check(await p.evaluate(() => document.getElementById('mp-sh-t').textContent === 'All boards' && !document.querySelector('.mp-place') && !document.querySelector('[data-unplace]')), 'cleared: every board again, no pin');
+      // GeoSearch down: said, the boards still searched.
+      await p.fill('#mp-q', 'fail st'); await p.waitForTimeout(1500);
+      t.check(await p.evaluate(() => /Addresses can’t be looked up right now/.test(document.getElementById('mp-sh').textContent) && !document.querySelector('.mp-addr')), 'GeoSearch down: said so');
+      // Two letters: nothing asked.
+      const n = asked.length;
+      await p.fill('#mp-q', 'L'); await p.waitForTimeout(800);
+      t.check(asked.length === n, 'a line ("L"): GeoSearch not asked');
+      t.check(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // On a computer (owner, Dec 14: "Build as shown"): the boards in a rail on
     // the left, your boards with their next departure or alert, every board in
     // three groups that fold open in place; Find a board (⌘K); the ▾ menu gone.
@@ -769,7 +814,7 @@ module.exports = [
       t.check(/may not be real-time data/.test(about.text) && /Confirm on the station screens/.test(about.text) && /not affiliated with or licensed by/.test(about.text), 'the disclaimer: may not be real-time, confirm on the screens, not affiliated');
       t.check(/No accounts, no ads and no analytics/.test(about.text) && /Turning notifications off deletes them/.test(about.text), 'privacy: no accounts, and notifications deleted when turned off');
       // (Route me, step 2: addresses in Where to, found by NYC GeoSearch.)
-      t.check(about.rows.includes('Addresses') && /NYC GeoSearch, from the NYC Department of City Planning/.test(about.text) && /What you type in Where to is also sent from your browser to NYC GeoSearch/.test(about.text), 'addresses: NYC GeoSearch named as the source, and what\'s sent to it');
+      t.check(about.rows.includes('Addresses') && /NYC GeoSearch, from the NYC Department of City Planning/.test(about.text) && /What you type in Where to, and in the map of the boards’ search, is also sent from your browser to NYC GeoSearch/.test(about.text), 'addresses: NYC GeoSearch named as the source, and what\'s sent to it');
       t.check(/OpenStreetMap/.test(about.text) && /Jason Gibbs/.test(about.text) && /Moynihan Train Hall/.test(about.text), 'credits: OpenStreetMap, Moynihan Train Hall’s map, Jason Gibbs’s guides');
       t.check(/\/stg\.html$/.test(about.back || ''), `"Back to the boards" goes back to St. George (${about.back})`);
       t.check(about.wide, 'no sideways scrolling on a phone');
