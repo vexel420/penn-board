@@ -33,7 +33,7 @@ function pushVenues() {
   const out = [];
   for (const h of Object.values(window.HUBS || {})) {
     if (h.venueAlias) out.push([h.venueAlias, h.page]);
-    if (h.venue && !h.venue.src) out.push([h.venue.name, h.page]);
+    if (h.venue && !h.venue.src && !h.venueAlias) out.push([h.venue.name, h.page]);
   }
   return out;
 }

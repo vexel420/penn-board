@@ -38,7 +38,6 @@ const BOARDS = [
   { page: 'fhs.html', name: 'Forest Hills', main: '#rows' },
   { page: 'ubs.html', name: 'UBS Arena', main: '#rows' },
   { page: 'mls.html', name: 'MetLife Stadium', main: '#rows' },
-  { page: 'pru.html', name: 'Prudential Center', main: '#rows' },
   { page: 'sis.html', name: 'Harrison', main: '#path' },
   { page: 'csq.html', name: 'Court Sq', main: '#subway' },
   { page: 'hub149.html', name: '3 Av–149 St', main: '#subway' },
@@ -70,7 +69,7 @@ module.exports = [
   {
     name: 'Penn and the subway boards load on a computer',
     async run(h, t) {
-      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'fdm.html', 'wds.html', 'stg.html', 'se.html', 'np.html', 'hb.html', 'jav.html', 'ci.html', 'yst.html', 'cf.html', 'fhs.html', 'ubs.html', 'mls.html', 'pru.html', 'sis.html', 'csq.html', 'hub149.html', 'bhl.html', 'bed.html', 'fbc.html', 'kew.html', 'pkc.html']) {
+      for (const page of ['index.html', 'tsq.html', 'hsq.html', 'col.html', 'usq.html', 'jh.html', 'atl.html', 'can.html', 'w4.html', 'av8.html', 'av6.html', 'st23.html', 'fl.html', 'wtc.html', 'rock.html', 'lex53.html', 'lex59.html', 'e86.html', 'jay.html', 'bwj.html', 'jam.html', 'hlm.html', 'fdm.html', 'wds.html', 'stg.html', 'se.html', 'np.html', 'hb.html', 'jav.html', 'ci.html', 'yst.html', 'cf.html', 'fhs.html', 'ubs.html', 'mls.html', 'sis.html', 'csq.html', 'hub149.html', 'bhl.html', 'bed.html', 'fbc.html', 'kew.html', 'pkc.html']) {
         const p = await h.open(page, { desktop: true, settle: 5000 });
         t.check(!p.errors.length, `${page}: no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
         await p.close2();
@@ -95,12 +94,12 @@ module.exports = [
       t.check(!!home && home.dd && home.ddLabel === 'Change board', 'the ▾ after the name: "Change board"');
       await p.tap('.mast h1 .hub-dd'); await p.waitForTimeout(400);
       // (Every board once, plus Penn and Atlantic Terminal again under
-      // Stadiums and arenas as Madison Square Garden and Barclays Center.)
+      // Stadiums and arenas as Madison Square Garden, Barclays Center and Prudential Center.)
       const sheet = await p.evaluate(() => {
         const tiles = [...document.querySelectorAll('#sw-sheet .sw-list .sw-sec:not([data-top]) .sw-t')];
         return { open: !document.getElementById('sw-sheet').hidden, title: document.getElementById('sw-sheet-t').textContent, boards: new Set(tiles.filter((x) => !x.classList.contains('sw-alias')).map((x) => x.dataset.hub)).size, alias: tiles.filter((x) => x.classList.contains('sw-alias')).length, all: SWITCH_HUBS.length, mine: document.querySelectorAll('#sw-sheet [data-top] .sw-t').length, here: (document.querySelector('#sw-sheet .sw-t.on[aria-current="page"]') || {}).dataset?.hub, reload: false };
       });
-      t.check(sheet.open && sheet.title === 'Change board' && sheet.boards === sheet.all && sheet.alias === 2 && sheet.mine === 3 && sheet.here === 'jay', `"Change board": your boards, then every board, this one marked (${JSON.stringify(sheet)})`);
+      t.check(sheet.open && sheet.title === 'Change board' && sheet.boards === sheet.all && sheet.alias === 3 && sheet.mine === 3 && sheet.here === 'jay', `"Change board": your boards, then every board, this one marked (${JSON.stringify(sheet)})`);
       await p.fill('#sw-sheet .sw-search', 'L'); await p.waitForTimeout(200);
       const l = await p.evaluate(() => [...document.querySelectorAll('#sw-sheet .sw-t')].filter((x) => x.offsetParent).map((x) => x.dataset.hub).sort().join());
       t.check(l === 'av6,av8,bed,bwj,usq', `searching "L": the boards with the L (${l})`);
@@ -645,6 +644,53 @@ module.exports = [
     },
   },
   {
+    // Dec 22 (owner: "It's very confusing this is listed as 2 boards i think it
+    // would make more sense to merge them and when there is an event board
+    // Raymond plaza should be changed to prudential center"): one board.
+    name: 'Newark Penn and Prudential Center: one board; Prudential Center in the heading on a day with something on; pru.html and saved stars go to it',
+    async run(h, t) {
+      const nyDay = (ms) => new Date(ms).toLocaleDateString('en-US', { timeZone: 'America/New_York' });
+      const soon = new Date(nyDay(Date.now() + 3600e3) === nyDay(Date.now()) ? Date.now() + 3600e3 : Date.now() - 1800e3).toISOString();
+      const later = new Date(Date.now() + 5 * 86400e3).toISOString();
+      const withEv = { events: [{ venue: 'Prudential Center', kind: 'concert', title: 'Jonas Brothers', start: soon }], trains: {} };
+      const noEv = { events: [{ venue: 'Prudential Center', kind: 'hockey', title: 'New Jersey Devils vs. Boston Bruins', start: later }], trains: {} };
+      const ev = (d) => [[/events\.json/, (r) => r.fulfill({ json: d })], [/\/events(\?|$)/, (r) => r.fulfill({ json: { events: [] } })]];
+      const look = (p) => p.evaluate(() => ({ kicker: document.querySelector('.mast-kicker').textContent, name: document.querySelector('h1').textContent, sched: (document.querySelector('#venue-sched .vs-h') || {}).textContent || '', rows: document.querySelectorAll('#venue-sched .vs-list li').length, pru: !!(window.HUBS || {}).pru, alias: HUB.venueAlias }));
+      const p = await h.open('np.html', { settle: 2500, routes: ev(withEv) });
+      await p.waitForFunction(() => document.querySelector('#venue-sched .vs-h'), null, { timeout: 20000 }).catch(() => {});
+      const a = await look(p);
+      t.check(a.kicker === 'New Jersey · Prudential Center' && /^New Jersey · Prudential CenterNewark Penn Station/.test(a.name) && a.sched === 'Coming up at Prudential Center' && a.rows === 1 && !a.pru && a.alias === 'Prudential Center',
+        `an event today: "Prudential Center" over the name, its schedule here; no separate board (${JSON.stringify(a)})`);
+      const banner = await p.evaluate(() => (document.getElementById('events-note') || {}).textContent || '');
+      t.check(/Jonas Brothers/.test(banner) && /Expect crowds at Newark Penn Station/.test(banner), `the crowd note on this board (${banner.slice(0, 160)})`);
+      // Stadiums lists it under the venue's name; a saved Prudential Center star is Newark Penn's.
+      const lists = await p.evaluate(() => {
+        try { localStorage.setItem('myBoards', JSON.stringify(['pru', 'nyp', 'np'])); } catch {}
+        const g = SWITCH_GROUPS.find((x) => x.kind === 'venue');
+        return { favs: swFavs().join(), venue: swAll(g).filter((v) => v.alias === 'Prudential Center').map((v) => v.h.id).join(), hub: swHub('pru') && swHub('pru').id, inAll: SWITCH_HUBS.filter((x) => /Newark Penn/.test(x.name)).map((x) => x.id).join() };
+      });
+      t.check(lists.favs === 'np,nyp' && lists.venue === 'np' && lists.hub === 'np' && lists.inAll === 'np', `Stadiums: Prudential Center, Newark Penn's board; the old star is Newark Penn's, once (${JSON.stringify(lists)})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+      // No event today: Raymond Plaza; the schedule still lists what's coming.
+      const q = await h.open('np.html', { settle: 2500, routes: ev(noEv) });
+      await q.waitForFunction(() => document.querySelector('#venue-sched .vs-h'), null, { timeout: 20000 }).catch(() => {});
+      const b = await look(q);
+      t.check(b.kicker === 'New Jersey · Raymond Plaza' && b.rows === 1, `nothing today: "Raymond Plaza"; the Devils' game coming up listed (${JSON.stringify(b)})`);
+      // The old address (saved links, installed apps): Newark Penn's board.
+      const base = q.url().replace(/[^/]*$/, '');
+      await q.goto(base + 'pru.html?x=1');
+      await q.waitForFunction(() => /np\.html/.test(location.pathname), null, { timeout: 15000 }).catch(() => {});
+      t.check(await q.evaluate(() => location.pathname.endsWith('/np.html') && location.search === '?x=1'), `pru.html goes to np.html (${await q.evaluate(() => location.href)})`);
+      // An app installed from the old board opens Home with Newark Penn on it.
+      await q.evaluate(() => { try { localStorage.setItem('myBoards', JSON.stringify(['nyp'])); localStorage.removeItem('homeFrom:np'); } catch {} });
+      await q.goto(base + 'home.html?app=1&from=pru'); await q.waitForTimeout(1500);
+      t.check(await q.evaluate(() => swFavs().join() === 'np,nyp'), `Home from the old app: Newark Penn added (${await q.evaluate(() => swFavs().join())})`);
+      t.check(!q.errors.length, `no errors${q.errors.length ? `: ${q.errors[0]}` : ''}`);
+      await q.close2();
+    },
+  },
+  {
     // Dec 22 ("Searching the map by address"): the map's search finds a New
     // York City address too (NYC GeoSearch, faked: tests/geosearch-fake.js);
     // picked, the boards nearest it and a pin, as Near me.
@@ -990,7 +1036,7 @@ module.exports = [
       const p = await h.open('index.html', { settle: 500, desktop: true });
       await p.goto(p.url().replace('index.html', 'split.html?from=tsq'));
       await p.waitForTimeout(8000);
-      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc|rock|lex53|lex59|e86|jay|bwj|jam|hlm|fdm|wds|stg|se|np|hb|jav|ci|yst|cf|fhs|ubs|mls|pru|sis|csq|hub149|bhl|bed|fbc|kew|pkc)\.html/.test(f.url()));
+      const frames = p.frames().filter((f) => /\/(index|gct|pabt|tsq|hsq|col|usq|jh|atl|can|w4|av8|av6|st23|fl|wtc|rock|lex53|lex59|e86|jay|bwj|jam|hlm|fdm|wds|stg|se|np|hb|jav|ci|yst|cf|fhs|ubs|mls|sis|csq|hub149|bhl|bed|fbc|kew|pkc)\.html/.test(f.url()));
       t.check(frames.length >= 2, `${frames.length} boards in frames`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
       await p.close2();

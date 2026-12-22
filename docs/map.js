@@ -25,11 +25,11 @@
     Harlem: 'hlm', 'Upper East Side': 'e86', 'South Bronx': 'hub149 yst', Fordham: 'fdm', Parkchester: 'pkc',
     'Downtown Brooklyn': 'atl jay bhl', Williamsburg: 'bed', 'East New York': 'bwj', Flatbush: 'fbc', 'Coney Island': 'ci',
     'Long Island City': 'csq', 'Jackson Hts and Woodside': 'jh wds', Flushing: 'fl cf', 'Forest Hills and Kew Gardens': 'fhs kew', Jamaica: 'jam', Elmont: 'ubs',
-    Meadowlands: 'se mls', 'Newark and Harrison': 'np pru sis', Hoboken: 'hb', 'St. George': 'stg',
+    Meadowlands: 'se mls', 'Newark and Harrison': 'np sis', Hoboken: 'hb', 'St. George': 'stg',
   };
   const BOROS = {
     Manhattan: 'nyp gct pabt tsq hsq rock lex53 lex59 col jav usq av6 av8 st23 w4 wtc can hlm e86', 'the Bronx': 'hub149 yst fdm pkc',
-    Brooklyn: 'atl jay bhl bed bwj fbc ci', Queens: 'csq jh wds fl cf fhs kew jam', 'Long Island': 'ubs', 'New Jersey': 'se mls np pru sis hb', 'Staten Island': 'stg',
+    Brooklyn: 'atl jay bhl bed bwj fbc ci', Queens: 'csq jh wds fl cf fhs kew jam', 'Long Island': 'ubs', 'New Jersey': 'se mls np sis hb', 'Staten Island': 'stg',
   };
   const invert = (o) => Object.fromEntries(Object.entries(o).flatMap(([k, v]) => v.split(' ').map((id) => [id, k])));
   const AREA = invert(AREAS), BORO = invert(BOROS);

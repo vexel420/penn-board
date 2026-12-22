@@ -1116,6 +1116,13 @@
     },
     np: {
       tab: { code: 'NWK', serves: 'NJ Transit, Amtrak, PATH, buses', label: 'Newark Penn', bg: '#1f4d3a', ink: '#f4eedc', stripe: '#c9a24a' },
+      // Prudential Center's board too (owner, Dec 22: "It's very confusing this is
+      // listed as 2 boards … merge them and when there is an event … Raymond
+      // plaza should be changed to prudential center"): its games and shows,
+      // crowd warnings and "Coming up" here (`venue`), listed with the stadiums
+      // under its name (`venueAlias`), and the heading's kicker kickerEvent on a
+      // day with something on there. The old pru.html sends here (HUB_MOVED).
+      venueAlias: 'Prudential Center', venue: { name: 'Prudential Center', here: /Prudential Center/i }, kickerEvent: 'New Jersey · Prudential Center',
       id: 'np', page: 'np.html', name: 'Newark Penn Station', short: 'Newark Penn', kicker: 'New Jersey · Raymond Plaza', title: 'Newark Penn', subwayTab: 'subway',
       ll: [40.7347, -74.1644],
       directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Newark+Penn+Station+NJ&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Newark+Penn+Station+NJ&dirflg=r' },
@@ -1270,22 +1277,6 @@
       path: false, buses: true, busStops: [], njtBusStops: [],
       elevatorStations: [],
       eventVenues: /MetLife/i,
-    },
-    pru: {
-      tab: { code: 'PRU', serves: 'NJ Transit, Amtrak, PATH, buses', label: 'Prudential Center', bg: '#5a1f1b', ink: '#f5e7d6', stripe: '#a8b4bf' },
-      kind: 'venue', venue: { name: 'Prudential Center', here: /Prudential Center/i },
-      id: 'pru', page: 'pru.html', name: 'Newark Penn Station', short: 'Newark Penn', kicker: 'Newark · from Newark Penn Station', title: 'Prudential Center', subwayTab: 'subway',
-      ll: [40.7347, -74.1644],
-      directions: { google: 'https://www.google.com/maps/dir/?api=1&origin=Newark+Penn+Station+NJ&travelmode=transit', apple: 'https://maps.apple.com/?saddr=Newark+Penn+Station+NJ&dirflg=r' },
-      stations: [], dirs: {}, subwayFeeds: [], subwayName: '', noSubway: true,
-      // The same station as the Newark Penn board (NJ Transit, Amtrak, PATH, buses).
-      rails: ['njt'], njtStation: 'NP', through: true,
-      path: true, pathStation: 'NWK', pathName: 'Newark Penn Station',
-      buses: true, busStops: [],
-      njtBusStops: ['18835', '18741', '18733'], njtBusHere: /^(Newark Penn( Station)?|Nwk Penn Station)$/i, njtBusGate: 'Gate',
-      njtBusGateNames: { MKT_W: 'Market St bus lane, Raymond Plaza West', MKT_E: 'Eastbound Market St, under the bridge' },
-      elevatorStations: [],
-      eventVenues: /Prudential Center/i,
     },
     sis: {
       tab: { code: 'HAR', serves: 'PATH', label: 'Sports Illustrated Stadium', bg: '#2e3b4a', ink: '#f2f4f6', stripe: '#d8262f' },
@@ -1593,8 +1584,12 @@
       ],
     },
   };
-  const id = (typeof window !== 'undefined' && window.HUB_ID) || 'nyp';
   const root = typeof window !== 'undefined' ? window : globalThis;
+  // Boards merged into another (Dec 22: Prudential Center into Newark Penn):
+  // the old id reads as the new one, for saved stars and installed apps.
+  root.HUB_MOVED = { pru: 'np' };
+  const id0 = (typeof window !== 'undefined' && window.HUB_ID) || 'nyp';
+  const id = root.HUB_MOVED[id0] || id0;
   // A board for any subway or Staten Island Railway station (owner, Dec 15:
   // "non hub boards can exist if you are seeking directions"; route me, step
   // 3): station.html?s=<stop id>, the station and the rest of its complex,

@@ -18,7 +18,7 @@
   // first, if there's room, so an app installed from a board still shows it.
   try {
     const from = /[?&]from=([a-z0-9-]+)/.exec(location.search);
-    const h = from && SWITCH_HUBS.find((x) => x.page === `${from[1]}.html`);
+    const h = from && SWITCH_HUBS.find((x) => x.page === `${swMoved(from[1])}.html`);
     if (h && !swGet(`homeFrom:${h.id}`, null)) {
       swSet(`homeFrom:${h.id}`, '1');
       const f = swFavs();
@@ -34,7 +34,7 @@
   }
 
   // ---- The cards ----
-  const head = (h) => `<span class="hc-tile" aria-hidden="true">${swEsc(h.tab.code)}</span><span class="hc-name"><b>${swEsc(swName(h))}</b><small>${swEsc(h.kicker || '')}</small></span>`;
+  const head = (h) => `<span class="hc-tile" aria-hidden="true">${swEsc(h.tab.code)}</span><span class="hc-name"><b>${swEsc(swName(h))}</b><small>${swEsc(swKicker(h))}</small></span>`;
   const cardStyle = (h) => `--hc-bg:${h.tab.bg};--hc-ink:${h.tab.ink}${h.tab.stripe ? `;--hc-stripe:${h.tab.stripe}` : ''}`;
   function cardHtml(h, i, n) {
     if (editing) {

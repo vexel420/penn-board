@@ -78,7 +78,9 @@ const swGet = (k, d) => { try { const v = localStorage.getItem(k); return v == n
 const swSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 // (What the Dec 7 beta of four switchers kept on the phone: the one picked, and "Recent".)
 try { localStorage.removeItem('switcher'); localStorage.removeItem('recentBoards'); } catch {}
-const swRead = (k) => { try { return JSON.parse(swGet(k, '[]')).filter((id) => SWITCH_HUBS.some((h) => h.id === id)); } catch { return []; } };
+// (A board merged into another, hub.js HUB_MOVED: its star is the other's.)
+const swMoved = (id) => (window.HUB_MOVED && window.HUB_MOVED[id]) || id;
+const swRead = (k) => { try { return [...new Set(JSON.parse(swGet(k, '[]')).map(swMoved))].filter((id) => SWITCH_HUBS.some((h) => h.id === id)); } catch { return []; } };
 // Your boards (starred): Home's cards and the top of the rail, in your order.
 // Penn, Grand Central and Times Sq to start with. Up to six: the dock held
 // four; Home and the rail have room for six, each read live.
@@ -132,8 +134,8 @@ function swMove(id, i) {
 }
 // (Starred in another tab: the same here.)
 addEventListener('storage', (e) => { if (e.key === 'myBoards') window.dispatchEvent(new Event('sw-boards')); });
-const swHub = (id) => SWITCH_HUBS.find((h) => h.id === id);
-const swName = (h) => (h.venue ? h.title : h.name);
+const swHub = (id) => SWITCH_HUBS.find((h) => h.id === swMoved(id));
+const swName = (h) => (h.venue && !h.venueAlias ? h.title : h.name);
 
 // ---------- The full list: search, and the stadiums with something on ----------
 // The rail and bus terminals, then the subway by borough, then the stadiums.
@@ -209,6 +211,9 @@ function swVenues() {
   const vs = swAll(g).map((v) => ({ ...v, on: swOn(v.h, v.alias) }));
   return vs.sort((a, b) => (a.on && a.on.today ? a.on.s : Infinity) - (b.on && b.on.today ? b.on.s : Infinity));
 }
+// The line above a board's name: its kickerEvent on a day with something on at
+// its venue (Newark Penn: "New Jersey · Prudential Center", Dec 22), else its own.
+const swKicker = (h) => (h.kickerEvent && h.venue && (swOn(h) || {}).today ? h.kickerEvent : h.kicker || '');
 const swStarBtn = (h) => { const on = swFavs().includes(h.id); return `<button type="button" class="sw-star${on ? ' is' : ''}" data-star="${h.id}" aria-pressed="${on}" aria-label="${on ? 'Remove' : 'Add'} ${swEsc(h.tab.label)} ${on ? 'from' : 'to'} your boards">${on ? '★' : '☆'}</button>`; };
 const swTile = (h, stars, alias, on, quiet) => `<a href="${h.page}" class="sw-t${h.id === SW_HERE ? ' on' : ''}${alias ? ' sw-alias' : ''}${on && on.today ? ' sw-today' : ''}" data-hub="${h.id}"${quiet ? ' data-quiet hidden' : ''}${h.id === SW_HERE ? ' aria-current="page"' : ''}${alias || on ? ` title="${swEsc(alias ? `${alias}: the ${h.tab.label} board` : h.tab.label)}${on ? swEsc(`. ${on.when}${on.title ? `: ${on.title}` : ''}`) : ''}"` : ''}>${hubTile(h)}<span>${swEsc(alias || h.tab.label)}${alias ? `<small>${swEsc(h.tab.label)} board</small>` : ''}${on ? `<small class="sw-when">${swEsc(on.when)}</small>${on.title ? `<small class="sw-ev">${swEsc(on.title)}</small>` : ''}` : ''}</span>${stars ? swStarBtn(h) : ''}</a>`;
 // The app's mark, the D-arrow (owner Dec 14: "transition to the new logo"),

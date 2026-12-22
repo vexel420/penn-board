@@ -713,6 +713,8 @@ function venueScheduleHtml(nowS = Date.now() / 1000) {
   return `<section class="venue-sched" aria-label="Coming up at ${esc(v.name)}"><h2 class="vs-h">Coming up at ${esc(v.name)}</h2>${rows ? `<ol class="vs-list">${rows}</ol>` : `<p class="vs-none">${none}</p>`}<p class="vs-src">${esc(v.src || 'Games from the leagues’ own schedules; concerts and shows aren’t all listed yet.')}</p></section>`;
 }
 function renderEvents() {
+  // (The heading's kicker: Prudential Center on a day with something on there, hub.js kickerEvent.)
+  if (HUB.kickerEvent && typeof swKicker === 'function') { const k = document.querySelector('.mast-kicker'), want = swKicker(HUB); if (k && k.textContent !== want) k.textContent = want; }
   const el = $('events-note');
   if (el) setKeepOpen(el, eventsHtml());
   const vs = $('venue-sched');
