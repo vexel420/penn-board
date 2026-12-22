@@ -110,8 +110,9 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
-    // (The same board: the same page, and for a board for any station the same station.)
-    const key = (u) => { const x = new URL(u, self.registration.scope); return x.origin + x.pathname + (/\/station\.html$/.test(x.pathname) ? `?s=${x.searchParams.get('s') || ''}` : ''); };
+    // (The same board: the same page, and for a board for any station the same
+    // station, and for one made from a route the same place it goes.)
+    const key = (u) => { const x = new URL(u, self.registration.scope); return x.origin + x.pathname + (/\/station\.html$/.test(x.pathname) ? `?s=${x.searchParams.get('s') || ''}&to=${x.searchParams.get('to') || ''}` : ''); };
     const open = cs.find((c) => key(c.url) === key(url));
     return open ? open.focus() : self.clients.openWindow(url);
   }));

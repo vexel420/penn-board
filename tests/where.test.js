@@ -913,6 +913,15 @@ module.exports = [
       await loadAll(p);
       await p.evaluate(() => { try { localStorage.removeItem('whereRecent'); } catch {} openWhere(); });
       await ready(p);
+      // Walks between a railroad and the subway (Dec 22): the 2 minutes to
+      // find the train only on the way to a railroad's train, not after
+      // getting off one. Penn's LIRR and 34 St-Penn Station (the 1 2 3).
+      const wk = await p.evaluate(() => {
+        const off = wtRailWalks('lirr:237', true).find(([id]) => id === '128'), on = wtRailWalks('128', true).find(([id]) => id === 'lirr:237');
+        const sl = wtStopLL('lirr:237'), tl = wtStopLL('128');
+        return { off: off && off[1], on: on && on[1], base: sl && tl ? walkMin(sl, tl) : null };
+      });
+      t.check(wk.base != null && wk.off === wk.base && wk.on === wk.base + 2, `the walk off Penn's LIRR to the 1 2 3: ${wk.off} min, no time to find a train; to the LIRR from the 1 2 3: ${wk.on}, with 2 (${JSON.stringify(wk)})`);
       // The search: a railroad's station with its pill; Grand Central's three.
       await p.fill('#wt-q', 'ronkonkoma');
       await p.waitForTimeout(200);

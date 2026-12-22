@@ -97,6 +97,19 @@ module.exports = [
         R.feed.arrivals = [row({ track: '7', status: { otp: 0, canceled: true } })];
         const c = await tick();
         t.check(c.length === 1 && /Cancelled/.test(c[0].body), `cancelled: "${c[0] && c[0].body}"`);
+        // A board made from a route (Dec 22): its whole address kept, so the
+        // notification opens it; anything not one of the site's pages, the home page.
+        const routePage = 'station.html?s=D35&to=c612&via=D17.N.B_D_F_M,A27.N.A_C_E,127.S.1_2_3';
+        await call('/push/save', { sub, page: routePage, lines: ['E'], watches: [] });
+        R.sent.length = 0;
+        await call('/push/test', { endpoint: sub.endpoint });
+        const mr = R.sent[0] && await open(R.sent[0]);
+        t.check(mr && mr.url === routePage, `a route board's whole address kept for its notifications (${mr && mr.url})`);
+        await call('/push/save', { sub, page: 'javascript:alert(1)', lines: ['E'], watches: [] });
+        R.sent.length = 0;
+        await call('/push/test', { endpoint: sub.endpoint });
+        const mx = R.sent[0] && await open(R.sent[0]);
+        t.check(mx && mx.url === './', `not one of the site's pages: the home page instead (${mx && mx.url})`);
         await call('/push/delete', { endpoint: sub.endpoint });
         t.check(JSON.parse(R.kv.get('push:index')).length === 0 && ![...R.kv.keys()].some((k) => k.startsWith('push:s:')), 'turning off deletes the phone');
       } finally { R.restore(); }

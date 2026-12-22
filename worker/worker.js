@@ -557,6 +557,10 @@ function pushSubOk(sub) {
   } catch { return false; }
 }
 const clean = (s, n = 60) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').slice(0, n);
+// The board a notification opens: one of the site's pages, with its query (a
+// board for any station, station.html?s=D35, or one made from a route,
+// station.html?s=…&to=…&via=…, Dec 22: 30 characters cut those off), else ''.
+const pushPage = (x) => { const s = clean(x, 300); return /^[a-z0-9-]{1,30}\.html(\?[A-Za-z0-9=&%._,~-]{1,260})?$/.test(s) ? s : ''; };
 async function pushRequest(request, env, pathname) {
   if (!env.NJT_KV || !env.VAPID_JWK) return fail(503, 'Notifications aren’t set up on the relay');
   if (pathname === '/push/key') return new Response(JSON.stringify({ key: vapidPublic(env) }), { headers: { ...CORS, 'content-type': 'application/json' } });
@@ -585,13 +589,13 @@ async function pushRequest(request, env, pathname) {
   const nowS = Date.now() / 1000;
   const rec = {
     sub: { endpoint, keys: { p256dh: clean(b.sub.keys.p256dh, 100), auth: clean(b.sub.keys.auth, 40) } },
-    page: clean(b.page, 40) || './',
+    page: pushPage(b.page) || './',
     lines: [...new Set((b.lines || []).map((x) => clean(x, 3).toUpperCase()).filter((x) => /^[A-Z0-9]{1,2}$/.test(x)))].slice(0, 30),
     planned: !!b.planned,
     venues: (b.venues || []).slice(0, 12).map((v) => [clean(v[0], 40), clean(v[1], 30)]).filter((v) => v[0]),
     watches: (b.watches || []).filter((w) => w && /^(lirr|mnr|njt)$/.test(w.rr) && +w.dep > nowS - 3 * 3600).slice(0, 8).map((w) => ({
       k: clean(w.k, 40), rr: w.rr, st: clean(w.st, 4), train: clean(w.train, 10), dep: Math.round(+w.dep), place: clean(w.place, 50),
-      who: clean(w.who, 20), leave: Math.max(0, Math.min(90, Math.round(+w.leave || 0))), page: clean(w.page, 30), hub: clean(w.hub, 40),
+      who: clean(w.who, 20), leave: Math.max(0, Math.min(90, Math.round(+w.leave || 0))), page: pushPage(w.page), hub: clean(w.hub, 40),
     })),
     at: Math.round(nowS),
   };

@@ -2212,7 +2212,7 @@ The owner found today's leave-by line under every train confusing ("we need to r
 - **"Your route" on top** (`#route`, where.js `renderRoute`): up to three ways there now from the start station, as Where to works them out (`wtTrips` with `HUB.startIds`), the fastest tagged. Each says live or timetable and has a "Show on map" button, which opens Where to on that way. It refreshes with the board (the `subwayAlso` hook in board/subway.js, so the load order holds), at most every 15 s.
 - **The engine:** feeds.js `board()` gives a row at every board stop a trip calls at, not only the first (a route board's start and a change can be on one train's way). No hub has two stops on one line, so the hubs are unchanged. summary.js `nextByLine` (Home's cards) keeps a change's lines and way only.
 - **Starred:** like a station board (`myStations`); its changes are kept and its page is made again from them (boards.js `swStationPage`, checked again on read).
-- **Notifications** from a route board open the start station's board (`station.html?s=…`, push.js `PUSH_PAGE`): the Worker keeps only 30 characters of a watched train's page (40 of the subscription's), too few for a route's. Lengthening that means changing worker.js `clean(w.page, 30)` and deploying the Worker.
+- **Notifications** from a route board open the start station's board (`station.html?s=…`, push.js `PUSH_PAGE`): the Worker keeps only 30 characters of a watched train's page (40 of the subscription's), too few for a route's. Dec 22: worker.js now keeps the whole page (`pushPage`, below); waiting on the Worker's deploy, then push.js `PUSH_PAGE`.
 - **Tests:**
   - smoke "A board made from a route …":
     - Make this a board on Kings Hwy's board to Grand Central (the link and its changes, against the ways listed);
@@ -2306,7 +2306,7 @@ The owner found today's leave-by line under every train confusing ("we need to r
 - **Not yet:**
   - PATH: built next (below); then buses (below that).
   - The railroads' own service notices: checked since Dec 16 (below, "express buses … notices").
-  - A walk's "about" minutes include 2 to find the train, also when getting off.
+  - ~~A walk's "about" minutes include 2 to find the train, also when getting off.~~ Done Dec 22: only on the way to a railroad's train.
 
 ### Where to: PATH (route me, step 4, after the railroads)
 
@@ -2552,3 +2552,8 @@ The owner: "Can we add the new custom boards based on navigation to the desktop 
 - **Checked:** the MTA's bus notices (GTFS-realtime alerts, `camsys/bus-alerts.json`): 119 of 156 notices mention a detour; their text says where in words ("will detour via 5th Ave from 49th St to 55th St", the skipped stops), and their `en-html` text links the detour's own map, a picture on the MTA's alerts file server (`alerts.files.mta.info/…png`; 69 links there, 21 on `files.mta.info`). No route line: the notices carry no shape, and MTA Bus Time (SIRI) gives no detour path. GTFS-realtime's newer "trip modifications" (detour shapes) would be the source if the MTA published it; not checked here (the Bus Time key is a Worker secret, and the MTA documents no such feed). This environment can't reach `alerts.files.mta.info` (blocked by the network settings), so the pictures weren't opened here; riders' browsers open them.
 - **Built:** where.js `wtNoteMap`: a notice's first link that is an image or PDF on `alerts.files.mta.info` or `files.mta.info`, over https, kept as `map`; under a way, its notice ends "Detour map (MTA)" (or "Map (MTA)"), opening it in a new tab. Where to already shows the notice and leaves out closed or skipped stops.
 - **Tests:** where "express buses, a bus between two stations…, and the service notices checked": the map kept, a link over http, on another site or not a picture not; the way's notice links it.
+
+## Dec 22: walks off a train, and route boards' notifications
+- **Walks (asked: "Only add them when boarding"):** where.js `wtRailWalks`: a walk between a railroad (or PATH) station and the subway is its distance's minutes from the railroad station, and 2 more to it (to find the train). Between two railroads, still 2 more (you board the second). Which walks exist is unchanged (12 minutes with the 2). Test: where "the railroads…": Penn's LIRR to the 1 2 3 and back.
+- **Route boards' notifications (asked: "Make the Worker change so these links work"):** worker.js `pushPage`: the page a phone signs up from, and a watched train's, kept whole (up to 300 characters) when it's one of the site's pages with a plain query (`station.html?s=…&to=…&via=…`), else `./`. Before: 40 and 30 characters, which cut a route board's address. sw.js: a route board's notification focuses an open tab only when it's the same route (`to`). Test: push "Relay: Web Push…": a route board's address kept; `javascript:` refused.
+- **NOT DEPLOYED:** deploying the Worker to Cloudflare (the Workers API with the environment's token) was blocked by this session's auto mode, so the live relay still cuts pages at 40 characters. **After it's deployed:** change push.js `PUSH_PAGE` to `HUB.kind === 'station' && HUB.page ? HUB.page : (location.pathname.split('/').pop() || 'index.html')` (sends the route board's whole address; until then it sends `station.html?s=…`, so notifications open the start station's board, as before). Held back so a cut address isn't sent to the live relay.

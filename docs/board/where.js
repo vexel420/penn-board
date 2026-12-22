@@ -166,7 +166,8 @@ const netWalkOk = (ctx, a, b) => !ctx.stepFree || netSameCx(a, b);
 // instead, live, with its track. A change between trains of a railroad takes
 // the railroad's own time for it (TT in rail-help.js: 3 min, NJ Transit 4);
 // a walk between a railroad station and the subway, or another railroad, is
-// worked out from the distance with 2 minutes more to find the train (about).
+// worked out from the distance with 2 minutes more to find the train (about)
+// when it's to a railroad's train; from one, after getting off, none (Dec 22).
 // Step-free mode: only stations the railroad's timetable marks step-free (NJ
 // Transit's doesn't say, so none of its).
 // PATH (route me, step 4, after the railroads) the same way: its own timetable
@@ -353,11 +354,12 @@ function wtRailWalks(stop, all = false) {
     };
     // (Not to a stop where no bus is boarded, NJ Transit's: nothing to do there.)
     const into = new Set(rails.filter(([r]) => wtRailBoardOk(r)).map(([r]) => r));
+    // (Which walks there are: as far as WT_RAIL_WALK with the 2 minutes, either way.)
     for (const [id, sl] of subs) {
       for (const [r, ll] of near(sl)) {
         if (!close(ll, sl)) continue;
-        const min = walkMin(ll, sl) + 2;
-        if (min <= WT_RAIL_WALK) { add(r, id, min); add(id, r, min, into.has(r)); }
+        const min = walkMin(ll, sl);
+        if (min + 2 <= WT_RAIL_WALK) { add(r, id, min); add(id, r, min + 2, into.has(r)); }
       }
     }
     for (const [r, ll] of rails) {
