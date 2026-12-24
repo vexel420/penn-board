@@ -334,6 +334,9 @@ module.exports = [
         head: (document.querySelector('#route .route-h') || {}).textContent, hidden: document.getElementById('route').hidden,
         ways: [...document.querySelectorAll('#route .route-way')].map((c) => ({ t: (c.querySelector('.t') || {}).textContent, sig: (c.querySelector('[data-route-map]') || { dataset: {} }).dataset.routeMap, first: (c.querySelector('.legs li') || {}).textContent })),
       }));
+      // Its notifications open this board (Dec 24: the relay keeps the whole address, worker.js pushPage).
+      const pp = await p.evaluate(() => ({ push: PUSH_PAGE, page: HUB.page }));
+      t.check(pp.push === pp.page && /^station\.html\?s=D35&to=c\d+&via=/.test(pp.push), `notifications from it open it, its whole address (${pp.push})`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors.slice(0, 3).join(' | ')}` : ''}`);
       t.check(r.title === 'Kings Hwy to Grand Central–42 St · your route' && /Kings Hwy/.test(r.h1) && r.kicker === 'Your route · Brooklyn to Grand Central–42 St' && r.id === `r-D35-${gc}` && r.boro === 'Brooklyn', `its name: Kings Hwy, your route to Grand Central (${JSON.stringify([r.title, r.kicker, r.id])})`);
       // (Each card shows only its own way. A way with no train reported and no
