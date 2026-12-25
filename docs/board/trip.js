@@ -78,22 +78,22 @@ function tripClean(el, svc, away) {
 }
 // ---------- Option C: leave-by on My usual trip (owner, Dec 15) ----------
 // With the board's leave-by set to C (core.js leaveStyle), the card has a
-// "⏱ N min away" button: how long the rider takes to reach this station's
-// platform, set once on the card and kept on this device for each board
-// (localStorage "tripAway": {board: minutes}). Its trains then say "Leave now"
-// or "Leave by 5:57" (following a late train's expected time, as the reminder
+// "⏱ Leave-by" button: the rider's address (owner, Dec 25: leave-by needs one;
+// board/leave.js, one for this device), from which the time to this station is
+// worked out ("⏱ about 24 min away"). Its trains then say "Leave now" or
+// "Leave by 5:57" (following a late train's expected time, as the reminder
 // does), and trains the rider can't make aren't listed. On a subway, bus,
 // PATH or ferry pin the card's times sooner than that are dimmed, and a line
 // under them says when to leave for the first one the rider can make. The
-// rest of the board doesn't change. Your own minutes: nothing is guessed.
-const TRIP_AWAY_KEY = 'tripAway';
-let tripAways = (() => { try { const x = JSON.parse(localStorage.getItem(TRIP_AWAY_KEY) || '{}'); return x && typeof x === 'object' ? x : {}; } catch { return {}; } })();
-const tripAway = () => (leaveStyle === 'c' ? Math.max(0, +tripAways[HUB.id] || 0) : 0);
-function tripAwaySet(m) {
-  if (m) tripAways[HUB.id] = m; else delete tripAways[HUB.id];
-  try { localStorage.setItem(TRIP_AWAY_KEY, JSON.stringify(tripAways)); } catch {}
+// rest of the board doesn't change.
+// { min, busy, none } from the address to where the pinned line leaves, or null.
+function tripAwayState() {
+  const pin = leaveStyle === 'c' && typeof lvAwayState === 'function' && tripGet();
+  if (!pin) return null;
+  const [g, x] = pin.k.split('|');
+  return lvAwayState(g === 'rail' ? x : g, g === 'sub' ? x : '');
 }
-let tripAwayOpen = false;
+const tripAway = () => (tripAwayState() || {}).min || 0;
 // "Leave now" from the leave-by time (until it's 90 s past, as on the rows),
 // otherwise "Leave by 5:57".
 function tripLeaveHtml(at) {
@@ -159,15 +159,13 @@ function renderUsualTrip() {
     rows = els.map((el) => tripClean(el, both ? svcOf(el) : '', away)).join('');
     if (away && els.length) { const t = document.createElement('div'); t.innerHTML = rows; note = tripAwayNote(t, away); }
   }
-  // (Option C: how far away the rider is, set here; the choices open under the heading.)
-  const awayBtn = leaveStyle === 'c' ? `<button type="button" class="ut-away-b${away ? ' on' : ''}" data-trip-away aria-expanded="${tripAwayOpen}" aria-controls="ut-away">${CLOCK_IC}${away ? `${away} min away` : 'Leave-by'}</button>` : '';
-  const chooser = leaveStyle === 'c' && tripAwayOpen
-    ? `<div class="ut-away" id="ut-away" role="group" aria-label="How long it takes you to reach the platform"><p>How long to the platform from where you are?</p>${AWAY_CHOICES.map((m) => `<button type="button" data-trip-away-m="${m}" aria-pressed="${m === away}">${m ? `${m} min` : 'Off'}</button>`).join('')}<small>Your own minutes, kept on this device for this board. The board doesn’t guess walking times.</small></div>`
-    : '';
+  // (Option C: from the rider's address, added or changed here.)
+  const st = tripAwayState();
+  if (st && st.none) note = `<p class="ut-note">${CLOCK_IC}<span>${esc(LV_NONE)}</span></p>`;
+  const awayBtn = leaveStyle === 'c' ? `<button type="button" class="ut-away-b${away ? ' on' : ''}" data-lv-edit aria-haspopup="dialog">${CLOCK_IC}${away ? `about ${away} min away` : st && st.busy ? 'Working it out…' : st ? 'Change address' : 'Leave-by'}</button>` : '';
   const html = `<div class="ut-head"><span class="ut-k">${PIN_IC}My usual trip</span>`
     + `<span class="ut-name">${tripBadge(pin.k)}<b>${esc(pin.label)}</b></span>`
     + `<span class="ut-acts">${awayBtn}<button type="button" data-trip-open aria-haspopup="dialog">Change</button><button type="button" class="ut-x" data-trip-unpin aria-label="Unpin my usual trip">✕</button></span></div>`
-    + chooser
     + `<div class="ut-rows ut-${esc(pin.k.split('|')[0])}">${rows || `<p class="ut-none">${esc(away && rail ? `None you can make from ${away} min away in the next few hours.` : tripNoneText(pin.k))}</p>`}</div>${note}`;
   box.hidden = false;
   if (html === tripShown) return;
@@ -235,20 +233,6 @@ function tripOpen() {
 const tripClose = () => { const d = document.getElementById('trip-pick'); if (d && d.open) d.close(); };
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-trip-open]')) { e.preventDefault(); tripOpen(); return; }
-  // (Option C: the minutes, on the card.)
-  if (e.target.closest('[data-trip-away]')) {
-    tripAwayOpen = !tripAwayOpen; renderUsualTrip();
-    const f = document.querySelector(tripAwayOpen ? '#ut-away [aria-pressed="true"]' : '#usual-trip [data-trip-away]');
-    if (f) f.focus();
-    return;
-  }
-  const am = e.target.closest('[data-trip-away-m]');
-  if (am) {
-    tripAwaySet(+am.dataset.tripAwayM); tripAwayOpen = false; renderUsualTrip();
-    const f = document.querySelector('#usual-trip [data-trip-away]');
-    if (f) f.focus();
-    return;
-  }
   const opt = e.target.closest('[data-trip-k]');
   if (opt) {
     tripSet({ k: opt.dataset.tripK, label: opt.dataset.tripLabel });

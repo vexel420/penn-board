@@ -2188,6 +2188,13 @@ body.leave-b #rows li.row:not(.departed):not(.stop) { cursor: pointer; }
 .lf-res { margin: .9rem 0 .2rem; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: 12px; }
 .lf-res b { display: block; font: 800 1.45rem/1.15 "Archivo", sans-serif; }
 .lf-res small { display: block; margin-top: .15rem; color: var(--dim); font-size: .88rem; }
+.lf-res .lf-wait { font-size: 1.05rem; line-height: 1.35; }
+.lf-way { margin: .55rem 0 .1rem; font-weight: 700; line-height: 1.7; }
+.lf-way .bullet, .lf-way .pl { vertical-align: middle; }
+.lf-steps { margin-top: .5rem; }
+.lf-steps summary { cursor: pointer; font-weight: 700; padding: .35rem 0; }
+.lf-from { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin: .5rem 0 0; }
+.lf-from span { min-width: 0; }
 .lf-remind { display: flex; align-items: flex-start; gap: .6rem; margin: .8rem 0 0; font-weight: 700; cursor: pointer; }
 .lf-remind input { width: 1.25rem; height: 1.25rem; margin: .1rem 0 0; accent-color: var(--gold); flex: none; }
 .lf-remind small { display: block; color: var(--dim); font-weight: 400; font-size: .84rem; }
@@ -2217,11 +2224,6 @@ body.leave-b #rows li.row:not(.departed):not(.stop) { cursor: pointer; }
 .ut-acts .ut-away-b { display: inline-flex; align-items: center; gap: .3rem; }
 .ut-acts .ut-away-b .ic { width: 1.05em; height: 1.05em; }
 .ut-acts .ut-away-b.on { border-color: var(--gold); color: var(--gold); }
-.ut-away { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .5rem 0 .3rem; padding: .55rem 0 .2rem; border-top: 1px solid var(--line); }
-.ut-away p { width: 100%; margin: 0 0 .1rem; font-weight: 700; font-size: .92rem; }
-.ut-away button { font: 700 .82rem "Archivo", sans-serif; padding: .35rem .8rem; border-radius: 99px; border: 1px solid #3a463e; background: none; color: inherit; cursor: pointer; min-height: 2rem; }
-.ut-away button[aria-pressed="true"] { background: var(--gold); color: #111; border-color: var(--gold); }
-.ut-away small { width: 100%; color: var(--dim); font-size: .78rem; }
 .ut-rail .smins.ut-lb { text-align: right; }
 .ut-go { color: var(--gold); font: 800 .82rem "Archivo", sans-serif; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .ut-by { font-size: .86rem; white-space: nowrap; }

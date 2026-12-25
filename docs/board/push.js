@@ -142,7 +142,7 @@ function renderWatch(w) {
   $('chg-map').hidden = true;
   $('chg-top').innerHTML = `<p class="cm-sum">You’ll get a notification when its track is posted or changes, if it runs 5 or more minutes late or is cancelled, and a final call about 2 minutes before it leaves, even with the board closed.</p>`;
   $('chg-below').innerHTML = `<h3 class="cm-h">Remind me to leave</h3>
-    <div class="nt-chips" role="group" aria-label="Remind me to leave">${PUSH_LEAVE.map((m) => `<button type="button" data-leave="${m}" aria-pressed="${m === leave}"${m && m >= left ? ' disabled' : ''}>${m ? `${m} min before` : 'No reminder'}</button>`).join('')}</div>
+    <div class="nt-chips" role="group" aria-label="Remind me to leave">${[...new Set([...PUSH_LEAVE, ...(away && away <= 90 ? [away] : [])])].sort((a, b) => a - b).map((m) => `<button type="button" data-leave="${m}" aria-pressed="${m === leave}"${m && m >= left ? ' disabled' : ''}>${m ? `${m} min before` : 'No reminder'}</button>`).join('')}</div>
     <p class="cm-live">The reminder follows the train: if it runs late, it comes later.</p>
     <div class="nt-act">${on && pushPrefs.on ? '<button type="button" class="nt-main nt-off" data-unwatch>Stop watching</button>' : '<button type="button" class="nt-main" data-dowatch>Watch this train</button>'}</div>
     ${pushNote()}

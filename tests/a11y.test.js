@@ -66,16 +66,21 @@ module.exports = [
     // Leave-by options B and C (owner, Dec 15: "Can you build B and C for me
     // to test?"): the sheet, the countdown in each of its looks, and the
     // usual trip's card with its minutes.
-    name: 'Accessibility: leave-by options B and C (When do I leave?, the countdown, My usual trip\'s minutes)',
+    name: 'Accessibility: leave-by options B and C (When do I leave?, the address, the countdown, My usual trip)',
     async run(h, t) {
       if (!t.check(!!AXE, 'axe-core is installed (npm install axe-core)')) return;
-      const p = await h.open('index.html?leave=b', { settle: 3000 });
-      await p.evaluate(() => { try { localStorage.removeItem('leaveFor'); localStorage.removeItem('usualTrip'); localStorage.removeItem('tripAway'); } catch {} });
+      const p = await h.open('index.html?leave=b', { settle: 3000, routes: [geoRoute()] });
+      await p.evaluate(() => { try { localStorage.removeItem('leaveFor'); localStorage.removeItem('usualTrip'); localStorage.removeItem('leaveFrom'); } catch {} });
       await axeCheck(p, t, 'Departures with a clock on each train');
       const id = await p.evaluate(() => { const b = [...document.querySelectorAll('#rows .lf-b')].find((x) => { const r = board.departures.find((o) => String(o.id) === x.dataset.leavefor); return r && (r.leaves ?? r.time) > Date.now() / 1000 + 12 * 60; }); return b ? b.dataset.leavefor : ''; });
       if (id) {
         await p.click(`#rows [data-leavefor="${id}"]`); await p.waitForTimeout(500);
-        await p.click('[data-lf-min="5"]'); await p.waitForTimeout(200);
+        await axeCheck(p, t, '"When do I leave?", the address asked for');
+        // (The way there made up: this is about how it looks.)
+        await p.evaluate(() => { lvPlan = async (from, kind, dep) => ({ at: dep - 300, min: 5, walk: 3, pad: 2, target: null }); lvNowMin = async () => 10; });
+        await p.fill('#lv-q', '350 5'); await p.waitForSelector('[data-lv-from]', { timeout: 8000 });
+        await axeCheck(p, t, 'the addresses found');
+        await p.click('[data-lv-from]'); await p.waitForSelector('[data-lf-start]', { timeout: 8000 });
         await axeCheck(p, t, '"When do I leave?"');
         await p.click('[data-lf-start]'); await p.waitForTimeout(600);
         await axeCheck(p, t, 'the countdown');
@@ -89,9 +94,9 @@ module.exports = [
         await axeCheck(p, t, 'the countdown, too late');
         await p.evaluate(() => lfStop());
       } else t.check(true, 'no train far enough off to pick right now (skipped)');
-      // C: the usual trip's card, its minutes open and set.
+      // C: the usual trip's card, its address asked for and given.
       const pinned = await p.evaluate(() => {
-        setLeaveStyle('c');
+        lvSetFrom(null); setLeaveStyle('c');
         const o = tripOptions().find((x) => x.group === 'Trains') || tripOptions()[0];
         if (!o) return false;
         tripSet({ k: o.k, label: o.label });
@@ -100,13 +105,14 @@ module.exports = [
       });
       if (pinned) {
         await p.waitForTimeout(500);
-        await p.click('#usual-trip [data-trip-away]'); await p.waitForTimeout(300);
-        await axeCheck(p, t, 'My usual trip, its leave-by minutes open');
-        await p.click('#usual-trip [data-trip-away-m="10"]'); await p.waitForTimeout(300);
+        await p.click('#usual-trip [data-lv-edit]'); await p.waitForTimeout(300);
+        await axeCheck(p, t, 'Your address, from My usual trip');
+        await p.evaluate(() => { lvNowMin = async () => 10; });
+        await p.fill('#lv-q', '350 5'); await p.waitForSelector('[data-lv-from]', { timeout: 8000 }); await p.click('[data-lv-from]'); await p.waitForTimeout(500);
         await axeCheck(p, t, 'My usual trip, leave-by times on its trains');
       } else t.check(true, 'nothing to pin right now (skipped)');
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
-      await p.evaluate(() => { try { localStorage.removeItem('usualTrip'); localStorage.removeItem('tripAway'); } catch {} setLeaveStyle('today'); });
+      await p.evaluate(() => { try { localStorage.removeItem('usualTrip'); localStorage.removeItem('leaveFrom'); } catch {} setLeaveStyle('today'); });
       await p.close2();
     },
   },

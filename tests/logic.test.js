@@ -1,4 +1,6 @@
 // The board's rules, run inside a real page (the functions are page globals).
+const { geoRoute } = require('./geosearch-fake');
+
 module.exports = [
   {
     name: 'Suspension advisory: MTA alternatives, no circular advice',
@@ -1573,7 +1575,7 @@ module.exports = [
     },
   },
   {
-    name: 'Leave-by times: "I\'m N min away" on this device, each departure\'s leave-by line, subway and bus times sooner than that dimmed, a watch starts from it',
+    name: 'Leave-by times: worked out from an address (none without one), each departure\'s leave-by line, subway and bus times sooner than that dimmed, a watch starts from it',
     async run(h, t) {
       const p = await h.open('index.html', { settle: 1500 });
       const r = await p.evaluate(async () => {
@@ -1597,13 +1599,17 @@ module.exports = [
         res.noDim = awayDim(12, '12');
         // The watch sheet starts from the setting.
         res.choices = (typeof PUSH_LEAVE !== 'undefined' && PUSH_LEAVE.join()) === AWAY_CHOICES.join();
-        // The switch at the foot.
-        const set = document.querySelector('.foot [data-away-set]');
-        res.buttons = set ? set.querySelectorAll('[data-away]').length : 0;
-        set.querySelector('[data-away="15"]').click();
-        res.saved = awayMin === 15 && localStorage.getItem('awayMin') === '15' && set.querySelector('[data-away="15"]').getAttribute('aria-pressed') === 'true';
-        set.querySelector('[data-away="0"]').click();
-        res.cleared = awayMin === 0 && localStorage.getItem('awayMin') === '0';
+        // The foot: an address asked for; the minutes worked out from it (made up here).
+        const set = document.querySelector('.foot [data-away-set]'), btn = set.querySelector('[data-lv-edit]');
+        const realNowMin = lvNowMin, wait = () => new Promise((k) => setTimeout(k, 60));
+        lvNowMin = async () => 24;
+        lvSetFrom(null);
+        res.none = [awayMin, btn.textContent, set.querySelectorAll('[data-away]').length, leaveByHtml(row(nowS + 1800))].join('|');
+        lvSetFrom('a:40.74844,-73.98566:Manhattan:350 5 Avenue'); await wait();
+        res.set = [awayMin, btn.textContent, JSON.parse(localStorage.getItem('leaveFrom')).key].join('|');
+        lvSetFrom(null);
+        res.cleared = [awayMin, localStorage.getItem('leaveFrom'), btn.textContent].join('|');
+        lvNowMin = realNowMin;
         awayMin = realAway; view = realView;
         return res;
       });
@@ -1614,16 +1620,18 @@ module.exports = [
       t.check(r.gone === '' && r.arrivals === '', 'not for a departed or cancelled train, nor arrivals');
       t.check(/class="cant"/.test(r.dim) && r.noDim === '12', 'a time sooner than that is dimmed');
       t.check(r.choices, 'the same choices as a watched train\'s reminder');
-      t.check(r.buttons === 6 && r.saved && r.cleared, 'the switch at the foot, kept on this device');
+      t.check(r.none === '0|Add your address|0|', `no address: it's asked for, no minutes to pick, no leave-by times (${r.none})`);
+      t.check(r.set === '24|350 5 Avenue · about 24 min|a:40.74844,-73.98566:Manhattan:350 5 Avenue', `an address: the minutes from it, kept on this device (${r.set})`);
+      t.check(r.cleared === '0||Add your address', `forgotten: off again (${r.cleared})`);
     },
   },
   {
     // Leave-by option B (owner, Dec 15: "Can you build B and C for me to
     // test?"; board/leave.js): leave for one train.
-    name: 'Leave-by option B: tap a train, "When do I leave?", and a countdown for that one train at the top (late, Leave now, Too late with the next one, cancelled, gone)',
+    name: 'Leave-by option B: tap a train, "When do I leave?", the address asked for first, and a countdown for that one train at the top (late, Leave now, Too late with the next one, cancelled, gone)',
     async run(h, t) {
-      const p = await h.open('index.html?leave=b', { settle: 2500 });
-      const r = await p.evaluate(() => {
+      const p = await h.open('index.html?leave=b', { settle: 2500, routes: [geoRoute()] });
+      const r = await p.evaluate(async () => {
         const res = {};
         const nowS = Date.now() / 1000;
         const sync = () => { gate.userEvt = performance.now(); };
@@ -1633,25 +1641,29 @@ module.exports = [
         const mk = (id, min, extra = {}) => ({ id, carrier: 'lirr', train: id.slice(1), time: nowS + min * 60, leaves: nowS + min * 60, sched: nowS + min * 60, place: 'Babylon', line: 'Babylon Branch', tone: 'ok', status: 'On time', track: '', ...extra });
         const t1 = mk('T901', 20), t2 = mk('T902', 45), t3 = mk('T903', 30, { place: 'Wantagh' }), soon = mk('T904', 0.5), gone = mk('T905', 10, { tone: 'departed' });
         board.departures = [t1, t2, t3, soon, gone];
-        const box = document.getElementById('leave-for');
+        const box = document.getElementById('leave-for'), realPlan = lvPlan;
+        // (The way there made up: 15 minutes; the real one is checked below.)
+        const FROM = 'a:40.74844,-73.98566:Manhattan:350 5 Avenue', pause = () => new Promise((k) => setTimeout(k, 60));
+        lvPlan = async (from, kind, dep) => (dep - Date.now() / 1000 > 15 * 60 ? { at: dep - 900, min: 15, walk: 10, pad: 5, target: null } : { late: true, need: 15 });
+        lvSetFrom(null);
         const st = () => { const [s, html] = lfCardHtml(lfGet()) || ['', '']; const d = document.createElement('div'); d.innerHTML = html; return { s, text: d.textContent, sw: (d.querySelector('[data-lf-switch]') || { dataset: {} }).dataset.lfSwitch || '' }; };
         try {
           res.btn = leaveForRowHtml(t1);
           res.noBtn = leaveForRowHtml(soon) + leaveForRowHtml(gone) + leaveForRowHtml(mk('T906', 20, { tone: 'stop' }));
           res.line = leaveByHtml(t1);
-          // The sheet: the minutes picked last, unless too long for this train.
-          lfMin = 10;
+          // The sheet: the address first, and no Start without one.
           lfOpen(t1);
-          const chips = () => [...document.querySelectorAll('[data-lf-min]')].map((b) => `${b.textContent}${b.disabled ? ' (off)' : ''}${b.getAttribute('aria-pressed') === 'true' ? ' *' : ''}`);
-          res.sheet = { open: $('change').open, h: $('chg-h').textContent, top: $('chg-top').textContent, chips: chips(), res: document.querySelector('.lf-res').textContent };
-          document.querySelector('[data-lf-min="15"]').click();
-          res.res15 = document.querySelector('.lf-res').textContent;
-          res.remind = !!document.querySelector('[data-lf-remind]');
-          document.querySelector('[data-lf-min="0"]').click();
-          res.here = [document.querySelector('.lf-res').textContent, !!document.querySelector('[data-lf-remind]')];
-          document.querySelector('[data-lf-min="15"]').click();
+          res.ask = { open: $('change').open, h: $('chg-h').textContent, top: $('chg-top').textContent, box: !!$('lv-q'), start: !!document.querySelector('[data-lf-start]'), res: !!document.querySelector('.lf-res'), mins: document.querySelectorAll('#chg-below .nt-chips').length };
+          lvPicked(FROM); await pause();
+          res.plan = [document.querySelector('.lf-from b').textContent, document.querySelector('.lf-res').textContent, !!document.querySelector('[data-lf-remind]')];
+          // Another train from the same address: not asked again. Too far for one leaving sooner: the next one offered.
+          const near = mk('T907', 9); board.departures.push(near);
+          lfOpen(near); await pause();
+          res.far = [document.querySelector('.lf-res').textContent, !!document.querySelector('[data-lf-start]')];
+          board.departures.pop();
+          lfOpen(t1); await pause();
           document.querySelector('[data-lf-start]').click();
-          res.card = { open: $('change').open, hidden: box.hidden, text: box.textContent, kept: JSON.parse(localStorage.getItem('leaveFor') || '{}').nyp, min: localStorage.getItem('leaveForMin') };
+          res.card = { open: $('change').open, hidden: box.hidden, text: box.textContent, kept: JSON.parse(localStorage.getItem('leaveFor') || '{}').nyp };
           res.tag = leaveForRowHtml(t1);
           res.other = leaveForRowHtml(t2);
           // Late: the leave-by time moves with the train.
@@ -1671,10 +1683,8 @@ module.exports = [
           t2.tone = 'stop'; t2.status = 'Cancelled';
           res.cancelled = st();
           t2.tone = 'ok'; t2.status = 'On time';
-          // "I'm here": when it leaves.
-          lfBegin(t2, 0, false);
-          res.hereCard = st();
           // Gone: the countdown ends...
+          await lfBegin(t2, 15, false);
           t2.tone = 'departed';
           res.gone = [st().s, lfGet()];
           // ...unless it had said "Too late": that stays, with the next one.
@@ -1689,26 +1699,25 @@ module.exports = [
           box.querySelector('.lf-x').click();
           res.stopped = [lfGet(), box.hidden, JSON.parse(localStorage.getItem('leaveFor') || '{}').nyp || null];
         } finally {
-          board.departures = real;
+          board.departures = real; lvPlan = realPlan;
           closeChange();
         }
         return res;
       });
       t.check(r.style.join() === 'b,b,true,true,b', `?leave=b picks option B, kept on this device; "I'm … away" hidden (${r.style})`);
       t.check(/class="lf-b"/.test(r.btn) && /data-leavefor="T901"/.test(r.btn) && r.noBtn === '' && r.line === r.btn, `a clock on each train that can be picked, not on one leaving now, gone or cancelled (${r.noBtn})`);
-      t.check(r.sheet.open && r.sheet.h === 'When do I leave?' && /^The \d+:\d\d [AP]M to Babylon$/.test(r.sheet.top), `the sheet: "When do I leave?" and the train (${r.sheet.top})`);
-      t.check(r.sheet.chips.join('|') === 'I’m here|5 min|10 min *|15 min|20 min (off)|30 min (off)', `the minutes: picked last first, too long ones off (${r.sheet.chips.join('|')})`);
-      t.check(/^Leave by \d+:\d\d [AP]Min 5 min · moves if the train runs later$/.test(r.res15) && r.remind, `15 min: leave by, and "Tell me when it's time" (${r.res15})`);
-      t.check(/^You’re here/.test(r.here[0]) && !r.here[1], `I'm here: no leave-by time and no reminder (${r.here[0]})`);
-      t.check(!r.card.open && !r.card.hidden && /Your train · 15 min away/.test(r.card.text) && /Leave in 5 min/.test(r.card.text) && /for the \d+:\d\d to Babylon/.test(r.card.text) && /track shows here once it’s posted/.test(r.card.text), `Start: the countdown at the top (${r.card.text})`);
-      t.check(r.card.kept && r.card.kept.id === 'T901' && r.card.kept.min === 15 && r.card.min === '15', 'kept on this device, with the minutes');
+      t.check(r.ask.open && r.ask.h === 'When do I leave?' && /^The \d+:\d\d [AP]M to Babylon$/.test(r.ask.top), `the sheet: "When do I leave?" and the train (${r.ask.top})`);
+      t.check(r.ask.box && !r.ask.start && !r.ask.res && !r.ask.mins, `no address yet: it's asked for, no minutes to pick, no time and no Start (${JSON.stringify(r.ask)})`);
+      t.check(r.plan[0] === '350 5 Avenue' && /^Leave by \d+:\d\d [AP]Min 5 min · moves if the train runs laterWalk about 10 minAbout, with 5 min to spare to find your track\.$/.test(r.plan[1]) && r.plan[2], `an address: leave by, the way, and "Tell me when it's time" (${r.plan})`);
+      t.check(/^Too far to make this one.*about 15 min.*Try the \d+:\d\d [AP]M to Babylon$/.test(r.far[0]) && !r.far[1], `too far for a train: says so, with the next one (${r.far})`);
+      t.check(!r.card.open && !r.card.hidden && /Your train · from 350 5 Avenue/.test(r.card.text) && /Leave in 5 min/.test(r.card.text) && /for the \d+:\d\d to Babylon/.test(r.card.text) && /track shows here once it’s posted/.test(r.card.text), `Start: the countdown at the top (${r.card.text})`);
+      t.check(r.card.kept && r.card.kept.id === 'T901' && r.card.kept.min === 15 && r.card.kept.from === 'a:40.74844,-73.98566:Manhattan:350 5 Avenue', 'kept on this device, with the address');
       t.check(/class="lf-tag"/.test(r.tag) && /leave \d+:\d\d/.test(r.tag) && /class="lf-b"/.test(r.other), 'the chosen train says when to leave; the others keep their clock');
       t.check(r.late.s === 'count' && /Leave in 9 min/.test(r.late.text) && /4 min late, now \d+:\d\d, so your time moved 4 min later/.test(r.late.text), `late: the time moves with the train (${r.late.text})`);
       t.check(r.go.s === 'go' && /Leave now/.test(r.go.text) && /Track 18/.test(r.go.text) && /It leaves in 15 min/.test(r.go.text), `time to go: "Leave now", with the track (${r.go.text})`);
-      t.check(r.miss.s === 'miss' && /Too late for the \d+:\d\d to Babylon/.test(r.miss.text) && /next you can make: the \d+:\d\d to Babylon, leave by \d+:\d\d [AP]M/.test(r.miss.text) && r.miss.sw === 'T902' && r.missedAt, `too late: the next to the same place (${r.miss.text})`);
+      t.check(r.miss.s === 'miss' && /Too late for the \d+:\d\d to Babylon/.test(r.miss.text) && /next you can make: the \d+:\d\d to Babylon, leave by about \d+:\d\d [AP]M/.test(r.miss.text) && r.miss.sw === 'T902' && r.missedAt, `too late: the next to the same place (${r.miss.text})`);
       t.check(r.switched[0] === 'T902' && r.switched[1] === 15 && !r.switched[2], `Switch: the countdown moves to it (${r.switched})`);
       t.check(r.cancelled.s === 'miss' && /is cancelled/.test(r.cancelled.text) && r.cancelled.sw === 'T903', `cancelled: says so, with the next one on the line (${r.cancelled.text})`);
-      t.check(r.hereCard.s === 'here' && /you’re here/i.test(r.hereCard.text) && /Leaves in 45 min/.test(r.hereCard.text), `I'm here: when it leaves (${r.hereCard.text})`);
       t.check(r.gone[0] === '' && r.gone[1] === null, 'the countdown ends when the train leaves');
       t.check(r.goneMissed.s === 'miss' && /Too late/.test(r.goneMissed.text), `after "Too late", it stays when the train has left (${r.goneMissed.text})`);
       t.check(r.stopped[0] === null && r.stopped[1] && r.stopped[2] === null, 'Stop (✕): the countdown goes');
@@ -1738,12 +1747,11 @@ module.exports = [
           res.had = [lfGet().mine, pushPrefs.watches.length, pushPrefs.watches[0].leave];
           lfStop();
           res.kept = [pushPrefs.watches.length, pushPrefs.watches[0] && pushPrefs.watches[0].leave];
-          // I'm here: no reminder, and the one before goes.
-          pushPrefs.watches = [];
-          await lfBegin(t1, 10, true);
-          await lfBegin(t1, 0, true);
-          res.here = [(pushPrefs.watches || []).length, lfGet().remind];
-          lfStop();
+          // Over 90 minutes (the relay's longest): no reminder; without an address, no countdown.
+          res.long = lfCanRemind(t1, 91);
+          lvSetFrom(null);
+          await lfBegin(t1, 10, false);
+          res.noFrom = lfGet();
         } finally {
           board.departures = real; pushSave = realSave; pushEnable = realEnable; pushPrefs = JSON.parse(realPrefs); pushStore();
         }
@@ -1753,8 +1761,9 @@ module.exports = [
         t.check(rem.on.join() === 'true,10,true,true' && /Reminder on/.test(rem.btn), `"Tell me when it's time": the train is watched with a reminder 10 min before (${rem.on}; ${rem.btn})`);
         t.check(rem.off.join() === '0,false', `Reminder off: the watch it started goes (${rem.off})`);
         t.check(rem.had.join() === 'false,1,10' && rem.kept.join() === '1,0', `a train already watched: the reminder rides on that watch, Stop leaves the watch (${rem.had}; ${rem.kept})`);
-        t.check(rem.here.join() === '0,false', `I'm here: no reminder, the one before goes (${rem.here})`);
+        t.check(rem.long === false, 'over 90 minutes ahead: no reminder offered');
       } else t.check(true, 'this browser can’t get notifications (reminder skipped)');
+      t.check(rem.noFrom === null, 'no address: no countdown');
       // A tap on a train itself (the board's own trains).
       const id = await p.evaluate(() => { render(); const b = document.querySelector('#rows .lf-b'); return b ? b.dataset.leavefor : ''; });
       if (id) {
@@ -1764,6 +1773,26 @@ module.exports = [
         t.check(tapped.open && tapped.h === 'When do I leave?' && tapped.rid === id, `a tap on a train opens it (${JSON.stringify(tapped)})`);
         await p.evaluate(() => closeChange());
       } else t.check(true, 'no train to tap right now (skipped)');
+      // The real thing: an address typed, a train three hours from now, by the
+      // timetables. Setting out then makes it; four minutes later doesn't.
+      await p.waitForTimeout(700); // (the sheet before, closed, goes back a page)
+      await p.evaluate(() => { const dep = Date.now() / 1000 + 3 * 3600; window.lvReal = board.departures; window.lvDep = dep; const mine = [{ id: 'T999', carrier: 'lirr', train: '999', time: dep, leaves: dep, sched: dep, place: 'Babylon', line: 'Babylon Branch', tone: 'ok', status: 'On time', track: '' }]; board.departures = mine; window.lvKeep = setInterval(() => { board.departures = mine; }, 50); lvSetFrom(null); lfOpen(mine[0]); }); // (kept when the board refreshes)
+      await p.fill('#lv-q', 'nowhere at all'); await p.waitForFunction(() => /No New York City address/.test($('lv-results').textContent), null, { timeout: 8000 }).catch(() => {});
+      const none = await p.evaluate(() => $('lv-results').textContent);
+      t.check(/No New York City address by that name/.test(none), `an address that isn't found (${none})`);
+      await p.fill('#lv-q', 'eastern parkway'); await p.waitForSelector('[data-lv-from]', { timeout: 8000 });
+      await p.press('#lv-q', 'Enter');
+      await p.waitForFunction(() => lfPick && lfPick.plan, null, { timeout: 60000 }).catch(() => {});
+      const way = await p.evaluate(async () => {
+        const g = lfPick.plan, from = lvFrom(), dep = window.lvDep;
+        if (!g || !g.trip) return { g: JSON.stringify(g || null).slice(0, 200) };
+        const arr = async (T) => (await lvWay(from, g.target, T, lvCtx(from)) || { at: Infinity }).at;
+        const out = { name: from.name, min: g.min, on: await arr(g.at) <= dep - 300 + 60, after: await arr(g.at + 240) > dep - 300, way: document.querySelector('.lf-way').textContent, steps: document.querySelectorAll('.lf-steps li').length, back: whereFrom };
+        clearInterval(window.lvKeep); board.departures = window.lvReal; closeChange(); lvSetFrom(null);
+        return out;
+      });
+      t.check(way.name === '200 Eastern Parkway' && way.min > 20 && way.min < 120 && /^Walk \d+ min/.test(way.way) && way.steps >= 3 && way.back === null, `from the Brooklyn Museum: the way, its steps, how long before (${JSON.stringify(way)})`);
+      t.check(way.on && way.after, 'setting out at that time makes the train; four minutes later doesn\'t');
       // The switch at the foot.
       const sw = await p.evaluate(() => {
         const out = {};
@@ -1781,15 +1810,17 @@ module.exports = [
   },
   {
     // Leave-by option C (owner, Dec 15; board/trip.js): on My usual trip.
-    name: 'Leave-by option C: minutes set on My usual trip\'s card; its trains say when to leave, ones you can\'t make aren\'t listed, and the rest of the board doesn\'t change',
+    name: 'Leave-by option C: an address asked for on My usual trip\'s card; its trains say when to leave, ones you can\'t make aren\'t listed, and the rest of the board doesn\'t change',
     async run(h, t) {
       const p = await h.open('index.html?leave=c', { settle: 2500 });
-      const r = await p.evaluate(() => {
+      const r = await p.evaluate(async () => {
         const res = {};
         const nowS = Date.now() / 1000;
         const sync = () => { gate.userEvt = performance.now(); };
-        try { localStorage.removeItem('usualTrip'); localStorage.removeItem('tripAway'); } catch {}
-        tripAways = {};
+        try { localStorage.removeItem('usualTrip'); } catch {}
+        const realNowMin = lvNowMin, pause = () => new Promise((k) => setTimeout(k, 60));
+        lvNowMin = async () => 10;
+        lvSetFrom(null);
         const real = board.departures;
         // (A line no real train has: the board also lists trains that have just gone.)
         const mk = (id, min, extra = {}) => ({ id, carrier: 'lirr', train: id.slice(1), time: nowS + min * 60, leaves: nowS + min * 60, sched: nowS + min * 60, place: 'Testville', line: 'Test Branch', tone: 'ok', status: 'On time', track: '', ...extra });
@@ -1800,12 +1831,12 @@ module.exports = [
           const k = tripRailKey(rows[0]);
           tripSet({ k, label: 'Test Branch' });
           sync(); renderUsualTrip();
-          res.before = { btn: (box.querySelector('[data-trip-away]') || {}).textContent, rows: box.querySelectorAll('.sline.ut-rail').length, first: (box.querySelector('.sline.ut-rail') || {}).textContent };
-          box.querySelector('[data-trip-away]').click();
-          const ch = box.querySelector('#ut-away');
-          res.chooser = { shown: !!ch, btns: ch ? [...ch.querySelectorAll('[data-trip-away-m]')].map((b) => b.textContent).join('|') : '', expanded: box.querySelector('[data-trip-away]').getAttribute('aria-expanded'), focus: document.activeElement && document.activeElement.dataset.tripAwayM };
-          box.querySelector('[data-trip-away-m="10"]').click();
-          res.set = { kept: JSON.parse(localStorage.getItem('tripAway') || '{}').nyp, btn: box.querySelector('[data-trip-away]').textContent, chooser: !!box.querySelector('#ut-away'), focus: document.activeElement && document.activeElement.hasAttribute('data-trip-away') };
+          res.before = { btn: (box.querySelector('[data-lv-edit]') || {}).textContent, rows: box.querySelectorAll('.sline.ut-rail').length, first: (box.querySelector('.sline.ut-rail') || {}).textContent };
+          box.querySelector('[data-lv-edit]').click();
+          res.ask = [$('change').open, !!$('lv-q'), $('chg-h').textContent];
+          lvPicked('a:40.74844,-73.98566:Manhattan:350 5 Avenue'); await pause();
+          sync(); renderUsualTrip();
+          res.set = [$('change').open, box.querySelector('[data-lv-edit]').textContent];
           const read = () => [...box.querySelectorAll('.sline.ut-rail')].map((x) => ({ t: x.querySelector('.ut-time').textContent, lb: x.querySelector('.smins').textContent, sub: x.querySelector('.sdest small').textContent }));
           res.rows = read();
           res.note = (box.querySelector('.ut-note') || {}).textContent;
@@ -1820,32 +1851,32 @@ module.exports = [
           // Other options: no minutes on the card.
           setLeaveStyle('today');
           sync(); renderUsualTrip();
-          res.today = { btn: !!box.querySelector('[data-trip-away]'), rows: box.querySelectorAll('.sline.ut-rail').length };
+          res.today = { btn: !!box.querySelector('[data-lv-edit]'), rows: box.querySelectorAll('.sline.ut-rail').length };
           setLeaveStyle('c');
           // A subway pin (the board's own times): the card's times sooner than that dimmed, and when to leave.
           board.departures = real;
           sync(); renderSubway();
           const o = tripOptions().find((x) => x.group === 'Subway' && tripBoardRows(x.k).some((el) => el.querySelector('.lt[data-m]'))) || tripOptions().find((x) => x.group === 'Subway');
           tripSet({ k: o.k, label: o.label });
-          sync(); renderUsualTrip();
+          sync(); renderUsualTrip(); await pause(); sync(); renderUsualTrip();
           const ts = [...box.querySelectorAll('.ut-rows .lt[data-m]')].map((x) => [+x.dataset.m, x.classList.contains('cant')]);
           res.sub = { k: o.k, ts, note: (box.querySelector('.ut-note') || {}).textContent || '', rows: tripBoardRows(o.k).length, card: box.textContent.slice(0, 160) };
         } finally {
           board.departures = real;
-          tripSet(null); tripAwaySet(0);
+          lvNowMin = realNowMin; tripSet(null); lvSetFrom(null);
           sync(); renderUsualTrip();
         }
         return res;
       });
       t.check(r.before.btn === 'Leave-by' && r.before.rows === 3, `before: a Leave-by button on the card, the next three trains (${JSON.stringify(r.before)})`);
-      t.check(r.chooser.shown && r.chooser.btns === 'Off|5 min|10 min|15 min|20 min|30 min' && r.chooser.expanded === 'true' && r.chooser.focus === '0', `the minutes open on the card (${JSON.stringify(r.chooser)})`);
-      t.check(r.set.kept === 10 && r.set.btn === '10 min away' && !r.set.chooser && r.set.focus, `10 min: kept on this device for this board (${JSON.stringify(r.set)})`);
+      t.check(r.ask.join() === 'true,true,Your address', `it asks for an address (${r.ask})`);
+      t.check(r.set.join() === 'false,about 10 min away', `an address: how far it is, worked out (${r.set})`);
       const [a, b, c] = r.rows;
       t.check(r.rows.length === 3 && /Leave now/.test(a.lb) && /Track 15 · in 10 min/.test(a.sub) && /^Leave by \d+:\d\d/.test(b.lb) && c.lb === '' && /Cancelled/.test(c.sub), `the trains: the one in 8 min gone, then Leave now, Leave by, a cancelled one with none (${JSON.stringify(r.rows)})`);
       t.check(/Trains you can’t make from 10 min away aren’t listed/.test(r.note), `says why (${r.note})`);
       t.check(new RegExp(`^Leave by ${r.lateBy}`).test(r.late.lb), `a late train: from its expected time (${r.late.lb}, ${r.lateBy})`);
       t.check(r.board[0] === '' && r.board[1] === '<span class="lt" data-m="4"><b>4</b> min</span>', `the rest of the board doesn't change (${r.board.join(' ; ')})`);
-      t.check(!r.today.btn && r.today.rows === 3, 'with another option: no minutes on the card');
+      t.check(!r.today.btn && r.today.rows === 3, 'with another option: no leave-by on the card');
       if (r.sub.ts.length) {
         t.check(r.sub.ts.every(([m, dim]) => dim === (m < 10)) && /From 10 min away/.test(r.sub.note), `a subway pin: times sooner than 10 min dimmed, and when to leave (${JSON.stringify(r.sub)})`);
       } else t.check(true, `no subway times right now (skipped: ${JSON.stringify(r.sub)})`);

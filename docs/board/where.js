@@ -1308,6 +1308,7 @@ async function wtGeoAsk(q, k) {
   }
   wtGeoAsked.set(k, entry);
   if (wtGeoAsked.size > 40) wtGeoAsked.delete(wtGeoAsked.keys().next().value);
+  if (typeof lvResults === 'function') lvResults(); // (leave-by's address box: leave.js)
   // (Still what's typed: the list again.)
   const box = $(whereFromEdit ? 'wt-fq' : 'wt-q');
   if (whereShown() && box && wtNorm(box.value) === k && (!whereKey || whereFromEdit)) wtResults();
@@ -1550,6 +1551,8 @@ function wtTrips(dest, nowS, ctx = wtCtx(nowS)) {
   const first = Math.min(...out.map((x) => x.at));
   const res = out.filter((x) => !(hasBus(x) && x.at - first > 900)
     && !out.some((y) => y !== x && (hasBus(x) || hasBus(y)) && y.changes < x.changes && y.at <= x.at && y.fare != null && (x.fare == null || y.fare <= x.fare)));
+  // (Leave-by, leave.js: only the fastest is wanted.)
+  if (ctx.quick) return res.sort((a, b) => a.at - b.at);
   // The cheapest (owner, Dec 16): where the ways take an express bus ($7.25),
   // the cheapest way without one too, when it costs less and is at most an
   // hour slower (Hylan Blvd to Times Sq: the Staten Island Railway, the ferry
