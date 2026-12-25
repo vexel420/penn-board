@@ -1697,6 +1697,38 @@ module.exports = [
     },
   },
   {
+    // Dec 25 (owner, "Is the holiday schedule loaded in?", then yes to both warnings).
+    name: 'Where to: holidays (a bus company whose file lists ordinary buses on one; the MTA\'s reduced weekday bus schedule)',
+    async run(h, t) {
+      const p = await h.open('tsq.html', { settle: 1500 });
+      await loadAll(p);
+      await p.evaluate(() => wtLoadCoach());
+      const r = await p.evaluate(() => {
+        // A small file: A ignores holidays, B runs its Sunday buses on them, C has none that day.
+        const tt = { cos: ['A', 'B', 'C'], trips: [['', '', '1', 0, [], 0], ['', '', '2', 1, [], 1], ['', '', '3', 2, [], 1], ['', '', '4', 3, [], 2]],
+          dates: { 20261225: [0, 2], 20270101: [0, 2], 20270108: [0, 1, 3], 20270704: [0], 20270711: [0] } };
+        const blind = ['A', 'B', 'C'].map((c) => wtCoHolidayBlind(tt, c, '2026-12-25'));
+        const other = [wtCoHolidayBlind(tt, 'A', '2027-01-08'), wtCoHolidayBlind(tt, 'A', '2027-07-04')];
+        const real = wtCoachTT, ny = Date.parse('2026-12-25T15:00:00Z') / 1000;
+        wtCoachTT = { ...tt, ll: {}, names: {} };
+        const way = (co, at) => ({ chain: [{ kind: 'rail', rr: 'coach', co, trip: { calls: [['coach:1', at]] } }] });
+        const keep = wtNotes;
+        wtNotes = null;
+        const a = wtNotesHtml(way('A', ny)), b = wtNotesHtml(way('B', ny)), later = wtNotesHtml(way('A', ny + 14 * 86400));
+        wtNotes = { bus: [{ id: 'r', type: 'Reduced Service', head: 'Buses will run on a reduced weekday schedule', desc: '', routes: ['M15'], stops: [], trips: [] },
+          { id: 's', type: 'Detour', head: 'M15 buses are detoured', desc: '', routes: ['M15'], stops: [], trips: [] }], lirr: [], mnr: [], path: [] };
+        const bus = wtTripNotes({ chain: [{ kind: 'bus', route: 'M15' }] }).map((n) => n.text), no = wtTripNotes({ chain: [{ kind: 'bus', route: 'M1' }] }).length;
+        wtNotes = keep; wtCoachTT = real;
+        return { blind, other, a, b, later, bus, no };
+      });
+      t.check(r.blind.join() === 'true,false,false' && r.other.join() === 'false,false', `the same buses as an ordinary Friday: yes; its own holiday buses, none that day, not a holiday, a Sunday: no (${JSON.stringify([r.blind, r.other])})`);
+      t.check(/this one may not run\. Check with the company/.test(r.a) && !r.b && !r.later, `the warning on that company's way that day only, before the MTA's notices load too (${r.a})`);
+      t.check(r.bus[0] === 'Buses will run on a reduced weekday schedule. Waits not marked live are a normal weekday’s: allow longer.' && r.bus[1] === 'M15 buses are detoured' && r.no === 0, `the MTA's reduced schedule: allow longer, on its routes only (${r.bus.join(' | ')})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // Dec 25 (the owner's plan: Amtrak in Where to): Amtrak's own timetable,
     // its stops where you can't get on or off kept, no fares.
     name: 'Where to: Amtrak (Penn to Philadelphia; a train that only lets riders on at Newark isn\'t offered to get off there)',

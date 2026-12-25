@@ -2578,3 +2578,9 @@ The owner: "Can we add the new custom boards based on navigation to the desktop 
 - **About:** a sources row for it.
 - **Test:** where "Where to: Amtrak…" (Penn to Philadelphia 30th Street by the Northeast Regional; the Palmetto, 89, not offered to get off at Newark).
 - **A way without Amtrak too:** where every way listed takes Amtrak, the best way without it (`ctx.noAmtrak`), at most an hour after the first (Times Sq to Trenton: NJ Transit's train beside Amtrak's 45; the railroads test's Trenton check caught it).
+
+## Dec 25: holiday warnings in Where to (owner: "Is the holiday schedule loaded in?", then yes to both)
+- **Checked:** the subway, SIR, LIRR, Metro-North, NJ Transit, light rail, Amtrak, NYC Ferry, NY Waterway and the Staten Island Ferry all have Dec 25 and Jan 1 service. PATH uses its Sunday times on holidays (PATH publishes no holiday timetable; in 2023 it ran a Saturday schedule). MTA buses run as Sunday (no notice found to confirm it).
+- **Bus companies (`wtCoHolidayBlind`):** ShortLine, Rockland Coaches, Suburban Transit and Community Coach's files list an ordinary weekday's buses on holidays. Found from the file itself (the holiday's services the same as the nearest ordinary day of that weekday), so it stops by itself if a file adds holidays. The way says its bus may not run. Where to only: Port Authority's board lists the same companies without a warning.
+- **MTA buses on a reduced weekday schedule (Dec 28-31, from the MTA's notice, not dates here):** the notice on the way adds "Waits not marked live are a normal weekday's: allow longer."
+- **Test:** where "Where to: holidays…".

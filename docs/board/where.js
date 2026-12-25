@@ -877,11 +877,33 @@ function wtNoteCancels() {
   for (const rr of ['lirr', 'mnr']) for (const n of wtNotes[rr]) if (/cancel/i.test(`${n.type} ${n.head}`)) for (const t of wtNoteTrains(n, rr)) out.add(t);
   return out;
 }
+// A bus company's timetable that takes no account of a holiday (owner, Dec 25:
+// ShortLine, Rockland Coaches, Suburban Transit and Community Coach list an
+// ordinary Friday's buses on Christmas): on a major holiday (subwayHoliday),
+// Monday to Saturday, its services are the same as on an ordinary day of that
+// weekday, the closest its file covers. date: "2026-12-25".
+function wtCoHolidayBlind(tt, co, date) {
+  if (!tt || !tt.cos || !tt.dates || !subwayHoliday(date)) return false;
+  const noon = Date.parse(`${date}T12:00:00Z`), day = (n) => new Date(noon + n * 86400e3).toISOString().slice(0, 10);
+  if (new Date(noon).getUTCDay() === 0) return false; // (a Sunday's buses, on a Sunday)
+  const c = tt.cos.indexOf(co), mine = new Set(tt.trips.filter((t) => t[5] === c).map((t) => t[3]));
+  const svc = (d) => (tt.dates[d.replace(/-/g, '')] || []).filter((s) => mine.has(s)).sort((a, b) => a - b).join();
+  const has = svc(date);
+  if (!has) return false;
+  const other = [7, -7, 14, -14, 21, -21, 28, -28].map(day).find((d) => tt.dates[d.replace(/-/g, '')] && !subwayHoliday(d));
+  return !!other && svc(other) === has;
+}
 // The notices for a way: [{ who (a badge's html), text }], each once.
 function wtTripNotes(trip) {
-  if (!wtNotes) return [];
   const out = [], seen = new Set();
-  const add = (n, who) => { if (seen.has(n.id)) return; seen.add(n.id); out.push({ who, text: n.head || n.text, map: n.map || '', detour: /detour/i.test(`${n.type} ${n.head} ${n.desc}`) }); };
+  for (const x of trip.chain) {
+    if (x.kind !== 'rail' || x.rr !== 'coach' || !x.co || !x.trip || seen.has(x.co)) continue;
+    if (!wtCoHolidayBlind(wtRailTT('coach'), x.co, nyDayAt(x.trip.calls[0][1]).date)) continue;
+    seen.add(x.co);
+    out.push({ who: wtRailPill('coach', x.co), text: 'Holiday: this company’s timetable file lists its ordinary buses, so this one may not run. Check with the company before you go.', map: '', detour: false });
+  }
+  if (!wtNotes) return out;
+  const add = (n, who) => { if (seen.has(n.id)) return; seen.add(n.id); out.push({ who, text: (n.head || n.text) + (/\breduced\b[^.]*\bschedule/i.test(n.head || '') && wtNotes.bus.includes(n) ? '. Waits not marked live are a normal weekday’s: allow longer.' : ''), map: n.map || '', detour: /detour/i.test(`${n.type} ${n.head} ${n.desc}`) }); };
   for (const x of trip.chain) {
     if (x.kind === 'bus') { for (const n of wtNotes.bus) if (n.routes.includes(String(x.route).toUpperCase())) add(n, busBadgeText(x.route)); continue; }
     if (x.kind !== 'rail') continue;
