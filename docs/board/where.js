@@ -2444,12 +2444,49 @@ function wtResults() {
   } else {
     const rec = wtRecent().map(wtStation).filter(Boolean);
     // (Choosing where from: this board first, to go back to it.)
-    const here = from ? `<ul class="wt-list wt-here"><li><button type="button" class="wt-res" data-wt-from=""><span class="wt-nm"><b>${esc(HUB.short || HUB.name)}</b><small>This board</small></span></button></li></ul>` : '';
+    // (And where you are now, from the phone's location, Dec 25: wtLocate.)
+    const loc = from && navigator.geolocation ? `<li><button type="button" class="wt-res wt-place" data-wt-locate=""${wtLocating ? ' aria-busy="true"' : ''}><span class="wt-nm"><b>${WT_PIN}Where I am now</b><small>${wtLocating ? 'Finding where you are…' : 'Uses your location; it stays on this device'}</small></span></button></li>` : '';
+    const here = from ? `<ul class="wt-list wt-here"><li><button type="button" class="wt-res" data-wt-from=""><span class="wt-nm"><b>${esc(HUB.short || HUB.name)}</b><small>This board</small></span></button></li>${loc}</ul>${wtLocateSay ? `<p class="cm-live wt-loc-say" role="status">${esc(wtLocateSay)}</p>` : ''}` : '';
     html = here + (rec.length ? `<h3 class="wt-h">Recent</h3><ul class="wt-list" id="wt-results">${rec.map(row).join('')}</ul>`
       : `<p class="cm-live" id="wt-results">${from ? 'Or any of the 496 subway and Staten Island Railway stations, a LIRR, Metro-North, NJ Transit or PATH station, or a New York City address, with the MTA’s live times for the subway’s first train from there.'
         : `Any of the 496 subway and Staten Island Railway stations, a LIRR, Metro-North, NJ Transit or PATH station, or a New York City address. The ways there start ${whereFrom ? `at ${esc(wtFromName())}, with the MTA’s live times` : 'here, with this board’s live times'} for the first train.`}</p>`);
   }
   $('chg-below').innerHTML = html;
+}
+// Starting from where you are now (owner's plan, Dec 25: "start from where I
+// am now"): the phone's location, once, as a place (wtPlace, the same as an
+// address: the closest stations within a 20-minute walk, each with its walk).
+// Outside New York City, where places aren't worked out, the closest station
+// listed within that walk (a railroad's in New Jersey or up the Hudson…).
+// Nothing is sent anywhere, and it isn't kept among the recent places.
+let wtLocating = false, wtLocateSay = '';
+function wtLocate() {
+  if (wtLocating) return;
+  wtLocating = true; wtLocateSay = ''; wtResults();
+  const done = (say) => { wtLocating = false; wtLocateSay = say || ''; };
+  navigator.geolocation.getCurrentPosition((pos) => {
+    const ll = [pos.coords.latitude, pos.coords.longitude];
+    let key = null;
+    if (wtInCity(ll)) key = wtPlaceKey(ll, '', 'Where you are');
+    else {
+      let best = null;
+      for (const e of [...(wtStationList() || []), ...wtRailList()]) for (const id of e.ids) {
+        const sl = wtStopLL(id), m = sl ? walkMin(ll, sl) : Infinity;
+        if (m <= WT_PLACE_WALK && (!best || m < best.m)) best = { key: e.key, m };
+      }
+      if (best) key = best.key;
+    }
+    if (!key || !wtStation(key)) { done('There’s no station listed within a 20-minute walk of where you are. Type a station or a New York City address instead.'); if (whereShown() && whereFromEdit) wtResults(); return; }
+    done();
+    if (!whereShown() || !whereFromEdit) return;
+    whereFrom = key; whereFromEdit = false; whereSel = null;
+    $('chg-top').innerHTML = '';
+    renderWhere(); $('change').querySelector('.cm-body').scrollTop = 0;
+    setTimeout(() => { const el = whereKey ? document.querySelector('[data-wt-from-edit]') : $('wt-q'); if (el && whereShown()) el.focus(); }, 30);
+  }, (err) => {
+    done(err && err.code === 1 ? 'Location is off for this site. Turn it on in your browser’s settings, or type where you’re starting.' : 'Couldn’t find where you are. Try again, or type where you’re starting.');
+    if (whereShown() && whereFromEdit) wtResults();
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 }
 function openWhere() {
   changeOpen = { id: 'where' };
@@ -2484,7 +2521,8 @@ document.addEventListener('click', (e) => {
     renderWhere(); $('change').querySelector('.cm-body').scrollTop = 0; after();
     return;
   }
-  if (e.target.closest('[data-wt-from-edit]')) { whereFromEdit = true; $('chg-top').innerHTML = ''; wtFromView(true); return; }
+  if (e.target.closest('[data-wt-locate]')) { wtLocate(); return; }
+  if (e.target.closest('[data-wt-from-edit]')) { wtLocateSay = ''; whereFromEdit = true; $('chg-top').innerHTML = ''; wtFromView(true); return; }
   if (e.target.closest('[data-wt-from-cancel]')) { whereFromEdit = false; $('chg-top').innerHTML = ''; renderWhere(); after(true); return; }
   const m = e.target.closest('[data-wtmap]');
   if (m) { wtPick(m.dataset.wtmap); return; }

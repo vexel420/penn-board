@@ -716,6 +716,62 @@ module.exports = [
     },
   },
   {
+    // Dec 25 (the owner's plan: "start from where I am now").
+    name: 'Where to: From where I am now (the location, as an address; outside the city, the closest station; location off)',
+    async run(h, t) {
+      const p = await h.open('tsq.html', { settle: 2000 });
+      await loadAll(p);
+      await p.evaluate(async () => {
+        try { localStorage.removeItem('whereRecent'); } catch {}
+        const orig = wtCtx;
+        wtCtx = (nowS) => ({ ...orig(nowS), nowM: 12 * 60, day: () => 'weekday', live: { ok: false, by: new Map() }, closed: new Map() });
+        await wtRailLoad();
+      });
+      await p.context().grantPermissions(['geolocation']);
+      await p.context().setGeolocation({ latitude: 40.6712, longitude: -73.9636 }); // by the Brooklyn Museum
+      await p.evaluate(() => openWhere());
+      await p.waitForFunction(() => document.getElementById('wt-q'), null, { timeout: 20000 });
+      await p.fill('#wt-q', 'Bedford Av');
+      await p.waitForFunction(() => document.querySelector('#wt-results [data-wt]'), null, { timeout: 10000 });
+      await p.tap('#wt-results [data-wt]');
+      await p.waitForTimeout(500);
+      await p.tap('.wt-from [data-wt-from-edit]');
+      await p.waitForTimeout(300);
+      const btn = await p.evaluate(() => { const b = document.querySelector('.wt-here [data-wt-locate]'); return b && b.textContent; });
+      t.check(btn === 'Where I am nowUses your location; it stays on this device', `under This board: Where I am now (${btn})`);
+      await p.tap('.wt-here [data-wt-locate]');
+      await p.waitForFunction(() => !whereFromEdit && document.querySelector('#chg-below .wt-card .legs li'), null, { timeout: 20000 }).catch(() => {});
+      const a = await p.evaluate(() => {
+        const card = document.querySelector('#chg-below .wt-card');
+        return { from: (document.querySelector('.wt-from b') || {}).textContent, pin: !!document.querySelector('.wt-from .wt-pin'), key: whereFrom, trips: whereTrips.map((x) => x.fromPlace && x.fromPlace.name),
+          first: card ? card.querySelector('.legs li').lastElementChild.textContent : '', recent: localStorage.getItem('whereRecent') || '', make: (document.querySelector('.wt-make-a') || {}).href || '' };
+      });
+      t.check(a.from === 'Where you are' && a.pin && /^a:40\.6712\d*,-73\.9636\d*::Where you are$/.test(a.key) && a.trips.length && a.trips.every((x) => x === 'Where you are'), `From: where you are, as an address (${JSON.stringify([a.from, a.key, a.trips])})`);
+      t.check(/^Walk to .+ \(about \d+ min\)/.test(a.first || ''), `the first step: walk to a station near (${a.first})`);
+      t.check(!/40\.67/.test(a.recent) && !/40\.67/.test(a.make), `the location isn't kept among the recent places or put in a link (${a.recent} ${a.make})`);
+      // Outside the city: the closest station within a walk (Princeton Junction's NJ Transit).
+      await p.context().setGeolocation({ latitude: 40.3165, longitude: -74.6232 });
+      await p.tap('.wt-from [data-wt-from-edit]'); await p.waitForTimeout(300);
+      await p.tap('.wt-here [data-wt-locate]');
+      await p.waitForFunction(() => !whereFromEdit, null, { timeout: 15000 }).catch(() => {});
+      const b = await p.evaluate(() => ({ key: whereFrom, from: (document.querySelector('.wt-from b') || {}).textContent }));
+      t.check(/^r:njt:/.test(b.key || '') && /Princeton J/i.test(b.from || ''), `outside the city: the closest station (${JSON.stringify(b)})`);
+      // Far from any station, and with location off: said, and still choosing.
+      await p.context().setGeolocation({ latitude: 39.2, longitude: -75.9 });
+      await p.tap('.wt-from [data-wt-from-edit]'); await p.waitForTimeout(300);
+      await p.tap('.wt-here [data-wt-locate]');
+      await p.waitForFunction(() => document.querySelector('.wt-loc-say'), null, { timeout: 15000 }).catch(() => {});
+      const c = await p.evaluate(() => ({ say: (document.querySelector('.wt-loc-say') || {}).textContent, edit: whereFromEdit, key: whereFrom }));
+      t.check(/no station listed within a 20-minute walk/.test(c.say || '') && c.edit && /^r:njt:/.test(c.key || ''), `far from any station: said, From unchanged (${JSON.stringify(c)})`);
+      await p.evaluate(() => { navigator.geolocation.getCurrentPosition = (ok, bad) => setTimeout(() => bad({ code: 1 }), 10); });
+      await p.tap('.wt-here [data-wt-locate]');
+      await p.waitForFunction(() => /Location is off/.test((document.querySelector('.wt-loc-say') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+      t.check(/Location is off for this site/.test(await p.evaluate(() => (document.querySelector('.wt-loc-say') || {}).textContent || '')), 'location off: says how to turn it on');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // Owner, Dec 15: "I want to incorporate a map feature into the where to
     // feature to give better guidance for people who are visual learners."
     name: 'Where to: the map of a way (its lines in their colours along the track, where to change and get off); "Show on map"',

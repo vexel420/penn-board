@@ -127,6 +127,7 @@
       <li>Notifications are off until you turn them on. While they’re on, this site’s server keeps your browser’s push address and what you asked to hear about, such as lines, venues and the trains you’re watching, so it can send the alerts. Turning notifications off deletes them. A watched train is dropped within 3 hours of leaving.</li>
       <li>Live times are fetched through this site’s server, which doesn’t save who asks.</li>
       <li>What you type in Where to, and in the map of the boards’ search, is also sent from your browser to NYC GeoSearch, the NYC Department of City Planning’s address search, to look for an address by that name. Like any website, it sees your connection. The places you pick stay in this browser.</li>
+      <li>Where I am now in Where to, and Near me on the map of the boards, use your device’s location only when you tap them, after your browser asks. It’s used in this page to find the stations near you and isn’t sent anywhere or kept.</li>
       <li>The pages are hosted on GitHub Pages and the server runs on Cloudflare. Fonts load from Google Fonts and maps from OpenStreetMap’s tile servers. Like any website, these services see your connection.</li>
     </ul>
   </main>
@@ -135,7 +136,7 @@
     <p>Departures NYC · An independent project, not affiliated with or licensed by the MTA, NJ Transit, the Port Authority, Amtrak or NYC DOT.</p>
   </footer>
 </div>
-<script src="config.js?v=202612242359"></script>
+<script src="config.js?v=202612250004"></script>
 <script>
   // Citi Bike, when it's on (config.js), or in this browser (a board's ?citibike=1).
   try { if (window.CITIBIKE_GBFS || localStorage.getItem('citibike') === '1') document.getElementById('about-citibike').hidden = false; } catch { if (window.CITIBIKE_GBFS) document.getElementById('about-citibike').hidden = false; }
