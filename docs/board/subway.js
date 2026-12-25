@@ -904,6 +904,8 @@ function untilText(n) {
 // in the notice (owner, Nov 24: it was cut off).
 const leadsIn = (n) => /(:|following[^.]*)\s*$/i.test(String(n.text || '').trim()) && String(n.desc || n.more || '').trim();
 function noticeFull(n) {
+  // (NJ Transit's "Click HERE": the link to its advisory, feeds.js clickHere.)
+  if (n.url && !leadsIn(n)) return PennFeeds.clickHere(noticeText(n.text), n.url);
   if (!leadsIn(n)) return noticeText(n.text);
   const rows = String(n.desc || n.more).split(/\n+/).map((x) => x.trim()).filter(Boolean)
     .map((x) => (/:$/.test(x) && x.length < 40 ? `<b>${noticeText(x)}</b>` : noticeText(x)));

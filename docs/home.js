@@ -93,10 +93,10 @@
     for (const id of swFavs()) {
       const d = BoardSummary.get(id), h = swHub(id);
       if (!d || !h) continue;
-      for (const n of d.notes || (d.alert ? [{ text: d.alert, urgent: d.alertUrgent }] : [])) {
+      for (const n of d.notes || (d.alert ? [{ text: d.alert, url: d.alertUrl, urgent: d.alertUrgent }] : [])) {
         const k = String(n.text).replace(/\s+/g, ' ').trim();
         if (!k) continue;
-        if (!by.has(k)) by.set(k, { text: n.text, urgent: false, hubs: [] });
+        if (!by.has(k)) by.set(k, { text: n.text, url: n.url || '', urgent: false, hubs: [] });
         const a = by.get(k);
         a.urgent = a.urgent || n.urgent;
         if (!a.hubs.includes(h)) a.hubs.push(h);
@@ -107,7 +107,7 @@
   function drawAlerts(list) {
     const box = $('home-alerts');
     if (editing || !alertsOpen || !list.length) { box.hidden = true; box.innerHTML = ''; box.dataset.html = ''; return; }
-    const html = `<ul class="ha-list">${list.map((a) => `<li class="ha${a.urgent ? ' urgent' : ''}"><p class="ha-t"><span aria-hidden="true">⚠</span> ${BoardSummary.noticeHtml(a.text)}</p>`
+    const html = `<ul class="ha-list">${list.map((a) => `<li class="ha${a.urgent ? ' urgent' : ''}"><p class="ha-t"><span aria-hidden="true">⚠</span> ${BoardSummary.noteHtml(a.text, a.url)}</p>`
       + `<p class="ha-on">On ${a.hubs.map((h) => `<a href="${swEsc(h.page)}">${swEsc(swName(h))}</a>`).join(', ')}</p></li>`).join('')}</ul>`;
     box.hidden = false;
     if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
@@ -174,6 +174,7 @@
     if (x) { removeBoard(x.dataset.remove); return; }
     // (Anywhere on a card opens its board, as its name does.)
     if (suppressClick) { e.preventDefault(); suppressClick = false; return; }
+    if (e.target.closest('.hc-b a[href]')) return; // (a link in it, a notice's "Click HERE": its own page)
     const body = !editing && e.target.closest('.hc-b');
     if (body) { const a = body.parentElement.querySelector('a.hc-h'); if (a) location.href = a.href; }
   }, true);

@@ -2303,6 +2303,7 @@ body.leave-b #rows li.row:not(.departed):not(.stop) { cursor: pointer; }
 .hc-times { display: block; font: 600 .8rem/1.3 "Archivo", sans-serif; color: #b5beb2; margin-top: .1rem; }
 .hc-al { margin: .35rem 0 .15rem; font: 700 .8rem/1.35 "Archivo", sans-serif; color: #ffb627; background: #2a2116; border-radius: 9px; padding: .45rem .6rem; }
 .hc-al.urgent { color: #ffc9bd; background: #3a1d18; }
+.note-here { color: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: .15em; padding: .35em .15em; margin: 0 -.15em; }
 .hc-al small { font-weight: 600; opacity: .85; }
 .hc-wait { margin: .55rem 0; color: #b5beb2; font-size: .88rem; }
 .home-acts { display: flex; gap: .6rem; margin: 1rem 0 .4rem; max-width: 36rem; }

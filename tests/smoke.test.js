@@ -234,6 +234,39 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 25, on Secaucus's card on Home: "Click here should open to a
+    // link to the advisory". NJ Transit's message, in its own form (MSG_URL).
+    name: 'NJ Transit\'s "Click HERE" opens its advisory: on Home\'s card (not the board), in the alerts list, on the board; no other site\'s link',
+    async run(h, t) {
+      const url = 'https://www.njtransit.com/node/1', msg = (id, text, u) => ({ MSG_TYPE: 'banner', MSG_TEXT: text, MSG_ID: id, MSG_LINE_SCOPE: '', MSG_STATION_SCOPE: '', MSG_URL: u });
+      const body = JSON.stringify({ STATION: 'SE', ITEMS: [], ARRIVALS: [], MESSAGES: [msg('1', 'NJ TRANSIT monitoring sample weather, delays possible. Click HERE for more information.', url), msg('2', 'Click here for a prize', 'https://example.com/x'), msg('3', 'Elevator out', url)] });
+      const p = await h.open('stg.html', { settle: 300 });
+      await p.context().route(/\/njt\?station=SE/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body }));
+      await p.context().route(/njtransit\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'the advisory' }));
+      await p.evaluate(() => localStorage.setItem('myBoards', '["se"]'));
+      await p.goto(p.url().replace(/[^/]*$/, 'home.html'));
+      await p.waitForSelector('.hc-al a.note-here', { timeout: 30000 }).catch(() => {});
+      const c = await p.evaluate(() => { const a = document.querySelector('.hc-al a.note-here'); return a && { href: a.href, target: a.target, words: a.firstChild.textContent }; });
+      t.check(c && c.href === url && c.target === '_blank' && c.words === 'Click HERE', `Home's card: "Click HERE" is a link to the advisory (${JSON.stringify(c)})`);
+      if (c) {
+        const [tab] = await Promise.all([p.context().waitForEvent('page', { timeout: 8000 }).catch(() => null), p.tap('.hc-al a.note-here')]);
+        await p.waitForTimeout(500);
+        t.check(tab && tab.url() === url && /home\.html/.test(p.url()), `a tap opens the advisory, Home stays (${tab && tab.url()}; ${p.url().split('/').pop()})`);
+        if (tab) await tab.close();
+      }
+      await p.tap('#home-al'); await p.waitForTimeout(300);
+      const l = await p.evaluate(() => [...document.querySelectorAll('#home-alerts .ha-t')].filter((x) => /sample weather|prize|Elevator out$/.test(x.textContent)).map((x) => `${/sample/.test(x.textContent) ? 'weather' : /prize/.test(x.textContent) ? 'prize' : 'elevator'}:${(x.querySelector('a') || {}).href || ''}`).sort().join());
+      t.check(l === `elevator:,prize:,weather:${url}`, `the alerts list: linked there too; not to another site, nor where the words aren't (${l})`);
+      await p.goto(p.url().replace(/[^/]*$/, 'se.html'));
+      await p.waitForFunction(() => typeof board !== 'undefined' && board && document.querySelector('a.note-here'), null, { timeout: 30000 }).catch(() => {});
+      const b = await p.evaluate(() => [...new Set([...document.querySelectorAll('a.note-here')].map((a) => a.href))].join());
+      t.check(b.split(',').includes(url) && !/example/.test(b), `Secaucus's own board: linked (${b})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.evaluate(() => localStorage.removeItem('myBoards'));
+      await p.close2();
+    },
+  },
+  {
     // Route me, step 3 (owner, Dec 15: "non hub boards can exist if you are seeking
     // directions"): a board for any subway station, station.html?s=<stop id>, made from
     // the MTA's list of stations (subway-stations.js) and that station's own timetable

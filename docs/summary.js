@@ -26,6 +26,8 @@
   // A notice's words, with the MTA's [A] line codes drawn as bullets.
   // (The MTA writes a shuttle [S]: drawn as the shuttles' grey S.)
   const noticeHtml = (text) => esc(text).replace(/\[([A-Z0-9]{1,3})\]/g, (m, r) => (r === 'S' ? bullet('GS', 'inl') : LINE[route0(r)] ? bullet(r, 'inl') : m));
+  // (NJ Transit's "Click HERE": the link to its advisory, feeds.js clickHere.)
+  const noteHtml = (text, url) => (url && window.PennFeeds ? PennFeeds.clickHere(noticeHtml(text), url) : noticeHtml(text));
   const plainNotice = (text) => String(text || '').replace(/\[([A-Z0-9]{1,3})\]/g, '$1');
   const clockText = (t) => {
     const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(new Date(t * 1000));
@@ -78,9 +80,9 @@
     const rail = (h.rails || []).length > 0 || !!h.busTerminal;
     const notices = noticesNow(b);
     const out = { id: h.id, at: b.at || nowS, rail, deps: rail ? nextDepartures(b, nowS, 3) : [], lines: [],
-      alerts: notices.length, alert: notices[0] ? notices[0].text : '', alertUrgent: !!(notices[0] && notices[0].urgent),
+      alerts: notices.length, alert: notices[0] ? notices[0].text : '', alertUrl: (notices[0] && notices[0].url) || '', alertUrgent: !!(notices[0] && notices[0].urgent),
       // (Every notice in effect, for Home's list of the alerts on your boards.)
-      notes: notices.slice(0, 40).map((n) => ({ text: n.text, urgent: !!n.urgent })) };
+      notes: notices.slice(0, 40).map((n) => ({ text: n.text, url: n.url || '', urgent: !!n.urgent })) };
     // Subway boards, and rail boards with no departures in the next while (late at night): their subway.
     if (!rail || !out.deps.length) out.lines = nextByLine(h, b, nowS, 3);
     const src = b.sources || {};
@@ -162,9 +164,9 @@
     const nowS = Date.now() / 1000;
     const rows = d.deps.map((r) => depRowHtml(r, nowS)).join('') + d.lines.map((r) => lineRowHtml(r, nowS)).join('');
     const none = rows ? '' : `<p class="hc-wait">${d.down ? 'No live times right now: open the board for its timetable.' : 'No departures in the next while.'}</p>`;
-    const al = d.alert ? `<p class="hc-al${d.alertUrgent ? ' urgent' : ''}"><span aria-hidden="true">⚠</span> ${noticeHtml(d.alert)}${d.alerts > 1 ? ` <small>+${d.alerts - 1} more</small>` : ''}</p>` : '';
+    const al = d.alert ? `<p class="hc-al${d.alertUrgent ? ' urgent' : ''}"><span aria-hidden="true">⚠</span> ${noteHtml(d.alert, d.alertUrl)}${d.alerts > 1 ? ` <small>+${d.alerts - 1} more</small>` : ''}</p>` : '';
     return rows + none + al;
   }
 
-  window.BoardSummary = { load, put, get: (id) => (state.get(id) || {}).data || null, line, bodyHtml, bullet, noticeHtml, plainNotice, clockText, on: (f) => subs.add(f), off: (f) => subs.delete(f) };
+  window.BoardSummary = { load, put, get: (id) => (state.get(id) || {}).data || null, line, bodyHtml, bullet, noticeHtml, noteHtml, plainNotice, clockText, on: (f) => subs.add(f), off: (f) => subs.delete(f) };
 })();

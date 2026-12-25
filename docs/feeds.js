@@ -871,11 +871,19 @@ function njtActiveNow(text) {
   }
   return !any || active;
 }
+// NJ Transit's "Click HERE for more information" (owner, Dec 25: "Click here
+// should open to a link to the advisory"): each message comes with its own page
+// on njtransit.com (MSG_URL). Only an https page there is taken.
+function njtAdvisory(u) {
+  try { const x = new URL(String(u || '')); return x.protocol === 'https:' && /^(www\.)?njtransit\.com$/.test(x.hostname) ? x.href : ''; } catch { return ''; }
+}
+// Those words in a notice's text (already made safe) as the link to its page.
+const clickHere = (html, url) => (url ? html.replace(/\bclick here\b/i, (w) => `<a class="note-here" href="${url.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" target="_blank" rel="noopener">${w}<span class="sr"> (NJ Transit’s advisory, opens in a new tab)</span></a>`) : html);
 function njtNotices(messages) {
   const seen = new Set();
   return (messages || []).filter((m) => m && m.MSG_TEXT).map((m) => ({
     id: `njt-${m.MSG_ID || m.MSG_TEXT.slice(0, 40)}`, carrier: 'njt', type: 'Service notice',
-    urgent: URGENT.test(m.MSG_TEXT) || /cancel/i.test(m.MSG_TEXT), lines: [], text: m.MSG_TEXT.trim(), activeNow: njtActiveNow(m.MSG_TEXT),
+    urgent: URGENT.test(m.MSG_TEXT) || /cancel/i.test(m.MSG_TEXT), lines: [], text: m.MSG_TEXT.trim(), url: njtAdvisory(m.MSG_URL), activeNow: njtActiveNow(m.MSG_TEXT),
   })).filter((n) => !seen.has(n.text) && seen.add(n.text));
 }
 // In the browser: through the relay, which holds the owner's login.
@@ -1153,7 +1161,7 @@ async function upcomingNotices(feed) {
   return parseAlerts(raw, () => true).map((n) => ({ ...n, id: `preview-${n.id}`, carrier: feed === 'lirr' ? 'lirr' : 'subway', preview: true }));
 }
 
-return { board, busTerminalRows, mergeRailNotices, njtActiveNow, upcomingNotices, weekendNotices, parsePathAlerts, relayPathAlerts, parseNjt, njtNotices, reachableFromPenn, source, get, now, nyToEpoch, parsePath, relayPath,
+return { board, busTerminalRows, mergeRailNotices, clickHere, njtActiveNow, upcomingNotices, weekendNotices, parsePathAlerts, relayPathAlerts, parseNjt, njtNotices, reachableFromPenn, source, get, now, nyToEpoch, parsePath, relayPath,
   // Shared with the Grand Central page (docs/gct.js).
   parseTripUpdates, parseRtAlerts, parseAlerts, alertUrl, subwayRules: () => subwayRules, serviceAt, trackKind, patternOf, diamondTrain, expressAfter, specialRun, lirrStationName: stationName, LIRR_BRANCHES, URGENT };
 });
