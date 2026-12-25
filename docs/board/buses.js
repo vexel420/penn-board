@@ -135,7 +135,7 @@ function renderHubBuses() {
       : `<span class="sb-dim">${hubBuses.has(b.stop) ? 'none due soon' : 'no live times'}</span>`;
     // The MTA's alerts for this route in effect now: a pill that opens to them, like the subway's (owner, Nov 26).
     const nowS = t / 1000;
-    const ns = busAlerts.filter((a) => a.start <= nowS && a.mine.includes(ln)).map((a) => ({ id: `bus-${a.id}`, text: a.head, desc: a.desc, periods: [[a.start, a.end]] }));
+    const ns = busAlerts.filter((a) => a.start <= nowS && a.mine.includes(ln)).map((a) => ({ id: `bus-${a.id}`, text: a.head, desc: a.desc, map: a.map, detour: a.detour, periods: [[a.start, a.end]] }));
     const chg = ns.length ? pills(dropPill(`bus|${b.stop}|${ln}`, 'Service change', 'warn', ns)) : '';
     // How full the next bus is, when Bus Time says it's filling up (owner, Nov 30).
     const nextBus = (hubBuses.get(b.stop) || []).filter((x) => mine(b, ln)(x) && x.at && Date.parse(x.at) >= t - 30000).sort((x, y) => Date.parse(x.at) - Date.parse(y.at))[0];

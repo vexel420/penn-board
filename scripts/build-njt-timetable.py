@@ -47,6 +47,51 @@ def title(s):
     return re.sub(r'([-/])([a-z])', lambda m: m.group(1) + m.group(2).upper(), t).replace(' St.', ' St')
 
 
+def fix_nights(doc):
+    """Trains after midnight that NJ Transit's file dates a day late.
+
+    A train at 1:22 AM on Saturday is Friday's, at 25:22. The file has the 3805
+    (Penn to Trenton, 25:22) that way, on Sunday to Thursday nights but not
+    before a holiday, and the 7805, the same train on the other nights, by the
+    day it runs: Saturdays, Sundays and holidays. So on Sunday nights both leave
+    at 1:22, and on Friday nights and the night into a holiday there's none
+    (Dec 25, 2026, 1:22 AM: NJ Transit's live list had the 7805). Where two
+    trains of a line leave one station for the same end at the same minute of
+    the same night, and moving one of them a day earlier clears every such
+    night, it's moved. Returns what it moved.
+    """
+    day = lambda d, k: (datetime.datetime.strptime(d, '%Y%m%d') + datetime.timedelta(days=k)).strftime('%Y%m%d')
+    runs = defaultdict(set)
+    for d, v in doc['dates'].items():
+        for s in v:
+            runs[s].add(d)
+    same = defaultdict(list)
+    for t in doc['trips']:
+        if t[4][1] >= 24 * 60:
+            same[(t[0], t[4][0], t[4][-2], t[4][1])].append(t)
+    moved = []
+    for ts in same.values():
+        for a in ts:
+            others = [b for b in ts if b is not a and b[2] != a[2]]
+            clash = [b for b in others if runs[a[3]] & runs[b[3]]]
+            early = {day(d, -1) for d in runs[a[3]]}
+            if not clash or any(early & runs[b[3]] for b in others):
+                continue
+            # (Not both: the other would clear it too, and nothing tells which is wrong.)
+            if any(not ({day(d, -1) for d in runs[b[3]]} & runs[a[3]]) for b in clash):
+                continue
+            name = f"{doc['svc'][a[3]]} a day earlier"
+            if name not in doc['svc']:
+                doc['svc'].append(name)
+            a[3] = doc['svc'].index(name)
+            runs[a[3]] = early
+            for d in early:
+                if d in doc['dates'] and a[3] not in doc['dates'][d]:
+                    doc['dates'][d].append(a[3])
+            moved.append(a[2])
+    return moved
+
+
 def main(path):
     z = zipfile.ZipFile(path)
     names = set(z.namelist())
@@ -93,7 +138,10 @@ def main(path):
            'svc': sorted(svc_ix, key=svc_ix.get),
            'dates': {d: sorted(svc_ix[x] for x in v if x in svc_ix) for d, v in sorted(dates.items()) if v & set(svc_ix)},
            'trips': out}
+    moved = fix_nights(doc)
     OUT.write_text(json.dumps(doc, separators=(',', ':')))
+    if moved:
+        print('Moved to the night before (fix_nights):', ', '.join(moved))
     from_penn = sum(1 for x in out if stop_ix[PENN] in x[4][0:-2:2])
     print(f'Wrote {OUT} ({OUT.stat().st_size // 1024} KB): {len(out)} trains ({from_penn} leave Penn), {len(doc["dates"])} dates')
 

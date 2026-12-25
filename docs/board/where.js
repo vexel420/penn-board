@@ -134,15 +134,19 @@ const HUB_STATION_IDS = new Set((HUB.stations || []).map((x) => x.id));
 
 // ---------- service changes, step-free ----------
 // The board's notices that say a line isn't stopping at stations now
-// (maps.js changeModel): line -> those stations.
+// (maps.js changeLines, for each line a notice names): line -> those stations;
+// "line|N" or "line|S" when it's about the trains one way only (Dec 25:
+// "Downtown [1] skips 125 St" kept Where to from offering the uptown 1 there too).
 function netClosed() {
   const out = new Map();
-  if (typeof changeModel !== 'function' || !subwayData) return out;
+  if (typeof changeLines !== 'function' || !subwayData) return out;
   for (const n of (board && board.notices && board.notices.subway) || []) {
-    const m = changeModel(n);
-    if (!m) continue;
-    if (!out.has(m.route)) out.set(m.route, new Set());
-    for (const id of m.closed) out.get(m.route).add(id);
+    for (const [r, ids] of changeLines(n)) {
+      if (!ids.size) continue;
+      const dir = noticeDir(n), k = dir ? `${r}|${dir}` : r;
+      if (!out.has(k)) out.set(k, new Set());
+      for (const id of ids) out.get(k).add(id);
+    }
   }
   return out;
 }
@@ -339,7 +343,41 @@ function wtRailDeps(id, from, to) {
   while (lo < hi) { const m = (lo + hi) >> 1; if (l[m].dep < from) lo = m + 1; else hi = m; }
   const out = [];
   for (let i = lo; i < l.length && l[i].dep <= to; i++) out.push(l[i]);
-  return out;
+  return r.rr === 'njt' ? wtNjtLive(id, out, from, to, tt) : out;
+}
+// NJ Transit's trains from this board's own station, by its live list. The
+// timetable file has some trains after midnight a day late: Penn to Trenton at
+// 1:22 AM (7805) runs on Saturdays and holidays, and the file has it the nights
+// after those (Dec 25: the board listed it, and Where to went on to the 5:10).
+// Others it has under the other schedule's number: the 3803, at 12:43 AM, was
+// the 7803. So: a train on the live list and not in the file is added, with
+// the stops and times NJ Transit lists, in place of the file's at the same time
+// on the same line to the same end, if that one's not on the list.
+const WT_NJT_LINE = { NEC: 'NEC', NJCL: 'NJCL', RARV: 'RARV', PASC: 'PASC', 'M&E': 'MNE', MOBO: 'BNTNM', MAIN: 'MNBN', BERG: 'MNBN' };
+const wtNjtTrips = new WeakMap(); // a live row → its trip (the same one each time)
+const wtNjtKnown = { tt: null, by: new Map() }; // train number → [line, going to], from the file
+function wtNjtTrip(d, id, tt) {
+  if (wtNjtTrips.has(d)) return wtNjtTrips.get(d);
+  if (wtNjtKnown.tt !== tt) { wtNjtKnown.tt = tt; wtNjtKnown.by = new Map(tt.trips.map((x) => [trainNo(x[2]), [x[0], x[1]]])); }
+  const n = trainNo(d.train), [route, head] = wtNjtKnown.by.get(n) || [WT_NJT_LINE[d.lineCode]];
+  const calls = [[id, d.sched], ...(d.calls || []).filter(([c, t]) => tt.ll[c] && t >= d.sched).map(([c, t]) => [`njt:${c}`, t])];
+  const trip = route && calls.length > 1 ? { rr: 'njt', route, head: head || wtRailName(calls[calls.length - 1][0]), train: n, calls } : null;
+  wtNjtTrips.set(d, trip);
+  return trip;
+}
+function wtNjtLive(id, list, from, to, tt) {
+  if (!(HUB.rails || []).includes('njt') || id !== `njt:${HUB.njtStation || 'NY'}`) return list;
+  const rows = ((typeof board !== 'undefined' && board && board.departures) || []).filter((d) => d.carrier === 'njt' && d.sched && d.tone !== 'departed');
+  const on = new Set(rows.map((d) => trainNo(d.train))), end = (x) => x.calls[x.calls.length - 1][0];
+  let out = list;
+  for (const d of rows) {
+    if (d.sched < from || d.sched > to) continue;
+    const mine = out.find((e) => e.trip.train === trainNo(d.train) && Math.abs(e.dep - d.sched) < 3 * 3600), trip = mine ? mine.trip : wtNjtTrip(d, id, tt);
+    if (!trip) continue;
+    out = out.filter((e) => e === mine || on.has(e.trip.train) || e.trip.route !== trip.route || Math.abs(e.dep - d.sched) > 120 || end(e.trip) !== end(trip));
+    if (!mine) out.push({ dep: d.sched, trip, i: 0 });
+  }
+  return out === list ? list : out.sort((a, b) => a.dep - b.dep);
 }
 // The walks between railroad stations and the subway's (and the other
 // railroads'): stop -> [[stop, min]], once the timetables are in. `all`: also
@@ -793,26 +831,7 @@ const WT_NOTE_FEEDS = {
 };
 let wtNotes = null, wtNotesAt = 0, wtNotesLoading = null;
 const wtNoteText = (t) => { const tr = (t && t.translation) || []; return String((tr.find((x) => x.language === 'en') || tr.find((x) => !/html/.test(x.language || '')) || {}).text || '').replace(/\s+/g, ' ').trim(); };
-// A notice's own map (Dec 22, "show where a detoured bus goes"): the MTA
-// links each detour's map, a picture on its alerts file server, from the
-// notice ("See detour map"). Neither the alerts feed nor Bus Time gives the
-// detour's streets as a line to draw (HANDOFF.md, Dec 22). The link is kept
-// only when it's an image or PDF there, over https.
-const WT_NOTE_MAP_HOST = /^(alerts\.)?files\.mta\.info$/;
-function wtNoteMap(a) {
-  for (const f of [a.description_text, a.header_text]) {
-    for (const tr of (f && f.translation) || []) {
-      if (!/html/.test(tr.language || '')) continue;
-      for (const m of String(tr.text || '').matchAll(/href\s*=\s*["']([^"']{10,400})["']/gi)) {
-        try {
-          const u = new URL(m[1].replace(/&amp;/g, '&'));
-          if (u.protocol === 'https:' && WT_NOTE_MAP_HOST.test(u.hostname) && /\.(png|jpe?g|gif|webp|pdf)$/i.test(u.pathname)) return u.href;
-        } catch {}
-      }
-    }
-  }
-  return '';
-}
+// (A notice's own map, the MTA's: notices.js wtNoteMap.)
 // (A notice that says the change is over, or only adds trains, isn't one to warn of.)
 const WT_NOTE_SKIP = /extra service|no longer|resumed|has resumed|concluded|restored|normal service/i;
 // Notices in effect now: [{ id, type, head, desc, map (its map's address, or ''), routes (upper case), stops, trips }].
@@ -1049,15 +1068,16 @@ function netRoute(ctx, starts) {
       }
       for (const g of netDown(s)) {
         if (ctx.ban && ctx.ban.has(g.route)) continue;
-        const closed = ctx.closed.get(g.route);
-        if ((closed && closed.has(s)) || !netStepOk(ctx, s, g.dir)) continue;
+        const closed = ctx.closed.get(g.route), closedWay = ctx.closed.get(`${g.route}|${g.dir}`);
+        const shut = (id) => !!((closed && closed.has(id)) || (closedWay && closedWay.has(id)));
+        if (shut(s) || !netStepOk(ctx, s, g.dir)) continue;
         const live = first && ctx.live.ok && (ctx.liveIds || HUB_STATION_IDS).has(s) ? (ctx.live.by.get(`${g.route}|${g.dir}|${s}`) || []) : null;
         // (A line the board, or the live feed read for a station picked under
         // From, reads here with no train in the next hour isn't running from here now.)
         if (live && !live.length && ctx.liveLines.has(`${g.route}|${s}`)) continue;
         const m = ctx.nowM + (T - ctx.nowS) / 60;
         for (const t of g.tos) {
-          if ((closed && closed.has(t)) || !netStepOk(ctx, t, g.dir)) continue;
+          if (shut(t) || !netStepOk(ctx, t, g.dir)) continue;
           const leg = netLeg(ctx, g.rd, s, t, m);
           const tr = live && live.find((x) => x.time >= T && x.stops.includes(t));
           let lab2;
@@ -2436,7 +2456,7 @@ function renderWhere() {
 function wtNotesHtml(trip) {
   const ns = wtTripNotes(trip);
   // (The notice's own map, the MTA's, where it links one: a new tab.)
-  const map = (n) => (n.map ? ` <a class="wt-note-map" href="${esc(n.map)}" target="_blank" rel="noopener">${n.detour ? 'Detour map' : 'Map'} (MTA)<span class="sr">, opens in a new tab</span></a>` : '');
+  const map = (n) => (n.map ? ` ${noteMapLink(n)}` : '');
   return ns.length ? `<ul class="wt-notes" aria-label="Service notices for this way">${ns.map((n) => `<li><span class="wt-note-who">${n.who}</span> ${esc(n.text)}${map(n)}</li>`).join('')}</ul>` : '';
 }
 // Searching: the box, then what matches (or the last places picked).

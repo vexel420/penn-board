@@ -12,7 +12,13 @@ const friendlyType = (t) => {
   return x.charAt(0).toUpperCase() + x.slice(1).toLowerCase(); // sentence case
 };
 function noticeWho(n) {
-  if (n.carrier === 'subway') return [...new Set(n.lines.filter((l) => /^[A-Z0-9]{1,2}$/.test(l)))].slice(0, 4).map((l) => bulletHtml(l, 'tiny')).join('') || bulletHtml('S', 'tiny');
+  if (n.carrier === 'subway') {
+    const lines = [...new Set(n.lines.filter((l) => /^[A-Z0-9]{1,2}$/.test(l)))];
+    // (About the whole subway, "Subways operate on a Sunday Schedule for Christmas
+    // Day": with its first four bullets it read as news about the 1, 2, 3 and 4.)
+    if (lines.length > 12) return '<span class="who-all">Subway</span>';
+    return lines.slice(0, 4).map((l) => bulletHtml(l, 'tiny')).join('') || bulletHtml('S', 'tiny');
+  }
   return `<span class="plate ${n.carrier}">${CARRIERS[n.carrier]}</span>`;
 }
 // The MTA writes symbols into notice text: "[1]" is a line, "[SIR]" the
@@ -100,26 +106,39 @@ function weekendWindow(nowS = Date.now() / 1000) {
   const m = nyWeekMins(nowS);
   const at = Math.floor(nowS / 60) * 60;
   const mm = m < 5 * 60 ? m + 7 * 1440 : m; // Monday before 5 AM is still last weekend
+  // A Friday holiday (Christmas 2026, New Year's Day 2027) is part of the weekend:
+  // from Thursday 5 PM, as a Monday holiday runs it on to Tuesday.
+  const from = subwayHoliday(nyDayAt(at - (mm - 4 * 1440 - 12 * 60) * 60).date) ? WK_FROM - 1440 : WK_FROM;
   let span = null;
-  if (mm >= WK_FROM && mm < WK_TO) span = { start: at - (mm - WK_FROM) * 60, end: at + (WK_TO - mm) * 60 };
+  if (mm >= from && mm < WK_TO) span = { start: at - (mm - from) * 60, end: at + (WK_TO - mm) * 60 };
   else {
     // A Monday holiday (Memorial Day, Labor Day): the subway runs a Sunday
     // schedule, so the weekend runs on to Tuesday 5 AM.
     const mon0 = at - m * 60;
     if (m < 1440 + 5 * 60 && subwayHoliday(nyDayAt(mon0 + 12 * 3600).date)) span = { start: mon0 - (3 * 1440 - 17 * 60) * 60, end: mon0 + (1440 + 5 * 60) * 60 };
-    else if (WK_FORCED) span = { start: at + (WK_FROM - mm) * 60, end: at + (WK_TO - mm) * 60 };
+    else if (WK_FORCED) span = { start: at + (from - mm) * 60, end: at + (WK_TO - mm) * 60 };
   }
-  if (span && mm >= WK_FROM && subwayHoliday(nyDayAt(span.end + 12 * 3600).date)) span.end += 86400;
+  if (span && mm >= from && subwayHoliday(nyDayAt(span.end + 12 * 3600).date)) span.end += 86400;
   // (The weekend the clocks change: back to 5 PM and 5 AM on the clock.)
   if (span) {
     const fix = (s, want) => { const d = (nyWeekMins(s) - want + 10080) % 10080; return s - (d > 5040 ? d - 10080 : d) * 60; };
-    span.start = fix(span.start, WK_FROM);
+    span.start = fix(span.start, from);
     span.end = fix(span.end, 5 * 60 + (nyWeekMins(span.end) >= 1440 ? 1440 : 0));
   }
   return span;
 }
+// A notice with a mark on it: the same copy at every redraw, so its map is
+// worked out once (maps.js changeModel).
+const noticeCopies = new WeakMap();
+function noticeAs(n, mark) {
+  if (!noticeCopies.has(n)) noticeCopies.set(n, {});
+  const c = noticeCopies.get(n);
+  return c[mark] || (c[mark] = { ...n, [mark]: true });
+}
 // Planned work and other changes to service, not live delays or elevators.
-const WK_TYPES = /planned|reduced|suspend|reroute|skip|express to local|local to express|shuttle|special schedule/i;
+// (A holiday's own schedule too: "Subways operate on a Sunday Schedule for Christmas Day".)
+const WK_SCHEDULE = /^(sunday|saturday) schedule$/i;
+const WK_TYPES = /planned|reduced|suspend|reroute|skip|express to local|local to express|shuttle|special schedule|(sunday|saturday) schedule/i;
 const isWeekendChange = (n) => WK_TYPES.test(n.type) && !/elevator|escalator|delay/i.test(n.type);
 let wkList = null; // this hub's notices from now to the weekend's end (feeds.js weekendNotices)
 let wkKey = '', wkAt = 0, wkLoading = false;
@@ -147,7 +166,7 @@ function weekendItems(span) {
   const reach = (n) => typeof PennFeeds.reachableFromPenn !== 'function' || PennFeeds.reachableFromPenn(n, board.subway);
   // Later this weekend: not on the board yet; they open maps like the rest
   // (maps.js changeModels), without changing any train rows before they start.
-  wkExtras = (wkList || []).filter((n) => !have.has(n.id) && reach(n)).map((n) => ({ ...n, preview: true }));
+  wkExtras = (wkList || []).filter((n) => !have.has(n.id) && reach(n)).map((n) => noticeAs(n, 'preview'));
   const from = Math.max(nowS, span.start);
   const out = [];
   for (const n of [...cur, ...wkExtras]) {
@@ -158,13 +177,15 @@ function weekendItems(span) {
     const p = now ? (ps.find(([a]) => a <= nowS + 60) || ps[0] || [nowS, Infinity]) : ps[0];
     out.push({ n, now, from: now ? p[0] : Math.max(p[0], span.start), to: p[1] });
   }
-  return out.sort((x, y) => (y.now - x.now) || (x.from - y.from));
+  // (A holiday's schedule first: it's about every train that day.)
+  const sched = (x) => WK_SCHEDULE.test(x.n.type);
+  return out.sort((x, y) => (y.now - x.now) || (sched(y) - sched(x)) || (x.from - y.from));
 }
 // Lines with a change this weekend (renderSubway puts their platforms first).
 function weekendLines() {
   const span = weekendWindow();
   if (!span) return new Set();
-  return new Set(weekendItems(span).flatMap((x) => x.n.lines || []));
+  return new Set(weekendItems(span).filter((x) => !WK_SCHEDULE.test(x.n.type)).flatMap((x) => x.n.lines || [])); // (not a holiday's schedule: that's every line)
 }
 // Notices about weekdays only, kept for Monday: last in the strip, dimmed.
 const weekdayOnly = (n, span) => !happeningNow(n)
@@ -173,7 +194,7 @@ function weekendSort(list) {
   const span = weekendWindow();
   if (!span || !list) return list;
   const later = list.filter((n) => weekdayOnly(n, span));
-  return later.length ? [...list.filter((n) => !later.includes(n)), ...later.map((n) => ({ ...n, weekdayOnly: true }))] : list;
+  return later.length ? [...list.filter((n) => !later.includes(n)), ...later.map((n) => noticeAs(n, 'weekdayOnly'))] : list;
 }
 function weekendHtml(span) {
   const items = weekendItems(span);
@@ -638,6 +659,31 @@ function aboutHubStop(head) {
   const near = (x, y) => (typeof x === 'number' && typeof y === 'number' ? Math.abs(x - y) <= 1 : x === y);
   return (HUB.busStops || []).some((b) => { const h = cornersIn(b.where); return h.aves.some((a) => c.aves.includes(a)) && h.sts.some((x) => c.sts.some((y) => near(x, y))); });
 }
+// A notice's own map (Dec 22, "show where a detoured bus goes"; on the boards'
+// own bus alerts since Dec 25): the MTA links each detour's map, a picture on its
+// alerts file server, from the notice ("See detour map"). Neither the alerts feed
+// nor Bus Time gives the detour's streets as a line to draw (HANDOFF.md, Dec 22).
+// The link is kept only when it's an image or PDF there, or the MTA site's own
+// page for a picture it calls a map ("See a map of the detoured route.",
+// mta.info/image/219711), over https.
+const WT_NOTE_MAP_HOST = /^(alerts\.)?files\.mta\.info$/;
+function wtNoteMap(a) {
+  for (const f of [a.description_text, a.header_text]) {
+    for (const tr of (f && f.translation) || []) {
+      if (!/html/.test(tr.language || '')) continue;
+      for (const m of String(tr.text || '').matchAll(/href\s*=\s*["']([^"']{10,400})["'][^>]*>?([^<]{0,120})/gi)) {
+        try {
+          const u = new URL(m[1].replace(/&amp;/g, '&'));
+          const file = WT_NOTE_MAP_HOST.test(u.hostname) && /\.(png|jpe?g|gif|webp|pdf)$/i.test(u.pathname);
+          const page = /^(www\.|new\.)?mta\.info$/.test(u.hostname) && /^\/(image|map|document)\/\d+$/.test(u.pathname) && /\bmap\b/i.test(m[2]);
+          if (u.protocol === 'https:' && (file || page)) return u.href;
+        } catch {}
+      }
+    }
+  }
+  return '';
+}
+const noteMapLink = (n) => (n.map ? `<a class="wt-note-map" href="${esc(n.map)}" target="_blank" rel="noopener">${n.detour ? 'Detour map' : 'Map'} (MTA)<span class="sr">, opens in a new tab</span></a>` : '');
 function loadBusAlerts() {
   if (!HUB_BUS_LINES.length) return;
   fetch(BUS_ALERTS_URL).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
@@ -649,7 +695,8 @@ function loadBusAlerts() {
       // (The feed's route ids are upper case: "BXM2" is the board's BxM2.)
       const mine = HUB_BUS_LINES.filter((l) => routes.includes(l) || routes.includes(l.toUpperCase()));
       const per = (a.active_period || []).map((p) => ({ start: +p.start || 0, end: +p.end || Infinity })).filter((p) => p.end > nowS).sort((p, q) => p.start - q.start)[0];
-      return { id: x.id, mine, start: per && per.start, end: per && per.end, head: alertText(a.header_text), desc: alertText(a.description_text) };
+      const head = alertText(a.header_text), desc = alertText(a.description_text);
+      return { id: x.id, mine, start: per && per.start, end: per && per.end, head, desc, map: wtNoteMap(a), detour: /detour/i.test(`${(a['transit_realtime.mercury_alert'] || {}).alert_type} ${head} ${desc}`) };
     }).filter((a) => a.mine.length && a.start !== undefined && a.start <= nowS + 48 * 3600 && a.head && aboutHubStop(a.head))
       .sort((p, q) => (p.start > nowS) - (q.start > nowS) || p.start - q.start);
     renderHubBuses();
@@ -665,7 +712,7 @@ function busAlertWhen(a, nowS = Date.now() / 1000) {
 function busAlertsHtml(cls = 'bus-al') {
   // (The summary's badges are text: links inside it would be a control inside a control.
   // The links to each route's map and schedule are inside, under the details.)
-  return busAlerts.map((a) => `<details class="${cls}" data-k="bal-${esc(a.id)}" data-nid="bus-${esc(a.id)}"><summary><span class="bus-al-lines">${a.mine.map(busBadgeText).join(' ')}</span><span class="bus-al-h">${esc(a.head)}<small>${esc(busAlertWhen(a))}</small></span></summary>${a.desc ? `<p>${esc(a.desc).replace(/\n+/g, '<br>')}</p>` : ''}<p class="bus-al-maps">Route map and schedule: ${a.mine.map(busBadge).join(' ')}</p></details>`).join('');
+  return busAlerts.map((a) => `<details class="${cls}" data-k="bal-${esc(a.id)}" data-nid="bus-${esc(a.id)}"><summary><span class="bus-al-lines">${a.mine.map(busBadgeText).join(' ')}</span><span class="bus-al-h">${esc(a.head)}<small>${esc(busAlertWhen(a))}${a.map ? ` · ${a.detour ? 'detour map' : 'map'}` : ''}</small></span></summary>${a.map ? `<p class="bus-al-map">${noteMapLink(a)}</p>` : ''}${a.desc ? `<p>${esc(a.desc).replace(/\n+/g, '<br>')}</p>` : ''}<p class="bus-al-maps">Route map and schedule: ${a.mine.map(busBadge).join(' ')}</p></details>`).join('');
 }
 const busChanged = (ln, nowS = Date.now() / 1000) => busAlerts.some((a) => a.start <= nowS && a.mine.includes(ln));
 loadBusAlerts();
@@ -689,6 +736,30 @@ function renderCarriers() {
   });
 }
 renderCarriers();
+// Holidays at the terminal (owner, Dec 25, the warning Where to has): ShortLine,
+// Rockland Coaches, Suburban Transit and Community Coach list an ordinary
+// weekday's buses on one. Found from their timetable file (where.js
+// wtCoHolidayBlind, loaded only when a listed bus is on a holiday), so it stops
+// by itself once a file has the holidays. Each of their rows says the bus may
+// not run, and a note above the list says why.
+const coBlind = new Map(); // "ShortLine|2026-12-25" -> true or false
+function coHolidayBlind(r) {
+  if (!r.co || !r.svcDay || !subwayHoliday(r.svcDay) || typeof wtCoHolidayBlind !== 'function') return false;
+  if (wtCoachTT === undefined) { if (!wtCoachLoading) wtLoadCoach().then(() => { if (board) render(); }); return false; }
+  const k = `${r.co}|${r.svcDay}`;
+  if (!coBlind.has(k)) coBlind.set(k, wtCoHolidayBlind(wtCoachTT, r.co, r.svcDay));
+  return coBlind.get(k);
+}
+const coHolidayHtml = (r) => (view === 'departures' && r.tone !== 'departed' && coHolidayBlind(r) ? `<div class="pills"><span class="late-pill warn-pill co-hol">${WARN_IC}Holiday: may not run</span></div>` : '');
+function coHolidayNote() {
+  if (!HUB.busTerminal) return '';
+  const rows = ((board && board.departures) || []).filter(coHolidayBlind);
+  if (!rows.length) return '';
+  const cos = [...new Set(rows.map((r) => r.co))].sort();
+  const day = new Date(`${rows[0].svcDay}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long' });
+  const names = cos.length > 1 ? `${cos.slice(0, -1).join(', ')} and ${cos[cos.length - 1]}` : cos[0];
+  return `<b>Holiday:</b> the timetable${cos.length > 1 ? 's' : ''} from ${esc(names)} list${cos.length > 1 ? '' : 's'} ordinary ${esc(day)} buses, so the ones below may not run. Check with the company before you go.`;
+}
 // Redraws keep folded sections the reader opened (data-k) open.
 function setKeepOpen(el, html) {
   const open = new Set([...el.querySelectorAll('details[open][data-k]')].map((d) => d.dataset.k));
@@ -766,6 +837,8 @@ function renderNotices() {
   if (s.subway.error) out.push('Subway times didn’t load. Showing the last times received.');
   if (s.njtbus && s.njtbus.error) out.push('NJ Transit bus times didn’t load. Showing other companies’ schedules.');
   if (s.buses && s.buses.error) out.push('Other bus companies’ schedules didn’t load.');
+  const hol = coHolidayNote();
+  if (hol) out.push(hol);
   setHTML($('notices'), out.map((m) => `<p>${m}</p>`).join(''));
 }
 

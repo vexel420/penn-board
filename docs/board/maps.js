@@ -165,7 +165,10 @@ $('reroute').addEventListener('click', (e) => { if (e.target === e.currentTarget
 // Nothing is invented: the closed part comes from the stations the notice
 // names, the alternatives from its text. What the board can't read from a
 // notice simply isn't drawn; the MTA's text is always shown.
-const CHANGE_TYPES = /suspend|reroute/i;
+// (And a line that doesn't run on a holiday, Dec 25: "[B] service is not operating
+// because subways are running on a Sunday schedule", type "No Scheduled Service".)
+const CHANGE_TYPES = /suspend|reroute|no scheduled service/i;
+const NO_SCHEDULED = /no scheduled service/i;
 const PENN_LL = HUB.ll; // the hub (Penn Station on the Penn board)
 const LIVE_DIRECTIONS = HUB.directions;
 const directionsTo = ([lat, lon], name) => ({
@@ -241,11 +244,14 @@ function readVia(desc, route) {
   // first sentence that names the stations.
   // (Also "[F] trains are rerouted in both directions via [C] between Jay
   // St-MetroTech and Euclid Av, the last stop", Dec 5: no "the".)
-  const said = new RegExp(`\\[${route}\\][^.]*\\b(?:runs?|running|operates?|operating|travels?|go(?:es)?|(?:are |is )?rerouted(?: in both directions)?)\\s+via (?:the )?\\[`);
+  // (And "[R] runs via Roosevelt Island [F] from 57 St-7 Av to 36 St", Dec 25: a
+  // place before the line; and "via the [R] in both directions between Canal St
+  // and DeKalb Av": unread, its map had "No trains" at the stops it does make.)
+  const said = new RegExp(`\\[${route}\\][^.]*\\b(?:runs?|running|operates?|operating|travels?|go(?:es)?|(?:are |is )?rerouted(?: in both directions)?)\\s+via (?:the )?(?:[A-Z][^.[\\]]{0,30} )?\\[`);
   for (const sentence of String(desc || '').split(/\n|(?<=\.)\s+(?=[A-Z\[])/).filter((x) => said.test(x))) {
     const out = [];
     let from = null;
-    for (const m of sentence.matchAll(/via (?:the )?\[([A-Z0-9]{1,2})\](?: (?:from|between) (.+?))? (?:to|and) (.+?)(?= and via|,|\.|$)/g)) {
+    for (const m of sentence.matchAll(/via (?:the )?(?:[A-Z][^.[\]]{0,30} )?\[([A-Z0-9]{1,2})\](?: in both directions)?(?: (?:from|between) (.+?))? (?:to|and) (.+?)(?= and via|,|\.|$)/g)) {
       const line = m[1];
       if (!subwayData.routes[line]) continue;
       const a = m[2] ? findStation(m[2], [line]) : from;
@@ -253,9 +259,25 @@ function readVia(desc, route) {
       if (a && b) out.push({ line, from: a, to: b });
       from = b;
     }
+    if (out.length === 1) Object.assign(out[0], viaStops(desc, out[0]));
     if (out.length) return out;
   }
   return [];
+}
+// The stops of a temporary route, when the notice lists them ("Trains stop at
+// Lexington Av/63 St, Roosevelt Island and 21 St-Queensbridge."), in the order
+// they come. They say where it goes when one end isn't on the other line (the R
+// via the F leaves its own track at 57 St-7 Av; the F's 57 St is another station).
+// { stops: on the other line; at: every platform those names cover, so "62 St/New
+// Utrecht Av" (the D via the N) is New Utrecht Av, and 62 St isn't closed }.
+function viaStops(desc, { line, from }) {
+  const m = /\btrains stop at ([^.\n]+)/i.exec(String(desc || ''));
+  if (!m) return {};
+  const at = m[1].split(/,\s*(?:and\s+)?|\s+and\s+/).flatMap((x) => findStations(x, [line]));
+  const stops = [...new Set(at)].filter((id) => stationLines(id).has(line));
+  const far = (id) => { const [a, b] = LL(id), [c, d] = LL(from); return Math.hypot(a - c, (b - d) * 0.76); };
+  if (stops.length > 1 && far(stops[0]) > far(stops[stops.length - 1])) stops.reverse();
+  return stops.length ? { stops, at } : {};
 }
 
 // The MTA's alternatives, read from the notice's text.
@@ -269,7 +291,10 @@ function findStationOn(name, route, near = []) {
   if (!q) return null;
   const pool = [...new Set([...near, ...((subwayData.routes[route] || {}).normal || [])])].filter((id) => subwayData.stops[id]);
   const nm = (id) => normName(subwayData.stops[id][0]);
-  const hit = pool.find((id) => nm(id) === q) || pool.find((id) => ` ${nm(id)} `.includes(` ${q} `));
+  // (The R has a 36 St in Queens and one in Brooklyn: the one nearer the change.)
+  const off = (id) => Math.min(...near.filter((x) => subwayData.stops[x]).map((x) => Math.hypot(LL(x)[0] - LL(id)[0], LL(x)[1] - LL(id)[1])));
+  const one = (hits) => (hits.length > 1 && near.length ? [...hits].sort((a, b) => off(a) - off(b))[0] : hits[0]);
+  const hit = one(pool.filter((id) => nm(id) === q)) || one(pool.filter((id) => ` ${nm(id)} `.includes(` ${q} `)));
   if (hit) return hit;
   const any = findStation(name, [route]);
   if (!any) return null;
@@ -334,56 +359,233 @@ const SKIP_TYPES = /stops skipped|local to express/i;
 // notices are redrawn once it has.
 let inferShapesAsked = false;
 function inferAffected(n) {
-  const m = /\bbetween (.+?) and (.+?)(?:\.(?:\s|$)|[;,\n]|$)/i.exec(String(n.text || '').replace(/\[[^\]]*\]/g, ' '));
-  if (!m) return {};
+  const head = String(n.text || '');
   if (!subwayShapes) {
     if (!inferShapesAsked) { inferShapesAsked = true; loadSubwayShapes().then(() => { if (board && board.notices) { renderNotices(); renderServiceNotices(); renderAlertsTab(); } }).catch(() => {}); }
     return {};
   }
+  const lines = [...new Set([...bulletsIn(head), ...(n.lines || [])])].filter((r) => subwayData.routes[r]);
+  if (SKIP_TYPES.test(n.type)) return inferSkipped(n, lines);
+  if (/reroute/i.test(n.type)) {
+    const out = inferVia(n, lines);
+    if (Object.keys(out).length) return out;
+  }
+  return inferBetween(head, lines);
+}
+// A line's stations in "between A and B", along its track.
+function inferBetween(head, lines) {
+  // (A name ends at a dash between spaces: "between 36 St and Bay Ridge-95 St -
+  // Late night [R] service is suspended", Dec 25.)
+  const m = /\bbetween (.+?) and (.+?)(?:\.(?:\s|$)|[;,\n]|\s+[-\u2013\u2014]\s|$)/i.exec(head.replace(/\[[^\]]*\]/g, ' '));
+  if (!m) return {};
   const same = (id, text) => { const a = nameParts(stationName(id)), b = nameParts(text); return a.length && a.every((x) => b.includes(x)) && b.every((x) => a.includes(x)); };
+  const part = (id, text) => { const a = nameParts(stationName(id)), b = nameParts(text); return b.length && b.every((x) => a.includes(x)); };
+  const named = (ids, text) => { const x = ids.filter((id) => same(id, text)); return x.length ? x : ids.filter((id) => part(id, text)); };
+  const from = m[1].replace(/,\s*(?:the )?(?:Brooklyn|Manhattan|Queens|Bronx|Staten Island)\s*$/i, '');
   const out = {};
-  for (const r of new Set([...bulletsIn(n.text), ...(n.lines || [])])) {
-    const info = subwayData.routes[r];
-    if (!info) continue;
-    const ids = info.normal.filter((id) => subwayData.stops[id]);
-    const a = ids.find((id) => same(id, m[1])), b = ids.find((id) => same(id, m[2]));
-    if (!a || !b || a === b) continue;
-    const paths = subwayShapes[r] || [], use = subwayShapesUse && subwayShapesUse[r];
-    const total = use && use.length === paths.length ? use.reduce((t, u) => t + u.n, 0) || 1 : 0;
-    const on = (path, id) => along(path, LL(id)).d < 0.0015;
-    for (const path of paths) {
-      const pa = along(path, LL(a)), pb = along(path, LL(b));
-      if (pa.d > 0.0015 || pb.d > 0.0015) continue;
-      const lo = Math.min(pa.s, pb.s), hi = Math.max(pa.s, pb.s), last = path.length - 1;
-      let closed = ids.filter((id) => { const x = along(path, LL(id)); return x.d < 0.0015 && x.s > lo + 1e-6 && x.s < hi - 1e-6; });
-      for (const [id, x] of [[a, pa], [b, pb]]) if (x.s < 0.5 || x.s > last - 0.5) closed.push(id);
-      // (Stations another regular branch still runs through stay open: the
-      // Lefferts A at Grant Av to Rockaway Blvd. A branch that doesn't reach
-      // both named ends, with a tenth of the line's trips or more.)
-      paths.forEach((q, i) => {
-        if (q === path || !total || use[i].n / total < 0.1 || (on(q, a) && on(q, b))) return;
-        closed = closed.filter((id) => !on(q, id));
-      });
-      if (closed.length) { out[r] = closed; break; }
-    }
+  for (const r of lines) {
+    const ids = lineStations(r);
+    // (Two stations on one line can share a name, the R's 36 St in Queens and in
+    // Brooklyn: the pair closest together along the line.)
+    const stretch = (to, also = []) => {
+      let best = null;
+      for (const a of named(ids, from)) for (const b of to) {
+        const x = a !== b && lineStretch(r, a, b, also);
+        if (x && (x.ids.length || x.ends.length) && (!best || x.km < best.km)) best = x;
+      }
+      return best ? [...best.ids, ...best.ends] : [];
+    };
+    // ("Lefferts Blvd/Howard Beach-JFK Airport": the ends of two branches.)
+    const two = named(ids, m[2]).length ? [] : m[2].split('/').map((x) => named(ids, x));
+    const got = two.length > 1 && two.every((x) => x.length) ? two.flatMap((to) => stretch(to, two.flat())) : stretch(named(ids, m[2]));
+    if (got.length) out[r] = [...new Set(got)];
   }
   return out;
 }
+const lineStations = (r) => subwayData.routes[r].normal.filter((id) => subwayData.stops[id]);
+// A line's stations on the tracks a tenth of its trips or more take (none until
+// the tracks have loaded).
+function regularStations(r) {
+  const paths = (subwayShapes && subwayShapes[r]) || [], use = subwayShapesUse && subwayShapesUse[r];
+  const total = use && use.length === paths.length ? use.reduce((t, u) => t + u.n, 0) || 1 : 0;
+  const keep = paths.filter((p, i) => !total || use[i].n / total >= 0.1);
+  return lineStations(r).filter((id) => keep.some((p) => isOn(p, along(p, LL(id)))));
+}
+// A line's stations between the first and last of `listed` along each of its
+// tracks (the MTA's list for the B leaves out Atlantic Av and 7 Av).
+function withinListed(r, listed) {
+  return ((subwayShapes && subwayShapes[r]) || []).flatMap((p) => {
+    const at = lineStations(r).map((id) => ({ id, ...along(p, LL(id)) })).filter((x) => isOn(p, x));
+    const on = at.filter((x) => listed.has(x.id)).map((x) => x.s);
+    return on.length > 1 ? at.filter((x) => x.s >= Math.min(...on) && x.s <= Math.max(...on)).map((x) => x.id) : [];
+  });
+}
+// The part of a line between two of its stations, along its track: { ids (the
+// stations strictly between), ends (either end that is the end of the line: no
+// trains reach it), km }, or null when no path of the line has both.
+// (also: the ends of other branches closed with it.)
+function lineStretch(r, a, b, also = []) {
+  const paths = subwayShapes[r] || [], use = subwayShapesUse && subwayShapesUse[r];
+  const total = use && use.length === paths.length ? use.reduce((t, u) => t + u.n, 0) || 1 : 0;
+  const on = (path, id) => isOn(path, along(path, LL(id)));
+  for (const path of paths) {
+    const pa = along(path, LL(a)), pb = along(path, LL(b));
+    if (!isOn(path, pa) || !isOn(path, pb)) continue;
+    const lo = Math.min(pa.s, pb.s), hi = Math.max(pa.s, pb.s), last = path.length - 1;
+    let ids = lineStations(r).filter((id) => { const x = along(path, LL(id)); return isOn(path, x) && x.s > lo + 1e-6 && x.s < hi - 1e-6; });
+    let ends = [[a, pa], [b, pb]].filter(([, x]) => x.s < 0.5 || x.s > last - 0.5).map(([id]) => id);
+    // (Stations another regular branch still runs through stay open: the
+    // Lefferts A at Grant Av to Rockaway Blvd. A branch that doesn't reach
+    // both named ends, with a tenth of the line's trips or more.)
+    paths.forEach((q, i) => {
+      if (q === path || !total || use[i].n / total < 0.1 || (on(q, a) && [b, ...also].some((x) => on(q, x)))) return;
+      ids = ids.filter((id) => !on(q, id)); ends = ends.filter((id) => !on(q, id));
+    });
+    const pts = between(path, pa.s, pb.s, LL(a), LL(b));
+    return { ids, ends, km: pts.slice(1).reduce((t, p, i) => t + Math.hypot((p[0] - pts[i][0]) * 111, (p[1] - pts[i][1]) * 84), 0) };
+  }
+  return null;
+}
+// A reroute with no stations listed ("Coney Island-bound [Q] runs via the [R] from
+// Canal St to DeKalb Av", Dec 25: the whole weekend's change had no map): as the
+// MTA lists them when it does, the stops of the temporary route, and the line's
+// own stops between its two ends, which it misses.
+function inferVia(n, lines) {
+  const out = {};
+  for (const r of lines) {
+    const ids = new Set();
+    for (const v of readVia(`${n.text}\n${n.desc || ''}`, r)) {
+      const own = (id) => lineStations(r).find((x) => x === id) || lineStations(r).find((x) => normName(stationName(x)) === normName(stationName(id)));
+      const a = own(v.from), b = own(v.to), mine = a && b && a !== b ? lineStretch(r, a, b) : null;
+      const via = v.stops && v.stops.length ? { ids: v.stops } : lineStations(v.line).includes(v.from) && lineStations(v.line).includes(v.to) ? lineStretch(v.line, v.from, v.to) : null;
+      for (const id of [...((mine && mine.ids) || []), ...((via && via.ids) || [])]) ids.add(id);
+    }
+    if (ids.size) out[r] = [...ids];
+  }
+  return out;
+}
+// Skipped stops with no stations listed ("Manhattan-bound [N] local skips 53 St,
+// 45 St …"): the stations the headline names, on each of its lines. A name that is
+// a station's whole name on one of the lines is that station ("Sutphin Blvd", the
+// F's, not the E's Sutphin Blvd-Archer Av); of two with one name, the nearer to
+// the others named.
+function inferSkipped(n, lines) {
+  const m = /\bskips?\b([^.\n]*)/i.exec(String(n.text || ''));
+  if (!m) return {};
+  const items = m[1].replace(/\[[^\]]*\]/g, ' ').split(/,|\band\b/i).map((x) => x.trim()).filter(Boolean);
+  const out = {};
+  for (const r of lines) {
+    const ids = regularStations(r);
+    const hits = items.map((it) => {
+      const whole = lines.some((l) => lineStations(l).some((id) => normName(stationName(id)) === normName(it)));
+      const want = nameParts(it);
+      return ids.filter((id) => (whole ? normName(stationName(id)) === normName(it) : want.length && want.every((x) => nameParts(stationName(id)).includes(x))));
+    });
+    const sure = hits.filter((h) => h.length === 1).map((h) => LL(h[0]));
+    const near = (id) => Math.min(...sure.map(([a, b]) => Math.hypot(LL(id)[0] - a, LL(id)[1] - b)));
+    const pick = hits.flatMap((h) => (h.length < 2 ? h : sure.length ? [[...h].sort((x, y) => near(x) - near(y))[0]] : []));
+    if (pick.length) out[r] = [...new Set(pick)];
+  }
+  return out;
+}
+// Where a part-closed or rerouted line does and doesn't stop, by the notice's own
+// words: the MTA's list of stations alone gets it wrong both ways (Dec 25: "no [1]
+// between 137 St-City College and 168 St" lists both ends, and 1 trains run to
+// each; "[N] runs via the [D]" lists four of the eleven it says it misses).
+// open: the ends of the parts that run ("[1] service operates in two sections: 1.
+// Between South Ferry and 137 St-City College", "[J] runs between … and Chambers
+// St, the last stop"), of an express run, and where it says to change to or from
+// the line. shut: "For City Hall, Cortlandt St and Rector St, take …".
+function saidStops(n, route) {
+  const own = lineStations(route), open = new Set(), shut = new Set(), mine = `[${route}]`;
+  const add = (to, name) => {
+    const want = nameParts(name.replace(/\[[^\]]*\]/g, ' ')), full = normName(name.replace(/\[[^\]]*\]/g, ' '));
+    if (!want.length) return;
+    const same = own.filter((id) => normName(stationName(id)) === full), hits = same.length ? same : own.filter((x) => want.every((w) => nameParts(stationName(x)).includes(w)));
+    // (Of two with one name, the nearer to the ones the MTA lists: the N's 86 St in Brooklyn, not on 2 Av.)
+    for (const id of hits.length > 1 && near.length ? [[...hits].sort((x, y) => off(x) - off(y))[0]] : hits) to.add(id);
+  };
+  const near = ((n.affected || {})[route] || []).filter((id) => subwayData.stops[id]).map(LL);
+  const off = (id) => Math.min(...near.map(([a, b]) => Math.hypot(LL(id)[0] - a, LL(id)[1] - b)));
+  // (On a temporary route it can stop at another platform of a transfer station:
+  // the E, down the F, at Bryant Park, not Port Authority.)
+  const detoured = readVia(`${n.text}\n${n.desc || ''}`, route).length > 0;
+  const ends = (t) => { const m = /\bbetween (.+?) and (.+?)(?=,|\.|;|\(|\s+(?:and |then )?via\b|\s+every\b|$)/i.exec(t); if (m) { add(open, m[1]); add(open, m[2]); } };
+  const runs = new RegExp(`^\\s*\\[${route}\\]\\s*(?:service |trains? )?(?:will )?(?:run|runs|operate|operates)\\b`, 'i');
+  let parts = false; // in a list of the parts this line runs in
+  for (const l of String(n.desc || '').split('\n')) {
+    if (/\bsections?\s*:?\s*$/i.test(l)) { parts = l.includes(mine); continue; }
+    if (parts && /^\s*\d+\.\s*between\b/i.test(l)) { ends(l); continue; }
+    parts = false;
+    if (runs.test(l)) ends(l);
+    const at = !detoured && /^\s*(?:or,\s*)?transfer between (.+?) at (.+)$/i.exec(l);
+    if (at) for (const x of at[2].split(/\s+(?:and\/or|or|and)\s+|,\s*/)) { const ls = bulletsIn(x); if (ls.length ? ls.includes(route) : at[1].includes(mine)) add(open, x.split(/[[|]/)[0]); }
+    const miss = /^\s*for (?:service (?:to|to\/from) )?(?!service\b|direct\b)([^[]+?)\s*,\s*(?:take|use|walk|consider)\b/i.exec(l);
+    if (miss) for (const x of miss[1].split(/\s*,\s*(?:and\s+)?|\s+and\s+/)) add(shut, x);
+  }
+  if (!detoured) for (const t of readAlternatives(n.desc, route).transfers) if (t.lines.includes(route)) for (const id of t.ids) open.add(id);
+  const ex = /\bexpress\b[^.]*?(?:\bfrom (.+?))? to (.+?)(?=,|\.|\s+(?:and|then)\s|$)/i.exec(String(n.text || ''));
+  if (ex && !/\bto local\b/i.test(n.text)) { if (ex[1]) add(open, ex[1]); add(open, ex[2]); }
+  for (const id of open) shut.delete(id);
+  return { open, shut };
+}
+// (Worked out once for each notice, and again if its text changes or the lines or
+// their tracks load: a redraw asks for it row by row, and a reroute's track or a
+// whole line's stations take a few ms, more on a phone. Dec 25.)
+const modelKept = new WeakMap();
 function changeModel(n) {
   if (!n || n.carrier !== 'subway' || !subwayData) return null;
+  const k = modelKept.get(n);
+  if (k && k.data === subwayData && k.shapes === subwayShapes && k.type === n.type && k.text === n.text && k.desc === n.desc && k.affected === n.affected && k.on === n.activeNow) return k.model;
+  const model = readChange(n);
+  // (n.affected after reading: stations read from its words are kept on it.)
+  modelKept.set(n, { data: subwayData, shapes: subwayShapes, type: n.type, text: n.text, desc: n.desc, affected: n.affected, on: n.activeNow, model });
+  return model;
+}
+// What a change closes for each line its headline names, [[line, stations]]: the
+// map is drawn for one of them, and another can miss other stations ("[E][F] skips
+// Sutphin Blvd and Briarwood": the E doesn't run by Sutphin Blvd). For Where to.
+function changeLines(n) {
+  const m = changeModel(n);
+  if (!m) return [];
+  if (!m.lines) {
+    const others = [...new Set(bulletsIn(n.text))].filter((r) => r !== m.route && subwayData.routes[r] && ((n.affected || {})[r] || []).length);
+    m.lines = [[m.route, m.closed], ...others.map((r) => [r, (readChange(n, r) || { closed: new Set() }).closed])];
+  }
+  return m.lines;
+}
+function readChange(n, line = '') {
   const skip = !CHANGE_TYPES.test(n.type) && (SKIP_TYPES.test(n.type) || isSwitchNotice(n));
   if (!CHANGE_TYPES.test(n.type) && !skip) return null;
-  if (!Object.keys(n.affected || {}).length && CHANGE_TYPES.test(n.type)) { const inf = inferAffected(n); if (Object.keys(inf).length) n.affected = inf; }
+  if (!Object.keys(n.affected || {}).length && (CHANGE_TYPES.test(n.type) || SKIP_TYPES.test(n.type))) { const inf = inferAffected(n); if (Object.keys(inf).length) { n.affected = inf; n.inferred = true; } }
   const named = Object.keys(n.affected || {}).filter((r) => subwayData.routes[r]);
   if (!named.length) return null;
-  const route = bulletsIn(n.text).find((r) => named.includes(r)) || named[0];
-  const closed = new Set(n.affected[route].filter((id) => subwayData.stops[id]));
+  // (Stations read from the text: the line with the most of them, the F for "[E][F]
+  // skips Sutphin Blvd and Briarwood".)
+  const told = bulletsIn(n.text).filter((r) => named.includes(r));
+  // (With skipped stops, the ones the headline names and the MTA's list leaves
+  // out: Fort Hamilton Pkwy, for the F and G on Dec 29.)
+  // (With a reroute, the ones its text says the line misses; with "no [A] between
+  // Euclid Av and Lefferts Blvd/Howard Beach", Grant Av and both Aqueducts.)
+  const lists = { ...n.affected };
+  if (subwayShapes) {
+    const more = SKIP_TYPES.test(n.type) ? [n.inferred ? {} : inferSkipped(n, told)]
+      : [/reroute/i.test(n.type) ? Object.fromEntries(told.map((r) => [r, [...(inferVia(n, [r])[r] || []), ...saidStops(n, r).shut]])) : {},
+        !n.inferred && !NO_SCHEDULED.test(n.type) && /\b(?:no|suspended|not (?:run|running|stopping))\b[^.]*\bbetween\b/i.test(n.text) ? inferBetween(n.text, told) : {}];
+    for (const x of more) for (const [r, ids] of Object.entries(x)) lists[r] = [...new Set([...lists[r], ...ids])];
+  }
+  const route = line || (n.inferred && [...told].sort((a, b) => lists[b].length - lists[a].length)[0]) || told[0] || named[0];
+  const closed = new Set(lists[route].filter((id) => subwayData.stops[id]));
   // "Suspended" (not "Part Suspended"): no trains on the line at all while it
   // applies. The notice may list only the stations the line serves then (the
   // overnight 3: 34 St to 148 St), but the rest of the line isn't running
   // either, so the whole line is drawn as closed.
-  const whole = /suspended/i.test(n.type) && !/part/i.test(n.type);
-  if (whole) for (const id of subwayData.routes[route].normal) if (subwayData.stops[id]) closed.add(id);
+  // (A line not running on a holiday: the MTA lists all its stations. The W's few
+  // rush-hour trips to Brooklyn aren't among them, and aren't drawn.)
+  const off = NO_SCHEDULED.test(n.type);
+  const whole = off || (/suspended/i.test(n.type) && !/part/i.test(n.type));
+  if (whole && !off) for (const id of subwayData.routes[route].normal) if (subwayData.stops[id]) closed.add(id);
+  if (off) for (const id of withinListed(route, closed)) closed.add(id);
   // Trains still stop at the ends of an express run and the stops named on the
   // way (owner, Dec 5: "express doesn't mean it stops running": the 6's
   // "runs express from Hunts Point Av to Pelham Bay Park … Trains stop at
@@ -394,14 +596,37 @@ function changeModel(n) {
   // A rerouted line stops where its temporary route starts ("via [C] between Jay
   // St-MetroTech and Euclid Av": the MTA lists Jay St as affected).
   const via = readVia(`${n.text}\n${n.desc || ''}`, route);
-  for (const v of via) { closed.delete(v.from); closed.delete(v.to); }
-  if (skip) {
-    const named = skipNamed(n, closed);
-    if (named.size) { for (const id of [...closed]) if (!named.has(id)) closed.delete(id); }
-    else for (const id of skipStillStops(n, route)) closed.delete(id);
+  // (Its own platform there too, when that's another one: the E's W 4 St, for an E
+  // coming down the F.)
+  // Nor are the stops of its temporary route: trains do stop there (the MTA lists
+  // them as affected; the N's list of regular stops has the R's, its late-night ones).
+  // (Unless the headline says they're skipped: the E's Briarwood, where a night's
+  // way to Jamaica-179 St starts.)
+  const skipped = skip ? skipNamed(n, closed) : new Set();
+  if (skipped.size) { for (const id of [...closed]) if (!skipped.has(id)) closed.delete(id); }
+  else {
+    for (const v of via) for (const end of [v.from, v.to]) for (const id of [...closed]) if (id === end || sameStation(id, end)) closed.delete(id);
+    for (const v of via) for (const id of [...viaStations(v, route), ...(v.at || [])]) closed.delete(id);
+    if (skip) for (const id of skipStillStops(n, route)) closed.delete(id);
   }
-  if (!closed.size) return null;
-  return { n, route, closed, whole, skip, stretchEnds: skip || whole ? new Set() : stretchEnds(n, route, closed), alt: readAlternatives(n.desc, route, n.affected[route] || []), via };
+  // The ends of the closed part, where trains do stop; and a station of another
+  // line in the same complex (World Trade Center, listed for the C).
+  const served = new Set();
+  if (!skip && !whole) {
+    const { open } = saidStops(n, route), own = lineStations(route);
+    for (const id of [...closed]) if (open.has(id)) { closed.delete(id); served.add(id); }
+    if ([...closed].some((id) => own.includes(id))) for (const id of [...closed]) if (!own.includes(id)) closed.delete(id);
+    // (With where a temporary route starts and ends: the D's 36 St, before the stops it skips.)
+    const ends = new Set([...open, ...via.flatMap((v) => [v.from, v.to])]);
+    own.forEach((id, i) => { if (ends.has(id) && (closed.has(own[i - 1]) || closed.has(own[i + 1]))) served.add(id); });
+  }
+  if (!closed.size && !via.length) return null;
+  // (The notice's other lines that miss the same stations, "uptown [N][Q] skip
+  // Prince St…": named beside it. Dec 25: a Q rider's map said only "N trains".)
+  // (Of the ones it usually stops at: the E and the F's Sutphin Blvd.)
+  const misses = (r) => { const list = lists[r] || [], own = new Set(subwayShapes ? regularStations(r) : lineStations(r)), at = [...closed].filter((id) => list.includes(id) || own.has(id)); return at.length > 0 && at.every((id) => list.includes(id)); };
+  const also = told.filter((r) => r !== route && misses(r));
+  return { n, route, also, closed, whole, skip, bound: noticeBound(n), stretchEnds: skip || whole ? new Set() : new Set([...stretchEnds(n, route, closed), ...served]), alt: readAlternatives(n.desc, route, n.affected[route] || []), via };
 }
 // The stations named as the ends of a closed stretch ("No [D] between 161 St-
 // Yankee Stadium and 59 St-Columbus Circle"): trains still stop there, so the
@@ -412,8 +637,9 @@ function changeModel(n) {
 // stations among the closed ones, "no [A] between Inwood-207 St and 59 St":
 // then nothing is added.)
 // A name as its parts ("Woodside-61 St" = "61 St-Woodside"; "103 St" is part of
-// "103 St-Corona Plaza").
-const nameParts = (x) => String(x).split(/\s*[-\u2013\u2014/]\s*/).map(normName).filter(Boolean);
+// "103 St-Corona Plaza"; the notices' "Cathedral Pkwy-110 St" is "Cathedral Pkwy
+// (110 St)", which their maps showed as open: Dec 25).
+const nameParts = (x) => String(x).split(/\s*[-\u2013\u2014/()]\s*/).map(normName).filter(Boolean);
 function skipNamed(n, ids) {
   const m = /\bskips?\b([^.\n]*)/i.exec(String(n.text || ''));
   if (!m) return new Set();
@@ -440,6 +666,26 @@ function stretchEnds(n, route, closed) {
     if (text.includes(` ${normName(stationName(id))} `)) out.add(id);
   });
   return out;
+}
+// Two platforms of one station: the same name, a few steps apart.
+const sameStation = (a, b) => normName(stationName(a)) === normName(stationName(b)) && Math.hypot((LL(a)[0] - LL(b)[0]) * 111, (LL(a)[1] - LL(b)[1]) * 84) < 0.4;
+// The trains a change is about when it's one way only ("Coney Island-bound", "uptown"),
+// as its headline says just before the line; '' for both ways (Dec 25: "No Q
+// trains" on a map where only Coney Island-bound trains were rerouted).
+const boundText = (x) => x.replace(/^no\s+/i, '').replace(/^(Uptown|Downtown|Northbound|Southbound)$/, (y) => y.toLowerCase());
+function noticeBound(n) {
+  const t = String(n.text || '');
+  if (/\bboth directions\b/i.test(t)) return '';
+  const m = /(?:^|,\s*)(?:no\s+)?([^,.[\]]*-bound|uptown|downtown|northbound|southbound)\s*\[/i.exec(t);
+  return m ? boundText(m[1]) : '';
+}
+// The lines a change's map is about, as its headline lists them, each with which way
+// ("some Coney Island-bound [F] and some Church Av-bound [G] trains will skip …").
+function changeWho(m) {
+  const t = String(m.n.text || ''), order = bulletsIn(t), own = new Map();
+  if (m.bound) for (const x of t.matchAll(/(?:^|,\s*|\band\s+)(?:no\s+)?([^,.[\]]*?-bound|uptown|downtown|northbound|southbound)\s*((?:\[[A-Z0-9]{1,2}\]\s*)+)/gi)) for (const l of bulletsIn(x[2])) if (!own.has(l)) own.set(l, boundText(x[1]));
+  let bound = m.bound;
+  return [m.route, ...(m.also || [])].sort((a, b) => order.indexOf(a) - order.indexOf(b)).map((line) => { bound = own.get(line) || bound; return { line, bound }; });
 }
 let wkExtras = []; // set by notices.js weekendItems
 // A notice whose change stands in for another line's suspension opens that
@@ -526,6 +772,11 @@ function along(path, p) {
   }
   return best;
 }
+// Whether a station is on a track (x: along() of it): within about 30 m (a line's
+// own are within 20; the 3's Nostrand Av is 35 m from the 2's track, and was one of
+// the 2's closed stations: Dec 25), or up to 160 m past the track's end (the Q's
+// 96 St, whose track is drawn a little short).
+const isOn = (path, x) => x.d < 0.0003 || (x.d < 0.0015 && (x.s < 1e-6 || x.s > path.length - 1 - 1e-6));
 function between(path, sa, sb, a, b) {
   if (sa > sb) return between(path, sb, sa, b, a).reverse();
   return [a, ...path.slice(Math.floor(sa) + 1, Math.floor(sb) + 1), b];
@@ -553,7 +804,7 @@ function linePaths(route, must = new Set()) {
   if (!keep.length) keep = paths.slice();
   for (const id of must) {
     if (!subwayData.stops[id]) continue;
-    const on = (p) => along(p, LL(id)).d < 0.0015;
+    const on = (p) => isOn(p, along(p, LL(id)));
     if (keep.some(on)) continue;
     const best = paths.map((p, i) => [p, use[i].n]).filter(([p]) => on(p)).sort((a, b) => b[1] - a[1])[0];
     if (best) keep.push(best[0]);
@@ -564,7 +815,7 @@ function lineSegments(route, closed, stretchEnds = new Set(), must = closed) {
   const ids = [...new Set([...subwayData.routes[route].normal, ...closed])].filter((id) => subwayData.stops[id]);
   const segs = [], ends = new Set();
   for (const path of linePaths(route, must)) {
-    const on = ids.map((id) => ({ id, ...along(path, LL(id)) })).filter((x) => x.d < 0.0015).sort((a, b) => a.s - b.s);
+    const on = ids.map((id) => ({ id, ...along(path, LL(id)) })).filter((x) => isOn(path, x)).sort((a, b) => a.s - b.s);
     if (on.length) { ends.add(on[0].id); ends.add(on[on.length - 1].id); }
     for (let i = 0; i < on.length - 1; i++) {
       const a = on[i], b = on[i + 1];
@@ -596,20 +847,27 @@ function liveDetours(route) {
 function placeLabels(map, layer, labels) {
   layer.clearLayers();
   const taken = [];
-  const free = (r) => !taken.some((t) => r.x < t.x + t.w && t.x < r.x + r.w && r.y < t.y + t.h && t.y < r.y + r.h);
+  const over = (r) => taken.reduce((n, t) => n + Math.max(0, Math.min(r.x + r.w, t.x + t.w) - Math.max(r.x, t.x)) * Math.max(0, Math.min(r.y + r.h, t.y + t.h) - Math.max(r.y, t.y)), 0);
   const size = map.getSize();
+  // (The map's own buttons and credit are in the way too.)
+  const box = map.getContainer().getBoundingClientRect();
+  for (const e of map.getContainer().querySelectorAll('.leaflet-control')) { const r = e.getBoundingClientRect(); if (r.width) taken.push({ x: r.left - box.left - 2, y: r.top - box.top - 2, w: r.width + 4, h: r.height + 4 }); }
   for (const lb of labels) {
     const p = map.latLngToContainerPoint(lb.at);
+    if (p.x < 0 || p.y < 0 || p.x > size.x || p.y > size.y) continue; // (its station isn't on the map)
     const w = lb.w, h = lb.h || 26;
-    const sides = [[10, -h / 2], [-w - 10, -h / 2], [-w / 2, 12], [-w / 2, -h - 12]];
-    let spot = null;
-    for (const [dx, dy] of sides) {
-      const r = { x: p.x + dx, y: p.y + dy, w, h };
-      if (r.x < 4 || r.x + w > size.x - 4 || r.y < 4 || r.y + h > size.y - 4) continue;
-      if (free(r)) { spot = [dx, dy, r]; break; }
-    }
+    // (Above and below: moved along to stay on the map near its edges.)
+    const cx = Math.max(4 - p.x, Math.min(-w / 2, size.x - 5 - w - p.x));
+    const sides = [[10, -h / 2], [-w - 10, -h / 2], [cx, 12], [cx, -h - 12]];
+    // (One that must show has the corners too, and a little further off, then
+    // the least covered of them: "No E trains" sat on "E via F", Dec 25.)
+    if (lb.must) sides.push([10, 8], [10, -h - 8], [-w - 10, 8], [-w - 10, -h - 8], [cx, 38], [cx, -h - 38]);
+    const spots = sides.map(([dx, dy]) => [dx, dy, { x: p.x + dx, y: p.y + dy, w, h }]).filter(([, , r]) => r.x >= 4 && r.x + w <= size.x - 4 && r.y >= 4 && r.y + h <= size.y - 4);
+    let spot = spots.find(([, , r]) => !over(r)) || null;
     if (!spot && !lb.must) continue;
-    if (!spot) { const dx = p.x + 10 + w > size.x ? -w - 10 : 10; spot = [dx, -h / 2, { x: p.x + dx, y: p.y - h / 2, w, h }]; }
+    if (!spot && spots.length) spot = spots.reduce((a, b) => (over(b[2]) < over(a[2]) ? b : a));
+    // (Wider than the map: below it, from the map's edge.)
+    if (!spot) spot = [cx, 12, { x: p.x + cx, y: p.y + 12, w, h }];
     taken.push(spot[2]);
     const zoom = lb.stn ? zoomAttr(lb.stn) : zoomAt(lb.at);
     L.marker(lb.at, { interactive: true, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="cm-label tap ${lb.cls || ''}"${zoom} style="transform:translate(${spot[0]}px,${spot[1]}px)">${lb.html}</div>` }) }).addTo(layer);
@@ -644,14 +902,20 @@ function changeZoomList(model) {
   const closed = [...model.closed].filter((id) => subwayData.stops[id]);
   const at = (id) => { const i = lineIds.indexOf(id); return i < 0 ? 1e6 : i; };
   const items = [];
-  for (const id of HUB.stations.map((x) => x.id).filter((x) => lineIds.includes(x))) items.push({ name: stationName(id), attr: zoomAttr(id), tag: 'You are here', cls: 'here' });
+  const offTag = model.skip ? 'Skipped' : `No ${model.bound ? `${model.bound} ` : ''}trains`;
+  for (const id of HUB.stations.map((x) => x.id).filter((x) => lineIds.includes(x))) items.push({ name: stationName(id), attr: zoomAttr(id), tag: `You are here${model.closed.has(id) ? ` · ${offTag}` : ''}`, cls: 'here' });
   if (model.whole) {
-    for (const id of [lineIds[0], lineIds[lineIds.length - 1]]) if (id) items.push({ name: stationName(id), attr: zoomAttr(id), tag: 'End of the line' });
+    // (A line not running today: the ends of its usual route, the stations the MTA lists.)
+    const usual = NO_SCHEDULED.test(model.n.type) ? lineIds.filter((id) => model.closed.has(id)) : lineIds;
+    for (const id of [usual[0], usual[usual.length - 1]]) if (id) items.push({ name: stationName(id), attr: zoomAttr(id), tag: 'End of the line' });
     return zoomListHtml(items);
   }
   const closedSet = new Set(closed);
   const edges = new Set();
-  for (const id of closed) { const i = lineIds.indexOf(id); for (const j of [i - 1, i + 1]) if (i >= 0 && lineIds[j] && !closedSet.has(lineIds[j])) edges.add(lineIds[j]); }
+  // (Along the track once it has loaded: a line's list puts its branches one after
+  // another, so Bay Ridge-95 St had 9 Av, on another branch, as its neighbour.)
+  if (subwayShapes) { for (const x of lineSegments(route, closedSet).segs) if (closedSet.has(x.a) !== closedSet.has(x.b)) edges.add(closedSet.has(x.a) ? x.b : x.a); }
+  else for (const id of closed) { const i = lineIds.indexOf(id); for (const j of [i - 1, i + 1]) if (i >= 0 && lineIds[j] && !closedSet.has(lineIds[j])) edges.add(lineIds[j]); }
   const here = new Set(items.map((x) => x.name));
   const all = [...new Set([...closed, ...[...edges].filter((id) => !here.has(stationName(id)))])].sort((a, b) => at(a) - at(b));
   // The stations on its temporary route, where the signs still say the other
@@ -661,20 +925,22 @@ function changeZoomList(model) {
   for (const v of model.via || []) {
     const ids = subwayData.routes[v.line].normal.filter((id) => subwayData.stops[id]);
     const a = ids.indexOf(v.from), b = ids.indexOf(v.to);
-    if (a < 0 || b < 0) continue;
-    const run = a <= b ? ids.slice(a, b + 1) : ids.slice(b, a + 1).reverse();
+    // (An end off the other line, the R via the F from 57 St-7 Av: the stops the notice lists.)
+    if ((a < 0 || b < 0) && !(v.stops || []).length) continue;
+    const made = v.stops && v.stops.length ? new Set([v.from, v.to, ...v.stops]) : null; // (the stops the notice lists)
+    const run = a < 0 || b < 0 ? v.stops : (a <= b ? ids.slice(a, b + 1) : ids.slice(b, a + 1).reverse()).filter((id) => !made || made.has(id));
     run.forEach((id, i) => {
       if (viaSet.has(id)) return;
       viaSet.add(id);
-      const last = i === run.length - 1 && !lineIds.includes(id);
-      viaItems.push({ name: stationName(id), attr: zoomAttr(id), tagHtml: `${bulletHtml(route, 'tiny')} trains ${last ? 'end' : 'stop'} here · follow the ${bulletHtml(v.line, 'tiny')} signs` });
+      const last = i === run.length - 1 && id === v.to && !lineIds.some((x) => x === id || sameStation(x, id));
+      viaItems.push({ name: stationName(id), attr: zoomAttr(id), tagHtml: `${esc(cap1(model.bound ? `${model.bound} ` : ''))}${bulletHtml(route, 'tiny')} trains ${last ? 'end' : 'stop'} here · follow the ${bulletHtml(v.line, 'tiny')} signs` });
     });
   }
   let viaPlaced = !viaItems.length;
   for (const id of all) {
     if (viaSet.has(id)) { if (!viaPlaced) { items.push(...viaItems); viaPlaced = true; } continue; }
     items.push(closedSet.has(id)
-    ? { name: stationName(id), attr: zoomAttr(id), tag: model.skip ? 'Skipped' : 'No trains', cls: 'off' }
+    ? { name: stationName(id), attr: zoomAttr(id), tag: offTag, cls: 'off' }
     : { name: stationName(id), attr: zoomAttr(id), tag: model.skip ? '' : 'Trains run here' });
   }
   if (!viaPlaced) items.push(...viaItems);
@@ -705,7 +971,8 @@ function mapGroup(id) {
   const rank = (x) => (/suspend/i.test(x.type) && !/part/i.test(x.type) ? 0 : /local/i.test(x.type) ? 1 : 2);
   return g.sort((a, b) => rank(a) - rank(b) || String(a.lines[0]).localeCompare(String(b.lines[0])));
 }
-const TAB_WORDS = [[/part suspended/i, 'Part closed'], [/suspend/i, 'No trains'], [/express to local/i, 'Running local'], [/reroute/i, 'Rerouted'], [/skip/i, 'Skipping stops']];
+const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const TAB_WORDS = [[/part suspended/i, 'Part closed'], [/suspend|no scheduled/i, 'No trains'], [/express to local/i, 'Running local'], [/reroute/i, 'Rerouted'], [/skip/i, 'Skipping stops']];
 function mapTabsHtml(id) {
   const g = mapGroup(id);
   if (g.length < 2) return '';
@@ -729,7 +996,10 @@ async function openChange(id, view = 1) {
   if (!model) { const dm = delayModels().find((m) => m.n.id === id); if (dm) { changeOpen = { id, view: 1 }; return openDelay(dm); } return; }
   changeOpen = { id: asked, view };
   const { n, route, alt } = model;
-  const label = lineName(route);
+  const who = changeWho(model), oneBound = who.every((x) => x.bound === who[0].bound);
+  const label = who.map((x) => lineName(x.line)).join(' ');
+  // ("Manhattan-bound E F", or each line with its own way.)
+  const labelBound = oneBound ? `${esc(who[0].bound)} ${label}` : who.map((x) => `${esc(x.bound)} ${lineName(x.line)}`).join(' and ');
   $('chg-kind').textContent = friendlyType(n.type);
   const hasAlt = alt.text.length > 0;
   const canMapAlt = alt.transfers.length || alt.buses.length;
@@ -738,7 +1008,7 @@ async function openChange(id, view = 1) {
     if (via) $('chg-kind').textContent = friendlyType(via.type);
     $('chg-top').innerHTML = `${mapTabsHtml(asked)}<ul class="cm-key">
         ${model.whole ? '' : `<li><span class="sw" style="border-color:${esc(lineInfo(route).color)}"></span>${label} trains running</li>`}
-        <li>${model.skip ? `<span class="sw-skip"></span>${label} trains skip these stations` : `<span class="sw off"></span>No ${label} trains`}</li>
+        <li>${model.skip ? `<span class="sw-skip"></span><span class="cm-kt">${model.bound ? cap1(labelBound) : label} trains skip these stations</span>` : `<span class="sw off"></span><span class="cm-kt">No ${model.bound ? labelBound : label} trains${NO_SCHEDULED.test(n.type) && happeningNow(n) ? ' today' : ''}</span>`}</li>
         ${standIns(model).map((x) => `<li>${bulletHtml(x.lines.find((l) => l !== route) || x.lines[0], 'tiny')} runs local here, stopping at these stations</li>`).join('')}
         <li class="ent-li">Zoom in for entrances: <span class="ent">${ENT_STAIR}</span> stairs <span class="ent el">${ENT_ELEV}</span> elevator <span class="ent ex">${ENT_STAIR}</span> exit only</li>
         ${alt.buses.length ? '<li><span class="sw bus"></span>Free shuttle bus</li>' : ''}
@@ -830,6 +1100,39 @@ function entMarker([la, lo, t, way], z) {
     icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="${cls}" style="width:${size}px;height:${size}px">${t === 'E' ? ENT_ELEV : ENT_STAIR}</div>` }) });
 }
 
+// A temporary route's track: { parts: [{ pts, line }] (the line whose track it is,
+// '' where the rerouted line runs alone), stops: the stations on it }. Along the
+// other line from end to end; when an end isn't on that line (the R via the F,
+// from 57 St-7 Av), by the stops the notice lists, each stretch along a line that
+// runs it (or straight, between neighbouring stops none does). Null with neither.
+function viaTrack(v, route) {
+  const near = 0.002;
+  const lineOn = (a, b, lines) => {
+    for (const l of lines) for (const p of subwayShapes[l] || []) {
+      const x = along(p, LL(a)), y = along(p, LL(b));
+      if (x.d < near && y.d < near) return { l, p, x, y, pts: between(p, x.s, y.s, LL(a), LL(b)) };
+    }
+    return null;
+  };
+  const direct = lineOn(v.from, v.to, [v.line]);
+  if (direct) {
+    const lo = Math.min(direct.x.s, direct.y.s) - 0.01, hi = Math.max(direct.x.s, direct.y.s) + 0.01;
+    const stops = lineStations(v.line).filter((id) => { const x = along(direct.p, LL(id)); return isOn(direct.p, x) && x.s >= lo && x.s <= hi; });
+    return { parts: [{ pts: direct.pts, line: v.line }], stops };
+  }
+  if (!v.stops || !v.stops.length) return null;
+  const chain = [v.from, ...v.stops, v.to];
+  const parts = chain.slice(1).map((id, i) => {
+    const t = lineOn(chain[i], id, [v.line, route, ...Object.keys(subwayShapes)]);
+    return t ? { pts: t.pts, line: t.l === route ? '' : t.l } : { pts: [LL(chain[i]), LL(id)], line: '' };
+  });
+  return { parts, stops: v.stops };
+}
+
+// The stations a rerouted line stops at on its temporary route: the ones the
+// notice lists, else every station of the other line on the way.
+const viaStations = (v, route) => (v.stops && v.stops.length ? v.stops : ((subwayShapes && viaTrack(v, route)) || { stops: [] }).stops);
+
 function drawChange(map, model, view) {
   const { route, alt } = model;
   const info = lineInfo(route);
@@ -841,9 +1144,16 @@ function drawChange(map, model, view) {
   const normal = new Set(subwayData.routes[route].normal);
   const via = model.via || [];
   const closed = via.length ? new Set([...model.closed].filter((id) => normal.has(id) || !via.some((v) => stationLines(id).has(v.line)))) : model.closed;
-  const { segs, ends } = lineSegments(route, closed, model.stretchEnds);
+  const drawn = lineSegments(route, closed, model.stretchEnds);
+  let { segs } = drawn;
+  const { ends } = drawn;
+  // (A line off for the day: its regular track, all of it grey.)
+  if (NO_SCHEDULED.test(model.n.type)) { segs = segs.filter((x) => closed.has(x.a) && closed.has(x.b)); for (const x of segs) x.closed = true; }
   const bypass = [];
+  // (Not the track of the temporary route itself: the N's own late-night way.)
+  const onVia = new Set(via.flatMap((v) => [v.from, v.to, ...viaStations(v, route)]));
   for (const v of via) for (const s of segs) {
+    if (onVia.has(s.a) && onVia.has(s.b)) continue;
     const fa = along(s.path, LL(v.from)), fb = along(s.path, LL(v.to));
     if (fa.d > 0.003 || fb.d > 0.003) continue;
     const lo = Math.min(fa.s, fb.s) - 0.01, hi = Math.max(fa.s, fb.s) + 0.01;
@@ -887,32 +1197,28 @@ function drawChange(map, model, view) {
   const borrowed = new Set();
   const sideBySide = L.layerGroup().addTo(map), pairs = [];
   for (const v of model.via || []) {
-    const path = (subwayShapes[v.line] || []).find((p) => along(p, LL(v.from)).d < 0.002 && along(p, LL(v.to)).d < 0.002);
-    if (!path) continue;
-    const sa = along(path, LL(v.from)).s, sb = along(path, LL(v.to)).s;
-    const pts = between(path, sa, sb, LL(v.from), LL(v.to));
+    const t = viaTrack(v, route);
+    if (!t) continue;
     // Side by side: the rerouted line and the line whose tracks it uses, like
     // two lines sharing a trunk on a subway map. Redrawn on zoom (offsets are
     // in screen pixels).
-    pairs.push({ pts, a: info.color, b: lineInfo(v.line).color });
-    for (const id of subwayData.routes[v.line].normal) {
-      if (!subwayData.stops[id] || borrowed.has(id)) continue;
-      const x = along(path, LL(id));
-      if (x.d < 0.0015 && x.s >= Math.min(sa, sb) - 0.01 && x.s <= Math.max(sa, sb) + 0.01) borrowed.add(id);
-    }
+    for (const x of t.parts) pairs.push({ pts: x.pts, a: info.color, b: x.line ? lineInfo(x.line).color : '' });
+    [v.from, ...viaStations(v, route), v.to].forEach((id) => { if (stationLines(id).has(v.line)) borrowed.add(id); });
   }
   const drawPairs = () => {
     sideBySide.clearLayers();
     for (const pr of pairs) {
-      L.polyline(pr.pts, { color: '#fff', weight: 15, interactive: false }).addTo(sideBySide);
+      L.polyline(pr.pts, { color: '#fff', weight: pr.b ? 15 : 10, interactive: false }).addTo(sideBySide);
+      if (!pr.b) { L.polyline(pr.pts, { color: pr.a, weight: 6, interactive: false }).addTo(sideBySide); continue; }
       L.polyline(offsetLine(map, pr.pts, -3.2), { color: pr.a, weight: 6, interactive: false }).addTo(sideBySide);
       L.polyline(offsetLine(map, pr.pts, 3.2), { color: pr.b, weight: 6, interactive: false }).addTo(sideBySide);
     }
   };
   if (pairs.length) { map.on('zoomend', drawPairs); map.whenReady(drawPairs); }
   // Badges show once zoomed in enough to tell stations apart; further out, one
-  // tag on the temporary route says what it is.
-  const viaBadges = L.layerGroup(), viaTag = L.layerGroup();
+  // label on the temporary route says what it is (viaTag: placed with the others).
+  const viaBadges = L.layerGroup();
+  let viaTag = null;
   for (const id of borrowed) {
     L.circleMarker(LL(id), { radius: 4, weight: 2, color: '#1b1b1b', fillColor: '#fff', fillOpacity: 1, interactive: false }).addTo(map);
     L.marker(LL(id), { interactive: false, zIndexOffset: 800, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="via-badge">${bulletHtml(route, 'tiny')}</div>` }) }).addTo(viaBadges);
@@ -920,9 +1226,9 @@ function drawChange(map, model, view) {
   if (borrowed.size) {
     const ids = [...borrowed], mid = ids[Math.floor(ids.length / 2)];
     const lines = [...new Set((model.via || []).map((v) => v.line))];
-    L.marker(LL(mid), { interactive: false, zIndexOffset: 900, icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="cm-label" style="transform:translate(14px,-50%);flex-direction:row;align-items:center;gap:3px">${bulletHtml(route, 'tiny')} via ${lines.map((l) => bulletHtml(l, 'tiny')).join('')}</div>` }) }).addTo(viaTag);
+    viaTag = { at: LL(mid), must: true, cls: 'via', html: `${bulletHtml(route, 'tiny')} via ${lines.map((l) => bulletHtml(l, 'tiny')).join('')}`, w: 50 + 20 * (1 + lines.length) };
     // Close in, station names list the line themselves, so the badges step aside.
-    const showVia = () => { const z = map.getZoom(); viaTag.remove(); viaBadges.remove(); if (z < 13) viaTag.addTo(map); else if (z < 14) viaBadges.addTo(map); };
+    const showVia = () => { const z = map.getZoom(); viaBadges.remove(); if (z >= 13 && z < 14) viaBadges.addTo(map); };
     map.on('zoomend', showVia); showVia();
   }
   // Shuttle buses, stop to stop (the MTA doesn't give the streets they use).
@@ -933,7 +1239,7 @@ function drawChange(map, model, view) {
       if (path) {
         const [sa, sb] = [along(path, LL(ids[0])).s, along(path, LL(ids[ids.length - 1])).s];
         ids = [...new Set([...subwayData.routes[route].normal, ...closed])].filter((id) => subwayData.stops[id])
-          .map((id) => ({ id, ...along(path, LL(id)) })).filter((x) => x.d < 0.0015 && x.s >= Math.min(sa, sb) - 0.01 && x.s <= Math.max(sa, sb) + 0.01)
+          .map((id) => ({ id, ...along(path, LL(id)) })).filter((x) => isOn(path, x) && x.s >= Math.min(sa, sb) - 0.01 && x.s <= Math.max(sa, sb) + 0.01)
           .sort((x, y) => (sa < sb ? x.s - y.s : y.s - x.s)).map((x) => x.id);
       }
     }
@@ -992,7 +1298,11 @@ function drawChange(map, model, view) {
   // own); else the middle closed station.
   const bySeg = bypass[Math.floor(bypass.length / 2)];
   const mid = bySeg ? bySeg.pts[Math.floor(bySeg.pts.length / 2)] : closedList.length && LL(closedList[Math.floor(closedList.length / 2)]);
-  if (mid) labels.push({ at: mid, must: true, cls: 'off', html: model.skip ? `${lineLabel(info)} trains skip` : `No ${lineLabel(info)} trains`, w: textWidth(model.skip ? `${info.label} trains skip` : `No ${info.label} trains`) });
+  const says = model.skip ? 'trains skip' : 'trains';
+  const lines = changeWho(model), who = lines.map((x) => lineInfo(x.line).label).join(', ').replace(/, ([^,]+)$/, ' and $1');
+  const way = lines.every((x) => x.bound === lines[0].bound) ? cap1(lines[0].bound) : 'One way only'; // (which way, for each: the key above)
+  if (mid) labels.push({ at: mid, must: true, cls: 'off', html: `${model.skip ? '' : 'No '}${esc(who)} ${says}${way ? `<small>${esc(way)}</small>` : ''}`, w: Math.max(textWidth(`No ${who} ${says}`), way ? Math.round(way.length * 6.2 + 18) : 0), h: way ? 36 : 26 });
+  if (viaTag) labels.push(viaTag);
   if (view === 1) {
     // Where the line ends and starts again around the closed part, and its far ends.
     const open = (id) => segs.some((s) => !s.closed && (s.a === id || s.b === id));
@@ -1033,7 +1343,7 @@ function drawChange(map, model, view) {
     drawEntrances();
     for (const [small, m, sk] of dots) { m.setRadius(dotSize(small) + (sk ? 2.5 : 0)); m.setStyle({ weight: sk ? 3 : map.getZoom() < 11.5 ? 1.2 : small ? 1.5 : 2 }); }
     if (map.getZoom() >= 14) { labelLayer.clearLayers(); names.addTo(map); }
-    else { names.remove(); placeLabels(map, labelLayer, labels); }
+    else { names.remove(); placeLabels(map, labelLayer, map.getZoom() < 13 ? labels : labels.filter((x) => x !== viaTag)); }
   };
   // Skipped stops: zoomed in on them and the stations either side.
   const near = () => { const ids = new Set(closed); for (const id of closed) { const i = lineIds.indexOf(id); if (i > 0) ids.add(lineIds[i - 1]); if (i >= 0 && i < lineIds.length - 1) ids.add(lineIds[i + 1]); } return [...ids].filter((id) => subwayData.stops[id]); };
@@ -1042,7 +1352,10 @@ function drawChange(map, model, view) {
   // not the affected area"): the closed or bypassed stretch, the temporary
   // route, the shuttle buses, with some room around.
   const wholeLine = L.latLngBounds([...lineIds, ...closed].map(LL));
-  const focus = [...closedList.map(LL), ...bypass.flatMap((x) => x.pts), ...[...borrowed].map(LL), ...alt.buses.flatMap((x) => x.ids.map(LL)), ...(model.via || []).flatMap((v) => [LL(v.from), LL(v.to)])];
+  // (And the open stations next to it: a single closed station, no 2 at 241 St,
+  // filled the screen with one street corner. Dec 25.)
+  const beside = segs.filter((x) => closed.has(x.a) !== closed.has(x.b)).map((x) => LL(closed.has(x.a) ? x.b : x.a));
+  const focus = [...closedList.map(LL), ...(closedList.length ? beside : []), ...bypass.flatMap((x) => x.pts), ...[...borrowed].map(LL), ...alt.buses.flatMap((x) => x.ids.map(LL)), ...(model.via || []).flatMap((v) => [LL(v.from), LL(v.to)])];
   const fit = view === 2 ? area : model.skip ? L.latLngBounds(near().map(LL)).pad(0.3) : model.whole || !focus.length ? wholeLine : L.latLngBounds(focus).pad(0.25);
   if (view === 1 && !model.whole && focus.length) {
     const ctl = L.control({ position: 'topright' });

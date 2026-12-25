@@ -734,7 +734,7 @@ function rowHtml(r) {
   return `<li class="row ${r.tone}${fading ? ' gone' : ''}" data-k="rail|${esc(String(r.id))}">
     <div class="time"><b>${struck ? `<del>${flipText(`${r.id}|t`, t.hm)}</del>` : flipText(`${r.id}|t`, t.hm)}<small>${t.ap}</small></b>${under}<span>${due ? 'due' : r.tone === 'final' ? finalLeft(r) : left === 'gone' ? '' : left}</span></div>
     <div class="carrier"><span class="plate ${r.plateClass || r.carrier}">${esc(r.plate || CARRIERS[r.carrier])}</span></div>
-    <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${exitToHtml(r)}${typeof cbLineHtml === 'function' ? cbLineHtml(r) : ''}${gateAccessHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${railSpecialHtml(r)}${railAttrsHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
+    <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${exitToHtml(r)}${typeof cbLineHtml === 'function' ? cbLineHtml(r) : ''}${gateAccessHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${coHolidayHtml(r)}${railSpecialHtml(r)}${railAttrsHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
     <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}${leaveByHtml(r)}${typeof watchBtnHtml === 'function' ? watchBtnHtml(r) : ''}</div>
     ${levelCell(r)}${trackCell(r, r.tone === 'final' ? ' ring' : '')}
   </li>`;

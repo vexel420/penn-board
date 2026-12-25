@@ -313,14 +313,36 @@ function njtLastFallback(r) {
   }
   return out.line || out.all ? out : null;
 }
-// A railroad train still running on yesterday's holiday schedule (TrainTime's
-// service date, LIRR and Metro-North).
+// The day whose timetable a railroad train is on, 'YYYY-MM-DD'. The LIRR's day
+// starts at midnight, and TrainTime dates its trains right. Metro-North's and
+// NJ Transit's late trains are the day before's, though TrainTime gives
+// Metro-North's the date they set out, and NJ Transit's list gives none; and
+// some NJ Transit lines start the new day's at midnight. Each day's timetable
+// has its own train numbers, so those tell (Dec 25, 12:37 AM: NJ Transit's 3888
+// and Metro-North's 596 were Thursday's, the 7803 Friday's; all three said
+// "Holiday schedule"). '' while the timetable isn't here, or hasn't the train.
+const nyDayBefore = (day) => new Date(Date.parse(`${day}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+const ttAsked = {};
+function railServiceDay(r) {
+  const { date, mins } = nyDayAt(r.sched || r.time), day = r.runDate || date, c = r.carrier;
+  if (!['mnr', 'njt'].includes(c) || day !== date || mins >= 5 * 60) return day;
+  if (ttOf(c) === undefined) {
+    if (!ttAsked[c]) { ttAsked[c] = true; loadTT(c).then(() => { if (typeof renderRail === 'function' && board) renderRail(); }); }
+    return '';
+  }
+  const before = nyDayBefore(day), on = (d) => ttTrainsOn(c, d.replace(/-/g, '')), today = on(day), last = on(before), n = trainNo(r.train);
+  if (!today || !last || !(today.has(n) || last.has(n))) return '';
+  // (On both: the day before's, unless it's a first train of the morning.)
+  return !last.has(n) || (today.has(n) && mins >= 4 * 60) ? day : before;
+}
 function railHolidayHtml(r) {
   // Every LIRR, Metro-North and NJ Transit train of a holiday's service day
   // (each runs a holiday schedule; Amtrak doesn't), including its trains after midnight.
   if (view !== 'departures' || r.tone === 'departed' || !['lirr', 'mnr', 'njt'].includes(r.carrier)) return '';
   const day = r.runDate || nyDayAt(r.sched || r.time).date;
-  return subwayHoliday(day) ? `<div class="pills">${HOLIDAY_PILL}</div>` : '';
+  // (The timetable is only needed on the night into a holiday, or out of one.)
+  const on = subwayHoliday(day) === subwayHoliday(nyDayBefore(day)) ? day : railServiceDay(r);
+  return on && subwayHoliday(on) ? `<div class="pills">${HOLIDAY_PILL}</div>` : '';
 }
 function njtLastHtml(r) {
   if (r.carrier !== 'njt' || view !== 'departures' || r.tone === 'departed' || r.tone === 'stop') return '';
@@ -456,11 +478,13 @@ const ttFrom = (tt) => (tt && tt === lirrTT ? HUB.lirrStop || tt.penn : tt && tt
 const loadLirrTT = () => loadTT('lirr');
 setTimeout(loadLirrTT, 3000); // for last trains of the night (final call)
 const trainNo = (x) => String(x || '').replace(/^0+(?=\d)/, '');
-// Today's and tomorrow's trains as { route, head, train, calls: [[stop, epoch s], ...] }.
+// Today's and tomorrow's trains, and last night's still to come after midnight
+// (NJ Transit's and Metro-North's 12:43 AM is the day before's, at 24:43), as
+// { route, head, train, calls: [[stop, epoch s], ...] }.
 function ttTripsNear(tt, aheadH = 14) {
   const out = [];
   const nowS = Date.now() / 1000;
-  for (let k = 0; k < 2; k++) {
+  for (let k = -1; k < 2; k++) {
     const day = new Set(tt.dates[nyNow(k).date.replace(/-/g, '')] || []);
     const midnight = nowS + k * 86400 - nyNow().mins * 60 - (nowS % 60);
     for (const [route, head, train, svc, flat] of tt.trips) {
@@ -512,7 +536,6 @@ const railVenues = (c) => Object.values(window.HUBS || {}).filter((h) => h.venue
   .filter((v) => v.code && v.stop);
 const railVenueOn = (h, t) => typeof inGameWindow === 'function'
   && [...(typeof stationEvents !== 'undefined' ? stationEvents : []), ...(typeof venueEvents !== 'undefined' ? venueEvents : [])].some((e) => h.venue.here.test(e.venue || '') && inGameWindow(e, t));
-const ttAsked = {};
 // { kind: 'train' | 'stop', venue, here, name } or null.
 function railSpecial(r) {
   const c = r.carrier;
@@ -527,7 +550,8 @@ function railSpecial(r) {
     if (!ttAsked[c]) { ttAsked[c] = true; loadTT(c).then(() => { if (typeof renderRail === 'function' && board) renderRail(); }); }
     return null;
   }
-  const trains = ttTrainsOn(c, String(r.runDate || nyDayAt(t).date).replace(/-/g, ''));
+  // (A late train after midnight is the day before's: railServiceDay.)
+  const trains = ttTrainsOn(c, String(railServiceDay(r) || r.runDate || nyDayAt(t).date).replace(/-/g, ''));
   if (!trains) return null;
   const stops = trains.get(trainNo(r.train));
   const v = stops ? at.find((x) => !stops.has(x.stop)) : at[0];

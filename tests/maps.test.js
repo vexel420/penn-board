@@ -204,4 +204,132 @@ module.exports = [
       await p.close2();
     },
   },
+  {
+    // Dec 25 (owner: "make sure the … reroute notices are loaded with maps
+    // included"): five of the feed's changes had no map, as the MTA sent no
+    // stations with them; six said a line isn't running on the holiday. The texts
+    // are the MTA's.
+    name: 'Reroutes and skips the MTA sends without stations get a map from their words; a line not running on a holiday, all of it',
+    async run(h, t) {
+      const p = await h.open('tsq.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && subwayData.routes, null, { timeout: 30000 });
+      const r = await p.evaluate(async () => {
+        await loadSubwayShapes();
+        const make = (id, line, type, text, desc = '', affected = {}) => ({ id, carrier: 'subway', type, lines: [].concat(line), text, desc, affected, activeNow: true, periods: [[Date.now() / 1000 - 3600, Date.now() / 1000 + 7200]], where: [] });
+        const names = (ids) => [...ids].map(stationName).sort();
+        const read = (n) => { const m = changeModel(n); return m ? { route: m.route, also: m.also, bound: m.bound, closed: names(m.closed), via: m.via.map((v) => `${v.line} ${v.from}>${v.to}`), stops: m.via.flatMap((v) => (v.stops || []).map(stationName)) } : null; };
+        const q = make('tQ', 'Q', 'Planned - Reroute', 'In Manhattan and Brooklyn, Coney Island-bound [Q] runs via the [R] from Canal St to DeKalb Av', 'Trains stop at City Hall, Cortlandt St, Rector St, Whitehall St-South Ferry, Court St and Jay St-MetroTech.');
+        const ef = make('tE', ['E', 'F'], 'Planned - Stops Skipped', 'In Queens, Manhattan-bound [E][F] skips Sutphin Blvd and Briarwood', 'Note: [E] runs via the [F] in both directions between Briarwood and Jamaica-179 St during this time.');
+        const out = {
+          q: read(q),
+          r: read(make('tR', 'R', 'Planned - Reroute', 'In Manhattan and Queens, Forest Hills-bound [R] runs via Roosevelt Island [F] from 57 St/7 Av to 36 St', 'Trains stop at Lexington Av/63 St, Roosevelt Island and 21 St-Queensbridge.')),
+          d: read(make('tD', 'D', 'Planned - Reroute', 'In Brooklyn, Manhattan-bound [D] runs via the [N] from Coney Island-Stillwell Av to 36 St', 'Trains stop at 62 St/New Utrecht Av.')),
+          n2: read(make('tN2', 'N', 'Planned - Reroute', 'In Lower Manhattan and Brooklyn, [N] runs via the [R] in both directions between Canal St and Atlantic Av-Barclays Ctr', 'Trains stop at City Hall, Cortlandt St, Rector St, Whitehall St-South Ferry, Court St, Jay St-MetroTech and DeKalb Av.')),
+          skip: read(make('tN', 'N', 'Planned - Stops Skipped', 'In Brooklyn, Manhattan-bound [N] local skips 53 St, 45 St, 25 St, Prospect Av, 4 Av-9 St and Union St')),
+          ef: read(ef), efLines: changeLines(ef).map(([l, c]) => `${l}: ${names(c)}`),
+          cp: ['1', 'C'].map((l) => read(make(`tC${l}`, l, 'Planned - Stops Skipped', `In Manhattan, uptown [${l}] skips 103 St, Cathedral Pkwy-110 St and 116 St`, '', l === '1' ? { 1: ['119', '118', '117'] } : { C: ['A18', 'A17', 'A16'] })).closed.join()),
+          bay: read(make('tB', 'R', 'Planned - Part Suspended', 'In Brooklyn, no [R] between 36 St and Bay Ridge-95 St - Late night [R] service is suspended')),
+          nq: read(make('tNQ', ['N', 'Q'], 'Planned - Stops Skipped', 'In Manhattan, uptown [N][Q] skip Prince St, 8 St-NYU, 23 St and 28 St', '', { N: ['R22', 'R21', 'R19', 'R18'], Q: ['R22', 'R21', 'R19', 'R18'] })),
+        };
+        // Which trains the pill goes on, for a reroute that closes nothing: the ones heading into it.
+        const n2 = make('tN2', 'N', 'Planned - Reroute', 'In Lower Manhattan and Brooklyn, [N] runs via the [R] in both directions between Canal St and Atlantic Av-Barclays Ctr', 'Trains stop at City Hall, Cortlandt St, Rector St, Whitehall St-South Ferry, Court St, Jay St-MetroTech and DeKalb Av.');
+        const bare = { ...n2, desc: '' }; // (and with no stops listed: every station of the R's way)
+        out.into = [n2, bare].map((x) => ['R16', 'R31'].map((id) => ['N', 'S'].filter((d) => headsInto(x, 'N', d, id)).join('')).join('/'));
+        const real = board.notices.subway;
+        const open = async (n) => {
+          board.notices.subway = [n]; await openChange(n.id); await new Promise((k) => setTimeout(k, 1200));
+          const x = { off: [...document.querySelectorAll('#chg-map .cm-label.off')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()), key: [...document.querySelectorAll('#chg-top .cm-key li')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()), list: [...document.querySelectorAll('#chg-below li')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()), drawn: document.querySelectorAll('#chg-map path').length };
+          document.getElementById('change').close(); await new Promise((k) => setTimeout(k, 450)); return x;
+        };
+        try {
+          out.qMap = await open(q); out.efMap = await open(ef);
+          out.fg = await open(make('tFG', ['F', 'G'], 'Planned - Stops Skipped', 'In Brooklyn, some Coney Island-bound [F] and some Church Av-bound [G] trains will skip 4 Av/9 St, 15 St-Prospect Park, and Fort Hamilton Pkwy', '', { F: ['F23', 'F25'], G: ['F23', 'F25'] })); // (the MTA's own list, without the third)
+          const w = subwayData.routes.W.normal.filter((id) => subwayData.stops[id]);
+          const off = make('tW', 'W', 'No Scheduled Service', '[W] service is not operating because subways are running on a Sunday schedule for Christmas Day', 'Take the [N] or [R] instead.', { W: w.slice(0, w.indexOf('R27') + 1) });
+          out.w = read(off); out.wMap = await open(off);
+        } finally { board.notices.subway = real; }
+        return out;
+      });
+      const has = (x, ...n) => n.every((k) => x.includes(k));
+      t.check(r.q && r.q.via.join() === 'R R23>R30' && !r.q.closed.length && r.q.bound === 'Coney Island-bound' && r.q.stops.length === 6, `the Q via the R, from the R's platform at Canal St: its temporary stops, nothing closed (${JSON.stringify(r.q)})`);
+      t.check(r.r && r.r.closed.join() === '5 Av/59 St,Lexington Av/59 St,Queens Plaza' && /^F R14>G20$/.test(r.r.via[0]), `the R via Roosevelt Island: to 36 St in Queens, not Brooklyn's (${JSON.stringify(r.r)})`);
+      t.check(r.d && r.d.stops.join() === 'New Utrecht Av' && !has(r.d.closed, '62 St') && has(r.d.closed, '9 Av', '79 St', 'Bay 50 St'), `the D via the N stops only at 62 St/New Utrecht Av (${JSON.stringify(r.d)})`);
+      t.check(r.n2 && !r.n2.closed.length && r.n2.bound === '' && r.n2.stops.length === 7, `"in both directions": the N stops at the R's stations, not "No trains" (${JSON.stringify(r.n2)})`);
+      t.check(r.into.join() === 'S/N,S/N', `its "Reroute" pill: on downtown trains at Times Sq, on uptown ones at Atlantic Av (${r.into})`);
+      t.check(r.skip && r.skip.closed.length === 6 && has(r.skip.closed, 'Union St', '53 St') && r.skip.bound === 'Manhattan-bound', `skipped stops by name (${r.skip && r.skip.closed})`);
+      t.check(r.ef && r.ef.route === 'F' && r.ef.closed.join() === 'Briarwood,Sutphin Blvd', `"[E][F] skips Sutphin Blvd": the F's, not the E's Archer Av station (${JSON.stringify(r.ef)})`);
+      t.check(r.efLines.join(' / ') === 'F: Briarwood,Sutphin Blvd / E: Briarwood' && r.efMap.off.join() === 'E and F trains skip Manhattan-bound' && r.efMap.key.some((x) => /^Manhattan-bound E F trains skip these stations$/.test(x)), `both lines on its map, each with its own stations for Where to (${r.efLines.join(' / ')}; ${JSON.stringify(r.efMap.off)}; ${r.efMap.key[1]})`);
+      t.check(r.fg.off.join() === 'F and G trains skip One way only' && r.fg.key.some((x) => /^Some Coney Island-bound F and some Church Av-bound G trains skip these stations$/.test(x)), `two lines, each its own way (${JSON.stringify(r.fg.off)}; ${r.fg.key[1]})`);
+      t.check(r.cp.every((x) => /^103 St,116 St[^,]*,Cathedral Pkwy \(110 St\)$/.test(x)), `"Cathedral Pkwy-110 St" is Cathedral Pkwy (110 St) (${r.cp.join(' / ')})`);
+      t.check(r.fg.list.filter((x) => /Skipped/.test(x)).length === 3 && r.fg.list.some((x) => /^Fort Hamilton Pkwy Skipped$/.test(x)), `a station the headline names and the list leaves out (${r.fg.list.join(' | ')})`);
+      t.check(r.bay && r.bay.closed.length === 7 && has(r.bay.closed, 'Bay Ridge-95 St', '45 St'), `36 St to Bay Ridge: Brooklyn's 36 St (${r.bay && r.bay.closed})`);
+      t.check(r.nq && r.nq.also.join() === 'Q', `both lines named (${JSON.stringify(r.nq)})`);
+      t.check(r.qMap.off.join() === 'No Q trains Coney Island-bound' && r.qMap.drawn > 20 && r.qMap.list.some((x) => /^City Hall Coney Island-bound Q trains stop here · follow the R signs$/.test(x)), `its map says which way (${JSON.stringify(r.qMap.off)}; ${r.qMap.list[1]})`);
+      t.check(r.w && has(r.w.closed, 'Astoria-Ditmars Blvd', 'Times Sq-42 St', 'Whitehall St-South Ferry') && r.wMap.off.join() === 'No W trains' && r.wMap.key.some((x) => /^No W trains today$/.test(x)) && !r.wMap.key.some((x) => /trains running/.test(x)), `the W on a holiday: all of it grey (${JSON.stringify(r.wMap.key)})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    // Dec 25, every suspension and reroute in the MTA's feed read against its own
+    // text: its list of stations has ends where trains do stop (137 St and 168 St
+    // said "No trains"), and leaves out some they don't.
+    name: 'A change\'s map goes by the notice\'s own words where the MTA\'s station list differs: the ends trains run to, stations left out',
+    async run(h, t) {
+      const p = await h.open('tsq.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && subwayData.routes, null, { timeout: 30000 });
+      const r = await p.evaluate(async () => {
+        await loadSubwayShapes();
+        const make = (id, line, type, text, desc, list) => ({ id, carrier: 'subway', type: `Planned - ${type}`, lines: [line], text, desc, affected: { [line]: list }, activeNow: true, periods: [[Date.now() / 1000 - 3600, Date.now() / 1000 + 7200]], where: [] });
+        const names = (ids) => [...ids].map(stationName).sort();
+        const read = (n) => { const m = changeModel(n); return { closed: names(m.closed), ends: names(m.stretchEnds), ids: [...m.closed] }; };
+        const one = make('w1', '1', 'Part Suspended', 'In Upper Manhattan, no [1] between 137 St-City College and 168 St-Washington Hts', '[1] service operates in two sections:\n1. Between South Ferry and 137 St-City College, every 8 minutes (days/evenings)\n2. Between 168 St and Van Cortlandt Park-242 St, every 12 minutes (days/evenings)\n\n[shuttle bus icon] Free T204 shuttle buses run between 137 St-City College and 168 St, stopping at 145 St and 157 St.', ['112', '113', '114', '115']);
+        const out = {
+          one: read(one),
+          j: read(make('w2', 'J', 'Part Suspended', 'In Manhattan, No [J] between Chambers St and Broad St', '[J] runs between Jamaica Center-York College and Chambers St, the last stop.', ['M21', 'M22', 'M23'])),
+          n: read(make('w3', 'N', 'Reroute', 'In Brooklyn, Manhattan-bound [N] runs via the [D] from Coney Island-Stillwell Av to 36 St', 'Trains stop at 62 St/New Utrecht Av.\n\nFor service to 86 St, Avenue U, Kings Hwy, Bay Pkwy, 20 Av and 18 Av, take the [N] to 62 St/New Utrecht Av [accessibility icon] and transfer to a Coney Island-bound [N].\n\nFor service to Fort Hamilton Pkwy and 8 Av, take the [N] to 36 St and transfer to a Coney Island-bound [N].', ['R41', 'R40', 'R39', 'R36'])),
+          e: read(make('w4', 'E', 'Reroute', 'World Trade Center-bound [E] runs via Roosevelt Island [F] from 21 St-Queensbridge, Queens to W 4 St-Wash Sq, Manhattan', 'Travel alternatives:\nFor Queens Plaza, use the nearby Queensboro Plaza [accessibility icon] | [7][N] station.\n\nFor Court Sq-23 St, take the [7] instead. \n\nFor Lexington Av/53 St, use the nearby Lexington Av/59 St [N]  station. Or, take the [4] local or [6] at 51 St to connect with the [7] at Grand Central-42 St [accessibility icon].\n\nFor 5 Av/53 St, use nearby [F] stations at 57 St or 47-50 Sts-Rockefeller Ctr.\n\nFor 7 Av, take the [D] instead.\n\nFor 50 St, 42 St-Port Authority, 34 St-Penn Station, 23 St and 14 St, take the [A] or use nearby [F] stations along 6 Av.\n\nTransfer stations:\nJackson Hts-Roosevelt Av/74 St-Broadway [accessibility icon] | [7][E][F]\n47-50 Sts-Rockefeller Ctr [accessibility icon] | [E][D][F]\n42 St-Port Authority/Times Sq/Bryant Park\n[7][A][E][D][F][N]\n34 St-Herald Sq [accessibility icon] | [E][D][F][N]\nW 4 St-Wash Sq [accessibility icon] | [A][E][D][F]', ['G21', 'F09', 'F11', 'F12', 'D14', 'A25', 'A27', 'A28', 'A30', 'A31', 'A32'])),
+          a: read(make('w5', 'A', 'Part Suspended', 'No [A] between Euclid Av, Brooklyn and Lefferts Blvd/Howard Beach-JFK Airport, Queens', '[A] service operates in two sections:\n1. Between Inwood-207 St and Euclid Av\n2. Between Howard Beach-JFK Airport and Far Rockaway-Mott Av', ['A65', 'A64', 'A63', 'A61', 'A60', 'A59'])),
+          two: read(make('w6', '2', 'Part Suspended', 'In Brooklyn, no [2] between Franklin Av and Flatbush Av', '[2] runs between Wakefield-241 St and Franklin Av via the [3] to/from Crown Hts-Utica Av, the last stop.', ['241', '242', '243', '244', '245', '246', '247'])),
+          bridge: read(make('w7', 'N', 'Reroute', 'In Manhattan and Brooklyn, Coney Island-bound [N] local runs express via the Manhattan Bridge from Canal St to 36 St and skips DeKalb Av', 'For City Hall, Cortlandt St, Rector St, Whitehall St-South Ferry, Court St, Jay St-MetroTech and DeKalb Av, take a Coney Island-bound [Q] making these stops.\n\nTransfer between [N] and [Q] at 14 St-Union Sq or Atlantic Av-Barclays Ctr.\n\nFor 25 St , Prospect Av, 4 Av-9 St and Union St, take a local Manhattan-bound [D] or [N].', ['R23', 'R24', 'R25', 'R26', 'R27', 'R30', 'R31'])),
+          end: read(make('w8', '2', 'Part Suspended', 'In the Bronx, no [2] at Wakefield-241 St', '[2] runs between Flatbush Av-Brooklyn College and Nereid Av, the last stop.', ['201'])),
+        };
+        // On the map, and the list under it.
+        const real = board.notices.subway; board.notices.subway = [one];
+        try {
+          await openChange(one.id); await new Promise((k) => setTimeout(k, 1200));
+          out.list = [...document.querySelectorAll('#chg-below li')].map((e) => e.innerText.replace(/\s+/g, ' ').trim());
+          document.getElementById('change').close();
+        } finally { board.notices.subway = real; }
+        // Its labels: none over another, or under the map's buttons ("No E trains" sat on "E via F").
+        board.notices.subway = [make('w9', 'E', 'Reroute', 'World Trade Center-bound [E] runs via Roosevelt Island [F] from 21 St-Queensbridge, Queens to W 4 St-Wash Sq, Manhattan', 'Trains stop at Roosevelt Island, Lexington Av/63 St, 57 St, 47-50 Sts-Rockefeller Ctr, 42 St-Bryant Pk, 34 St-Herald Sq, 23 St and 14 St [F] stations.', ['G21', 'F09', 'F11', 'F12', 'D14', 'A25', 'A27', 'A28', 'A30', 'A31', 'A32'])];
+        try {
+          await new Promise((k) => setTimeout(k, 700)); // (the first map's close goes back a page)
+          await openChange('w9'); await new Promise((k) => setTimeout(k, 1500));
+          const rect = (e) => e.getBoundingClientRect(), hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+          const ls = [...document.querySelectorAll('#chg-map .cm-label')], bs = [...document.querySelectorAll('#chg-map .leaflet-control')], say = (e) => e.innerText.replace(/\s+/g, ' ').trim();
+          out.labels = ls.map(say);
+          out.over = ls.flatMap((a, i) => [...ls.slice(i + 1), ...bs].filter((b) => hit(rect(a), rect(b))).map((b) => `${say(a)} / ${say(b)}`));
+          document.getElementById('change').close();
+        } finally { board.notices.subway = real; }
+        // The last piece of track, past the last stop, isn't drawn as running.
+        const m = changeModel(make('w8', '2', 'Part Suspended', 'In the Bronx, no [2] at Wakefield-241 St', '[2] runs between Flatbush Av-Brooklyn College and Nereid Av, the last stop.', ['201']));
+        out.piece = lineSegments('2', m.closed, m.stretchEnds).segs.filter((x) => [x.a, x.b].includes('201')).map((x) => x.closed);
+        return out;
+      });
+      const is = (x, ...n) => x.closed.join() === n.sort().join();
+      t.check(is(r.one, '145 St', '157 St') && r.one.ends.join() === '137 St-City College,168 St-Washington Hts', `no 1 between 137 St and 168 St: trains run to both (${JSON.stringify(r.one)})`);
+      t.check(r.list.some((x) => /^137 St-City College Trains run here$/.test(x)) && r.list.some((x) => /^145 St No trains$/.test(x)), `the list under its map (${r.list.join(' | ')})`);
+      t.check(r.labels.some((x) => /^E ?via ?F$/.test(x)) && r.labels.some((x) => /^No E trains/.test(x)) && !r.over.length, `labels: the E's temporary route and its closed part, none over another or a button (${r.labels.join(' | ')}${r.over.length ? `; OVER: ${r.over.join(', ')}` : ''})`);
+      t.check(is(r.j, 'Fulton St', 'Broad St'), `the J: "and Chambers St, the last stop" (${r.j.closed})`);
+      t.check(r.n.closed.length === 11 && r.n.closed.includes('86 St') && r.n.closed.includes('8 Av') && r.n.ids.every((id) => !/^Q/.test(id)), `the N via the D: the eight it misses that the list leaves out, 86 St in Brooklyn (${r.n.closed})`);
+      t.check(r.e.closed.includes('42 St-Port Authority Bus Terminal') && !r.e.closed.includes('W 4 St-Wash Sq') && r.e.closed.length === 10, `the E down the F: a change at Bryant Park isn't a stop at Port Authority (${r.e.closed})`);
+      t.check(r.a.closed.length === 9 && ['Grant Av', 'Aqueduct Racetrack', 'Aqueduct-N Conduit Av'].every((x) => r.a.closed.includes(x)) && r.a.ends.includes('Euclid Av') && r.a.ends.includes('Howard Beach-JFK Airport'), `both branches of the A (${r.a.closed})`);
+      t.check(r.two.closed.length === 7 && !r.two.closed.includes('Nostrand Av') && r.two.ends.join() === 'Franklin Av-Medgar Evers College', `not the 3's Nostrand Av, beside the 2's track (${r.two.closed})`);
+      t.check(r.bridge.closed.length === 11 && ['Court St', 'Union St', '25 St'].every((x) => r.bridge.closed.includes(x)) && !r.bridge.closed.includes('Canal St') && !r.bridge.closed.includes('Atlantic Av-Barclays Ctr'), `an N local sent express over the bridge (${r.bridge.closed})`);
+      t.check(is(r.end, 'Wakefield-241 St') && r.end.ends.join() === 'Nereid Av' && r.piece.length > 0 && r.piece.every(Boolean), `past the last stop: grey (${JSON.stringify(r.end)}; ${r.piece})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
 ];

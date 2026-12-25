@@ -146,7 +146,21 @@ const ICON = {
   snow: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></g></svg>',
 };
 const subwayNoticeText = () => ((board && board.notices && board.notices.subway) || []).map((n) => `${n.type} ${n.text}`).join('\n');
-const holidayNotice = () => /holiday/i.test(subwayNoticeText());
+// The MTA's own word that today runs another day's schedule: "Subways operate on
+// a Sunday Schedule for Christmas Day". (None of its texts says "holiday", which
+// this used to look for: Dec 25.) { day: 'sunday' or 'saturday', holiday: it's
+// for a named day }, from a notice in effect now about the whole subway (St.
+// George: the Staten Island Railway), or null.
+function scheduleNotice() {
+  // (Its own dates checked too: a board left open without a connection still has
+  // yesterday's notices.)
+  const nowS = Date.now() / 1000, on = (n) => happeningNow(n) && (!(n.periods || []).length || n.periods.some(([a, b]) => a <= nowS && nowS <= b));
+  for (const n of (board && board.notices && board.notices.subway) || []) {
+    const m = on(n) && /\b(?:subways?|staten island railway)\b[^.]*\b(sunday|saturday) schedule\b([^.]*)/i.exec(n.text);
+    if (m) return { day: m[1].toLowerCase(), holiday: /\bfor\b.*\b(day|thanksgiving)\b|\bholiday\b/i.test(m[2]) };
+  }
+  return null;
+}
 const weatherNotice = () => /severe weather|winter weather|snow|storm|hurricane|flood/i.test(subwayNoticeText());
 // Major holidays, when the subway runs its Sunday schedule (the MTA's
 // pattern: New Year's Day, Memorial Day, July 4, Labor Day, Thanksgiving,
@@ -161,12 +175,8 @@ function subwayHoliday(date) {
 // On a holiday the MTA says which schedule runs; use that day's switch times.
 // Without a notice, the holiday calendar above (Sunday schedule).
 function scheduleToday(day) {
-  if (holidayNotice()) {
-    const t = subwayNoticeText();
-    if (/sunday schedule/i.test(t)) return 'sunday';
-    if (/saturday schedule/i.test(t)) return 'saturday';
-  }
-  return subwayHoliday(nyNow().date) ? 'sunday' : day;
+  const n = scheduleNotice();
+  return n ? n.day : subwayHoliday(nyNow().date) ? 'sunday' : day;
 }
 // The subway schedule a day runs (x: from nyNow or nyDayAt): today's as
 // above, other days by the holiday calendar.
@@ -840,7 +850,17 @@ const subHolidayTrip = (t) => !!(t && t.code && t.code >= '144000' && !subwayHol
 // every daytime train gets the pill; a late-night train gets the late-night
 // pill instead. Weather: while the MTA's severe-weather service notice is up.
 const WX_PILL = `<span class="late-pill wx-pill">${'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2h2v4.2l3-1.7 1 1.7-4 2.3v2.3l2-1.2V7.3h2V11l2 1.1-1 1.8-2-1.2-2 1.2v2.3l4 2.3-1 1.7-3-1.7V22h-2v-4.2l-3 1.7-1-1.7 4-2.3v-2.3l-2 1.2V17H7v-3.7l-2-1.1 1-1.8 2 1.2 2-1.2V7.9L6 5.6l1-1.7 3 1.7z" fill="currentColor"/></svg>'}Severe weather schedule</span>`;
-const holidayOn = (epoch) => subwayHoliday(nyDayAt(epoch).date) || (holidayNotice() && subwayHoliday(nyNow().date));
+// A holiday's service starts with its first morning trains: before 4 AM it's
+// still the night before's (Dec 24, 11:48 PM: trains due after midnight, already
+// on their way, said "Holiday schedule"), as with weekends below. The same way
+// round, its own late trains keep it after midnight.
+const serviceDate = (epoch) => nyDayAt(epoch - 4 * 3600).date;
+function holidayOn(epoch) {
+  const d = serviceDate(epoch);
+  if (subwayHoliday(d)) return true;
+  const n = d === nyNow().date ? scheduleNotice() : null; // (a holiday not in the calendar above, by the MTA's notice)
+  return !!(n && n.holiday);
+}
 // Weekend service, the same way as a holiday (owner, Nov 26): Saturday and
 // Sunday daytime trains, when the day isn't a holiday.
 const WKND_PILL = `<span class="late-pill wknd-pill">${ICON.cal}Weekend schedule</span>`;
@@ -896,7 +916,7 @@ function dropPill(key, label, kind, ns, extra = '') {
   const open = openDrops.has(key);
   ns = ns.filter(Boolean);
   if (open) {
-    const items = ns.map((n) => { const u = untilText(n); return `<span class="drop-n">${noticeFull(n)}${u ? `<small>${esc(u)}</small>` : ''}</span>`; }).join('');
+    const items = ns.map((n) => { const u = untilText(n); return `<span class="drop-n">${noticeFull(n)}${n.map ? `<br>${noteMapLink(n)}` : ''}${u ? `<small>${esc(u)}</small>` : ''}</span>`; }).join('');
     const link = ns.length ? `<button type="button" class="al-map" data-goto="${esc(ns[0].id)}">See full alert</button>` : '';
     dropBodies.set(key, `<span class="drop${kind === 'warn' ? '' : ' info'}">${items}<span class="drop-links">${link}${extra}</span></span>`);
   }
@@ -967,7 +987,10 @@ function headsInto(n, route, dir, stnId) {
   const tn = at('N'), ts = at('S');
   if (!tn || !ts) return true;
   const ax = [(tn[0] - ts[0]) * 111, (tn[1] - ts[1]) * 84];
-  return [...m.closed].filter((id) => subwayData.stops[id]).some((id) => {
+  // (And the stops of a temporary route: "[N] runs via the [R] in both directions"
+  // closes no station, Dec 25.)
+  const stretch = [...m.closed, ...m.via.flatMap((v) => viaStations(v, m.route)).filter((id) => !m.via.some((v) => id === v.from || id === v.to))];
+  return stretch.filter((id) => subwayData.stops[id]).some((id) => {
     const x = LL(id);
     if (kmLL(x, here) < 0.3) return true; // the stretch includes the hub itself
     const side = (x[0] - here[0]) * 111 * ax[0] + (x[1] - here[1]) * 84 * ax[1];
@@ -1816,7 +1839,8 @@ function renderSubwayTags(states) {
   // line is fully back to daytime (owner, Nov 26: "as soon as daytime service
   // has started … show both pills until late nite has concluded").
   const started = !states.length || states.some((st) => st.phase !== 'night');
-  const holiday = (holidayNotice() || subwayHoliday(nyNow().date)) && started;
+  // (From 4 AM on the day to 4 AM the next: holidayOn.)
+  const holiday = holidayOn(Date.now() / 1000) && started;
   // Weekend service works the same way (owner, Nov 26: "this same logic … on
   // other transitions like weekend service"): its tag once daytime service has
   // started, both tags while some lines are still on late nights.

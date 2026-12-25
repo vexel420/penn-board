@@ -397,7 +397,7 @@ module.exports = [
     },
   },
   {
-    name: 'Weekend mode: Friday 5 PM to Monday 5 AM, Tuesday after a Monday holiday',
+    name: 'Weekend mode: Friday 5 PM to Monday 5 AM, Tuesday after a Monday holiday, from Thursday before a Friday one',
     async run(h, t) {
       const p = await h.open('hsq.html', { settle: 500 });
       const r = await p.evaluate(() => {
@@ -406,12 +406,16 @@ module.exports = [
         return {
           friEarly: at('2026-12-04T16:59:00-05:00'), friOn: at('2026-12-04T17:00:00-05:00'), monLate: at('2026-12-07T04:59:00-05:00'), monOff: at('2026-12-07T05:00:00-05:00'),
           memorial: f((at('2027-05-31T12:00:00-04:00') || {}).end), clocks: f((at('2026-11-01T12:00:00-05:00') || {}).start),
+          // Christmas 2026 and New Year's Day 2027 are Fridays; Thanksgiving, a Thursday, isn't a long weekend's start.
+          thuEarly: at('2026-12-24T16:59:00-05:00'), xmas: [at('2026-12-24T17:00:00-05:00'), at('2026-12-26T12:00:00-05:00'), at('2026-12-31T20:00:00-05:00')].map((x) => x && `${f(x.start)}-${f(x.end)}`), thanks: at('2027-11-25T20:00:00-05:00'),
         };
       });
       t.check(r.friEarly === null && !!r.friOn, 'on at 5 PM Friday, not before');
       t.check(!!r.monLate && r.monOff === null, 'off at 5 AM Monday');
       t.check(r.memorial === 'Tue 5:00 AM', `Memorial Day weekend runs to Tuesday 5 AM (${r.memorial})`);
       t.check(r.clocks === 'Fri 5:00 PM', `starts 5 PM the weekend the clocks change (${r.clocks})`);
+      t.check(r.thuEarly === null && r.xmas.every((x) => x === 'Thu 5:00 PM-Mon 5:00 AM'), `a Friday holiday's weekend from Thursday 5 PM (${r.xmas.join(', ')})`);
+      t.check(r.thanks === null, 'not from a Thursday holiday');
       await p.close2();
     },
   },
@@ -1256,6 +1260,168 @@ module.exports = [
     },
   },
   {
+    // Dec 25, 12:37 AM: NJ Transit's 3888 and Metro-North's 596, on Thursday's
+    // timetable, said "Holiday schedule" beside the 7803, on Friday's.
+    name: 'Railroads on the night into a holiday and out of it: each train by the day whose timetable has it; last night\'s trains in "other options"',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 800 });
+      await p.clock.setFixedTime(Date.parse('2026-12-25T00:37:00-05:00'));
+      const r = await p.evaluate(async () => {
+        const at = (s) => Date.parse(`${s}:00-05:00`) / 1000;
+        const row = (carrier, train, when, runDate = '') => ({ carrier, train, sched: at(when), time: at(when), tone: 'ok', runDate });
+        const pill = (...a) => /Holiday schedule/.test(railHolidayHtml(row(...a)));
+        const tt = (trips) => ({ penn: 'NY', stops: ['NY', 'TR'], names: {}, ll: {}, svc: ['wk', 'hol'], dates: { 20261224: [0], 20261225: [1], 20261226: [1] }, trips });
+        const was = [njtTT, mnrTT, ttAsked.njt, view];
+        ttDayTrains.clear();
+        view = 'departures';
+        const out = {};
+        try {
+          njtTT = tt([['NEC', 'New York Penn Station', '3888', 0, [1, 1403, 0, 1495]], ['MNE', 'Dover', '6603', 0, [0, 1496, 1, 1590]], ['NEC', 'Trenton', '7803', 1, [0, 1483, 1, 1579]], ['NEC', 'Trenton', '7813', 1, [0, 310, 1, 401]], ['NEC', 'Trenton', '7811', 1, [0, 275, 1, 366]]]);
+          mnrTT = tt([['2', 'Grand Central', '0596', 0, [1, 1450, 0, 1511]], ['2', 'Grand Central', '6596', 1, [1, 1450, 0, 1511]]]);
+          out.into = [pill('njt', '3888', '2026-12-25T00:35'), pill('njt', '6603', '2026-12-25T00:56'), pill('mnr', '596', '2026-12-25T01:00', '2026-12-25'), pill('lirr', '1000', '2026-12-25T00:20', '2026-12-24')];
+          out.on = [pill('njt', '7803', '2026-12-25T00:43'), pill('lirr', '6102', '2026-12-25T00:39', '2026-12-25'), pill('njt', '7811', '2026-12-25T04:35'), pill('njt', '7813', '2026-12-25T05:10'), pill('njt', '7803', '2026-12-26T00:43'), pill('mnr', '6596', '2026-12-26T01:00', '2026-12-26')];
+          out.after = [pill('njt', '7811', '2026-12-26T04:35'), pill('njt', '7813', '2026-12-26T05:10'), pill('mnr', '6596', '2026-12-27T01:00', '2026-12-27'), pill('njt', '9999', '2026-12-25T00:50')];
+          // "Other options" for a delayed train just after midnight.
+          out.near = ttTripsNear(njtTT).map((x) => `${x.train} ${clock(x.calls[0][1]).hm}`);
+          // The timetable not here yet: no pill, and it's asked for.
+          njtTT = undefined; ttAsked.njt = false; ttDayTrains.clear();
+          out.wait = [pill('njt', '7803', '2026-12-25T00:43'), ttAsked.njt, pill('njt', '7813', '2026-12-25T05:10')];
+        } finally { [njtTT, mnrTT, ttAsked.njt, view] = was; ttDayTrains.clear(); }
+        return out;
+      });
+      t.check(r.into.join() === 'false,false,false,false', `12:35 to 1 AM on Christmas, Thursday's trains: no holiday pill (NJ Transit 3888 and 6603, Metro-North 596 though dated the 25th, the LIRR by its own date: ${r.into})`);
+      t.check(r.on.join() === 'true,true,true,true,true,true', `the holiday's own, from NJ Transit's 12:43 AM, and its late trains after midnight the next night (${r.on})`);
+      t.check(r.after.join() === 'false,false,false,false', `not the next morning's, nor a train in neither day's timetable (${r.after})`);
+      t.check(['3888 11:23', '6603 12:56', '7811 4:35', '7813 5:10'].every((x) => r.near.includes(x)), `other options at 12:37 AM: last night's trains still to come too (${r.near.join(', ')})`);
+      t.check(r.wait.join() === 'false,true,true', `no pill while the timetable loads, only where it's needed (${r.wait})`);
+      await p.close2();
+    },
+  },
+  {
+    // NJ Transit's file has the 7805 (Penn to Trenton, 1:22 AM on Saturdays and
+    // holidays) a day late: Friday nights had no 1:22, Sunday nights two.
+    name: 'NJ Transit\'s timetable: trains after midnight on the right night (the weekly build)',
+    async run(h, t) {
+      const root = require('path').join(__dirname, '..');
+      const doc = { svc: ['a', 'b', 'c'], dates: { 20261224: [2], 20261225: [1, 2], 20261226: [1, 2], 20261227: [0, 1, 2], 20261228: [0, 2], 20261229: [0, 2] },
+        trips: [['NEC', 'Trenton', '3805', 0, [0, 1522, 1, 1624]], ['NEC', 'Trenton', '7805', 1, [0, 1522, 1, 1624]], ['NEC', 'Trenton', '7803', 1, [0, 1483, 1, 1579]], ['NEC', 'Trenton', '3861', 2, [0, 993, 1, 1080]], ['NEC', 'Trenton', '3947', 2, [0, 993, 1, 1075]], ['MNE', 'Dover', '6601', 2, [0, 1442, 2, 1530]], ['MNE', 'Dover', '6901', 2, [0, 1442, 2, 1530]]] };
+      const py = 'import importlib.util,json,sys\ns=importlib.util.spec_from_file_location("b",sys.argv[1]);m=importlib.util.module_from_spec(s);sys.dont_write_bytecode=True;s.loader.exec_module(m)\nd=json.load(sys.stdin);print(json.dumps([m.fix_nights(d),d]))';
+      const [moved, d] = JSON.parse(require('child_process').execFileSync('python3', ['-c', py, `${root}/scripts/build-njt-timetable.py`], { input: JSON.stringify(doc) }));
+      const nights = (n) => { const s = d.trips.find((x) => x[2] === n)[3]; return Object.keys(d.dates).filter((k) => d.dates[k].includes(s)).map((k) => k.slice(4)).join(); };
+      t.check(moved.join() === '7805' && nights('7805') === '1224,1225,1226' && nights('3805') === '1227,1228,1229', `the 7805 a night earlier, the 3805 as it was (${moved}; ${nights('7805')}; ${nights('3805')})`);
+      t.check(nights('7803') === '1225,1226,1227' && nights('6901') === '1224,1225,1226,1227,1228,1229', `nothing else moved: not two trains by day, nor a pair moving wouldn't clear (${nights('7803')}; ${nights('6901')})`);
+      const tt = JSON.parse(require('fs').readFileSync(`${root}/docs/njt-timetable.json`, 'utf8')), at = new Map(), twice = [];
+      for (const [day, on] of Object.entries(tt.dates)) for (const x of tt.trips) {
+        if (x[4][1] < 1440 || !on.includes(x[3])) continue;
+        const k = `${day}|${x[0]}|${x[4][0]}|${x[4][x[4].length - 2]}|${x[4][1]}`;
+        if (at.has(k) && at.get(k) !== x[2]) twice.push(`${k} ${at.get(k)}+${x[2]}`);
+        at.set(k, x[2]);
+      }
+      t.check(at.size > 100 && !twice.length, `the page's own file: no two trains the same minute of a night on one line (${at.size} checked${twice.length ? `; ${twice.slice(0, 3)}` : ''})`);
+    },
+  },
+  {
+    // Dec 25 (owner: "make sure the holiday transition and reroute notices are
+    // loaded with maps"): at 11:48 PM on the 24th, trains due after midnight said
+    // "Holiday schedule", and at 12:01 AM the boards said "Holiday service",
+    // hours before Christmas Day's first trains.
+    name: 'Holidays: pills and the heading tag from 4 AM to 4 AM, the schedule by the MTA\'s own notice, its label by its words',
+    async run(h, t) {
+      const p = await h.open('hsq.html', { settle: 500 });
+      const r = await p.evaluate(() => {
+        const kind = (s) => { const x = specialPills(Date.parse(s) / 1000, false); return /Holiday schedule/.test(x) ? 'holiday' : /Weekend schedule/.test(x) ? 'weekend' : '-'; };
+        const real = board.notices.subway;
+        const n = (text, type, on = true) => ({ id: 'tH', carrier: 'subway', type, lines: ['F'], text, desc: '', activeNow: on, periods: [], affected: {}, where: [] });
+        const say = (...ns) => { board.notices.subway = ns; const x = scheduleNotice(); return x ? `${x.day}${x.holiday ? ' holiday' : ''}` : '-'; };
+        const out = {};
+        try {
+          board.notices.subway = [];
+          out.kinds = ['2026-12-24T23:50', '2026-12-25T00:30', '2026-12-25T03:59', '2026-12-25T04:00', '2026-12-25T23:50', '2026-12-26T00:30', '2026-12-26T04:00', '2026-12-29T12:00', '2027-01-01T00:10', '2027-01-01T12:00'].map((x) => kind(`${x}:00-05:00`));
+          out.said = [say(n("Subways operate on a Sunday Schedule for Christmas Day", 'Sunday Schedule')), say(n('[SIR] Staten Island Railway runs on a Sunday schedule for Christmas Day', 'Sunday Schedule')),
+            say(n('Subways operate on a Saturday Schedule for Presidents’ Day', 'Saturday Schedule')), say(n("Subways operate on a Sunday Schedule for New Year's Day", 'Sunday Schedule', false)), say(n('Ride the Holiday Nostalgia Train on Saturdays', 'Extra Service')),
+            say({ ...n("Subways operate on a Sunday Schedule for Christmas Day", 'Sunday Schedule'), periods: [[Date.now() / 1000 - 90000, Date.now() / 1000 - 3600]] })]; // (over an hour ago, on a board that couldn't refresh)
+        } finally { board.notices.subway = real; }
+        const alert = (text, type) => ({ id: type, alert: { header_text: { translation: [{ language: 'en', text }] }, informed_entity: [{ route_id: 'SI' }], active_period: [], 'transit_realtime.mercury_alert': { alert_type: type } } });
+        out.types = PennFeeds.parseAlerts({ entity: [alert('[SIR] Staten Island Railway runs on a Sunday schedule for Christmas Day', 'Saturday Schedule'), alert('Subways operate on a Saturday Schedule', 'Saturday Schedule')] }, () => true).map((x) => x.type);
+        const who = (lines) => { const d = document.createElement('div'); d.innerHTML = noticeWho({ carrier: 'subway', lines }); return d.textContent.trim(); };
+        out.who = [who('1234567ACDEFGJLMNQR'.split('')), who(['F', 'M'])];
+        return out;
+      });
+      t.check(r.kinds.join() === '-,-,-,holiday,holiday,holiday,weekend,-,-,holiday', `trains' pills across Christmas and New Year's (${r.kinds.join(', ')})`);
+      t.check(r.said.join() === 'sunday holiday,sunday holiday,saturday holiday,-,-,-', `the MTA's notice read: the subway's, the railway's, another holiday's; not one still to start or already over, nor the Nostalgia Train (${r.said.join(', ')})`);
+      t.check(r.types.join() === 'Sunday Schedule,Saturday Schedule', `a "Saturday Schedule" that says Sunday is labeled Sunday (${r.types.join(', ')})`);
+      t.check(r.who[0] === 'Subway' && r.who[1] === 'FM', `a notice about every line isn't marked 1, 2, 3 and 4 (${r.who.join(' | ')})`);
+      const tags = [];
+      // (By the calendar alone: today's own notices would be read as that day's.)
+      await p.evaluate(() => { board.notices.subway = []; });
+      for (const [at, states] of [['2026-12-25T00:30', ['night', 'day']], ['2026-12-25T07:30', ['night', 'morning']], ['2026-12-25T10:00', ['day', 'day']], ['2026-12-26T00:30', ['night', 'started']], ['2026-12-26T02:30', ['night', 'night']], ['2026-12-26T10:00', ['day', 'day']]]) {
+        await p.clock.setFixedTime(Date.parse(`${at}:00-05:00`));
+        tags.push(await p.evaluate((st) => { renderSubwayTags(st.map((phase) => ({ phase }))); return [...document.querySelectorAll('#sub-h .tag:not(.wx):not(.game)')].map((x) => (x.textContent.match(/Late-night|Holiday|Weekend/) || [''])[0]).join('+') || '-'; }, states));
+      }
+      t.check(tags.join() === '-,Late-night+Holiday,Holiday,Late-night+Holiday,Late-night,Weekend', `the heading: nothing at 12:30 AM on Christmas; both tags at each change-over; Holiday by day; Weekend on Saturday (${tags.join(', ')})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    // Dec 25: M34-SBS and M34A-SBS were detoured outside Penn, each notice with
+    // the MTA's map of the detour, and the boards left the maps out.
+    name: 'Bus alerts on the boards carry the MTA\'s own map of a detour; other links in a notice aren\'t taken for one',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1500 });
+      const r = await p.evaluate(() => {
+        const a = (html) => ({ header_text: { translation: [{ language: 'en', text: 'x' }] }, description_text: { translation: [{ language: 'en', text: 'x' }, { language: 'en-html', text: html }] } });
+        const maps = ['<p><a href="https://alerts.files.mta.info/M34sbs  -1-.png">View a map of the detour.</a></p>', '<a href="https://files.mta.info/s3fs-public/2026-06/BxM1.png?VersionId=K">map</a>', '<a href="https://www.mta.info/image/219711">See a map of the detoured route.</a>',
+          '<a href="https://www.mta.info/image/219711">See the notice</a>', '<a href="https://www.timessquarenyc.org/nye/nye-landing">New Year\'s Eve in Times Square</a>', '<a href="https://www.mta.info/">website</a>', '<a href="http://alerts.files.mta.info/a.png">map</a>'].map((x) => wtNoteMap(a(x)));
+        const real = busAlerts, now = Date.now() / 1000;
+        busAlerts = [{ id: 't1', mine: ['M34-SBS'], start: now - 60, end: Infinity, head: 'M34-SBS buses are detoured', desc: 'View a map of the detour.', map: maps[0], detour: true }, { id: 't2', mine: ['M20'], start: now - 60, end: Infinity, head: 'M20 buses are delayed', desc: '', map: '', detour: false }];
+        const d = document.createElement('div');
+        d.innerHTML = busAlertsHtml();
+        const links = [...d.querySelectorAll('a.wt-note-map')].map((x) => `${x.childNodes[0].textContent} ${x.href} ${x.target} ${x.rel}`), says = [...d.querySelectorAll('.bus-al-h small')].map((x) => / · detour map$/.test(x.textContent));
+        // The row's own "Service change" pill, opened.
+        openDrops.add('tBus');
+        const drop = pills(dropPill('tBus', 'Service change', 'warn', [{ id: 'bus-t1', text: 'M34-SBS buses are detoured', desc: '', map: maps[0], detour: true, periods: [[now - 60, Infinity]] }]));
+        openDrops.delete('tBus'); busAlerts = real;
+        return { maps, links, says, drop: /class="wt-note-map" href="https:\/\/alerts\.files\.mta\.info\/M34sbs/.test(drop) };
+      });
+      t.check(r.maps[0] === 'https://alerts.files.mta.info/M34sbs%20%20-1-.png' && /BxM1\.png\?VersionId=K$/.test(r.maps[1]) && r.maps[2] === 'https://www.mta.info/image/219711', `the MTA's pictures, and its own page for one (${r.maps.slice(0, 3).join(' | ')})`);
+      t.check(r.maps.slice(3).every((x) => x === ''), `not its other links, another site's, or one not over https (${r.maps.slice(3).join('|')})`);
+      t.check(r.links.length === 1 && /^Detour map \(MTA\) https:\/\/alerts\.files\.mta\.info\/\S+ _blank noopener$/.test(r.links[0]) && r.says.join() === 'true,false', `the detoured route's alert has the link and says so before it's opened (${r.links.join(' | ')}; ${r.says})`);
+      t.check(r.drop, 'and in the row\'s "Service change" pill');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
+    // Dec 25 (owner: "Yes for sure"): the warning Where to has, on the board.
+    name: 'Port Authority: on a holiday, buses of companies whose timetables list ordinary days say they may not run',
+    async run(h, t) {
+      const p = await h.open('pabt.html', { settle: 1500 });
+      const r = await p.evaluate(async () => {
+        const T = Date.parse('2026-12-25T15:00:00Z') / 1000;
+        const row = (co, k) => ({ id: `t-${co}-${k}`, carrier: 'bus', bus: true, group: 'commuter', co, svcDay: new Date((T + k * 86400) * 1000).toISOString().slice(0, 10), plate: co, plateClass: 'p-commuter', time: Date.now() / 1000 + 1200, leaves: Date.now() / 1000 + 1200, place: 'Test', meta: co, track: '', status: 'Scheduled', tone: 'ok' });
+        const real = wtCoachTT, deps = board.departures;
+        // (As where.test.js: A and D ignore holidays, B runs its Sunday buses, C none.)
+        wtCoachTT = { cos: ['Test A', 'Test B', 'Test C', 'Test D'], trips: [['', '', '1', 0, [], 0], ['', '', '2', 1, [], 1], ['', '', '3', 2, [], 1], ['', '', '4', 3, [], 2], ['', '', '5', 4, [], 3]], dates: { 20261225: [0, 2, 4], 20270101: [0, 2, 4], 20270108: [0, 1, 3, 4] } };
+        try {
+          const rows = [row('Test A', 0), row('Test B', 0), row('Test A', -1), row('Test D', 0), { ...row('', 0), co: undefined, carrier: 'njtbus' }];
+          const said = rows.map((x) => /Holiday: may not run/.test(rowHtml(x)));
+          board.departures = rows; const note = coHolidayNote(); renderNotices(); await new Promise((k) => setTimeout(k, 400)); /* (redraws wait for the scroll guard) */ const shown = document.getElementById('notices').textContent.includes('Test A and Test D');
+          board.departures = rows.slice(0, 1); const one = coHolidayNote();
+          board.departures = rows.slice(1, 3); const none = coHolidayNote();
+          return { said, note, shown, one, none };
+        } finally { wtCoachTT = real; board.departures = deps; renderNotices(); }
+      });
+      t.check(r.said.join() === 'true,false,false,true,false', `only those companies' buses, only on the holiday (${r.said})`);
+      t.check(/the timetables from Test A and Test D list ordinary Friday buses, so the ones below may not run\. Check with the company/.test(r.note) && r.shown, `one note above the list names them (${r.note})`);
+      t.check(/the timetable from Test A lists ordinary Friday buses/.test(r.one) && r.none === '', `one company; no note when none is listed (${r.one})`);
+      const rows = await p.evaluate(() => { const p2 = {}; const t0 = PennFeeds.now(); new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).formatToParts(new Date(t0 * 1000)).forEach((x) => { p2[x.type] = x.value; }); const day = `${p2.year}-${p2.month}-${p2.day}`, mins = Math.round((t0 - PennFeeds.nyToEpoch(+p2.year, +p2.month, +p2.day, 0, 0, 0)) / 60) + 5; const x = PennFeeds.busTerminalRows([], { days: { [day.replace(/-/g, '')]: [0] }, trips: [['ShortLine', '17M', 'Newburgh', '405', mins]], kinds: {} })[0]; return [x.co, x.svcDay === day]; });
+      t.check(rows.join() === 'ShortLine,true', `a row carries its company and its timetable's day (${rows})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     name: 'Rerouted "via [C]": the F map lists the C stations it stops at, under the C signs; Jay St is open',
     async run(h, t) {
       const p = await h.open('av6.html', { settle: 1500 });
@@ -1750,6 +1916,7 @@ module.exports = [
       await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && subwayData.nightGaps, null, { timeout: 30000 });
       const r = await p.evaluate(() => {
         const real = nyNow;
+        if (board && board.notices) board.notices.subway = []; // (today's own schedule notice, on a holiday, would be read as that day's)
         const at = (day, mins, date) => { nyNow = (off = 0) => ({ day, wd: { weekday: 'Wed', saturday: 'Sat', sunday: 'Sun' }[day], mins: mins + off * 1440, date }); };
         const out = {};
         at('saturday', 265, '2026-12-12'); // 4:25 AM

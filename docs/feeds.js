@@ -626,7 +626,11 @@ function parseAlerts(feed, keep, { until = 0 } = {}) {
     const text = alertText(a.header_text);
     if (!text) continue;
     const more = alertText(a.description_text);
-    const type = meta.alert_type || 'Service notice';
+    let type = meta.alert_type || 'Service notice';
+    // (Dec 25: the Staten Island Railway's was typed "Saturday Schedule" and says it
+    // "runs on a Sunday schedule". The label goes by the notice's own words.)
+    const said = /^(saturday|sunday) schedule$/i.test(type) && /\b(saturday|sunday) schedule\b/i.exec(text);
+    if (said) type = `${said[1][0].toUpperCase()}${said[1].slice(1).toLowerCase()} Schedule`;
     if (!keep(lines, stops, `${text} ${more}`, type)) continue;
     // For the service-change map: the stations named for each line (station
     // ids, without the N/S platform letter), and the full text with its line
@@ -804,6 +808,10 @@ function parseNjt(items, here = 'NY') {
       // When NJ Transit expects it at each stop ahead (by station code): New
       // York Penn and Secaucus, for the airport helper's connections (Dec 8).
       stopAt: here === 'NY' ? null : Object.fromEntries(ahead.filter((y) => y.STATION_2CHAR).map((y) => [y.STATION_2CHAR, njtTime(y.TIME) || njtTime(y.DEP_TIME) || null])),
+      // Each stop ahead and its scheduled time, and the line's code, for Where
+      // to (where.js wtNjtLive). TS: Secaucus's lower level, SE in the timetable.
+      calls: ahead.filter((y) => y.STATION_2CHAR).map((y) => [y.STATION_2CHAR === 'TS' ? 'SE' : y.STATION_2CHAR, njtTime(y.DEP_TIME) || njtTime(y.TIME) || null]).filter((y) => y[1]),
+      lineCode: String(it.LINEABBREVIATION || '').trim(),
       // Secaucus: which level the train leaves from, by the NJ Transit station
       // it's listed at (hub.js njtLevels: SE upper, TS lower).
       where: (HUBX.njtLevels && HUBX.njtLevels[here]) || '',
@@ -962,7 +970,7 @@ function busTerminalRows(live, tt) {
         const id = `bus-${who}-${route}-${at}-${dest}${gate ? `-${gate}` : ''}`;
         if (seen.has(id)) continue;
         seen.add(id);
-        rows.push({ id, carrier: 'bus', bus: true, group: kind, plate: route ? `${route}` : who.replace(/ \(.*\)$/, '').replace(/ (Transit|Coaches|Lines)$/, ''),
+        rows.push({ id, carrier: 'bus', bus: true, group: kind, co: who, svcDay: `${y}-${day.slice(4, 6)}-${day.slice(6)}`, plate: route ? `${route}` : who.replace(/ \(.*\)$/, '').replace(/ (Transit|Coaches|Lines)$/, ''),
           plateClass: BUS_KIND_PLATE[kind], time: at, leaves: at, place: dest,
           meta: `${who}${route ? `, route ${route}` : ''}${!gate && who === 'Greyhound' ? ` · ${GREYHOUND_GATES}` : ''}`,
           track: gate, gateUsual: !!gate, status: 'Scheduled', tone: 'ok',

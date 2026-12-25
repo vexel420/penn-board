@@ -206,6 +206,13 @@ module.exports = [
         const noQ = wtTrips(dest('bedford av'), nowS, C('weekday', 12, { live: { ok: true, by: new Map() }, liveLines: new Set(['Q|R16']), nowS }));
         // A notice: the L isn't stopping at Bedford Av.
         const closed = wtTrips(dest('bedford av'), nowS, C('weekday', 12, { closed: new Map([['L', new Set(['L08'])]]) }));
+        // The same about the trains one way only (Dec 25): Brooklyn-bound ones, then Manhattan-bound ones.
+        const oneWay = ['S', 'N'].map((d) => wtTrips(dest('bedford av'), nowS, C('weekday', 12, { closed: new Map([[`L|${d}`, new Set(['L08'])]]) })).flatMap((x) => x.chain.map((c) => `${c.route}|${c.dir}:${c.t}`)).filter((x) => /^L/.test(x)));
+        // How the notices are read: a one-way skip, a notice about two lines, one with no direction.
+        const realN = board.notices.subway, mk = (id, lines, type, text, affected) => ({ id, carrier: 'subway', type, lines, text, desc: '', affected, activeNow: true, periods: [], where: [] });
+        board.notices.subway = [mk('c1', ['1'], 'Planned - Stops Skipped', 'Downtown [1] skips 125 St', { 1: ['116'] }), mk('c2', ['E', 'F'], 'Planned - Stops Skipped', 'In Queens, Manhattan-bound [E][F] skips Sutphin Blvd and Briarwood', { E: ['F05'], F: ['F04', 'F05'] }), mk('c3', ['L'], 'Planned - Part Suspended', 'No [L] between Bedford Av and Broadway Junction', { L: ['L10', 'L11'] })];
+        const read = Object.fromEntries([...netClosed()].map(([k, v]) => [k, [...v].sort().join()]));
+        board.notices.subway = realN;
         // Step-free: a station with no elevator or ramp can't be reached; every stop of a way there is step-free.
         const noSf = Object.keys(subwayAda).find((id) => adaOf(id) && adaOf(id).none && subwayNet.st[id] && subwayNet.st[id][0] === 'M' && wtStationList().find((e) => e.ids.includes(id) && e.ids.every((x) => adaOf(x) && adaOf(x).none)));
         const e = wtStationList().find((x) => x.ids.includes(noSf));
@@ -216,13 +223,16 @@ module.exports = [
         const sfLegs = sfTrips.flatMap((x) => x.chain.filter((c) => c.kind === 'ride').flatMap((c) => [[c.s, c.dir], [c.t, c.dir]]));
         return {
           live: withLive.map((x) => ({ live: x.live, dep: x.chain[0].dep - nowS, first: x.chain[0].route, track: x.chain[0].train && x.chain[0].train.track })),
-          noQ: noQ.flatMap((x) => [x.chain[0].route]), closed: closed.length, closedLegs: closed.flatMap((x) => x.chain.map((c) => `${c.route}:${c.t}`)),
+          oneWay, read, noQ: noQ.flatMap((x) => [x.chain[0].route]), closed: closed.length, closedLegs: closed.flatMap((x) => x.chain.map((c) => `${c.route}:${c.t}`)),
           noSf: e && e.name, sfTo: sfTo.length, anyTo: anyTo.length, sfTrips: sfTrips.length, sfBad: sfLegs.filter(([s, d]) => adaDirOk(s, d) === false).map(([s]) => s),
         };
       }, CTX);
       t.check(r.live.some((x) => x.live && x.first === 'Q' && Math.round(x.dep) === 120 && x.track === 'A1'), `the Q the board lists, in 2 min: the first train, marked live with its track (${JSON.stringify(r.live)})`);
       t.check(!r.noQ.includes('Q'), `a line the board reads here with none listed in the next hour: not taken from here (${r.noQ.join(', ')})`);
       t.check(!r.closedLegs.includes('L:L08'), `a notice says the L isn't stopping at Bedford Av: no way gets off the L there (${r.closed} ways: ${r.closedLegs.join(', ')})`);
+      t.check(!r.oneWay[0].includes('L|S:L08') && r.oneWay[1].includes('L|S:L08'), `about Brooklyn-bound trains only: past it and back on a Manhattan-bound L at best; about Manhattan-bound ones: the L there as usual (${r.oneWay.map((x) => x.join(', ')).join(' / ')})`);
+      const two = Object.entries(r.read).filter(([k]) => /^[EF]\|/.test(k)).map(([k, v]) => `${k} ${v}`).sort().join('; ');
+      t.check(r.read['1|S'] === '116' && !r.read['1'] && /^E\|([NS]) F05; F\|\1 F04,F05$/.test(two) && r.read.L === 'L10,L11,L12,L13,L14,L15,L16,L17,L19,L20,L21', `the notices read: "Downtown [1] skips" for downtown trains only; "[E][F] skips" for each line; "No [L] between" both ways, not its ends (${JSON.stringify(r.read)})`);
       t.check(r.noSf && r.anyTo > 0 && r.sfTo === 0, `step-free: no way to ${r.noSf}, which has no elevator or ramp (${r.anyTo} ways otherwise)`);
       t.check(r.sfTrips > 0 && !r.sfBad.length, `step-free to Jamaica Center: every station boarded, changed at and left is step-free that way (${r.sfTrips} ways${r.sfBad.length ? `; not: ${r.sfBad.join(', ')}` : ''})`);
       await p.close2();
@@ -1190,12 +1200,22 @@ module.exports = [
       await p.tap('#wt-results [data-wt="r:path:JSQ"]');
       await p.waitForFunction(() => !document.querySelector('#chg-below .wt-card') || (typeof changeMap !== 'undefined' && changeMap && changeMap._loaded && document.querySelector('#chg-map .cm-label.wt-l')), null, { timeout: 30000 }).catch(() => {});
       await p.waitForTimeout(500);
+      // (The way on the map can be another at some hours: at 12:11 AM on Christmas
+      // an NJ Transit bus came first. Then the PATH way's own "Show on map".)
+      const ways = await p.evaluate(() => {
+        const cards = [...document.querySelectorAll('#chg-below .wt-card')], by = (c) => /PATH toward/.test(c.textContent), on = (c) => !c.querySelector('[data-wtmap]') || c.querySelector('[data-wtmap]').getAttribute('aria-pressed') === 'true';
+        const c = cards.find(by), tap = !!c && !on(c);
+        if (tap) c.querySelector('[data-wtmap]').click();
+        return { path: !!c, tap };
+      });
+      if (ways.tap) await p.waitForFunction(() => /the PATH from/.test(($('chg-map') && $('chg-map').getAttribute('aria-label')) || ''), null, { timeout: 15000 }).catch(() => {});
+      if (ways.tap) await p.waitForTimeout(700);
       const m = await p.evaluate(() => {
         const cols = new Set(), pathCols = Object.values(wtRailTT('path').routes).map((r) => r.color.toUpperCase());
         if (typeof changeMap !== 'undefined' && changeMap) changeMap.eachLayer((l) => { if (l instanceof L.Polyline && l.options && l.options.color) cols.add(String(l.options.color).toUpperCase()); });
         return { cards: document.querySelectorAll('#chg-below .wt-card').length, path: [...cols].filter((c) => pathCols.includes(c)), labels: [...document.querySelectorAll('#chg-map .cm-label')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), aria: ($('chg-map') && $('chg-map').getAttribute('aria-label')) || '' };
       });
-      t.check(!m.cards || (m.path.length >= 1 && m.labels.some((x) => /PATH/.test(x)) && /the PATH from .+ to Journal Square\.$/.test(m.aria)), `the map: the PATH ride in its line's colour, its labels (${m.path.join()}; ${m.labels.join(' | ')}; ${m.aria})`);
+      t.check(!m.cards || !ways.path || (m.path.length >= 1 && m.labels.some((x) => /PATH/.test(x)) && /the PATH from .+ to Journal Square\.$/.test(m.aria)), `the map: the PATH ride in its line's colour, its labels (${m.path.join()}; ${m.labels.join(' | ')}; ${m.aria})`);
       t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
       await p.close2();
       // Herald Sq, at PATH's 33 St: a train to Journal Square on PATH's live
@@ -1729,6 +1749,48 @@ module.exports = [
     },
   },
   {
+    // Dec 25, 1:05 AM: Penn's board had NJ Transit's 1:22 to Trenton (7805), and
+    // Where to went on to the 5:10: the timetable file has it a night late. And
+    // the 12:43 was the 3803 there, the 7803 on the board: no live time or track.
+    name: 'Where to: NJ Transit\'s live list, for the trains its timetable file hasn\'t or has under another number',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 2000 });
+      await loadAll(p);
+      await p.evaluate(() => { openWhere(); });
+      await p.waitForFunction(() => wtStationList() && ttOf('njt') && board && board.departures, null, { timeout: 90000 });
+      const r = await p.evaluate(() => {
+        const real = njtTT, rows = board.departures, T = Math.floor(Date.now() / 60000) * 60, m = nyNow().mins;
+        const ix = (c) => real.stops.indexOf(c), run = (n, svc, at, end = 'TR') => [end === 'LB' ? 'NJCL' : 'NEC', end === 'LB' ? 'Long Branch' : 'Trenton', n, svc, [ix('NY'), m + at, ix('SE'), m + at + 9, ix('NP'), m + at + 18, ix(end), m + at + 100]];
+        const live = (train, at, end, code, more = {}) => ({ id: `njt-${train}`, carrier: 'njt', train, sched: T + at * 60, time: T + at * 60, leaves: T + at * 60, tone: 'ok', track: '4', place: '', line: '', lineCode: code, calls: [['SE', T + at * 60 + 540], ['NP', T + at * 60 + 1080], ['ZZ', T + at * 60 + 1100], [end, T + at * 60 + 6000]], ...more });
+        const say = (id, list) => list.map((e) => `${e.trip.train}@${Math.round((e.dep - T) / 60)}`).join();
+        const out = {};
+        try {
+          njtTT = { ...real, svc: ['tonight', 'other'], dates: Object.fromEntries([-1, 0, 1].map((k) => [nyNow(k).date.replace(/-/g, ''), [0]])), trips: [run('3803', 0, 10), run('3811', 0, 20), run('3809', 0, 50), run('3205', 0, 50, 'LB'), run('7803', 1, 10), run('7805', 1, 30)] };
+          wtRailIx.clear();
+          board.departures = [];
+          out.file = say('njt:NY', wtRailDeps('njt:NY', T, T + 7200));
+          board.departures = [live('7803', 10, 'TR', 'NEC'), live('7805', 30, 'TR', 'NEC'), live('9001', 40, 'LB', 'NJCL'), live('9002', 45, 'TR', '??'), live('3809', 50, 'TR', 'NEC'), live('7801', 1, 'TR', 'NEC', { tone: 'departed' })];
+          const list = wtRailDeps('njt:NY', T, T + 7200), x = list.find((e) => e.trip.train === '7805');
+          out.live = say('njt:NY', list);
+          out.trip = x && `${x.trip.route} ${x.trip.head} ${x.trip.calls.map(([c, at]) => `${c.slice(4)}+${(at - x.dep) / 60}`).join(' ')}`;
+          out.track = x && (wtRailLive(x.trip, x.dep) || {}).track;
+          out.same = wtRailDeps('njt:NY', T, T + 7200).find((e) => e.trip.train === '7805').trip === x.trip;
+          out.np = say('njt:NP', wtRailDeps('njt:NP', T, T + 7200));
+          const dest = wtSearch('trenton').find((e) => e.rail === 'njt'), ctx = { ...wtCtx(T + 25 * 60, true), closed: new Map() };
+          out.way = wtTrips(dest, T + 25 * 60, ctx).flatMap((w) => w.chain.filter((c) => c.rr === 'njt').map((c) => `${c.train}@${Math.round((c.dep - T) / 60)}`));
+        } finally { njtTT = real; board.departures = rows; wtRailIx.clear(); }
+        return out;
+      });
+      t.check(r.file === '3803@10,3811@20,3205@50,3809@50' || r.file === '3803@10,3811@20,3809@50,3205@50', `the file's own (${r.file})`);
+      t.check(r.live.split(',').sort().join() === '3205@50,3809@50,3811@20,7803@10,7805@30,9001@40', `with the live list: the 7805 and an extra to Long Branch added, the 7803 for the 3803; not a line it doesn't know, or one that's gone (${r.live})`);
+      t.check(r.trip === 'NEC Trenton NY+0 SE+9 NP+18 TR+100' && r.track === '4' && r.same, `its line, stops and times, and its track (${r.trip}; ${r.track})`);
+      t.check(r.np === '3803@28,3811@38,3809@68,3205@68' || r.np === '3803@28,3811@38,3205@68,3809@68', `another station: the file's (${r.np})`);
+      t.check(r.way.includes('7805@30'), `Penn to Trenton: the 7805 (${r.way})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // Dec 25 (the owner's plan: Amtrak in Where to): Amtrak's own timetable,
     // its stops where you can't get on or off kept, no fares.
     name: 'Where to: Amtrak (Penn to Philadelphia; a train that only lets riders on at Newark isn\'t offered to get off there)',
@@ -1796,7 +1858,8 @@ module.exports = [
       await p.evaluate(() => { openWhere(); wtLoadBoat(); });
       await p.waitForFunction(() => wtStationList() && ['lirr', 'mnr', 'njt'].every((rr) => ttOf(rr)) && wtRailTT('path') && wtRailTT('boat'), null, { timeout: 90000 });
       const r = await p.evaluate(() => [[540, 'port imperial'], [720, 'governors island']].map(([m, q]) => {
-        const realNow = Date.now, now = Math.floor(realNow() / 1000);
+        const realNow = Date.now, now = Math.floor(realNow() / 1000), bus = wtNjbusTT;
+        wtNjbusTT = null; // (NJ Transit's bus gets to Port Imperial a minute before the boat, once its file is in)
         const covered = (k) => (wtRailTT('boat').dates[nyNow(k).date.replace(/-/g, '')] || []).length;
         let k = 1;
         while (k < 8 && !(subSched(nyNow(k)) === 'weekday' && covered(k))) k++;
@@ -1813,7 +1876,7 @@ module.exports = [
           const d = document.createElement('div');
           if (boat) d.innerHTML = wtLegsHtml(boat);
           return { q, dest: dest && dest.name, co: dest && dest.co, n: trips.length, legs: [...d.querySelectorAll('li')].map((li) => li.textContent.replace(/\s+/g, ' ')), fare: boat && boat.fareText };
-        } finally { Date.now = realNow; wtRailIx.clear(); whereFrom = null; }
+        } finally { Date.now = realNow; wtNjbusTT = bus; wtRailIx.clear(); whereFrom = null; }
       }));
       const [pi, gi] = r;
       t.check(pi.dest === 'Port Imperial' && /NY Waterway/.test(pi.co) && pi.legs.some((x) => /then the NY Waterway toward Port Imperial .*1 stop to Port Imperial · the NY Waterway timetable/.test(x)), `W 4 St to Port Imperial: NY Waterway's boat (${pi.legs.join(' / ')})`);
