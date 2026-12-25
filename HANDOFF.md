@@ -2626,3 +2626,7 @@ In all three kinds of leave-by (the owner still picks B or C) the minutes to pic
 - **The bell's "Remind me to leave"** keeps its own minutes (push.js `PUSH_LEAVE`), and shows the countdown's when it set the reminder.
 - What the others kept on a device (`awayMin`, `leaveForMin`, `tripAway`, `leaveStyle`) is removed when a board opens.
 - **Tests:** logic "Leave-by times: tap a train…", a11y "leave-by times". Option C's and "Under every train"'s are gone.
+
+## Dec 25: the holiday change-over seen live, and "See map" a little taller
+At 7:13 AM the live boards said "Holiday service" (with "Late-night service" where some lines hadn't changed over; Jamaica's E and J hadn't), and the B, W and Z notices opened with their maps. GitHub's run on 117c51e had one failure: "See map" is 22.5 px tall on a computer, under WCAG's 24, when it isn't spaced from its neighbours; `.al-map` is now at least 24 px.
+- Before a push that moves code between the board's files, also run `node tests/load-order.js` (needs acorn and acorn-walk): GitHub runs it first and stops there (e4c93b4).
