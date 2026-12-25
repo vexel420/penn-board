@@ -1270,17 +1270,17 @@ module.exports = [
         const at = (s) => Date.parse(`${s}:00-05:00`) / 1000;
         const row = (carrier, train, when, runDate = '') => ({ carrier, train, sched: at(when), time: at(when), tone: 'ok', runDate });
         const pill = (...a) => /Holiday schedule/.test(railHolidayHtml(row(...a)));
-        const tt = (trips) => ({ penn: 'NY', stops: ['NY', 'TR'], names: {}, ll: {}, svc: ['wk', 'hol'], dates: { 20261224: [0], 20261225: [1], 20261226: [1] }, trips });
+        const tt = (trips) => ({ penn: 'NY', stops: ['NY', 'TR'], names: {}, ll: {}, svc: ['wk', 'hol', 'hol a day earlier'], dates: { 20261224: [0, 2], 20261225: [1, 2], 20261226: [1] }, trips });
         const was = [njtTT, mnrTT, ttAsked.njt, view];
         ttDayTrains.clear();
         view = 'departures';
         const out = {};
         try {
-          njtTT = tt([['NEC', 'New York Penn Station', '3888', 0, [1, 1403, 0, 1495]], ['MNE', 'Dover', '6603', 0, [0, 1496, 1, 1590]], ['NEC', 'Trenton', '7803', 1, [0, 1483, 1, 1579]], ['NEC', 'Trenton', '7813', 1, [0, 310, 1, 401]], ['NEC', 'Trenton', '7811', 1, [0, 275, 1, 366]]]);
+          njtTT = tt([['NEC', 'New York Penn Station', '3888', 0, [1, 1403, 0, 1495]], ['MNE', 'Dover', '6603', 0, [0, 1496, 1, 1590]], ['NEC', 'Trenton', '7803', 1, [0, 1483, 1, 1579]], ['NEC', 'Trenton', '7813', 1, [0, 310, 1, 401]], ['NEC', 'Trenton', '7811', 1, [0, 275, 1, 366]], ['NEC', 'Trenton', '7805', 2, [0, 1522, 1, 1624]]]);
           mnrTT = tt([['2', 'Grand Central', '0596', 0, [1, 1450, 0, 1511]], ['2', 'Grand Central', '6596', 1, [1, 1450, 0, 1511]]]);
           out.into = [pill('njt', '3888', '2026-12-25T00:35'), pill('njt', '6603', '2026-12-25T00:56'), pill('mnr', '596', '2026-12-25T01:00', '2026-12-25'), pill('lirr', '1000', '2026-12-25T00:20', '2026-12-24')];
-          out.on = [pill('njt', '7803', '2026-12-25T00:43'), pill('lirr', '6102', '2026-12-25T00:39', '2026-12-25'), pill('njt', '7811', '2026-12-25T04:35'), pill('njt', '7813', '2026-12-25T05:10'), pill('njt', '7803', '2026-12-26T00:43'), pill('mnr', '6596', '2026-12-26T01:00', '2026-12-26')];
-          out.after = [pill('njt', '7811', '2026-12-26T04:35'), pill('njt', '7813', '2026-12-26T05:10'), pill('mnr', '6596', '2026-12-27T01:00', '2026-12-27'), pill('njt', '9999', '2026-12-25T00:50')];
+          out.on = [pill('njt', '7803', '2026-12-25T00:43'), pill('njt', '7805', '2026-12-25T01:22'), pill('lirr', '6102', '2026-12-25T00:39', '2026-12-25'), pill('njt', '7811', '2026-12-25T04:35'), pill('njt', '7813', '2026-12-25T05:10'), pill('mnr', '6596', '2026-12-26T01:00', '2026-12-26')];
+          out.after = [pill('njt', '7803', '2026-12-26T00:43'), pill('njt', '7811', '2026-12-26T04:35'), pill('njt', '7813', '2026-12-26T05:10'), pill('mnr', '6596', '2026-12-27T01:00', '2026-12-27'), pill('njt', '9999', '2026-12-25T00:50')];
           // "Other options" for a delayed train just after midnight.
           out.near = ttTripsNear(njtTT).map((x) => `${x.train} ${clock(x.calls[0][1]).hm}`);
           // The timetable not here yet: no pill, and it's asked for.
@@ -1290,9 +1290,9 @@ module.exports = [
         return out;
       });
       t.check(r.into.join() === 'false,false,false,false', `12:35 to 1 AM on Christmas, Thursday's trains: no holiday pill (NJ Transit 3888 and 6603, Metro-North 596 though dated the 25th, the LIRR by its own date: ${r.into})`);
-      t.check(r.on.join() === 'true,true,true,true,true,true', `the holiday's own, from NJ Transit's 12:43 AM, and its late trains after midnight the next night (${r.on})`);
-      t.check(r.after.join() === 'false,false,false,false', `not the next morning's, nor a train in neither day's timetable (${r.after})`);
-      t.check(['3888 11:23', '6603 12:56', '7811 4:35', '7813 5:10'].every((x) => r.near.includes(x)), `other options at 12:37 AM: last night's trains still to come too (${r.near.join(', ')})`);
+      t.check(r.on.join() === 'true,true,true,true,true,true', `the holiday's own, from NJ Transit's 12:43 and 1:22 AM (the 7805, on both nights in its file), and Metro-North's late trains after midnight the next night (${r.on})`);
+      t.check(r.after.join() === 'false,false,false,false,false', `not NJ Transit's after midnight the next night (Saturday's) or the next morning's, nor a train in neither day's timetable (${r.after})`);
+      t.check(['3888 11:23', '6603 12:56', '7805 1:22', '7811 4:35', '7813 5:10'].every((x) => r.near.includes(x)), `other options at 12:37 AM: last night's trains still to come too (${r.near.join(', ')})`);
       t.check(r.wait.join() === 'false,true,true', `no pill while the timetable loads, only where it's needed (${r.wait})`);
       await p.close2();
     },

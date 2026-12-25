@@ -332,8 +332,10 @@ function railServiceDay(r) {
   }
   const before = nyDayBefore(day), on = (d) => ttTrainsOn(c, d.replace(/-/g, '')), today = on(day), last = on(before), n = trainNo(r.train);
   if (!today || !last || !(today.has(n) || last.has(n))) return '';
-  // (On both: the day before's, unless it's a first train of the morning.)
-  return !last.has(n) || (today.has(n) && mins >= 4 * 60) ? day : before;
+  // (On both: NJ Transit's is the new day's, as on its lines that change at
+  // midnight (the 7805 at 1:22 AM, a holiday's train on the 24th's night);
+  // Metro-North's the day before's, unless it's a first train of the morning.)
+  return !last.has(n) || (today.has(n) && (c === 'njt' || mins >= 4 * 60)) ? day : before;
 }
 function railHolidayHtml(r) {
   // Every LIRR, Metro-North and NJ Transit train of a holiday's service day
