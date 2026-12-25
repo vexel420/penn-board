@@ -22,7 +22,7 @@
       subwayFeeds: ['gtfs', 'gtfs-ace', 'gtfs-bdfm'],
       subwayAlerts: 'subway',
       // Railroads on the board, and the LIRR's stop id for this hub in its timetable.
-      rails: ['lirr', 'njt', 'amtrak'], lirrStop: '237', lirrCode: 'NYK',
+      rails: ['lirr', 'njt', 'amtrak'], lirrStop: '237', amtrakStop: 'NYP', lirrCode: 'NYK',
       // Where to board each track (owner, Dec 1), shown once a track is posted.
       // Moynihan: its official map (moynihantrainhall.nyc, "Map & Directory",
       // 2023-10-04): the train hall's concourse gives "Access to: Tracks 5–16";

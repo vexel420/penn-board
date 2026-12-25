@@ -1697,6 +1697,61 @@ module.exports = [
     },
   },
   {
+    // Dec 25 (the owner's plan: Amtrak in Where to): Amtrak's own timetable,
+    // its stops where you can't get on or off kept, no fares.
+    name: 'Where to: Amtrak (Penn to Philadelphia; a train that only lets riders on at Newark isn\'t offered to get off there)',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 2000 });
+      await loadAll(p);
+      await p.evaluate(() => { openWhere(); wtLoadAmtrak(); });
+      await p.waitForFunction(() => wtStationList() && ['lirr', 'mnr', 'njt'].every((rr) => ttOf(rr)) && wtRailTT('path') && wtRailTT('amtrak'), null, { timeout: 90000 });
+      const r = await p.evaluate(() => {
+        const realNow = Date.now, now = Math.floor(realNow() / 1000), tt = wtRailTT('amtrak');
+        const covered = (k) => (tt.dates[nyNow(k).date.replace(/-/g, '')] || []).length;
+        let k = 1;
+        while (k < 8 && !(subSched(nyNow(k)) === 'weekday' && covered(k))) k++;
+        const at0 = now - (now % 60) - nyNow().mins * 60 + k * 86400;
+        const run = (m, q, pick) => {
+          let at = at0 + m * 60;
+          at += (m - nyDayAt(at).mins) * 60;
+          Date.now = () => at * 1000;
+          wtRailIx.clear();
+          try {
+            const ctx = { ...wtCtx(at, true), live: { ok: false, by: new Map() }, liveLines: new Set(), closed: new Map(), stepFree: false };
+            const dest = wtSearch(q).find(pick);
+            const trips = wtTrips(dest, at, ctx);
+            const am = trips.find((x) => x.chain.some((c) => c.rr === 'amtrak'));
+            const d = document.createElement('div');
+            if (am) d.innerHTML = wtLegsHtml(am);
+            return { dest: dest && dest.name, n: trips.length, legs: [...d.querySelectorAll('li')].map((li) => li.textContent.replace(/\s+/g, ' ')), fare: am && am.fareText,
+              trains: trips.flatMap((x) => x.chain.filter((c) => c.rr === 'amtrak').map((c) => `${c.train}>${wtRailName(c.t)}`)) };
+          } finally { Date.now = realNow; wtRailIx.clear(); }
+        };
+        // The Palmetto (89) from Penn: Newark is a stop to get on only.
+        const p89 = tt.trips.find((x) => x[2] === '89'), nyp = tt.stops.indexOf('NYP'), nwk = tt.stops.indexOf('NWK');
+        const dep89 = p89 ? p89[4][p89[4].indexOf(nyp) + 1] : null;
+        return {
+          phl: run(9 * 60, 'philadelphia 30th', (e) => e.rail === 'amtrak'),
+          // (With NJ Transit, PATH and the buses hidden, so Amtrak is the only way there.)
+          nwk: dep89 == null ? null : (() => {
+            const keep = [njtTT, wtPathTT, wtNjbusTT, wtCoachTT];
+            njtTT = null; wtPathTT = null; wtNjbusTT = null; wtCoachTT = null; wtRailSt = null;
+            try { return run(dep89 - 3, 'newark penn', (e) => e.rail === 'amtrak'); } finally { [njtTT, wtPathTT, wtNjbusTT, wtCoachTT] = keep; wtRailSt = null; }
+          })(),
+          rule89: p89 ? JSON.stringify(p89[6]) : '', nwkIx: p89 ? p89[4].indexOf(nwk) / 2 : -1,
+          note: wtRailTickets([{ kind: 'rail', rr: 'amtrak', s: 'amtrak:NYP', t: 'amtrak:PHL', trip: { calls: [] } }])[0].words,
+          step: wtRailStepFree('amtrak:NYP'),
+        };
+      });
+      t.check(r.phl.dest === 'Philadelphia 30th Street' && r.phl.trains.length && r.phl.legs.some((x) => /^~?\d+:\d+ [AP]MAmtrak at New York Penn Station toward .+\((Acela|Northeast Regional|Keystone Service|[A-Za-z ]+), train \d+\), \d+ stops? to Philadelphia 30th Street · the Amtrak timetable$/.test(x)), `Penn to Philadelphia 30th Street: Amtrak (${r.phl.legs.join(' / ')})`);
+      t.check(/^An Amtrak ticket to Philadelphia 30th Street, reserved for this train \(fares vary\)/.test(r.phl.fare || '') && /reserved for this train/.test(r.note), `its fare: an Amtrak ticket for the train, not priced (${r.phl.fare})`);
+      t.check(r.rule89.includes(`[${r.nwkIx},2]`) && r.nwk && r.nwk.dest === 'Newark Penn Station' && r.nwk.trains.length && r.nwk.trains.every((x) => /Newark Penn Station$/.test(x)) && !r.nwk.trains.some((x) => /^89>/.test(x)), `the Palmetto lets no one off at Newark: not offered there (${JSON.stringify(r.nwk && r.nwk.trains)} ${r.rule89})`);
+      t.check(!r.step, 'no Amtrak station claimed step-free');
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // The ferries (owner, Dec 16: "plan to integrate as many options as we
     // have data on"): NYC Ferry's and NY Waterway's boats from their timetables
     // (docs/boat-timetable.json). At 9 AM and noon on a weekday they cover: W 4

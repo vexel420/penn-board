@@ -95,6 +95,7 @@
         <tr><th scope="row">PATH</th><td>Train times, alerts and schedules<small>Also trips by PATH in Where to, with its stations, its step-free stations (PATH’s accessibility page) and its fare</small></td><td class="src">The Port Authority (panynj.gov)</td></tr>
         <tr><th scope="row">Commuter bus companies</th><td>Scheduled departures at Port Authority<small>Also trips in Where to by ShortLine, Rockland Coaches, Suburban Transit, Community Coach, Academy, Lakeland and Trans-Bridge: their stops and timetables, no live times; their fares aren’t in their files, so they aren’t shown</small></td><td class="src">Each company’s published timetable (GTFS): Coach USA’s through Trillium, the others through NJ Transit’s developer resources</td></tr>
         <tr><th scope="row">Amtrak</th><td>Amtrak trains</td><td class="src">Amtraker, an independent service built on Amtrak’s train map data</td></tr>
+        <tr><th scope="row">Amtrak</th><td>Amtrak’s trains in Where to, Washington to Boston, Albany and Harrisburg</td><td class="src">Amtrak’s published timetable (GTFS), updated weekly</td></tr>
         <tr><th scope="row">NYC Ferry</th><td>Live and scheduled boats<small>Also trips by its boats in Where to, from its timetable (no live times there); its fare isn’t shown</small></td><td class="src">NYC Ferry’s published data (GTFS and GTFS-realtime)</td></tr>
         <tr><th scope="row">NY Waterway</th><td>Scheduled boats<small>Also trips by its boats in Where to, from its timetable; its fares aren’t shown</small></td><td class="src">NY Waterway’s timetable (GTFS)</td></tr>
         <tr><th scope="row">Staten Island Ferry</th><td>Scheduled boats</td><td class="src">NYC DOT’s timetable (GTFS), from the Mobility Database</td></tr>
@@ -136,7 +137,7 @@
     <p>Departures NYC · An independent project, not affiliated with or licensed by the MTA, NJ Transit, the Port Authority, Amtrak or NYC DOT.</p>
   </footer>
 </div>
-<script src="config.js?v=202612250004"></script>
+<script src="config.js?v=202612250030"></script>
 <script>
   // Citi Bike, when it's on (config.js), or in this browser (a board's ?citibike=1).
   try { if (window.CITIBIKE_GBFS || localStorage.getItem('citibike') === '1') document.getElementById('about-citibike').hidden = false; } catch { if (window.CITIBIKE_GBFS) document.getElementById('about-citibike').hidden = false; }

@@ -183,6 +183,12 @@ const WT_RR = {
   mnr: { name: 'Metro-North', poss: 'Metro-North’s', pill: 'p-mnr', color: '#00843d', terms: ['1', '4'] },
   njt: { name: 'NJ Transit', poss: 'NJ Transit’s', pill: 'p-njt', color: '#8a3db5', terms: [] },
   path: { name: 'PATH', poss: 'PATH’s', pill: 'p-path', color: '#d93a30', terms: [] },
+  // Amtrak (the owner's plan, Dec 25): its own published timetable, Washington
+  // to Boston, Albany and Harrisburg (docs/amtrak-timetable.json,
+  // scripts/build-amtrak-timetable.py), with each train's stops where you
+  // can't get on or off; Penn's own Amtrak trains live from the board. A
+  // reservation for each train; its fares vary and aren't shown.
+  amtrak: { name: 'Amtrak', poss: 'Amtrak’s', pill: 'p-amtrak', color: '#1c7a8c', terms: [] },
   // The commuter bus companies (owner, Dec 16: "sloatsburg would make sense to
   // include coach USA"): ShortLine, Rockland Coaches, Suburban Transit,
   // Community Coach, Academy, Lakeland, Trans-Bridge, from their own timetable
@@ -204,7 +210,7 @@ const WT_RR = {
 // A company's or NJ Transit's bus (or light rail), not a railroad's train.
 const wtByCo = (rr) => !!(WT_RR[rr] && WT_RR[rr].bus);
 const WT_RAIL_WALK = 12; // minutes (the 2 to find the train in them): the stations a railroad station walks to
-const wtRailOf = (id) => { const m = /^(lirr|mnr|njt|path|coach|njbus|boat):([A-Za-z0-9]{1,8})$/.exec(id || ''); return m ? { rr: m[1], id: m[2] } : null; };
+const wtRailOf = (id) => { const m = /^(lirr|mnr|njt|path|amtrak|coach|njbus|boat):([A-Za-z0-9]{1,8})$/.exec(id || ''); return m ? { rr: m[1], id: m[2] } : null; };
 const wtIsRail = (id) => !!wtRailOf(id);
 // PATH's timetable (Where to's own: the boards show PATH from path-schedule.json
 // and PATH's live times). undefined: not asked for or not in yet; null: couldn't load.
@@ -240,13 +246,17 @@ function wtUnpack(d) {
 const wtRailBoardOk = (id) => { const r = wtRailOf(id), tt = r && wtRailTT(r.rr); return !tt || !tt.boardAt || tt.boardAt.has(r.id); };
 let wtBoatTT;
 let wtBoatLoading = null;
+let wtAmtrakTT;
+let wtAmtrakLoading = null;
+const wtLoadAmtrak = () => wtAmtrakLoading || (wtAmtrakLoading = fetch('amtrak-timetable.json').then((x) => (x.ok ? x.json() : null)).catch(() => null).then((d) => { wtAmtrakTT = d; }));
 const wtLoadBoat = () => wtBoatLoading || (wtBoatLoading = fetch('boat-timetable.json').then((x) => (x.ok ? x.json() : null)).catch(() => null).then((d) => { wtBoatTT = d; }));
-const wtTTOf = (rr) => (rr === 'path' ? wtPathTT : rr === 'coach' ? wtCoachTT : rr === 'njbus' ? wtNjbusTT : rr === 'boat' ? wtBoatTT : typeof ttOf === 'function' ? ttOf(rr) : null);
+const wtTTOf = (rr) => (rr === 'path' ? wtPathTT : rr === 'coach' ? wtCoachTT : rr === 'njbus' ? wtNjbusTT : rr === 'boat' ? wtBoatTT : rr === 'amtrak' ? wtAmtrakTT : typeof ttOf === 'function' ? ttOf(rr) : null);
 // A railroad's timetable, once it's in with its stations (else null).
 const wtRailTT = (rr) => { const tt = wtTTOf(rr); return tt && tt.ll && tt.names ? tt : null; };
 // The minimum time to change between two trains of a railroad (seconds).
 // (A change to a company's bus: 5 minutes, to find its gate or stop.)
-const wtRailChange = (rr) => (rr === 'path' ? AIR_MIN.change * 60 : wtByCo(rr) ? 300 : TT[rr].change);
+// (Between two Amtrak trains: 10 minutes, Penn's long concourses.)
+const wtRailChange = (rr) => (rr === 'path' ? AIR_MIN.change * 60 : wtByCo(rr) ? 300 : rr === 'amtrak' ? 600 : TT[rr].change);
 // A railroad's services on a day: by its timetable's calendar; PATH's by the
 // kind of day (the subway's holidays as a Sunday, as the boards' PATH times).
 function wtRailSvc(rr, tt, k) {
@@ -271,7 +281,7 @@ let wtRailAsked = false;
 function wtRailLoad() {
   if (wtRailAsked || typeof loadTT !== 'function') return;
   wtRailAsked = true;
-  for (const rr of Object.keys(WT_RR)) (rr === 'path' ? wtLoadPath() : rr === 'coach' ? wtLoadCoach() : rr === 'njbus' ? wtLoadNjbus() : rr === 'boat' ? wtLoadBoat() : loadTT(rr)).then(() => { if (whereShown()) renderWhere(); });
+  for (const rr of Object.keys(WT_RR)) (rr === 'path' ? wtLoadPath() : rr === 'coach' ? wtLoadCoach() : rr === 'njbus' ? wtLoadNjbus() : rr === 'boat' ? wtLoadBoat() : rr === 'amtrak' ? wtLoadAmtrak() : loadTT(rr)).then(() => { if (whereShown()) renderWhere(); });
   // (Metro-North's lines, for its line names, colours and track on the map;
   // the LIRR's every board loads, maps.js.)
   if (typeof loadMnrData === 'function') loadMnrData().catch(() => {});
@@ -305,12 +315,16 @@ function wtRailDeps(id, from, to) {
       const svc = wtRailSvc(r.rr, tt, k);
       if (!svc.size) continue;
       const midnight = nowS + k * 86400 - nyNow().mins * 60 - (nowS % 60);
-      for (const [route, head, train, sv, flat, co] of tt.trips) {
+      for (const [route, head, train, sv, flat, co, rules] of tt.trips) {
         if (!svc.has(sv)) continue;
         const calls = [];
         for (let x = 0; x < flat.length; x += 2) calls.push([`${r.rr}:${tt.stops[flat[x]]}`, midnight + flat[x + 1] * 60]);
         const trip = { rr: r.rr, route, head, train: trainNo(train), calls, ...(tt.cos ? { co: tt.cos[co] } : {}) };
+        // (Amtrak's stops where you can't get on, or off: trip.noOff, wtRailOffOk.)
+        const noOn = new Set();
+        if (rules) { trip.noOff = new Set(); for (const [i, k] of rules) (k === 1 ? noOn : trip.noOff).add(i); }
         for (let i = 0; i < calls.length - 1; i++) {
+          if (noOn.has(i)) continue;
           if (!at.has(calls[i][0])) at.set(calls[i][0], []);
           at.get(calls[i][0]).push({ dep: calls[i][1], trip, i });
         }
@@ -380,6 +394,7 @@ function wtRailHere() {
   if (r.includes('lirr') && HUB.lirrStop) out.push(`lirr:${HUB.lirrStop}`);
   if (r.includes('mnr') && HUB.mnrStop) out.push(`mnr:${HUB.mnrStop}`);
   if (r.includes('njt')) out.push(`njt:${HUB.njtStation || 'NY'}`);
+  if (r.includes('amtrak') && HUB.amtrakStop) out.push(`amtrak:${HUB.amtrakStop}`);
   // (PATH's station, where the board's is one of its stations: not Penn's,
   // a block away, HUB.pathStation unset; a walk from there.)
   if (HUB.path && HUB.pathStation) out.push(`path:${HUB.pathStation}`);
@@ -455,6 +470,7 @@ function wtRailLive(trip, at) {
 const wtRailNet = (x) => { const n = typeof railNet === 'function' ? railNet(x.rr) : null; return n && n.routes && n.routes[x.route] ? n : null; };
 function wtRailLine(x) {
   if (x.rr === 'path') { const tt = wtRailTT('path'), r = tt && tt.routes && tt.routes[x.route]; return r ? r.name : ''; }
+  if (x.rr === 'amtrak') return x.route || ''; // (Acela, Northeast Regional, Keystone Service…)
   const n = wtRailNet(x);
   if (n && n.routes[x.route].name) return n.routes[x.route].name;
   if (x.rr === 'mnr') return typeof MNR_ROUTE_NAMES !== 'undefined' && MNR_ROUTE_NAMES[x.route] ? `${MNR_ROUTE_NAMES[x.route][0]} Line` : '';
@@ -959,7 +975,7 @@ function netRoute(ctx, starts) {
         // (The other kind of way, asked for at the end of wtTrips: no bus
         // company's bus, or no railroad's train.)
         const rr = wtRailOf(s).rr;
-        if ((ctx.noCoach && wtByCo(rr)) || (ctx.noRail && !wtByCo(rr) && rr !== 'path')) continue;
+        if ((ctx.noCoach && wtByCo(rr)) || (ctx.noRail && !wtByCo(rr) && rr !== 'path') || (ctx.noAmtrak && rr === 'amtrak')) continue;
         // (NJ Transit's buses: boarded at its hubs, Newark Airport's terminals
         // and the light rail's stations, or where the way starts; not at every
         // one of its 5,000 stops on the way, which would make the search slow.)
@@ -989,6 +1005,7 @@ function netRoute(ctx, starts) {
           for (let j = e.i + 1; j < calls.length; j++) {
             const t = calls[j][0];
             if (ctx.stepFree && !wtRailStepFree(t)) continue;
+            if (e.trip.noOff && e.trip.noOff.has(j)) continue;
             offer(t, { at: calls[j][1] + late, kind: 'rail', rr: e.trip.rr, co: e.trip.co, route: e.trip.route, head: e.trip.head, train: e.trip.train, s, t, dep, live: !!live, track: live ? live.track : '', fareFlag: live ? live.fare : '', stops: j - e.i, trip: e.trip, i: e.i, j, walk, prev: lab, n: k });
           }
         }
@@ -1502,6 +1519,14 @@ function wtTrips(dest, nowS, ctx = wtCtx(nowS)) {
       .sort((a, b) => a.fare - b.fare || a.at - b.at)[0];
     if (alt) res.push(alt);
   }
+  // Where every way takes Amtrak (reserved, its fares much higher), the best
+  // way without it too, at most an hour after the first (Times Sq to Trenton:
+  // NJ Transit's train beside Amtrak's), Dec 25.
+  const isAm = (x) => x.chain.some((c) => c.kind === 'rail' && c.rr === 'amtrak');
+  if (!ctx.noAmtrak && ctx.rail && res.length && res.every(isAm)) {
+    const alt = wtTrips(dest, nowS, { ...ctx, noAmtrak: true }).filter((x) => !isAm(x) && x.at - first <= 3600).sort((a, b) => a.at - b.at)[0];
+    if (alt) res.push(alt);
+  }
   // As many kinds of way as there are (owner, Dec 16: "We want this tool to
   // be as diverse as possible"): where the ways take a bus company's bus, the
   // best way without one too (W 4 St to Sloatsburg: ShortLine, and the train
@@ -1572,6 +1597,7 @@ function wtRailTickets(chain) {
       return { ...k, cost: f, words: f == null ? `the NJ Transit fare to ${to}` : `${money(f)} NJ Transit (bought before boarding; $5 more on the train)` };
     }
     if (k.rr === 'path') return { ...k, cost: FARES.path, words: `${money(FARES.path)} PATH` };
+    if (k.rr === 'amtrak') return { ...k, cost: null, words: `an Amtrak ticket to ${to}, reserved for this train (fares vary)` };
     if (wtByCo(k.rr)) return { ...k, cost: null, words: `the ${k.co || WT_RR[k.rr].name} fare to ${to}` };
     const tt = wtRailTT(k.rr), a = tt.codes[wtRailOf(k.s).id], b = tt.codes[wtRailOf(k.t).id];
     const f = typeof railFare === 'function' ? railFare(a, b) : null;
@@ -2360,8 +2386,9 @@ function renderWhere() {
   // (The bus companies: their own timetables, no live times or fares.)
   const cos = [...new Set(trips.flatMap((x) => x.chain.filter((c) => c.kind === 'rail' && wtByCo(c.rr)).map((c) => c.co || WT_RR[c.rr].name)))];
   const coachNote = cos.length ? `${and(cos)}: ${cos.length > 1 ? 'their own timetables' : 'its own timetable'}, no live times; fares aren’t shown (they aren’t in ${cos.length > 1 ? 'the timetables' : 'the timetable'}). Walks to and from a ${trips.some((x) => x.chain.some((c) => c.rr === 'boat')) ? 'stop or pier' : 'stop'} are worked out from the distance (about). ` : '';
-  const priceable = rrs.filter((rr) => rr !== 'njt');
-  const railNote = !(rrs.length || pathIn) ? '' : (rrs.length ? `Railroad trains: ${and(rrs.map((rr) => WT_RR[rr].poss))} timetable${rrs.length > 1 ? 's' : ''}${[...ctx.railHere].some((id) => wtRailOf(id).rr !== 'path') ? ', this board’s own trains live where marked' : ''}. ` : '')
+  const priceable = rrs.filter((rr) => rr !== 'njt' && rr !== 'amtrak');
+  const amtrakNote = rails.has('amtrak') ? 'Amtrak: every ticket is for one train, bought before you board; its fares vary by train and aren’t shown. ' : '';
+  const railNote = !(rrs.length || pathIn) ? '' : amtrakNote + (rrs.length ? `Railroad trains: ${and(rrs.map((rr) => WT_RR[rr].poss))} timetable${rrs.length > 1 ? 's' : ''}${[...ctx.railHere].some((id) => wtRailOf(id).rr !== 'path') ? ', this board’s own trains live where marked' : ''}. ` : '')
     + (pathIn ? `PATH trains: PATH’s timetable${ctx.pathLive ? ', PATH’s live times where marked' : ''}; ${money(FARES.path)} a ride, changes between PATH trains free. ` : '')
     + `Walks to and from a ${rrs.length && pathIn ? 'railroad or PATH' : rrs.length ? 'railroad' : 'PATH'} station are worked out from the distance (about). `
     + (!rrs.length ? '' : `${priceable.length ? `${wtCap(and(priceable.map((rr) => WT_RR[rr].poss)))} fares from TrainTime, or the MTA’s fare charts (January 2026, the New Haven Line’s Connecticut fares July 2026) when it doesn’t answer${rails.has('njt') ? '; ' : '. '}` : ''}${rails.has('njt') ? `NJ Transit’s from its rail rider guides (fares from July 1, 2026), where they price the trip. ` : ''}`);

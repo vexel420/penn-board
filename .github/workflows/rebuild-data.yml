@@ -125,6 +125,13 @@ jobs:
           curl -fsSL --retry 2 -H "Authorization: Bearer $T" -o "$RUNNER_TEMP/njt-rail.zip" https://penn-board-relay.pennstationboard.workers.dev/njt-rail-gtfs
           python3 scripts/build-njt-timetable.py "$RUNNER_TEMP/njt-rail.zip"
 
+      - name: Amtrak timetable (Where to; Amtrak's own published GTFS)
+        # Keep last week's file if Amtrak's site doesn't answer.
+        continue-on-error: true
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/amtrak.zip" https://content.amtrak.com/content/gtfs/GTFS.zip
+          python3 scripts/build-amtrak-timetable.py "$RUNNER_TEMP/amtrak.zip"
+
       - name: PATH timetable
         # PATH's site is sometimes unreachable; keep the last good timetable then.
         continue-on-error: true
