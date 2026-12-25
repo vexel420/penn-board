@@ -84,6 +84,42 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 25: "We're missing maps for advisories".
+    name: 'Notices of other kinds that name the spot get a map too (Express to Local, Stops Skipped, Reduced Service, a boarding change); schedules don\'t',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && lirrData, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const S = (id, type, lines, text, desc, more = {}) => ({ id, carrier: 'subway', type, lines, text, desc, affected: {}, periods: [], activeNow: true, ...more });
+        const near = 'What\u2019s Happening?\nWe\u2019re performing urgent track maintenance near Euclid Av\n\nBoarding Change:\nAt Nostrand Av, board trains on the lower-level local platform.\nTransfer between [A] and [C] at Jay St-MetroTech.';
+        const list = [S('m1', 'Express to Local', ['A'], '[A] trains are running with delays in both directions. Queens-bound [A] local in Brooklyn.', near),
+          S('m2', 'Stops Skipped', ['C'], '[C] trains are running with delays in both directions. Euclid Av-bound [C] express in Brooklyn.', near),
+          S('m3', 'Reduced Service', ['2'], '[2] runs approximately every 15 minutes', '[2] operates on a modified schedule because trains are running on a single track at 3 Av-149 St.\n\nWhat\'s happening?\nTrack maintenance'),
+          S('m4', 'Sunday Schedule', ['A', 'C'], 'Subways operate on a Sunday Schedule for Christmas Day', ''),
+          S('m5', 'Station Notice', ['A'], 'At Euclid Av, use the elevator near Pitkin Av to exit', 'Board at the front.', { affected: { A: ['A55'] } })];
+        const lirr = { id: 'm6', carrier: 'lirr', type: 'Boarding Change', lines: ['12'], text: 'You must be in the first four cars to exit at Forest Hills', desc: '', affected: { 12: ['55'] }, periods: [], activeNow: true };
+        const out = list.map((n) => { const m = delayModel(n); return m ? `${m.at.map(stationName).join('+')}:${m.tag}` : null; });
+        const rail = lirrModel(lirr);
+        board.notices = { ...(board.notices || {}), subway: list };
+        const btn = [skipMapBtn([list[1]]), delayMapBtn([list[0]])].map((x) => /See map/.test(x));
+        openChange('m1');
+        return { out, rail: rail && rail.kind, btn };
+      });
+      await p.waitForFunction(() => changeMap && changeMap._loaded, null, { timeout: 30000 });
+      await p.waitForTimeout(1000);
+      const label = await p.evaluate(() => [...document.querySelectorAll('#chg-map .cm-label')].map((x) => x.textContent).join(' | '));
+      t.check(r.out[0] === 'Euclid Av:Track work here' && r.out[1] === r.out[0], `the A's and C's: the track work, not where to board or change (${r.out[0]}; ${r.out[1]})`);
+      t.check(r.out[2] === '3 Av-149 St:Track work here', `the 2's single track (${r.out[2]})`);
+      t.check(r.out[3] === null, `a schedule has no place: no map (${r.out[3]})`);
+      t.check(r.out[4] === 'Euclid Av:Applies here', `a notice for one station the MTA lists (${r.out[4]})`);
+      t.check(r.rail === 'board', `the LIRR's boarding change at Forest Hills (${r.rail})`);
+      t.check(r.btn.join() === 'true,true', `"See map" under the trains' pills (${r.btn})`);
+      t.check(/Euclid Av.*Track work here/.test(label), `named on the map (${label})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // Dec 14 sweep: notices write "3 Av/149 St" and "4 Av/9 St" for 3 Av-149 St
     // and 4 Av-9 St (the [F][G]'s had no map), and the [2][5]'s map put
     // "Problem here" at 149 St-Hostos and E 180 St, where some trains end.

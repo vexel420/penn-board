@@ -206,7 +206,7 @@ function weekendHtml(span) {
       ? (isFinite(x.to) ? `until ${wkTime(x.to, nowS)}` : '')
       : (isFinite(x.to) ? `${wkTime(x.from, nowS)} to ${wkTime(x.to, nowS)}` : `from ${wkTime(x.from, nowS)}`);
     const body = `<span class="who">${noticeWho(n)}</span><span class="wk-text">${noticeText(n.text)}${when ? ` <span class="wk-when">${esc(when)}</span>` : ''}</span>`;
-    const hasMap = typeof changeModel === 'function' && mapNotice(n);
+    const hasMap = typeof changeModel === 'function' && (mapNotice(n) || delayModel(n));
     if (hasMap) return `<li><button type="button" class="wk-row" data-change="${esc(n.id)}">${body}<span class="wk-go">Map<span aria-hidden="true"> ›</span></span></button></li>`;
     const more = String(n.desc || n.more || '').split(/\n+/).map((s) => s.trim()).filter(Boolean);
     return more.length

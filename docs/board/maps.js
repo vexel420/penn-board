@@ -726,8 +726,17 @@ const changeModels = () => [...((board && board.notices && board.notices.subway)
 // live trains off their usual stops, and You are here. Null when there's
 // neither a place nor a live detour to show.
 const DELAY_MAP_TYPES = /delay/i;
-function delayPlaces(n, lines) {
-  const txt = `${n.text || ''}\n${n.desc || ''}`.replace(/\[[^\]]*\]/g, ' ');
+// (Other kinds of notice too when they have no map of their own: owner, Dec 25,
+// "We're missing maps for advisories": the A's "Express to Local" and the C's
+// "Stops Skipped", with no stations listed, say "track maintenance near Euclid
+// Av"; the 2's "Reduced Service", "a single track at 3 Av-149 St". Only from
+// what they say of the trouble itself, not where to board, change or exit; or
+// the one or two stations the MTA lists. `tag`: what the map calls the spot.)
+const TROUBLE = /\b(track|tracks|maintenance|repairs?|construction|signals?|switch|power|debris|incident|investigation|mechanical|emergency|flood\w*|fire|brakes)\b/i;
+const NOT_TROUBLE = /\b(transfer|take|board|exit|entrance|elevator|escalator|consider|shuttle|bus(?:es)?)\b/i;
+const troubleText = (n) => `${n.text || ''}\n${n.desc || ''}`.split(/\n+|(?<=[a-z\d)])\.\s+/).filter((x) => TROUBLE.test(x) && !NOT_TROUBLE.test(x)).join('\n');
+function delayPlaces(n, lines, said = `${n.text || ''}\n${n.desc || ''}`) {
+  const txt = said.replace(/\[[^\]]*\]/g, ' ');
   const names = [];
   for (const m of txt.matchAll(/\bbetween\s+([A-Z0-9][^.,;\n]*?)\s+and\s+([A-Z0-9][^.,;\n]*?)(?=[.,;\n]|$)/g)) names.push(m[1], m[2]);
   // (Not where trains end or turn, or a platform: "Some uptown [5] trains will
@@ -748,15 +757,23 @@ function delayPlaces(n, lines) {
   return ids;
 }
 function delayModel(n) {
-  if (!n || n.carrier !== 'subway' || !subwayData || !DELAY_MAP_TYPES.test(n.type) || CHANGE_TYPES.test(n.type)) return null;
+  if (!n || n.carrier !== 'subway' || !subwayData) return null;
+  const delay = DELAY_MAP_TYPES.test(n.type) && !CHANGE_TYPES.test(n.type);
+  if (!delay && mapNotice(n)) return null;
   const lines = [...new Set([...bulletsIn(n.text || ''), ...(n.lines || [])])].filter((r) => subwayData.routes[r] && (n.lines || []).includes(r));
   if (!lines.length) return null;
-  const at = delayPlaces(n, lines);
-  const live = typeof liveDetours === 'function' && board && board.subway ? lines.map((l) => ({ l, ...liveDetours(l) })).filter((x) => x.paths.length) : [];
+  let at = delay ? delayPlaces(n, lines) : delayPlaces(n, lines, troubleText(n)), tag = 'Problem here';
+  if (!delay) {
+    if (at.length) { if (/maintenance|repair|construction|track work|single track/i.test(troubleText(n))) tag = 'Track work here'; }
+    else { const ids = [...new Set(Object.values(n.affected || {}).flat())].filter((x) => subwayData.stops[x]); if (ids.length && ids.length < 3) { at = ids; tag = 'Applies here'; } }
+  }
+  // (Live trains off their usual stops: for a notice in effect that's about where they stop.)
+  const moves = delay || (happeningNow(n) && /local|express|skip|reroute|suspend/i.test(n.type));
+  const live = moves && typeof liveDetours === 'function' && board && board.subway ? lines.map((l) => ({ l, ...liveDetours(l) })).filter((x) => x.paths.length) : [];
   if (!at.length && !live.length) return null;
-  return { n, delay: true, route: lines[0], lines, at, live };
+  return { n, delay: true, route: lines[0], lines, at, live, tag };
 }
-const delayModels = () => ((board && board.notices && board.notices.subway) || []).map(delayModel).filter(Boolean);
+const delayModels = () => [...((board && board.notices && board.notices.subway) || []), ...wkExtras].map(delayModel).filter(Boolean);
 const delayMapBtn = (ns) => { const m = ns.map(delayModel).find(Boolean); return m ? `<button type="button" class="al-map" data-change="${esc(m.n.id)}">See map</button>` : ''; };
 
 // Geometry: where a station falls along a track path (the nearest point on
@@ -1385,14 +1402,14 @@ function drawChange(map, model, view) {
 const lineLabel = (info) => esc(info.label);
 
 async function openDelay(model) {
-  const { n, lines, at, live } = model;
+  const { n, lines, at, live, tag } = model;
   const id = n.id;
   const bl = (ls) => ls.map((l) => bulletHtml(l, 'tiny')).join('');
   $('chg-kind').textContent = friendlyType(n.type);
   $('chg-h').innerHTML = noticeText(n.text);
   $('chg-top').innerHTML = `<ul class="cm-key">
       <li>${bl(lines)} the lines in this notice</li>
-      ${at.length ? '<li><span class="sw-skip"></span>Where the problem is</li>' : ''}
+      ${at.length ? `<li><span class="sw-skip"></span>${tag === 'Problem here' ? 'Where the problem is' : tag === 'Track work here' ? 'Where the track work is' : 'Where this applies'}</li>` : ''}
       ${live.length ? `<li>${bl(live.map((x) => x.l))} trains off their usual stops right now (live)</li>` : ''}
       <li class="ent-li">Zoom in for entrances: <span class="ent">${ENT_STAIR}</span> stairs <span class="ent el">${ENT_ELEV}</span> elevator <span class="ent ex">${ENT_STAIR}</span> exit only</li>
     </ul>`;
@@ -1401,7 +1418,7 @@ async function openDelay(model) {
   // the notice's lines, and You are here.
   const zitems = [];
   for (const x of at) {
-    zitems.push({ name: stationName(x), attr: zoomAttr(x), tag: 'Problem here', cls: 'off' });
+    zitems.push({ name: stationName(x), attr: zoomAttr(x), tag, cls: 'off' });
     for (const l of lines) { const ids = subwayData.routes[l].normal.filter((y) => subwayData.stops[y]); const i = ids.indexOf(x); for (const j of [i - 1, i + 1]) if (i >= 0 && ids[j]) zitems.push({ name: stationName(ids[j]), attr: zoomAttr(ids[j]) }); }
   }
   for (const x of live) for (const s of x.lastStops) zitems.push({ name: stationName(s), attr: zoomAttr(s), tag: `${lineInfo(x.l).label} trains end here` });
@@ -1428,7 +1445,7 @@ async function openDelay(model) {
   }
 }
 function drawDelay(map, model) {
-  const { lines, at, live } = model;
+  const { lines, at, live, tag } = model;
   const casing = (pts, w) => L.polyline(pts, { color: '#fff', weight: w + 4, interactive: false }).addTo(map);
   // One line per colour (A C share a colour and a trunk, as do B D), the colours
   // side by side where they run together, with one white edge under all of
@@ -1480,7 +1497,7 @@ function drawDelay(map, model) {
   for (const x of at) L.circleMarker(LL(x), { pane: 'delayRing', radius: 11, weight: 4, color: '#d4512b', fillColor: '#d9d9d9', fillOpacity: 0.85, interactive: false }).addTo(ring);
   const labels = [];
   const name = (x) => stationName(x).replace(/-/g, '–');
-  for (const x of at) labels.push({ at: LL(x), stn: x, must: true, cls: 'off', html: `⚠ ${esc(name(x))}<small style="color:#ffd9d3">Problem here</small>`, w: textWidth(name(x)) + 14, h: 36 });
+  for (const x of at) labels.push({ at: LL(x), stn: x, must: true, cls: 'off', html: `⚠ ${esc(name(x))}<small style="color:#ffd9d3">${esc(tag)}</small>`, w: textWidth(name(x)) + 14, h: 36 });
   const here = HUB.stations.map((x) => x.id).filter((x) => ids.includes(x));
   if (here.length) labels.push({ at: LL(here[0]), stn: here[0], must: true, cls: 'here', html: `★ ${esc(name(here[0]))}<small>You are here</small>`, w: textWidth(name(here[0])) + 10, h: 36 });
   for (const x of live) for (const s of x.lastStops) labels.push({ at: LL(s), stn: s, html: `${esc(name(s))}`, w: textWidth(name(s)) });
@@ -1530,7 +1547,7 @@ function drawDelay(map, model) {
 //           here: the board's own station (HUB.lirrStop, HUB.mnrStop);
 //   view 2: the MTA's own text (how to get around it), with the affected
 //           stations listed (tap to zoom; directions in Google or Apple Maps).
-const LIRR_CHANGE = /suspend|substitute bus|stops skipped|reroute|single track|service change|no service/i;
+const LIRR_CHANGE = /suspend|substitute bus|stops skipped|reroute|single track|service change|no service|boarding change/i;
 let lirrData = null, lirrDataLoading = null;
 function loadLirrData() {
   if (lirrData) return Promise.resolve(lirrData);
@@ -1583,7 +1600,7 @@ function lirrModel(n) {
   let affected = new Set(routes.flatMap((r) => n.affected[r]).filter((id) => D.stops[id]));
   if (!affected.size) ({ routes, affected } = railStretch(n, D));
   if (!routes.length || !affected.size) return null;
-  const kind = /bus/i.test(n.type) ? 'bus' : /skipped/i.test(n.type) ? 'skip' : 'off';
+  const kind = /bus/i.test(n.type) ? 'bus' : /skipped/i.test(n.type) ? 'skip' : /boarding/i.test(n.type) ? 'board' : 'off';
   const text = String(n.desc || '').split(/what.?s happening\?/i)[0].trim();
   // You are here: the board's own station on this railroad, if it has one
   // (Dec 14 sweep: every LIRR map said Penn Station, even at Jamaica).
@@ -1617,7 +1634,7 @@ async function openLirrChange(model, view) {
   const { n, D, routes, affected, kind, text } = model;
   const P = (id) => railLL(D, id), r0 = D.routes[routes[0]];
   $('chg-kind').textContent = friendlyType(n.type);
-  const sw = kind === 'skip' ? '' : `<li><span class="sw ${kind === 'bus' ? 'bus' : 'off'}"></span>${kind === 'bus' ? 'Buses replace trains' : 'No trains'}</li>`;
+  const sw = kind === 'skip' ? '' : kind === 'board' ? '<li><span class="sw-skip"></span>Where this applies</li>' : `<li><span class="sw ${kind === 'bus' ? 'bus' : 'off'}"></span>${kind === 'bus' ? 'Buses replace trains' : 'No trains'}</li>`;
   if (view === 1) {
     $('chg-h').innerHTML = `<span class="plate ${esc(n.carrier)}">${esc(CARRIERS[n.carrier] || '')}</span> ${esc(n.text)}`;
     $('chg-top').innerHTML = `<ul class="cm-key">
@@ -1625,7 +1642,7 @@ async function openLirrChange(model, view) {
         ${kind === 'skip' ? '<li><span class="sw off"></span>Station skipped</li>' : sw}
       </ul>
       ${text ? '<button type="button" class="cm-go" data-view="2">How to get around this <span aria-hidden="true">→</span></button>' : liveDirectionsHtml()}`;
-    $('chg-below').innerHTML = zoomListHtml([...affected].filter((id) => D.stops[id]).map((id) => ({ name: D.stops[id][0], attr: zoomAt(P(id)), tag: kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses' : 'No trains', cls: 'off' })));
+    $('chg-below').innerHTML = zoomListHtml([...affected].filter((id) => D.stops[id]).map((id) => ({ name: D.stops[id][0], attr: zoomAt(P(id)), tag: kind === 'board' ? 'Applies here' : kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses' : 'No trains', cls: 'off' })));
   } else {
     $('chg-h').innerHTML = 'Getting around it';
     $('chg-top').innerHTML = `<button type="button" class="cm-back" data-view="1">← Whole ${n.carrier === 'lirr' ? 'branch' : 'line'}</button><p class="cm-sum">${esc(n.text)}</p>`;
@@ -1676,7 +1693,7 @@ function drawLirrChange(map, model, view) {
     for (const s of segs) casing(s.pts, 6);
     for (const s of segs) {
       all.push(...s.pts);
-      if (s.hit && kind !== 'skip') {
+      if (s.hit && kind !== 'skip' && kind !== 'board') {
         L.polyline(s.pts, kind === 'bus'
           ? { color: '#222', weight: 4, dashArray: '2 7', lineCap: 'round', interactive: false }
           : { color: '#8f8f8f', weight: 5, dashArray: '8 7', interactive: false }).addTo(map);
@@ -1692,7 +1709,7 @@ function drawLirrChange(map, model, view) {
   // when it's one of them).
   const name = (id) => D.stops[id][0];
   const labels = [];
-  const note = kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses' : 'No trains';
+  const note = kind === 'board' ? 'Applies here' : kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses' : 'No trains';
   if (here) labels.push({ at: P(here), must: true, cls: 'here', html: `★ ${esc(name(here))}<small>You are here${affected.has(here) ? ` · ${note}` : ''}</small>`, w: textWidth(name(here)) + 10, h: 36 });
   for (const id of affected) if (id !== here) labels.push({ at: P(id), must: view === 2 || affected.size <= 6, cls: 'off', html: `${esc(name(id))}<small style="color:#ffd9d3">${note}</small>`, w: textWidth(name(id)), h: 36 });
   const labelLayer = L.layerGroup().addTo(map), ring = L.layerGroup().addTo(map);

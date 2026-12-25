@@ -386,7 +386,7 @@ function rowAlertHtml(r) {
   const stops = [...(r.via || []), r.place].map(normName2);
   const boarding = r.carrier === 'lirr' ? ((board && board.notices && board.notices.rail) || []).filter((n) => n.carrier === 'lirr' && happeningNow(n) && /boarding change/i.test(n.type)
     && stops.some((st) => st && normName2(n.text).includes(st))) : [];
-  const board2 = boarding.length ? dropPill(`${r.id}|boarding`, 'Boarding change', 'info', boarding) : '';
+  const board2 = boarding.length ? dropPill(`${r.id}|boarding`, 'Boarding change', 'info', boarding, boarding.filter((n) => lirrModel(n)).slice(0, 1).map((n) => `<button type="button" class="al-map" data-change="${esc(n.id)}">See map</button>`).join('')) : '';
   // (A train running late with no notice to explain it says so in the time
   // column now: "Delayed", "Now 9:08". No pill, owner Dec 7.)
   return pills(delay, board2);

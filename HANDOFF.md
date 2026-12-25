@@ -2630,3 +2630,9 @@ In all three kinds of leave-by (the owner still picks B or C) the minutes to pic
 ## Dec 25: the holiday change-over seen live, and "See map" a little taller
 At 7:13 AM the live boards said "Holiday service" (with "Late-night service" where some lines hadn't changed over; Jamaica's E and J hadn't), and the B, W and Z notices opened with their maps. GitHub's run on 117c51e had one failure: "See map" is 22.5 px tall on a computer, under WCAG's 24, when it isn't spaced from its neighbours; `.al-map` is now at least 24 px.
 - Before a push that moves code between the board's files, also run `node tests/load-order.js` (needs acorn and acorn-walk): GitHub runs it first and stops there (e4c93b4).
+
+## Dec 25: maps for advisories of other kinds (owner: "We're missing maps for advisories")
+The map of a problem spot (maps.js `delayModel`) was only for notices filed as delays. Any subway notice with no map of its own now gets it when its words place the trouble (`troubleText`: not where to board, change or exit), or the MTA lists only one or two stations: the A's "Express to Local" and C's "Stops Skipped" ("track maintenance near Euclid Av"), the 2's "Reduced Service" ("single track at 3 Av-149 St"). `tag` is what the map calls it: Problem here, Track work here, Applies here. The LIRR's and Metro-North's boarding changes have one too (`lirrModel` kind 'board').
+- "See map" is also in the Express to local, Reduced service, Stops skipped and Boarding change pills, and Weekend mode's rows.
+- No map, as they name no place: holiday and weekend schedules, NJ Transit's cancelled trains, PATH's and the ferries' schedule notices. The A's and C's map marks the track work, not the stretch "in Brooklyn" that runs local or express (no stations named).
+- Tests: maps "Notices of other kinds that name the spot get a map too".

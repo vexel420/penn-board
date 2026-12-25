@@ -639,7 +639,7 @@ function dirAdvisory(stn, here, dir, nowS) {
   const mta = notices.map((n) => mtaAlternatives(n.desc));
   for (const b of mta.flatMap((x) => x.buses).filter(uniq).slice(0, 2)) items.push(`<li>${noticeText(b)}</li>`);
   const alts = mta.flatMap((x) => x.alts).filter(uniq);
-  const maps = notices.filter((n) => typeof changeModel === 'function' && mapNotice(n)).map((n) => `<button type="button" class="al-map" data-change="${esc(n.id)}">See map${notices.length > 1 ? `: ${n.lines.map((l) => lineName(l)).join(' ')}` : ''}</button>`).join(' ');
+  const maps = notices.filter((n) => typeof changeModel === 'function' && (mapNotice(n) || delayModel(n))).map((n) => `<button type="button" class="al-map" data-change="${esc(n.id)}">See map${notices.length > 1 ? `: ${n.lines.map((l) => lineName(l)).join(' ')}` : ''}</button>`).join(' ');
   return `<div class="dir-adv" role="note"><p class="adv-h">${ICON.warn}<span><b>No ${way}trains from this platform${until}.</b></span></p>`
     + `<ul class="adv-mta">${notices.map((n) => `<li>${noticeText(n.text)}.</li>`).join('')}</ul>`
     + (items.length ? `<p class="adv-sub">How to go ${way || 'this way '}instead:</p><ul>${items.join('')}</ul>` : '')
@@ -658,7 +658,7 @@ function lineAwayNote(stn, here, line, dir, svc, nowS) {
   if (!n) return null;
   if (lineSection(here, stn.id, line, dir) !== svc) return '';
   const u = untilText(n);
-  const map = typeof changeModel === 'function' && mapNotice(n) ? ` <button type="button" class="al-map" data-change="${esc(n.id)}">See map</button>` : '';
+  const map = typeof changeModel === 'function' && (mapNotice(n) || delayModel(n)) ? ` <button type="button" class="al-map" data-change="${esc(n.id)}">See map</button>` : '';
   // Still stopping here the other way (the D ends at 59 St overnight: downtown
   // trains leave from here; owner, Dec 4): "No uptown D trains".
   const heading = String((DIRS[stn.id] || {})[dir] || '');
@@ -967,9 +967,9 @@ function subwayPills(route, dir, svc, stnId, train) {
   const skip = subNotices(route, dir, /stops skipped/i).filter((n) => !swIds.has(n.id) && !e2l.includes(n));
   return subwayDelayPill(route, dir, stnId, train)
     + (svc === 'local' && sw.length ? dropPill(k('switch'), mtaType(sw[0].type), 'warn', sw, skipMapBtn(sw)) : '')
-    + (e2l.length ? dropPill(k('e2l'), 'Express to local', 'info', e2l) : '')
+    + (e2l.length ? dropPill(k('e2l'), 'Express to local', 'info', e2l, delayMapBtn(e2l)) : '')
     + (skip.length && !changeNoticesFor(route, dir, stnId).length ? dropPill(k('skip'), 'Stops skipped', 'warn', skip, skipMapBtn(skip)) : '')
-    + (red.length ? dropPill(k('reduced'), 'Reduced service', 'info', red) : '')
+    + (red.length ? dropPill(k('reduced'), 'Reduced service', 'info', red, delayMapBtn(red)) : '')
     + (extra.length ? dropPill(k('extra'), 'Extra service', 'info', extra) : '')
     + changePill(route, dir, k('change'), skip);
 }
@@ -1007,13 +1007,13 @@ function changePill(route, dir, key, skip = []) {
   const ns = changeNoticesFor(route, dir, stnId);
   if (!ns.length) return '';
   const m = ns.map(changeModel).find(Boolean);
-  const map = m ? `<button type="button" class="al-map" data-change="${esc(m.n.id)}">See map</button>` : '';
+  const map = m ? `<button type="button" class="al-map" data-change="${esc(m.n.id)}">See map</button>` : delayMapBtn(ns);
   if (skip.length) return dropPill(key, 'Reroute', 'warn', [...ns, ...skip], map + (skipMapBtn(skip) || ''));
   return dropPill(key, mtaType(ns[0].type), 'warn', ns, map);
 }
 // "See map" in a skipped-stops dropdown, when the notice names the stations,
 // and the buses to those stations (below).
-const skipMapBtn = (ns) => { const n = ns.find((x) => changeModel(x)); const m = n && changeModel(n); return n ? `<button type="button" class="al-map" data-change="${esc(n.id)}">See map</button>${m.skip ? skipBusHtml(m) : ''}` : ''; };
+const skipMapBtn = (ns) => { const n = ns.find((x) => changeModel(x)); const m = n && changeModel(n); return n ? `<button type="button" class="al-map" data-change="${esc(n.id)}">See map</button>${m.skip ? skipBusHtml(m) : ''}` : delayMapBtn(ns); };
 
 // ---------- buses to skipped stops (MTA Bus Time) ----------
 // When trains skip stations, each skipped station gets the quickest MTA bus
