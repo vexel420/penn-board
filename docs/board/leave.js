@@ -1,14 +1,12 @@
-// Part of the board engine. Leave-by option B, leave for one train (owner,
-// Dec 15: "Can you build B and C for me to test?"; the mockups are the
-// Mockups doc's item 8). Option C is on My usual trip (board/trip.js); which
-// one shows is core.js leaveStyle, chosen at the foot of the board.
+// Part of the board engine. Leave-by times: leave for one train (owner, Dec 15,
+// from the Mockups doc's item 8; the one kept, Dec 25, of the three tried).
 // The parts load in order as classic scripts and share one global scope:
 // see docs/board/README.md before moving code between them.
 
 // ---------- Where you're leaving from ----------
 // Owner, Dec 25: "To use the leave by feature you should need to input an
 // address for where you are." One address for this device (localStorage
-// "leaveFrom"), used by all three kinds of leave-by. It's a New York City
+// "leaveFrom"), for every board. It's a New York City
 // address (NYC GeoSearch, as Where to's: where.js wtGeo), or "Where I am now",
 // one reading of the phone's location, let go after two hours. From it, how
 // long it takes to this station: a walk (about, from the distance) or Where
@@ -29,9 +27,7 @@ function lvFrom() {
 function lvSetFrom(key) {
   lvSaved = key ? { key, at: Date.now() } : null;
   try { if (key) localStorage.setItem(LV_KEY, JSON.stringify(lvSaved)); else localStorage.removeItem(LV_KEY); } catch {}
-  lvMins.clear();
-  lvAwaySync();
-  if (typeof renderUsualTrip === 'function') renderUsualTrip();
+  lvFoot();
 }
 const lvName = (p) => (p.name === LV_HERE ? 'where you are' : p.name);
 
@@ -48,18 +44,17 @@ function lvReady() {
   return lvLoading;
 }
 // Where the trip ends: this board's own station of the train's railroad, or
-// PATH, or its subway station (`sid`: one of them), as Where to takes one.
-function lvTarget(kind, sid) {
+// for Port Authority's buses its subway station, as Where to takes one.
+function lvTarget(kind) {
   const here = wtRailHere(), id = here.find((x) => x.startsWith(`${kind}:`)) || (['lirr', 'mnr', 'njt', 'amtrak'].includes(kind) && here[0]);
   const e = id && wtRailList().find((x) => x.ids.includes(id));
   if (e) return e;
-  const ids = sid ? [sid] : (HUB.startIds || (HUB.stations || []).map((x) => x.id));
+  const ids = HUB.startIds || (HUB.stations || []).map((x) => x.id);
   const st = subwayNet && subwayNet.st[ids[0]];
   if (st) return { key: 'lv', name: HUB.short || HUB.name, names: [], ids, boro: st[0] };
   return here.length ? wtRailList().find((x) => x.ids.includes(here[0])) || null : null;
 }
-// Time to spare on top: to find the track or gate, or to get down to the platform.
-const lvPad = (kind) => (['sub', 'path'].includes(kind) ? 2 : 5);
+const LV_PAD = 5; // minutes to spare on top, to find the track or gate
 function lvWalk(from, target) {
   const w = target ? Math.min(...target.ids.map((id) => { const ll = wtStopLL(id); return ll ? walkMin(from.ll, ll) : Infinity; })) : Infinity;
   return w <= LV_WALK ? w : Infinity;
@@ -76,21 +71,13 @@ async function lvWay(from, target, T, ctx) {
   await lvPause();
   return lvWith(from.key, () => wtTrips(target, T, ctx))[0] || null;
 }
-// How long it takes from there, setting out now: minutes with the time to spare, or null.
-async function lvNowMin(from, kind, sid) {
-  await lvReady();
-  const target = lvTarget(kind, sid);
-  let m = lvWalk(from, target);
-  if (from.city && target && wtStationList() && m > 8) { const now = Date.now() / 1000, x = await lvWay(from, target, now, lvCtx(from)); if (x) m = Math.min(m, (x.at - now) / 60); }
-  return isFinite(m) ? Math.ceil(m) + lvPad(kind) : null;
-}
 // When to set out for the train leaving at `dep`: the latest time whose way
 // still gets there, with the time to spare, tried to within two minutes.
 // { at, min (before it leaves), walk or trip }, { late, need } when leaving now
 // is too late, or { none }.
 async function lvPlan(from, kind, dep) {
   await lvReady();
-  const target = lvTarget(kind), pad = lvPad(kind), limit = dep - pad * 60, now = Date.now() / 1000, walk = lvWalk(from, target);
+  const target = lvTarget(kind), pad = LV_PAD, limit = dep - pad * 60, now = Date.now() / 1000, walk = lvWalk(from, target);
   let best = isFinite(walk) ? { at: limit - walk * 60, walk } : null, soonest = isFinite(walk) ? walk : Infinity;
   if (from.city && target && wtStationList() && walk > 8) {
     const ctx = lvCtx(from), start = best && best.at > now ? best.at : now;
@@ -118,37 +105,10 @@ function lvWayHtml(p) {
   return out.join(' <span aria-hidden="true">›</span><span class="sr">, then </span> ');
 }
 
-// Minutes away right now, for "Under every train" and My usual trip: kept
-// five minutes for each place on the board a trip can end. Null with no address.
-const lvMins = new Map(); // "lirr|" or "sub|A28" -> { at, min, none, busy }
-function lvAwayState(kind, sid = '') {
-  const from = lvFrom();
-  if (!from) return null;
-  const k = `${kind}|${sid}`, got = lvMins.get(k) || {};
-  if (!got.busy && !(got.at && Date.now() - got.at < 5 * 60000)) {
-    const e = { ...got, busy: true };
-    lvMins.set(k, e);
-    lvNowMin(from, kind, sid).catch(() => null).then((min) => {
-      if (lvMins.get(k) !== e) return; // (another address since)
-      lvMins.set(k, { at: Date.now(), min: min || 0, none: !min });
-      lvAwaySync();
-      if (typeof renderUsualTrip === 'function') renderUsualTrip();
-    });
-  }
-  return lvMins.get(k);
-}
-// "Under every train": the minutes for the whole board, and the foot's button.
-function lvAwaySync() {
-  const from = lvFrom(), on = leaveStyle === 'today', was = awayMin;
-  const st = on && from ? lvAwayState((HUB.rails || [])[0] || (HUB.busTerminal ? 'bus' : 'sub')) : null;
-  if (on) awayMin = (st && st.min) || 0;
-  const b = document.querySelector('[data-away-set] [data-lv-edit]');
-  if (b) {
-    b.textContent = !from ? 'Add your address' : `${from.name}${awayMin ? ` · about ${awayMin} min` : st && st.busy ? ' · working it out…' : ''}`;
-    const s = b.parentElement.querySelector('small');
-    if (s) s.textContent = st && st.none ? LV_NONE : 'The time to this station is worked out from your address. Each train then says when to leave, and times you can’t make are dimmed. Kept on this device.';
-  }
-  if (awayMin !== was && typeof board !== 'undefined' && board) render();
+// The address at the foot of the board (core.js addLeaveFrom).
+function lvFoot() {
+  const b = document.querySelector('[data-leave-from] [data-lv-edit]'), from = lvFrom();
+  if (b) b.textContent = from ? from.name : 'Add your address';
 }
 
 // The address box: in "When do I leave?", and in a sheet of its own.
@@ -194,7 +154,8 @@ function lvPicked(key) {
   if (changeOpen && changeOpen.id === 'leavefor' && lfPick) { lfPick.edit = false; lfWork(); return; }
   closeChange();
 }
-// Its own sheet: from the foot, and My usual trip's card.
+// Its own sheet, from the foot. (Forget it: the countdowns from it go too,
+// each with its reminder.)
 function lvOpen() {
   const from = lvFrom();
   changeOpen = { id: 'leavefrom' };
@@ -213,11 +174,11 @@ document.addEventListener('click', (e) => {
   if (t.hasAttribute('data-lv-edit')) lvOpen();
   else if (t.hasAttribute('data-lv-from')) lvPicked(t.dataset.lvFrom);
   else if (t.hasAttribute('data-lv-locate')) lvLocate();
-  else if (t.hasAttribute('data-lv-forget')) { lvSetFrom(null); closeChange(); }
+  else if (t.hasAttribute('data-lv-forget')) { lvSetFrom(null); Object.values(lfAll).forEach(lfUnwatch); lfAll = {}; lfStop(); closeChange(); }
   else if (lfPick) { lfPick.edit = true; lfSheet(); }
 }, true);
 
-// ---------- Leave for one train (option B) ----------
+// ---------- Leave for one train ----------
 // A tap on a train in the Departures list (or on the clock under its status)
 // opens "When do I leave?": the rider's address (above), the latest time to
 // set out from it and still make the train, with the way, an optional reminder
@@ -260,7 +221,7 @@ function lfTrainText(r) {
 const lfName = (r, x) => `the ${clock(r ? r.sched || r.time : x.sched).hm} to ${r ? r.place : x.place}`;
 const lfCap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-// Under a train's status (core.js leaveByHtml): the clock that opens the
+// Under a train's status (core.js, each row): the clock that opens the
 // sheet, or on the countdown's own train, its leave-by time.
 function leaveForRowHtml(r) {
   if (typeof view !== 'undefined' && view !== 'departures') return '';
@@ -457,7 +418,7 @@ function lfCardHtml(x) {
 function renderLeaveFor() {
   const box = document.getElementById('leave-for');
   if (!box) return;
-  const x = leaveStyle === 'b' ? lfGet() : null;
+  const x = lfGet();
   const [state, html] = x ? lfCardHtml(x) || ['', ''] : ['', ''];
   document.body.classList.toggle('has-leave-for', !!html);
   // (Said once to a screen reader when it's time to go, or too late.)
@@ -480,8 +441,8 @@ function renderLeaveFor() {
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-leavefor],[data-lf-start],[data-lf-stop],[data-lf-change],[data-lf-switch],[data-lf-remind-toggle]');
   if (!t) {
-    // (Option B: a tap anywhere on a train in the Departures list, away from its own buttons and links.)
-    if (leaveStyle !== 'b' || typeof view === 'undefined' || view !== 'departures') return;
+    // (A tap anywhere on a train in the Departures list, away from its own buttons and links.)
+    if (typeof view === 'undefined' || view !== 'departures') return;
     const row = e.target.closest('#rows li.row');
     if (!row || e.target.closest('a, button, summary, details, input, label, select, textarea, [role="button"]')) return;
     const id = String(row.dataset.k || '').replace(/^rail\|/, '');
@@ -539,8 +500,6 @@ document.addEventListener('change', (e) => {
   // turns to "Leave now" shows at once. The card is only redrawn when its
   // text changes. No card, no redraw: each one waits on the scroll gate,
   // which lets go of a tapped button first, board/scroll.js.)
-  setInterval(() => { if (lfShown || (leaveStyle === 'b' && lfGet())) { renderLeaveFor(); if (leaveStyle === 'b' && !document.hidden) lfAgain(); } }, 1000);
-  // ("Under every train": the minutes from the address, now and every so often.)
-  setTimeout(lvAwaySync, 2500);
-  setInterval(() => { if (leaveStyle === 'today' && lvFrom() && !document.hidden) lvAwaySync(); }, 30000);
+  setInterval(() => { if (lfShown || lfGet()) { renderLeaveFor(); if (!document.hidden) lfAgain(); } }, 1000);
+  lvFoot();
 })();

@@ -1327,7 +1327,7 @@ function optionBRow(g, stn, dir, upcoming, ends, arriving, nowS) {
     html = `<span class="b-times">${ends.map((e, k) => {
       const mine = upcoming.filter((x) => lastOf(x) === e);
       const ts = mine.slice(0, 3).map((x) => Math.max(0, Math.round((x.time - nowS) / 60)));
-      const first = awayDim(ts[0], ts[0] === 0 ? '<b class="now">now</b>' : `<b>${ts[0]}</b> min`);
+      const first = ts[0] === 0 ? '<b class="now">now</b>' : `<b>${ts[0]}</b> min`;
       // Late-night pill by this destination's next train.
       const lateB = !!(lateNightTrain(stn.id, g.route, dir, mine[0].time, mine[0].code) || localNight(stn.id, g, dir, mine[0].time) || cutbackNight(stn.id, g.route, dir, mine[0].time));
       const p = (mine[0].special ? SPECIAL_PILL : '') + (lateB ? SUB_LATE_PILL : '') + (subHolidayTrip(mine[0]) ? HOLIDAY_PILL : specialPills(mine[0].time, lateB));
@@ -1668,9 +1668,8 @@ function renderSubway() {
       const destHtml = destName(rowKey, dest, note, endNames);
       // The times slide over with the name when the row turns to another end.
       const minsHtml = (html) => (turned ? `<span class="dname changing"><span class="out" aria-hidden="true">${minsShown.get(rowKey) || ''}</span><span class="in">${html}</span></span>` : html);
-      // (Leave-by times: a train sooner than the rider can get here is dimmed, awayDim.)
-      const firstMin = awayDim(mins[0], mins[0] === 0 ? '<b class="now">now</b>' : `<b>${mins[0]}</b> min`);
-      const rest = mins.slice(1).length ? `, ${mins.slice(1).map((m) => awayDim(m, String(m))).join(', ')}` : '';
+      const firstMin = mins[0] === 0 ? '<b class="now">now</b>' : `<b>${mins[0]}</b> min`;
+      const rest = mins.slice(1).length ? `, ${mins.slice(1).map((m) => String(m)).join(', ')}` : '';
       minsShown.set(rowKey, firstMin + rest);
       const rerouted = !skipFor(g.route, dir) && trains.find((x) => unusualStops(g.route, x).length);
       // Delays and skipped stops: pills on the row (the notice, its map and

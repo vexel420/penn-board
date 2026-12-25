@@ -19,8 +19,7 @@ const PUSH_STANDALONE = (window.matchMedia && matchMedia('(display-mode: standal
 // relay keeps it whole since Dec 24, worker.js pushPage.)
 const PUSH_PAGE = HUB.kind === 'station' && HUB.page ? HUB.page : (location.pathname.split('/').pop() || 'index.html');
 const PUSH_LINES = ['1', '2', '3', '4', '5', '6', '7', 'A', 'C', 'E', 'B', 'D', 'F', 'M', 'G', 'J', 'Z', 'L', 'N', 'Q', 'R', 'W', 'GS', 'FS', 'H', 'SI'];
-// (The same choices as "I'm … away", core.js AWAY_CHOICES; a new watch starts from that setting.)
-const PUSH_LEAVE = typeof AWAY_CHOICES !== 'undefined' ? AWAY_CHOICES : [0, 5, 10, 15, 20, 30];
+const PUSH_LEAVE = [0, 5, 10, 15, 20, 30]; // "Remind me to leave", minutes before
 // The three shuttles share the S bullet: named instead.
 const PUSH_SHUTTLES = { GS: '42 St shuttle', FS: 'Franklin Av shuttle', H: 'Rockaway Park shuttle' };
 let pushPrefs = (() => {
@@ -134,15 +133,14 @@ function openWatch(w) {
   openSheet();
 }
 function renderWatch(w) {
-  const away = typeof awayMin === 'number' ? awayMin : 0;
-  const on = pushWatched(w.k), leave = on ? on.leave || 0 : (away || pushPrefs.leaveDefault || 0);
+  const on = pushWatched(w.k), leave = on ? on.leave || 0 : (pushPrefs.leaveDefault || 0);
   const left = Math.round((w.dep - Date.now() / 1000) / 60);
   $('chg-kind').textContent = `Watch a train · ${HUB.short || HUB.name}`;
   $('chg-h').textContent = pushTitle(w);
   $('chg-map').hidden = true;
   $('chg-top').innerHTML = `<p class="cm-sum">You’ll get a notification when its track is posted or changes, if it runs 5 or more minutes late or is cancelled, and a final call about 2 minutes before it leaves, even with the board closed.</p>`;
   $('chg-below').innerHTML = `<h3 class="cm-h">Remind me to leave</h3>
-    <div class="nt-chips" role="group" aria-label="Remind me to leave">${[...new Set([...PUSH_LEAVE, ...(away && away <= 90 ? [away] : [])])].sort((a, b) => a - b).map((m) => `<button type="button" data-leave="${m}" aria-pressed="${m === leave}"${m && m >= left ? ' disabled' : ''}>${m ? `${m} min before` : 'No reminder'}</button>`).join('')}</div>
+    <div class="nt-chips" role="group" aria-label="Remind me to leave">${[...new Set([...PUSH_LEAVE, leave])].sort((a, b) => a - b).map((m) => `<button type="button" data-leave="${m}" aria-pressed="${m === leave}"${m && m >= left ? ' disabled' : ''}>${m ? `${m} min before` : 'No reminder'}</button>`).join('')}</div>
     <p class="cm-live">The reminder follows the train: if it runs late, it comes later.</p>
     <div class="nt-act">${on && pushPrefs.on ? '<button type="button" class="nt-main nt-off" data-unwatch>Stop watching</button>' : '<button type="button" class="nt-main" data-dowatch>Watch this train</button>'}</div>
     ${pushNote()}
@@ -225,7 +223,7 @@ document.addEventListener('click', (e) => {
     const w = changeOpen && changeOpen.w;
     if (!w) return;
     pushTry(async () => {
-      const left = (w.dep - Date.now() / 1000) / 60, leave = (typeof awayMin === 'number' && awayMin) || pushPrefs.leaveDefault || 0;
+      const left = (w.dep - Date.now() / 1000) / 60, leave = pushPrefs.leaveDefault || 0;
       pushPrefs.watches = [...(pushPrefs.watches || []).filter((x) => x.k !== w.k), { ...w, leave: leave < left ? leave : 0 }].slice(-8);
       if (pushPrefs.on && Notification.permission === 'granted') await pushSave();
       else await pushEnable();

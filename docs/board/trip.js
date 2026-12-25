@@ -66,71 +66,29 @@ function tripBadge(k) {
 }
 // A copy of a board row for the card: plain text for flip tiles, and without
 // the keys the board finds its own rows by.
-function tripClean(el, svc, away) {
+function tripClean(el, svc) {
   const c = el.cloneNode(true);
   if (svc) { const d = c.querySelector('.sdest, .b-wrap'); if (d) d.insertAdjacentHTML('afterbegin', `<small class="ut-svc">${esc(svc)}</small>`); }
-  // (Option C: times sooner than the rider can get here, dimmed on the card only.)
-  if (away) c.querySelectorAll('.lt[data-m]').forEach((x) => { if (+x.dataset.m < away) { x.classList.add('cant'); x.title = `Sooner than you can get here (${away} min away)`; } });
   c.querySelectorAll('.fl').forEach((x) => x.replaceWith(document.createTextNode(x.getAttribute('aria-label') || '')));
   c.querySelectorAll('.dname.changing').forEach((x) => { const i = x.querySelector('.in'); x.classList.remove('changing'); x.innerHTML = i ? i.innerHTML : x.innerHTML; });
   for (const x of [c, ...c.querySelectorAll('*')]) ['id', 'data-k', 'data-pin', 'data-pin-label', 'data-pin-group'].forEach((a) => x.removeAttribute(a));
   return c.outerHTML;
 }
-// ---------- Option C: leave-by on My usual trip (owner, Dec 15) ----------
-// With the board's leave-by set to C (core.js leaveStyle), the card has a
-// "⏱ Leave-by" button: the rider's address (owner, Dec 25: leave-by needs one;
-// board/leave.js, one for this device), from which the time to this station is
-// worked out ("⏱ about 24 min away"). Its trains then say "Leave now" or
-// "Leave by 5:57" (following a late train's expected time, as the reminder
-// does), and trains the rider can't make aren't listed. On a subway, bus,
-// PATH or ferry pin the card's times sooner than that are dimmed, and a line
-// under them says when to leave for the first one the rider can make. The
-// rest of the board doesn't change.
-// { min, busy, none } from the address to where the pinned line leaves, or null.
-function tripAwayState() {
-  const pin = leaveStyle === 'c' && typeof lvAwayState === 'function' && tripGet();
-  if (!pin) return null;
-  const [g, x] = pin.k.split('|');
-  return lvAwayState(g === 'rail' ? x : g, g === 'sub' ? x : '');
-}
-const tripAway = () => (tripAwayState() || {}).min || 0;
-// "Leave now" from the leave-by time (until it's 90 s past, as on the rows),
-// otherwise "Leave by 5:57".
-function tripLeaveHtml(at) {
-  if (at - Date.now() / 1000 <= 0 || countdown(at) === 'now') return '<b class="ut-go">Leave now</b>';
-  const c = clock(at);
-  return `<span class="ut-by">Leave by <b>${c.hm}</b>${c.ap !== clock(Date.now() / 1000).ap ? `<small>${c.ap}</small>` : ''}</span>`;
-}
 // The next three trains (or buses) on a pinned railroad line, from the board's data.
 function tripRailHtml(k) {
-  const nowS = Date.now() / 1000, away = tripAway();
-  let rows = tripDeps().filter((r) => tripRailKey(r) === k && r.tone !== 'departed' && (r.leaves ?? r.time) > nowS - 60);
-  // (Option C: only the trains the rider can still make from N min away.)
-  if (away) rows = rows.filter((r) => (r.leaves ?? r.time) - away * 60 > nowS - 90);
+  const nowS = Date.now() / 1000;
+  const rows = tripDeps().filter((r) => tripRailKey(r) === k && r.tone !== 'departed' && (r.leaves ?? r.time) > nowS - 60);
   return rows.slice(0, 3).map((r) => {
     const shown = shownStatus(r, 'departures');
     const at = r.leaves ?? r.time, t = clock(at), m = Math.max(0, Math.round((at - nowS) / 60));
     const where = r.track ? `${r.bus ? 'Gate' : 'Track'} ${r.track}` : r.trackLikely ? `usually ${r.bus ? 'gate' : 'track'} ${r.trackLikely}` : `${r.bus ? 'Gate' : 'Track'} not posted yet`;
     const level = LEVEL_COLUMN && r.where ? ` · ${r.where}` : '';
-    // (With the leave-by on, the right column says when to leave, and the
-    // countdown to the train moves under its name.)
-    const lb = away && shown.tone !== 'stop' && r.tone !== 'final';
-    const mins = shown.tone === 'stop' ? '' : lb ? tripLeaveHtml(at - away * 60) : awayDim(m, m < 1 ? '<b class="now">now</b>' : m < 60 ? `<b>${m}</b> min` : `<b>${t.hm}</b> ${t.ap}`);
-    const left = lb ? ` · ${countdown(at) === 'now' ? 'leaves now' : countdown(at)}` : '';
+    const mins = shown.tone === 'stop' ? '' : (m < 1 ? '<b class="now">now</b>' : m < 60 ? `<b>${m}</b> min` : `<b>${t.hm}</b> ${t.ap}`);
     // (The railroad's plate is in the card's heading: each train leads with its time.)
     return `<div class="sline ut-rail"><span class="ut-time"><b>${t.hm}</b><small>${t.ap}</small></span>`
-      + `<span class="sdest"><span class="dname">${esc(r.place)}</span><small>${esc(where)}${esc(level)}${esc(left)} · <span class="ut-st ${esc(shown.tone || '')}">${esc(shown.status || '')}</span></small></span>`
-      + `<span class="smins${lb ? ' ut-lb' : ''}">${mins}</span></div>`;
+      + `<span class="sdest"><span class="dname">${esc(r.place)}</span><small>${esc(where)}${esc(level)} · <span class="ut-st ${esc(shown.tone || '')}">${esc(shown.status || '')}</span></small></span>`
+      + `<span class="smins">${mins}</span></div>`;
   }).join('');
-}
-// Under a subway, bus, PATH or ferry pin's rows (option C): when to leave for
-// the first time on the card the rider can make (the card's copies carry each
-// time's minutes, core.js awayDim).
-function tripAwayNote(box, away) {
-  const ms = [...box.querySelectorAll('.lt[data-m]')].map((x) => +x.dataset.m).filter((m) => m >= away).sort((a, b) => a - b);
-  if (!ms.length) return `<p class="ut-note">${CLOCK_IC}<span>From ${away} min away you can’t make any of these.</span></p>`;
-  const go = ms[0] - away;
-  return `<p class="ut-note">${CLOCK_IC}<span>From ${away} min away: <b>${go < 1 ? 'leave now' : `leave in ${go} min`}</b>, for the one in ${ms[0]} min.</span></p>`;
 }
 function tripNoneText(k) {
   const kind = k.split('|')[0];
@@ -146,27 +104,20 @@ function renderUsualTrip() {
   const pin = tripGet();
   document.body.classList.toggle('has-trip', !!pin);
   if (!pin) { box.hidden = true; if (tripShown) { box.innerHTML = ''; tripShown = ''; } return; }
-  let rows = '', note = '';
-  const away = tripAway(), rail = pin.k.startsWith('rail|');
-  if (rail) {
+  let rows = '';
+  if (pin.k.startsWith('rail|')) {
     rows = tripRailHtml(pin.k);
-    if (away && rows) note = `<p class="ut-note">${CLOCK_IC}<span>Trains you can’t make from ${away} min away aren’t listed.</span></p>`;
   } else {
     const els = tripBoardRows(pin.k).slice(0, 3);
     // (The subway's Express and Local sections: named on each copy when both are there.)
     const svcOf = (el) => { const h = el.closest('.svc') && el.closest('.svc').querySelector('h4'); return h ? h.textContent.trim() : ''; };
     const both = new Set(els.map(svcOf)).size > 1;
-    rows = els.map((el) => tripClean(el, both ? svcOf(el) : '', away)).join('');
-    if (away && els.length) { const t = document.createElement('div'); t.innerHTML = rows; note = tripAwayNote(t, away); }
+    rows = els.map((el) => tripClean(el, both ? svcOf(el) : '')).join('');
   }
-  // (Option C: from the rider's address, added or changed here.)
-  const st = tripAwayState();
-  if (st && st.none) note = `<p class="ut-note">${CLOCK_IC}<span>${esc(LV_NONE)}</span></p>`;
-  const awayBtn = leaveStyle === 'c' ? `<button type="button" class="ut-away-b${away ? ' on' : ''}" data-lv-edit aria-haspopup="dialog">${CLOCK_IC}${away ? `about ${away} min away` : st && st.busy ? 'Working it out…' : st ? 'Change address' : 'Leave-by'}</button>` : '';
   const html = `<div class="ut-head"><span class="ut-k">${PIN_IC}My usual trip</span>`
     + `<span class="ut-name">${tripBadge(pin.k)}<b>${esc(pin.label)}</b></span>`
-    + `<span class="ut-acts">${awayBtn}<button type="button" data-trip-open aria-haspopup="dialog">Change</button><button type="button" class="ut-x" data-trip-unpin aria-label="Unpin my usual trip">✕</button></span></div>`
-    + `<div class="ut-rows ut-${esc(pin.k.split('|')[0])}">${rows || `<p class="ut-none">${esc(away && rail ? `None you can make from ${away} min away in the next few hours.` : tripNoneText(pin.k))}</p>`}</div>${note}`;
+    + `<span class="ut-acts"><button type="button" data-trip-open aria-haspopup="dialog">Change</button><button type="button" class="ut-x" data-trip-unpin aria-label="Unpin my usual trip">✕</button></span></div>`
+    + `<div class="ut-rows ut-${esc(pin.k.split('|')[0])}">${rows || `<p class="ut-none">${esc(tripNoneText(pin.k))}</p>`}</div>`;
   box.hidden = false;
   if (html === tripShown) return;
   tripShown = html;

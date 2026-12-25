@@ -88,78 +88,19 @@ function setBoardStyle(flip) {
 }
 let lastClock = '';
 
-// ---------- Leave-by times (owner, Dec 12) ----------
-// Worked out from an address (owner, Dec 25: "To use the leave by feature you
-// should need to input an address for where you are."): board/leave.js keeps
-// the address on this device and works out how long it takes from there to
-// this station, by foot or the fastest way Where to finds; no address, no
-// leave-by times. Until then the rider picked the minutes. Each departure
-// then says when to leave for it ("Leave by 9:42, in 6 min", "Leave now"),
-// following its expected time when it runs late, as a watched train's reminder
-// does (board/push.js, whose choices these are); times sooner than the rider
-// can get here are dimmed.
-const AWAY_CHOICES = [0, 5, 10, 15, 20, 30];
-let awayMin = 0; // minutes from the rider's address, for 'today' below (leave.js lvAwaySync)
-try { for (const k of ['awayMin', 'leaveForMin', 'tripAway']) localStorage.removeItem(k); } catch {} // (the minutes picked before)
-// Which leave-by the board shows (owner, Dec 15: "Can you build B and C for me
-// to test?", the Mockups doc's item 8): 'today', the line under every train
-// here; 'b', leave for one train: tap a train, give your address, and a
-// countdown for it sits at the top of the board (board/leave.js); 'c', on My
-// usual trip: the address is set on the pinned trip's card, and only its
-// trains say when to leave (board/trip.js). Kept on this device; "?leave=b"
-// (or c, today) in the address picks one, so each can be opened from a link.
-const LEAVE_STYLES = ['today', 'b', 'c'];
-let leaveStyle = 'today';
-try {
-  const q = new URLSearchParams(location.search).get('leave');
-  const v = LEAVE_STYLES.includes(q) ? q : localStorage.getItem('leaveStyle');
-  if (LEAVE_STYLES.includes(v)) leaveStyle = v;
-  if (LEAVE_STYLES.includes(q)) localStorage.setItem('leaveStyle', q);
-} catch {}
-// (Option C: each time carries its minutes, so the usual trip's card dims its
-// own copy, board/trip.js; the rest of the board stays as it is.)
-const awayDim = (m, html) => (leaveStyle === 'c' ? `<span class="lt" data-m="${m}">${html}</span>`
-  : leaveStyle === 'today' && awayMin > 0 && m < awayMin ? `<span class="cant" title="Sooner than you can get here (${awayMin} min away)">${html}</span>` : html);
-function leaveByHtml(r) {
-  if (leaveStyle === 'b') return typeof leaveForRowHtml === 'function' ? leaveForRowHtml(r) : '';
-  if (leaveStyle !== 'today' || !awayMin || view !== 'departures' || r.tone === 'departed' || r.tone === 'stop' || r.tone === 'final') return '';
-  const at = (r.leaves ?? r.time) - awayMin * 60;
-  const secs = at - Date.now() / 1000;
-  if (secs <= -90) return '<small class="leave-by past">Leave-by time passed</small>';
-  if (secs <= 0) return '<small class="leave-by now">Leave now</small>';
-  const c = clock(at), left = countdown(at);
-  // (Within the minute: "Leave now", as the countdown says "now".)
-  if (left === 'now' || left === 'gone') return '<small class="leave-by now">Leave now</small>';
-  return `<small class="leave-by">Leave by ${c.hm}${c.ap !== clock(Date.now() / 1000).ap ? ` ${c.ap}` : ''}, ${left}</small>`;
-}
+// ---------- Leave-by times ----------
+// Leave for one train (board/leave.js): the clock under each train's status
+// (leaveForRowHtml) asks for an address and counts down to when to set out.
+// The owner kept this one of the three tried ("B", Dec 25; the others were a
+// line under every train, and My usual trip's card). Here: what those kept on
+// the device goes, and where the address is seen, changed or forgotten.
+try { for (const k of ['awayMin', 'leaveForMin', 'tripAway', 'leaveStyle']) localStorage.removeItem(k); } catch {}
 const CLOCK_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.4 3.6 2.1-.8 1.4L11 13V6h2z" fill="currentColor"/></svg>';
-// The three, for the owner to try (Dec 15), and what each does.
-const LEAVE_STYLE_TEXT = {
-  today: ['Under every train', 'Add your address below: every train then says when to leave, and times you can’t make are dimmed.'],
-  b: ['B: one train', 'Tap a train (or its clock) and give your address: a countdown for that one train sits at the top of the board, and can remind you when it’s time to go. The other trains don’t change.'],
-  c: ['C: my usual trip', 'Pin your usual trip (My usual trip, beside To the airport), then add your address on its card: its trains say when to leave, and ones you can’t make aren’t listed. The rest of the board doesn’t change.'],
-};
-function setLeaveStyle(s) {
-  if (!LEAVE_STYLES.includes(s)) return;
-  leaveStyle = s;
-  try { localStorage.setItem('leaveStyle', s); } catch {}
-  document.querySelectorAll('[data-leave-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.leaveStyle === s)));
-  const about = document.querySelector('[data-leave-style-set] small');
-  if (about) about.textContent = LEAVE_STYLE_TEXT[s][1];
-  const away = document.querySelector('[data-away-set]');
-  if (away) away.hidden = s !== 'today';
-  document.body.classList.toggle('leave-b', s === 'b');
-  if (typeof lvAwaySync === 'function') lvAwaySync();
-  if (board) render();
-  for (const f of ['renderUsualTrip', 'renderLeaveFor']) if (typeof window[f] === 'function') window[f]();
-}
-(function addAwaySwitch() {
-  document.body.classList.toggle('leave-b', leaveStyle === 'b');
+// (On the boards with a Departures list: trains, or Port Authority's buses.)
+(function addLeaveFrom() {
   const foot = document.querySelector('.foot');
-  if (!foot || foot.querySelector('[data-away-set]')) return;
-  foot.insertAdjacentHTML('beforeend', `<div class="sf-set leave-style-set" data-leave-style-set role="group" aria-label="Leave-by times: which kind (trying out)"><span>${CLOCK_IC}Leave-by times · trying out</span>${LEAVE_STYLES.map((s) => `<button type="button" data-leave-style="${s}" aria-pressed="${s === leaveStyle}">${LEAVE_STYLE_TEXT[s][0]}</button>`).join('')}<small>${LEAVE_STYLE_TEXT[leaveStyle][1]}</small></div>`
-    + `<div class="sf-set away-set" data-away-set role="group" aria-label="Leave-by times: where you’re leaving from"${leaveStyle === 'today' ? '' : ' hidden'}><span>${CLOCK_IC}Leave-by times: from</span><button type="button" data-lv-edit>Add your address</button><small>The time to this station is worked out from your address. Each train then says when to leave, and times you can’t make are dimmed. Kept on this device.</small></div>`);
-  foot.querySelector('[data-leave-style-set]').addEventListener('click', (e) => { const b = e.target.closest('[data-leave-style]'); if (b) setLeaveStyle(b.dataset.leaveStyle); });
+  if (!foot || foot.querySelector('[data-leave-from]') || !((HUB.rails || []).length || HUB.busTerminal)) return;
+  foot.insertAdjacentHTML('beforeend', `<div class="sf-set" data-leave-from role="group" aria-label="Leave-by times: where you’re leaving from"><span>${CLOCK_IC}Leave-by times: from</span><button type="button" data-lv-edit>Add your address</button><small>Tap a ${HUB.busTerminal ? 'bus' : 'train'} to see when to leave for it from this address. Kept on this device.</small></div>`);
 })();
 
 // Where the Newark Airport Express boards at Port Authority (its own file says W 41 St).
@@ -732,7 +673,7 @@ function rowHtml(r) {
     <div class="time"><b>${struck ? `<del>${flipText(`${r.id}|t`, t.hm)}</del>` : flipText(`${r.id}|t`, t.hm)}<small>${t.ap}</small></b>${under}<span>${due ? 'due' : r.tone === 'final' ? finalLeft(r) : left === 'gone' ? '' : left}</span></div>
     <div class="carrier"><span class="plate ${r.plateClass || r.carrier}">${esc(r.plate || CARRIERS[r.carrier])}</span></div>
     <div class="dest"><div class="place">${flipText(`${r.id}|p`, r.place)}</div>${via}${boardFromHtml(r)}${exitToHtml(r)}${typeof cbLineHtml === 'function' ? cbLineHtml(r) : ''}${gateAccessHtml(r)}${njtLastHtml(r)}${railHolidayHtml(r)}${coHolidayHtml(r)}${railSpecialHtml(r)}${railAttrsHtml(r)}${crowdHtml(r)}${rowAlertHtml(r)}</div>
-    <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}${leaveByHtml(r)}${typeof watchBtnHtml === 'function' ? watchBtnHtml(r) : ''}</div>
+    <div class="status ${r.tone}">${flipText(`${r.id}|s`, r.status)}${sched}${typeof leaveForRowHtml === 'function' ? leaveForRowHtml(r) : ''}${typeof watchBtnHtml === 'function' ? watchBtnHtml(r) : ''}</div>
     ${levelCell(r)}${trackCell(r, r.tone === 'final' ? ' ring' : '')}
   </li>`;
 }

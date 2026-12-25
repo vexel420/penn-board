@@ -2170,7 +2170,7 @@ The plan's first step ("Plan: a trip to any station" in the plan doc): from ever
 
 ### Leave-by times: options B and C, to try (owner, Dec 15: "Can you build B and C for me to test?")
 
-(Since Dec 25 the minutes are worked out from an address, and can't be picked: "Leave-by from an address", at the end.)
+(Decided Dec 25: B stays and the rest is gone, with the minutes worked out from an address: "Leave-by: B it is", at the end.)
 
 The owner found today's leave-by line under every train confusing ("we need to redesign this to be more useful or we need to drop it") and, after seeing the mockups (Mockups doc, item 8: today, A, B and C), asked for B and C built to try. All three are on every board, one at a time:
 - **Choosing:** "Leave-by times · trying out" at the foot of the board: "Under every train" (today's, still the default), "B: one train", "C: my usual trip" (core.js `LEAVE_STYLES`, `leaveStyle`, `setLeaveStyle`; localStorage `leaveStyle`, this device only). `?leave=b` (or `c`, `today`) in the address picks one and keeps it, so each can be opened from a link. "I'm … away" shows only with today's.
@@ -2619,3 +2619,10 @@ In all three kinds of leave-by (the owner still picks B or C) the minutes to pic
 - **Nothing loads until there's an address** (`lvReady`: subway, bus, LIRR, Metro-North, NJ Transit and PATH timetables, not NJ Transit's buses).
 - **Checked** on four boards with real addresses (Astoria to Penn, Midtown to Grand Central, the Brooklyn Museum to Newark, Beaver St to Jamaica): setting out at the time given made each train, 3 minutes later missed it.
 - **Tests:** logic "Leave-by times…", "option B…" (with a real way from the Brooklyn Museum), "option C…"; a11y "leave-by options B and C".
+
+## Dec 25: Leave-by: B it is (owner, asked which should stay: "B")
+"Under every train" (Dec 12) and C, on My usual trip, are gone, with the "trying out" choice at the foot, `?leave=`, `leaveStyle`, `awayMin`, `awayDim` (times sooner than the rider can get here were dimmed) and `lvAwayState`. Every board with a Departures list has B: the clock under each train's status, or a tap on the train.
+- **The foot** has one row, "Leave-by times: from" with the address (core.js `addLeaveFrom`, leave.js `lvFoot`), only on boards with trains or Port Authority's buses. "Forget it" there also stops the countdowns on this device, with their reminders.
+- **The bell's "Remind me to leave"** keeps its own minutes (push.js `PUSH_LEAVE`), and shows the countdown's when it set the reminder.
+- What the others kept on a device (`awayMin`, `leaveForMin`, `tripAway`, `leaveStyle`) is removed when a board opens.
+- **Tests:** logic "Leave-by times: tap a train…", a11y "leave-by times". Option C's and "Under every train"'s are gone.

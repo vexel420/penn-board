@@ -2169,22 +2169,14 @@ html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .sf-chip.no { background: #3a1f1a; color: var(--late); }
 .sf-chip .ic { width: .95em; height: .95em; }
 
-/* Leave-by times (Dec 12): each departure's leave-by line, and times the rider can't make. */
-.status .leave-by { display: block; margin: .15rem 0 0; font-size: .74rem; font-weight: 700; color: var(--ivory, #f3ecdc); opacity: .9; }
-.status .leave-by.now { color: var(--gold); opacity: 1; }
-.status .leave-by.past { color: var(--dim, #a3b0a4); font-weight: 600; }
-.smins .cant { opacity: .42; }
-.smins .cant b { font-weight: 600; }
-.sf-set[hidden] { display: none; }
-.leave-style-set small { margin-top: .15rem; }
-/* Leave-by option B (Dec 15): leave for one train. The clock under each
+/* Leave-by times (Dec 15): leave for one train. The clock under each
    train's status opens "When do I leave?"; the chosen train says when. */
 .status .lf-b { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; width: 1.75rem; height: 1.75rem; margin: .15rem 0 0 .35rem; padding: 0; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--dim); cursor: pointer; }
 .status .lf-b .ic { width: .95rem; height: .95rem; }
 .status .lf-b:hover { color: var(--gold); border-color: var(--gold); }
 .status .lf-tag { display: inline-flex; align-items: center; gap: .25rem; margin: .2rem .35rem 0 0; padding: .12rem .5rem; border: 0; border-radius: 6px; background: var(--gold); color: #141414; font: 800 .76rem "Archivo", sans-serif; cursor: pointer; vertical-align: middle; }
 .status .lf-tag .ic { width: 1em; height: 1em; }
-body.leave-b #rows li.row:not(.departed):not(.stop) { cursor: pointer; }
+#rows li.row:has(.lf-b, .lf-tag) { cursor: pointer; }
 .lf-res { margin: .9rem 0 .2rem; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: 12px; }
 .lf-res b { display: block; font: 800 1.45rem/1.15 "Archivo", sans-serif; }
 .lf-res small { display: block; margin-top: .15rem; color: var(--dim); font-size: .88rem; }
@@ -2220,18 +2212,6 @@ body.leave-b #rows li.row:not(.departed):not(.stop) { cursor: pointer; }
 /* Too late, or cancelled: smaller, with the next one to switch to. */
 .lf-in.lf-miss { border-color: var(--line); }
 .lf-miss .lf-big { font-size: 1.2rem; line-height: 1.25; }
-/* Leave-by option C (Dec 15): on My usual trip's card. */
-.ut-acts .ut-away-b { display: inline-flex; align-items: center; gap: .3rem; }
-.ut-acts .ut-away-b .ic { width: 1.05em; height: 1.05em; }
-.ut-acts .ut-away-b.on { border-color: var(--gold); color: var(--gold); }
-.ut-rail .smins.ut-lb { text-align: right; }
-.ut-go { color: var(--gold); font: 800 .82rem "Archivo", sans-serif; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-.ut-by { font-size: .86rem; white-space: nowrap; }
-.ut-by b { font-size: 1.05rem; }
-.ut-by small { margin-left: .15em; font-size: .7rem; color: var(--dim); }
-.ut-note { display: flex; align-items: center; gap: .35rem; margin: .15rem 0 .45rem; color: var(--dim); font-size: .84rem; }
-.ut-note .ic { width: 1.05em; height: 1.05em; flex: none; }
-.ut-note b { color: var(--ivory); }
 
 /* ---------- Home (home.html, home.js) ---------- */
 /* (Owner, Dec 14: a card per saved board, in the board's own colours, replacing the dock.) */
