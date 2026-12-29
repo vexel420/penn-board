@@ -1707,7 +1707,7 @@ function loadNjtData() {
 }
 if ((HUB.rails || []).includes('njt')) loadNjtData().then(() => renderServiceNotices()).catch(() => {});
 // A name as the key writes it (scripts/build-njt-data.py canon).
-const njtCanon = (x) => String(x || '').toLowerCase().replace(/&/g, ' & ').replace(/[-/.]/g, (c) => (c === '.' ? '' : ' '))
+const njtCanon = (x) => String(x || '').toLowerCase().replace(/&/g, ' & ').replace(/[-/.,]/g, (c) => (c === '.' ? '' : ' '))
   .replace(/\bst\b/g, 'street').replace(/\bave?\b/g, 'avenue').replace(/\bjct\b|\bjunc\b/g, 'junction').replace(/\bmt\b/g, 'mount').replace(/\s+/g, ' ').trim();
 // A station a notice names: by the key, as written, then without "Station", a
 // trailing line name or "(…)".
@@ -1722,13 +1722,31 @@ function njtPlace(D, raw) {
 // What an NJ Transit advisory names: its lines, then a stretch ("between Newark
 // Penn and Trenton"), a bridge or tunnel ("Portal Bridge"), or a station ("at
 // Secaucus"). Its kind from its words.
-function njtModel(n) {
-  const D = njtData;
-  if (!D || !n || n.carrier !== 'njt') return null;
+const njtModel = (n) => (n && n.carrier === 'njt' ? railKeyModel(n, njtData) : null);
+// Amtrak (owner, Dec 29: "What about Amtrak? Perhaps we can add that to the queue
+// of work too?"): docs/amtrak-data.json (scripts/build-amtrak-data.py, from Amtrak's
+// timetable), the same form as njt-data.json. Its notices come a train at a time
+// (Amtraker), "Train 141, Northeast Regional": the line is in the heading.
+let amtrakData = null, amtrakDataLoading = null;
+function loadAmtrakData() {
+  if (amtrakData) return Promise.resolve(amtrakData);
+  if (!amtrakDataLoading) {
+    amtrakDataLoading = fetch(`amtrak-data.json?v=${BOARD_V}`).then((r) => { if (!r.ok) throw new Error('Amtrak map data did not load'); return r.json(); })
+      .then((d) => { d.placeRe = d.key.places.map((x) => ({ ...x, re: new RegExp(`\\b(?:${x.re})\\b`, 'i') })); return (amtrakData = d); })
+      .catch((e) => { amtrakDataLoading = null; throw e; });
+  }
+  return amtrakDataLoading;
+}
+if ((HUB.rails || []).includes('amtrak')) loadAmtrakData().then(() => renderServiceNotices()).catch(() => {});
+const amtrakModel = (n) => (n && n.carrier === 'amtrak' ? railKeyModel(n, amtrakData) : null);
+function railKeyModel(n, D) {
+  if (!D) return null;
+  const amtrak = n.carrier === 'amtrak';
   const text = String(n.text || '').replace(/https?:\/\/\S+/g, ' ').replace(/\bclick here\b[^.]*\.?/gi, ' ');
-  // (One train's news isn't a place: "NJCL train #3297 … is cancelled", "will operate today".)
-  if (/\btrains?\s*#?\s*\d{3,4}\b/i.test(text) && !/\bbetween\b|\bbridge\b|\btunnel/i.test(text)) return null;
-  const low = ` ${njtCanon(text)} `;
+  // (One train's news isn't a place: "NJCL train #3297 … is cancelled", "will operate today".
+  // Amtrak's notices are each about one train, so they are read for their place.)
+  if (!amtrak && /\btrains?\s*#?\s*\d{3,4}\b/i.test(text) && !/\bbetween\b|\bbridge\b|\btunnel/i.test(text)) return null;
+  const low = ` ${njtCanon(`${amtrak ? String(n.type || '').replace(/^Train \d+,\s*/, '') : ''} ${text}`)} `;
   const named = [...new Set(Object.entries(D.key.lines).filter(([k]) => low.includes(` ${k} `)).flatMap(([, v]) => v))].filter((r) => D.routes[r]);
   const pool = named.length ? named : Object.keys(D.routes);
   const routes = new Set(), affected = new Set();
@@ -1762,6 +1780,7 @@ function njtModel(n) {
   // (Lines that share the stretch: one name each, "North Jersey Coast Line" once.)
   const one = [], seen = new Set();
   for (const r of routes) if (!seen.has(D.routes[r].name)) { seen.add(D.routes[r].name); one.push(r); }
+  if (amtrak) return { n, lirr: true, amtrak: true, D, routes: one, affected, kind, text: '', here: (HUB.rails || []).includes('amtrak') && D.stops[HUB.amtrakStop || 'NYP'] ? HUB.amtrakStop || 'NYP' : null };
   return { n, lirr: true, njt: true, D, routes: one, affected, kind, text: '', here: (() => { const h = HUB.njtStation || ((HUB.rails || []).includes('njt') ? 'NY' : null); return h && D.stops[h] ? h : null; })() };
 }
 
@@ -1838,6 +1857,7 @@ function njtBusModel(n) {
 function lirrModel(n) {
   if (n && n.carrier === 'njt') return njtModel(n);
   if (n && n.carrier === 'njtbus') return njtBusModel(n);
+  if (n && n.carrier === 'amtrak') return amtrakModel(n);
   const D = n && railNet(n.carrier);
   if (!D || !LIRR_CHANGE.test(n.type)) return null;
   let routes = Object.keys(n.affected || {}).filter((r) => D.routes[r] && (D.shapes[r] || []).length);
@@ -1911,7 +1931,7 @@ async function openLirrChange(model, view) {
     changeMap = Lf.map(box, { zoomSnap: 0.25, scrollWheelZoom: false });
     Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18, className: 'cm-tiles',
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · ' + (model.njtbus ? 'Route: NJ Transit timetable, drawn stop to stop' : model.njt ? 'Lines: NJ Transit timetable, drawn station to station' : 'Lines: MTA'),
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · ' + (model.njtbus ? 'Route: NJ Transit timetable, drawn stop to stop' : model.amtrak ? 'Lines: Amtrak timetable, drawn station to station' : model.njt ? 'Lines: NJ Transit timetable, drawn station to station' : 'Lines: MTA'),
     }).addTo(changeMap);
     drawLirrChange(changeMap, model, view);
   } catch (e) {
@@ -1929,7 +1949,7 @@ function drawLirrChange(map, model, view) {
   for (const [r, paths] of Object.entries(D.shapes)) {
     if (routes.includes(r)) continue;
     // (NJ Transit's are all one colour here: the rest in grey, so the line affected stands out.)
-    for (const path of paths) L.polyline(path, { color: model.njt || model.njtbus ? '#9a9a9a' : D.routes[r].color, weight: 3, opacity: 0.55, interactive: false }).addTo(map);
+    for (const path of paths) L.polyline(path, { color: model.njt || model.njtbus || model.amtrak ? '#9a9a9a' : D.routes[r].color, weight: 3, opacity: 0.55, interactive: false }).addTo(map);
   }
   const all = [];
   for (const r of routes) {

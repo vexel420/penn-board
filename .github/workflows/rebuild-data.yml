@@ -132,6 +132,8 @@ jobs:
         run: |
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/amtrak.zip" https://content.amtrak.com/content/gtfs/GTFS.zip
           python3 scripts/build-amtrak-timetable.py "$RUNNER_TEMP/amtrak.zip"
+          # (Its lines and the key to the places its notices name, for their maps: Dec 29.)
+          python3 scripts/build-amtrak-data.py
 
       - name: PATH timetable
         # PATH's site is sometimes unreachable; keep the last good timetable then.

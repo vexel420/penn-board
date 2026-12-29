@@ -12,6 +12,7 @@ first. Add those to PATH_NAMES (and here), then run it again.
     python3 scripts/check-alert-log.py                # PATH, every month since Dec 2026
     python3 scripts/check-alert-log.py path 2027-01   # one month
     python3 scripts/check-alert-log.py njt            # NJ Transit rail: the names
+    python3 scripts/check-alert-log.py amtrak         # (Amtrak: docs/amtrak-data.json)
                                                       # docs/njt-data.json's key misses
 """
 import json
@@ -60,10 +61,10 @@ def njt_canon(s):
 
 def main():
     args = sys.argv[1:]
-    src = args.pop(0) if args and args[0] in ('path', 'njt') else 'path'
+    src = args.pop(0) if args and args[0] in ('path', 'njt', 'amtrak') else 'path'
     known = None
-    if src == 'njt':
-        key = json.loads((DOCS / 'njt-data.json').read_text())['key']
+    if src in ('njt', 'amtrak'):
+        key = json.loads((DOCS / f'{src}-data.json').read_text())['key']
         known = set(key['names'])
     alerts = {}
     for mo in months(args[0] if args else ''):
@@ -80,7 +81,7 @@ def main():
                 if len(name) < 2 or NOT_PLACE.match(name):
                     continue
                 said += 1
-                if (njt_canon(name) in known or njt_canon(re.sub(r'\s+(?:station|stn)$', '', name, flags=re.I)) in known) if known is not None else any(re.search(rx, name, re.I) for rx in PATH_NAMES.values()):
+                if (njt_canon(name) in known or njt_canon(re.sub(r'\s+(?:station|stn)$', '', name.replace(',', ' '), flags=re.I)) in known) if known is not None else any(re.search(rx, name, re.I) for rx in PATH_NAMES.values()):
                     placed += 1
                 else:
                     missed[name] += 1

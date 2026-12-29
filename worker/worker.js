@@ -11,7 +11,7 @@
 //   GET /alerts/subway-lines?lines=A,C,E&stops=A27  subway notices for any hub's lines and stations
 //   GET /path-alerts    PATH's alerts from the last 8 hours (Port Authority)
 //   GET /njt-bus-alerts NJ Transit's bus alerts (GTFS-realtime, decoded): routes, stops, text. Cached 60 s.
-//   GET /alert-log?src=path&month=2026-12  the alerts the relay has kept (src=njt: NJ Transit rail; njtbus: its buses)
+//   GET /alert-log?src=path&month=2026-12  the alerts the relay has kept (src=njt: NJ Transit rail; njtbus: its buses; amtrak)
 //                       (owner, Dec 29: a key to the places alerts name, as the
 //                       MTA's open data has for the subway; PATH keeps none past a day)
 //   GET /njt            NJ Transit's departures from Penn (station NY), with
@@ -155,9 +155,32 @@ async function njtBusAlerts(env) {
 // a month to a KV key (alog:<src>:<YYYY-MM>, by id): when, the subject, the text,
 // the state. Not who sent it. One write a run at most, and only when there's
 // something new. scripts/build-alert-key.py reads them back through /alert-log.
-const ALOG_SRCS = ['path', 'njt', 'njtbus'];
+const ALOG_SRCS = ['path', 'njt', 'njtbus', 'amtrak'];
 async function logAlerts(env) {
-  await Promise.all([logPath(env).catch(() => {}), logNjt(env).catch(() => {}), logNjtBus(env).catch(() => {})]);
+  await Promise.all([logPath(env).catch(() => {}), logNjt(env).catch(() => {}), logNjtBus(env).catch(() => {}), logAmtrak(env).catch(() => {})]);
+}
+// Amtrak (owner, Dec 29: "What about Amtrak?"): no public alert feed; its notices
+// come a train at a time in the community Amtraker feed (what the board shows).
+// Amtrak's trains only (not VIA Rail's in the same feed), each text once a month
+// with the trains that carried it.
+async function logAmtrak(env) {
+  const r = await fetch('https://api-v3.amtraker.com/v3/trains', { headers: { 'user-agent': 'penn-board-relay' } });
+  if (!r.ok) return;
+  const all = await r.json(), key = `alog:amtrak:${nyDate(Date.now()).slice(0, 7)}`;
+  const cur = (await env.NJT_KV.get(key, 'json')) || {};
+  let changed = false;
+  for (const trains of Object.values(all || {})) for (const tr of trains || []) {
+    if (/^v/.test(String(tr.trainID || '')) || (tr.provider && tr.provider !== 'Amtrak')) continue;
+    const texts = [...(tr.alerts || []).map((a) => a && a.message), String(tr.statusMsg || '').length > 25 ? tr.statusMsg : null];
+    for (const raw of texts) {
+      const text = String(raw || '').replace(/\s+/g, ' ').trim();
+      if (!text) continue;
+      const id = text.slice(0, 200), train = `${tr.trainNum} ${tr.routeName}`;
+      const e = cur[id] || (cur[id] = { t: Date.now(), text: text.slice(0, 2000), trains: [] });
+      if (!e.trains.includes(train) && e.trains.length < 40) { e.trains.push(train); changed = true; }
+    }
+  }
+  if (changed) await env.NJT_KV.put(key, JSON.stringify(cur));
 }
 // NJ Transit's bus alerts, as /njt-bus-alerts reads them: by id, once.
 async function logNjtBus(env) {
@@ -217,7 +240,7 @@ async function logPath(env) {
   if (added) await env.NJT_KV.put(key, JSON.stringify(cur));
 }
 async function alertLog(env, src, month) {
-  if (!ALOG_SRCS.includes(src) || !/^\d{4}-\d{2}$/.test(month)) return fail(400, 'src=path|njt|njtbus&month=YYYY-MM');
+  if (!ALOG_SRCS.includes(src) || !/^\d{4}-\d{2}$/.test(month)) return fail(400, 'src=path|njt|njtbus|amtrak&month=YYYY-MM');
   return json(JSON.stringify((await env.NJT_KV.get(`alog:${src}:${month}`, 'json')) || {}), 600);
 }
 

@@ -84,6 +84,37 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 29: "What about Amtrak? Perhaps we can add that to the queue of work too?"
+    // Amtrak's notices come a train at a time; the line is in the heading. (Sample text.)
+    name: 'Amtrak notices: a stretch, a bridge or tunnel, or a station on the train\'s line gets the map; a delay with no place doesn\'t',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1500 });
+      await p.evaluate(() => loadAmtrakData());
+      const r = await p.evaluate(() => {
+        const mk = (type, text) => ({ id: `amtk-t${type}`, carrier: 'amtrak', type, lines: [], text });
+        const at = (type, text) => { const m = lirrModel(mk(type, text)); return m ? `${m.kind} ${m.routes.join('/')} @ ${[...m.affected].sort().join(',')} here=${m.here}` : 'none'; };
+        return [
+          at('Train 171, Northeast Regional', 'Train 171 is currently stopped near Wilmington due to police activity.'),
+          at('Train 2150, Acela', 'Acela 2150 is operating with delays due to a disabled train in the North River Tunnels.'),
+          at('Train 643, Keystone Service', 'Service is suspended between Philadelphia and Harrisburg due to a downed wire.'),
+          at('Train 141, Northeast Regional', 'This train accumulated a delay due to rail traffic en route.'),
+          at('Train 283, Empire Service', 'Train 283 is delayed near Newark due to signal issues.'),
+        ];
+      });
+      t.check(/^board Northeast Regional @ WIL here=NYP$/.test(r[0]), `"stopped near Wilmington": Wilmington on the Northeast Regional (${r[0]})`);
+      t.check(/^board Acela @ NWK,NYP /.test(r[1]), `"in the North River Tunnels": Penn Station to Newark Penn, on the Acela (${r[1]})`);
+      t.check(/^off Keystone Service @ /.test(r[2]) && /HAR/.test(r[2]) && /LNC/.test(r[2]) && /PHL/.test(r[2]), `"suspended between Philadelphia and Harrisburg": the Keystone's stations between (${r[2]})`);
+      t.check(r[3] === 'none' && r[4] === 'none', `no place, or a place not on the train's line ("Newark" alone could be three stations): no map (${r[3]}; ${r[4]})`);
+      await p.evaluate(() => { board.notices.rail = [...board.notices.rail, { id: 'amtk-test', carrier: 'amtrak', type: 'Train 643, Keystone Service', lines: [], text: 'Service is suspended between Philadelphia and Harrisburg due to a downed wire.' }]; return openChange('amtk-test'); });
+      await p.waitForFunction(() => typeof changeMap !== 'undefined' && changeMap && changeMap._loaded, null, { timeout: 30000 });
+      await p.waitForTimeout(1200);
+      const m = await p.evaluate(() => ({ head: $('chg-h').textContent + ' | ' + $('chg-top').textContent.replace(/\s+/g, ' '), credit: document.querySelector('#chg-map .leaflet-control-attribution').textContent }));
+      t.check(/Amtrak/.test(m.head) && /Keystone Service/.test(m.head) && /Amtrak timetable, drawn station to station/.test(m.credit), `the map: Amtrak, the line, its credit (${m.head.slice(0, 160)})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // Owner, Dec 29, step 3 of the plan: NJ Transit's bus alerts name streets, its stops
     // are named by their corner ("Scotland Rd at Tremont Ave"): the route's stops there.
     name: 'NJ Transit bus alerts: the route\'s stops at the streets named get the map',
