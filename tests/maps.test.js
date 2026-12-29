@@ -84,6 +84,33 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 29: the same key for PATH ("Path is a small system it should be easy").
+    // PATH's own wording, from its alerts of Dec 28-29.
+    name: 'PATH alerts: the spot each names, in PATH\'s own spellings; a direction or a tube',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1500 });
+      const r = await p.evaluate(() => {
+        const at = (text) => { const m = pathModel({ id: 'p', carrier: 'path', text }); return m ? `${Object.entries(m.state).map(([k, v]) => `${k} ${v}`).join(', ')} @ ${[...m.spots].sort().join(' ') || '-'} (${m.cause})` : 'none'; };
+        return [
+          at('11:23 AM: JSQ-33 delayed. Crew reported a track condition at 33 St. HOB-33, HOB-WTC, NWK-WTC running normal service.'),
+          at('JSQ-33, HOB-33 delayed. Crew reported weather related signal problems between HOB, NWPT, CHRS St. Alternate Travel: https://www.panynj.gov/path_alt'),
+          at('05:02 PM: PATHAlert: JSQ-33 delayed. PAPD responding to a reported incident at NWPT. NWK-WTC, HOB-WTC, HOB-33 running.'),
+          at('NWK-WTC delayed. Newark-bound trains held for a disabled train at Harrison.'),
+          at('HOB-WTC delayed. Signal problems in the uptown tubes.'),
+          at('NWK-WTC delayed. Signal problems at Pavonia/Newport.'),
+        ];
+      });
+      t.check(r[0] === 'JSQ-33 delay, HOB-33 run, HOB-WTC run, NWK-WTC run @ 33S (Track condition)', `"a track condition at 33 St" (${r[0]})`);
+      t.check(r[1].endsWith('@ CHR HOB NEW (Signal problems)'), `"between HOB, NWPT, CHRS St": all three (${r[1]})`);
+      t.check(/@ NEW \(Police activity|@ NEW \(Delays here/.test(r[2]), `"at NWPT" is Newport (${r[2]})`);
+      t.check(/@ HAR \(Disabled train\)$/.test(r[3]), `"Newark-bound" is where trains go, not a spot; Harrison is (${r[3]})`);
+      t.check(/@ CHR HOB NEW \(/.test(r[4]), `the uptown tubes: Hoboken and Newport to Christopher St (${r[4]})`);
+      t.check(/@ NEW \(/.test(r[5]), `Newport's old name, Pavonia (${r[5]})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // Owner, Dec 29: a "master key" from every past MTA alert (docs/alert-key.json,
     // scripts/build-alert-key.py), so wording the board hasn't seen still gets a map.
     name: 'The key to the MTA\'s place names: old names, spellings, bridges and tunnels, yards, two run together; a borough is no place',

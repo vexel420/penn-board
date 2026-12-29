@@ -10,6 +10,9 @@
 //   GET /alerts/subway-gct  subway notices for the lines at Grand Central (4 5 6 7 S)
 //   GET /alerts/subway-lines?lines=A,C,E&stops=A27  subway notices for any hub's lines and stations
 //   GET /path-alerts    PATH's alerts from the last 8 hours (Port Authority)
+//   GET /alert-log?src=path&month=2026-12  the alerts the relay has kept
+//                       (owner, Dec 29: a key to the places alerts name, as the
+//                       MTA's open data has for the subway; PATH keeps none past a day)
 //   GET /njt            NJ Transit's departures from Penn (station NY), with
 //                       tracks and status, plus its station messages. Uses the
 //                       owner's NJ Transit RailData login, kept as the Worker
@@ -71,6 +74,34 @@ async function upstream(url, seconds) {
 
 // Keep plain-English text only (drop the HTML copies) to shrink the response.
 const plain = (t) => (t && t.translation ? { translation: t.translation.filter((x) => x.language === 'en') } : t);
+
+// The alert log (owner, Dec 29: "let's try to work out how we can do the same for
+// path and NJT"). Every 10 minutes the relay keeps the alerts it hasn't seen,
+// a month to a KV key (alog:<src>:<YYYY-MM>, by id): when, the subject, the text,
+// the state. Not who sent it. One write a run at most, and only when there's
+// something new. scripts/build-alert-key.py reads them back through /alert-log.
+const ALOG_SRCS = ['path'];
+async function logAlerts(env) {
+  const now = Date.now(), month = nyDate(now).slice(0, 7);
+  const key = `alog:path:${month}`;
+  let got;
+  try { got = await (await upstream(PATH_ALERTS, 60)).json(); } catch { return; }
+  if (!Array.isArray(got) || !got.length) return;
+  const cur = (await env.NJT_KV.get(key, 'json')) || {};
+  let added = 0;
+  for (const x of got) {
+    const id = String(x.messageid || x.ebmid || '');
+    if (!id || cur[id]) continue;
+    const t = +((/\d+/.exec(x.sentdate2 || '') || [])[0] || now);
+    cur[id] = { t, subj: String(x.Subject || '').slice(0, 300), text: String(x.SentMessage || '').replace(/\s+/g, ' ').trim().slice(0, 2000), tpl: String(x.TemplateName || '').slice(0, 100), state: String(x.state || '').slice(0, 20) };
+    added++;
+  }
+  if (added) await env.NJT_KV.put(key, JSON.stringify(cur));
+}
+async function alertLog(env, src, month) {
+  if (!ALOG_SRCS.includes(src) || !/^\d{4}-\d{2}$/.test(month)) return fail(400, 'src=path&month=YYYY-MM');
+  return json(JSON.stringify((await env.NJT_KV.get(`alog:${src}:${month}`, 'json')) || {}), 600);
+}
 
 // /alerts/subway-lines?lines=A,C,E&stops=A27,127 (owner, Nov 26: any hub):
 // subway notices about these lines or stations.
@@ -747,6 +778,7 @@ export default {
       }
       if (pathname === '/path') return json(await (await upstream(PATH_FEED, 15)).text(), 15);
       if (pathname === '/path-alerts') return json(await (await upstream(PATH_ALERTS, 20)).text(), 20);
+      if (pathname === '/alert-log') return alertLog(env, new URL(request.url).searchParams.get('src') || '', new URL(request.url).searchParams.get('month') || '');
       if (pathname === '/njt-server') {
         // Which NJ Transit server the relay is using (no data, no secrets).
         await getToken(env, false).catch(() => {});
@@ -974,9 +1006,10 @@ export default {
     }
   },
   // Every 10 minutes (cron trigger "*/10 * * * *"): note how late departures
-  // left. Every minute ("* * * * *"): push notifications (above).
+  // left, and keep the alerts (logAlerts). Every minute ("* * * * *"): push
+  // notifications (above).
   async scheduled(event, env, ctx) {
-    if (event.cron === '*/10 * * * *') ctx.waitUntil(recordDelays(env));
+    if (event.cron === '*/10 * * * *') { ctx.waitUntil(recordDelays(env)); ctx.waitUntil(logAlerts(env)); }
     else ctx.waitUntil(pushTick(env, event.scheduledTime));
   },
 };

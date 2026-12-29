@@ -1949,8 +1949,18 @@ function pathLineFor(a, b) {
   return ln ? ln.id : null;
 }
 // (With PATH's own short names too: "elevators at HOB & EX PL"; owner, Nov 26: an alert written that way was missed.)
-const PATH_NAMES = [['33S', /\b33(rd)? St/i], ['23S', /\b23(rd)? St/i], ['14S', /\b14(th)? St/i], ['09S', /\b9(th)? St/i], ['CHR', /Christopher|\bCHR\b/i],
-  ['HOB', /Hoboken|\bHOB\b/i], ['NEW', /Newport|\bNWPT\b/i], ['EXP', /Exchange P|\bEX\.? ?PL\b|\bEXP\b/i], ['GRV', /Grove|\bGRV\b/i], ['JSQ', /Journal Sq|\bJSQ\b/i], ['HAR', /Harrison|\bHAR\b/i], ['NWK', /Newark|\bNWK\b/i], ['WTC', /World Trade|\bWTC\b/i]];
+// (Dec 29, the PATH key: "CHRS St", Newport's old name Pavonia, "33rd Street",
+// "Newark Penn", the WTC's Oculus.)
+const PATH_NAMES = [['33S', /\b33(rd)? St/i], ['23S', /\b23(rd)? St/i], ['14S', /\b14(th)? St/i], ['09S', /\b9(th)? St/i], ['CHR', /Christopher|\bCHRS?\b/i],
+  ['HOB', /Hoboken|\bHOB\b/i], ['NEW', /Newport|Pavonia|\bNWPT\b/i], ['EXP', /Exchange P|\bEX\.? ?PL\b|\bEXP\b/i], ['GRV', /Grove|\bGRV\b/i], ['JSQ', /Journal Sq|\bJSQ\b/i], ['HAR', /Harrison|\bHAR\b/i], ['NWK', /Newark(?! Av)|\bNWK\b/i], ['WTC', /World Trade|Oculus|\bWTC\b/i]];
+// The tunnels under the Hudson, as the stations at their ends: the uptown tubes
+// (Hoboken and Newport to Christopher St) and the downtown tubes (Exchange Pl to
+// the WTC).
+const PATH_TUBES = [[/\buptown (?:hudson )?(?:tubes?|tunnels?)\b|\b(?:tubes?|tunnels?) (?:between|from) (?:HOB|Hoboken|NWPT|Newport)\b[^.]*\b(?:CHRS?|Christopher)/i, ['HOB', 'NEW', 'CHR']],
+  [/\bdowntown (?:hudson )?(?:tubes?|tunnels?)\b|\b(?:tubes?|tunnels?) (?:between|from) (?:EXP|EX\.? ?PL|Exchange P\w*)\b[^.]*\b(?:WTC|World Trade)/i, ['EXP', 'WTC']]];
+// (A train's direction isn't a spot: "WTC-bound track", "Newark-bound trains",
+// "trains toward 33 St".)
+const pathNotSpot = (t) => t.replace(/\b[\w. ]{1,20}?-bound\b/gi, ' ').replace(/\btoward(?:s)?\s+[\w. ]{1,20}/gi, ' ');
 function pathModel(n) {
   if (!n || n.carrier !== 'path') return null;
   const text = String(n.text || '');
@@ -1976,7 +1986,9 @@ function pathModel(n) {
   // condition at 14 St" -> 14 St, "Track condition" (owner, Nov 24: the map
   // should zoom to it and say so, like the MTA map).
   const rest = text.replace(PATH_PAIR, ' ');
-  const spots = Object.keys(state).length ? PATH_NAMES.filter(([c, re]) => re.test(rest) && !flagged.includes(c)).map(([c]) => c) : [];
+  const where = pathNotSpot(rest);
+  const tubes = PATH_TUBES.filter(([re]) => re.test(rest)).flatMap(([, ids]) => ids);
+  const spots = Object.keys(state).length ? [...new Set([...PATH_NAMES.filter(([c, re]) => re.test(where)).map(([c]) => c), ...tubes])].filter((c) => !flagged.includes(c)) : [];
   const cm = rest.match(/\b(track condition|signal (?:problem|issue|trouble)s?|disabled train|switch (?:problem|issue)s?|power (?:problem|issue|outage)s?|police activity|medical emergency|sick passenger|equipment (?:problem|issue)s?|congestion|construction|maintenance|flooding|fire)\b/i);
   const cause = cm ? cm[1].charAt(0).toUpperCase() + cm[1].slice(1).toLowerCase() : 'Delays here';
   if (!Object.keys(state).length && !flagged.length) return null;
