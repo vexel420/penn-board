@@ -84,6 +84,33 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 29: a "master key" from every past MTA alert (docs/alert-key.json,
+    // scripts/build-alert-key.py), so wording the board hasn't seen still gets a map.
+    name: 'The key to the MTA\'s place names: old names, spellings, bridges and tunnels; a borough is no place',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof subwayData !== 'undefined' && subwayData && alertKey, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const at = (name, lines) => placeIds(name, lines).map(stationName).join() || '-';
+        const spot = (text, lines, type = 'Delays') => { const m = delayModel({ id: 'k', carrier: 'subway', type, lines, text, desc: '', affected: {}, periods: [], activeNow: true }); return m ? m.at.map(stationName).join(' + ') : '-'; };
+        return {
+          renamed: [at('149 St-Grand Concourse', ['4']), at('Christopher St-Sheridan Sq', ['1']), at('Central Park North (110 St)', ['2', '3']), at('Jamaica Center-Parsons/Archer', ['E'])],
+          spelled: [at('34 St - Hudson Yds', ['7']), at('Jackson Heights-Roosevelt Av', ['E', 'F']), at('W 4 St-Washington Sq', ['B', 'D']), at('Bedford Pk Blvd', ['4']), at('Avenue U', ['Q']), at('Queensboro Plz', ['7']), at('Roosevelt Av-Jackson Heights', ['F'])],
+          same: [at('59 St', ['D', 'N', 'R']), at('City Hall', ['R']), at('Astoria - Ditmars Blvd', ['N']), at('Utica Av', ['3', '4']), at('207 St', ['A']), at('Cortlandt St', ['1']), at('36 St(Qns)', ['E', 'F', 'R'])],
+          none: [at('Brooklyn', ['4', '5']), at('Queens', ['7']), at('Manhattan', ['N']), at('A', ['A']), at('4', ['A', 'C', 'D'])],
+          bridge: [spot('A S trains are delayed in both directions while the South Channel Bridge opens for marine traffic to pass.', ['A', 'H']), spot('[L] trains are running with delays while we address a signal problem in the Canarsie Tube.', ['L']), spot('Downtown C E trains are delayed while we request EMS for someone in need on a train at World Trade Center.', ['C', 'E'])],
+        };
+      });
+      t.check(r.renamed.join() === '149 St-Hostos,Christopher St-Stonewall,110 St-Malcolm X Plaza,Jamaica Center-York College', `old names (${r.renamed})`);
+      t.check(r.spelled.join() === '34 St-Hudson Yards,Jackson Hts-Roosevelt Av,W 4 St-Wash Sq,Bedford Park Blvd-Lehman College,Avenue U,Queensboro Plaza,Jackson Hts-Roosevelt Av', `other spellings (${r.spelled})`);
+      t.check(r.same.join() === '59 St,City Hall,Astoria-Ditmars Blvd,Crown Hts-Utica Av,Inwood-207 St,WTC Cortlandt,36 St', `the one on the alert's lines (${r.same})`);
+      t.check(r.none.every((x) => x === '-'), `a borough or a line's letter isn't a station (${r.none})`);
+      t.check(r.bridge[0] === 'Broad Channel + Beach 67 St + Beach 90 St' && r.bridge[1] === '1 Av + Bedford Av' && r.bridge[2] === 'World Trade Center', `a bridge or tunnel: the stations at its ends (${r.bridge.join('; ')})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // Owner, Dec 25: "We're missing maps for advisories".
     name: 'Notices of other kinds that name the spot get a map too (Express to Local, Stops Skipped, Reduced Service, a boarding change); schedules don\'t',
     async run(h, t) {

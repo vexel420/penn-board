@@ -193,6 +193,9 @@ module.exports = [
       const p = await h.open('tsq.html', { settle: 1500 });
       await loadAll(p);
       await p.evaluate(() => loadAda());
+      // (The track shapes: "No [L] between" is read along them. The board loads them
+      // when a notice needs them, which some days none does.)
+      await p.evaluate(() => loadSubwayShapes());
       const r = await p.evaluate((CTX) => {
         const C = eval(CTX);
         const dest = (q) => wtSearch(q)[0];

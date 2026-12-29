@@ -11,7 +11,7 @@ the ▾ and "Change board" on a phone, the rail and Find a board on a computer.)
 |---|---|
 | `core.js` | helpers (`esc`, `$`, `clock`), departure rows, arrivals, crowding, `setPressed`, `BOARD_V` |
 | `subway.js` | subway lines and stations, service patterns (late nights, weekends, holidays, weather), suspensions, buses to skipped stops, subway rows |
-| `maps.js` | the maps: reroutes, service changes, entrances, LIRR changes, PATH (all turned to Manhattan's grid) |
+| `maps.js` | the maps: reroutes, service changes, entrances, LIRR changes, PATH (all turned to Manhattan's grid); a notice's places read with `../alert-key.json` (built by `scripts/build-alert-key.py` from every past MTA alert) |
 | `rail-help.js` | other ways when trains are disrupted or late, NJ Transit's last trains, the LIRR / NJ Transit / PATH timetables |
 | `notices.js` | service notices, elevators, events, city events, MTA bus alerts, the bus terminal |
 | `refresh.js` | trains that won't run, loading the data (`refresh`), the last times kept for no signal (`saveLastBoard`, `restoreLastBoard`), tabs and filters, the clock tick |

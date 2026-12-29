@@ -735,8 +735,99 @@ const DELAY_MAP_TYPES = /delay/i;
 const TROUBLE = /\b(track|tracks|maintenance|repairs?|construction|signals?|switch|power|debris|incident|investigation|mechanical|emergency|flood\w*|fire|brakes)\b/i;
 const NOT_TROUBLE = /\b(transfer|take|board|exit|entrance|elevator|escalator|consider|shuttle|bus(?:es)?)\b/i;
 const troubleText = (n) => `${n.text || ''}\n${n.desc || ''}`.split(/\n+|(?<=[a-z\d)])\.\s+/).filter((x) => TROUBLE.test(x) && !NOT_TROUBLE.test(x)).join('\n');
-function delayPlaces(n, lines, said = `${n.text || ''}\n${n.desc || ''}`) {
-  const txt = said.replace(/\[[^\]]*\]/g, ' ');
+// ---------- The key to the MTA's place names (owner, Dec 29: "go through
+// them all to compile as much data as possible and then try to send over a
+// master key of sorts to the website") ----------
+// Built from every subway alert the MTA has published since 2012 (NY Open
+// Data, scripts/build-alert-key.py): how alerts write a station that the
+// station list names otherwise. Names are compared word by word once each word
+// is spelled one way ("Avenue"/"Ave"/"Av", "Heights"/"Hts", "Pk"/"Park",
+// "42nd"/"42"), in any order ("Roosevelt Av-Jackson Heights"); the key adds
+// the old names ("149 St-Grand Concourse" is 149 St-Hostos, "Christopher
+// St-Sheridan Sq" Christopher St-Stonewall) and the bridges and tunnels
+// alerts name ("the South Channel Bridge"), each as the stations at its ends.
+let alertKey = null;
+fetch(`alert-key.json?v=${BOARD_V}`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+  if (!d) return;
+  alertKey = { names: d.names || {}, places: (d.places || []).map((x) => ({ ...x, re: new RegExp(`\\b(?:${x.re})\\b`, 'i') })) };
+  if (typeof board !== 'undefined' && board && board.notices && typeof renderServiceNotices === 'function') { renderServiceNotices(); if (typeof renderNotices === 'function') renderNotices(); }
+}).catch(() => {});
+const CANON = [[/\b(?:avenues?|aves?|avs)\b/g, 'av'], [/\b(?:streets?|sts)\b/g, 'st'], [/\bsquare\b/g, 'sq'], [/\bparkway\b/g, 'pkwy'], [/\bpk\b/g, 'park'],
+  [/\b(?:plz|plaza)\b/g, 'plaza'], [/\bboulevard\b/g, 'blvd'], [/\broad\b/g, 'rd'], [/\bhighway\b/g, 'hwy'], [/\bheights\b/g, 'hts'], [/\b(?:center|centre)\b/g, 'ctr'],
+  [/\b(?:junction|jct)\b/g, 'jct'], [/\bplace\b/g, 'pl'], [/\beast\b/g, 'e'], [/\bwest\b/g, 'w'], [/\bnorth\b/g, 'n'], [/\bsouth\b/g, 's'], [/\bfort\b/g, 'ft'],
+  [/\bmount\b/g, 'mt'], [/\blex\b/g, 'lexington'], [/\bb ?way\b/g, 'broadway'], [/\bwashington\b/g, 'wash'], [/\bturnpike\b/g, 'tpke'], [/\bdrive\b/g, 'dr'],
+  [/\bpoint\b/g, 'pt'], [/\bmetro tech\b/g, 'metrotech'], [/\b(?:yds|yards)\b/g, 'yards'], [/\bterminal\b/g, 'term'], [/\bcollege\b/g, 'coll'], [/\buniversity\b/g, 'univ'],
+  [/\b(?:station|stn|sta)\b/g, ' ']];
+function canonName(s) {
+  let t = ` ${String(s).toLowerCase().replace(/&/g, ' and ').replace(/['’`.]/g, '').replace(/[‐-―\/\-(),]/g, ' ')} `;
+  t = t.replace(/\b(\d+)(?:st|nd|rd|th)\b/g, '$1').replace(/\b([nsew])(\d)/g, '$1 $2');
+  for (const [re, to] of CANON) t = t.replace(re, to);
+  return t.replace(/\s+/g, ' ').trim();
+}
+const canonWords = (s) => canonName(s).split(' ').filter(Boolean);
+// Not a station: a borough or part of town ("delays in Manhattan", "Downtown
+// Brooklyn"), which a name like Brooklyn Bridge-City Hall would otherwise take.
+const NOT_A_PLACE = /^(?:the )?(?:(?:upper|lower|midtown|downtown|n|s|e|w|central|northern|southern)\s+)?(?:manhattan|brooklyn|queens|bronx|staten island|rockaways?|jamaica bay|harlem|midtown|downtown|uptown)(?:\s+and\s+.*)?$/;
+// "W 4 St-Washington Sq in both directions", "Downtown Brooklyn - Take the instead": the place alone.
+const placeTrim = (x) => String(x).replace(/\s+[-–—]\s+.*$/, '').replace(/(?:\s+(?!(?:st|sts|av|ave|avs|rd|blvd|sq|pl|pkwy)\b)[a-z][\w']*)+$/, '').replace(/\s+(?:in|on) (?:both|either) directions?$/i, '').replace(/\s+(?:in|on) (?:the )?(?:manhattan|brooklyn|queens|bronx|staten island)$/i, '').replace(/\(\s*(?:bklyn|brooklyn|qns|queens|bx|bronx|manh?|manhattan)\s*\)/i, ' ').replace(/(?<=\S)[\s-]+(?:bklyn|bkyln|bkln|qns|bx)$/i, '').trim();
+// "(Bklyn)", "(Qns)": which of two stations with one name.
+function placeBoro(x) {
+  const m = /\(\s*(bklyn|brooklyn|qns|queens|bx|bronx|manh?|manhattan)\s*\)|(?<=\S)[\s-]+(bklyn|bkyln|bkln|qns|bx)$/i.exec(String(x));
+  if (!m) return null;
+  const b = (m[1] || m[2]).toLowerCase();
+  return /^b(?:klyn|kyln|kln|rooklyn)$/.test(b) ? ([la, lo]) => la < 40.705 && lo > -74.05 : /^q/.test(b) ? ([la, lo]) => la > 40.7 && lo > -73.96 : /^bx|^bronx/.test(b) ? ([la]) => la > 40.8 : ([la, lo]) => lo < -73.93 && la < 40.88;
+}
+// A station a notice names, by the key. In order: that very name on one of
+// the notice's lines (59 St on the N R, not Columbus Circle on the D); the
+// key's old names; a name with that in it on the lines, with the fewest words
+// to spare (Broadway Jct is Broadway Junction; Utica Av on the 3 4 is Crown
+// Hts-Utica Av, not the A's); that very name near the lines; that very name
+// anywhere, if only one place has it.
+// The name as written first, then cut at a dash ("Astoria - Ditmars Blvd" is
+// one name; "Downtown Brooklyn - Take the [R] instead" isn't). [] when it
+// isn't a station.
+function keyStation(raw, lines) {
+  if (!subwayData) return [];
+  const whole = String(raw).replace(/\s+(?:in|on) (?:both|either) directions?$/i, '').trim();
+  for (const name of [...new Set([whole, placeTrim(raw)])]) {
+    const got = keyStationOne(name, raw, lines);
+    if (got.length) return got;
+  }
+  return [];
+}
+function keyStationOne(name, raw, lines) {
+  const c = canonName(name.replace(/(?:\s+(?!(?:st|sts|av|ave|avs|rd|blvd|sq|pl|pkwy)\b)[a-z][\w']*)+$/, '').replace(/\(\s*(?:bklyn|bkyln|bkln|brooklyn|qns|queens|bx|bronx|manh?|manhattan)\s*\)/i, ' ').replace(/(?<=\S)[\s-]+(?:bklyn|bkyln|bkln|qns|bx)$/i, ''));
+  // (Not a line's letter or number alone: "[A]" read as a place.)
+  if (!c || NOT_A_PLACE.test(c) || /^[a-z0-9]{1,2}$/.test(c) || /^\d+$/.test(c)) return [];
+  const words = c.split(' '), boro = placeBoro(raw), on = (id) => !boro || boro(LL(id));
+  const own = lines.flatMap((l) => subwayData.routes[l].normal.filter((x) => subwayData.stops[x]));
+  const same = (id) => canonName(subwayData.stops[id][0]) === c || [...canonWords(subwayData.stops[id][0])].sort().join(' ') === [...words].sort().join(' ');
+  let id = own.find((x) => same(x) && on(x)) || own.find(same);
+  if (id) return [id];
+  const want = alertKey && alertKey.names[c];
+  if (want) { const ids = (Array.isArray(want) ? want : lines.map((l) => want[l]).concat(want['*'] || [])).flat().filter((x) => x && subwayData.stops[x]); if (ids.length) return [ids[0]]; }
+  if (!/^av [a-z]$/.test(c) && !words.some((w) => /[a-z]{3,}|\d/.test(w) && !['st', 'av', 'rd', 'blvd', 'sq', 'pl', 'pkwy', 'plaza', 'and'].includes(w))) return [];
+  const fits = (x) => { const have = canonWords(subwayData.stops[x][0]); return words.every((w) => have.includes(w)) ? have.length - words.length : -1; };
+  let best = null, extra = Infinity;
+  for (const l of lines) for (const x of subwayData.routes[l].normal) { if (!subwayData.stops[x]) continue; const e = fits(x); if (e >= 0 && e + (on(x) ? 0 : 50) < extra) { best = x; extra = e + (on(x) ? 0 : 50); } }
+  if (best) return [best];
+  const near = (x) => own.some((y) => Math.hypot((LL(x)[0] - LL(y)[0]) * 111, (LL(x)[1] - LL(y)[1]) * 84) < 1.2);
+  const exact = Object.keys(subwayData.stops).filter((x) => same(x) && on(x));
+  id = exact.find(near);
+  if (id) return [id];
+  return exact.length && exact.every((x) => Math.hypot((LL(x)[0] - LL(exact[0])[0]) * 111, (LL(x)[1] - LL(exact[0])[1]) * 84) < 0.4) ? [exact[0]] : [];
+}
+// The bridges and tunnels a notice names ("while the South Channel Bridge
+// opens"): the stations at its ends, on the notice's lines.
+function keyPlaces(said, lines) {
+  if (!alertKey) return [];
+  const out = [];
+  for (const p of alertKey.places) if (p.re.test(said)) for (const l of lines) for (const id of p.at[l] || []) if (subwayData.stops[id] && !out.includes(id)) out.push(id);
+  return out;
+}
+// The places a notice's words name ("near 135 St", "between X and Y"), as written.
+function placeNames(said) {
+  const txt = String(said || '').replace(/\[[^\]]*\]/g, ' ');
   const names = [];
   for (const m of txt.matchAll(/\bbetween\s+([A-Z0-9][^.,;\n]*?)\s+and\s+([A-Z0-9][^.,;\n]*?)(?=[.,;\n]|$)/g)) names.push(m[1], m[2]);
   // (Not where trains end or turn, or a platform: "Some uptown [5] trains will
@@ -744,16 +835,21 @@ function delayPlaces(n, lines, said = `${n.text || ''}\n${n.desc || ''}`) {
   // Dec 14 sweep: the [2][5]'s map put "Problem here" at both ends of its
   // short runs.)
   for (const m of txt.matchAll(/(?<!\b(?:end|ends|ending|terminate|terminates|terminating|turn|turns|platform)\s+)\b(?:near|at|approaching|outside|by)\s+(?:the\s+)?([A-Z0-9][^.,;\n]*?)(?=\s+(?:station|stop|in|on|and|due|because|while|after)\b|[.,;\n]|$)/g)) names.push(m[1]);
+  return names.map((x) => x.replace(/\s+station$/i, '').trim()).filter((x) => x && !/\d:\d\d|\b(am|pm)\b/i.test(x) && x.length <= 40);
+}
+// A place as written -> its stations, for the notice's lines: on one of the
+// lines first (135 St on the B C, not the 2 3's).
+function placeIds(name, lines) {
+  if (alertKey) { const k = keyStation(name, lines), c = canonName(placeTrim(name)); if (k.length || NOT_A_PLACE.test(c) || /^[a-z0-9]{1,2}$|^\d+$/.test(c)) return k; }
+  let id = null;
+  for (const l of lines) { const pool = subwayData.routes[l].normal.filter((x) => subwayData.stops[x]); id = pool.find((x) => normName(subwayData.stops[x][0]) === normName(name)); if (id) break; }
+  if (!id) for (const l of lines) { id = findStationOn(name, l); if (id) break; }
+  return id ? [id] : [];
+}
+function delayPlaces(n, lines, said = `${n.text || ''}\n${n.desc || ''}`) {
   const ids = [];
-  for (const raw of names) {
-    const name = raw.replace(/\s+station$/i, '').trim();
-    if (!name || /\d:\d\d|\b(am|pm)\b/i.test(name) || name.length > 40) continue;
-    // On one of the notice's lines first (135 St on the B C, not the 2 3's).
-    let id = null;
-    for (const l of lines) { const pool = subwayData.routes[l].normal.filter((x) => subwayData.stops[x]); id = pool.find((x) => normName(subwayData.stops[x][0]) === normName(name)); if (id) break; }
-    if (!id) for (const l of lines) { id = findStationOn(name, l); if (id) break; }
-    if (id && !ids.includes(id)) ids.push(id);
-  }
+  for (const name of placeNames(said)) for (const id of placeIds(name, lines)) if (!ids.includes(id)) ids.push(id);
+  for (const id of keyPlaces(said.replace(/\[[^\]]*\]/g, ' '), lines)) if (!ids.includes(id)) ids.push(id);
   return ids;
 }
 function delayModel(n) {
