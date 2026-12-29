@@ -84,6 +84,40 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 29: the key for NJ Transit too ("NjT will be more complicated"), then
+    // "Go ahead with the plan": its advisories on the rail map (docs/njt-data.json).
+    name: 'NJ Transit advisories: a stretch, a bridge or a station gets the rail map; one train\'s news doesn\'t',
+    async run(h, t) {
+      const p = await h.open('index.html', { settle: 1500 });
+      await p.waitForFunction(() => typeof njtData !== 'undefined' && njtData, null, { timeout: 30000 });
+      const r = await p.evaluate(() => {
+        const mk = (text) => ({ id: `njt-${text.slice(0, 20)}`, carrier: 'njt', type: 'Service notice', lines: [], text, activeNow: true });
+        const at = (text) => { const m = lirrModel(mk(text)); return m ? `${m.kind}: ${m.routes.map((x) => m.D.routes[x].name).join(', ')} @ ${[...m.affected].map((x) => m.D.stops[x][0]).join(', ')}` : 'none'; };
+        return [
+          at('Raritan Valley Line rail service is suspended between Raritan and High Bridge due to downed wires. NJ TRANSIT buses are cross-honoring.'),
+          at('NEC and NJCL trains are subject to up to 20-minute delays in both directions due to a Portal Bridge malfunction.'),
+          at('Morris & Essex trains are subject to 15-minute delays in both directions due to police activity near Summit.'),
+          at('NJCL train #3297, the 11:18 PM from PSNY scheduled to arrive in Long Branch at 12:54 AM, is cancelled due to originally scheduled engineer not available.'),
+          at('NJ TRANSIT monitoring anticipated Severe Weather for Thursday, December 24, 2026. Click HERE for more information.'),
+          at('Midtown Direct trains are subject to delays of up to 30 minutes due to Amtrak overhead wire problems in the North River Tunnels.'),
+        ];
+      });
+      t.check(r[0] === 'off: Raritan Valley Line @ Raritan, North Branch, White House, Lebanon, Annandale, High Bridge' || /^off: Raritan Valley Line @ /.test(r[0]) && r[0].includes('High Bridge') && r[0].includes('Raritan'), `"suspended between Raritan and High Bridge": the stretch, no trains (${r[0]})`);
+      t.check(/^board: Northeast Corridor, North Jersey Coast Line @ Secaucus Junction, Newark Penn$/.test(r[1]), `"Portal Bridge": the stations either side, on the lines named (${r[1]})`);
+      t.check(/^board: Morristown Line, Gladstone Branch @ Summit$/.test(r[2]), `"near Summit" on the Morris & Essex (${r[2]})`);
+      t.check(r[3] === 'none' && r[4] === 'none', `a cancelled train, a weather watch: no map (${r[3]}; ${r[4]})`);
+      t.check(/@ New York Penn Station, Secaucus Junction$/.test(r[5]), `"the North River Tunnels": New York Penn and Secaucus (${r[5]})`);
+      // The map opens, with NJ Transit's credit.
+      await p.evaluate(() => { board.notices.rail = [...(board.notices.rail || []), { id: 'njt-test', carrier: 'njt', type: 'Service notice', lines: [], text: 'Raritan Valley Line rail service is suspended between Raritan and High Bridge due to downed wires.', activeNow: true }]; return openChange('njt-test'); });
+      await p.waitForFunction(() => typeof changeMap !== 'undefined' && changeMap && changeMap._loaded, null, { timeout: 30000 });
+      await p.waitForTimeout(1200);
+      const m = await p.evaluate(() => ({ paths: document.querySelectorAll('#chg-map .leaflet-overlay-pane path').length, credit: document.querySelector('#chg-map .leaflet-control-attribution').textContent, list: [...document.querySelectorAll('#chg-below li')].map((x) => x.textContent.trim()) }));
+      t.check(m.paths > 2 && /NJ Transit timetable, drawn station to station/.test(m.credit) && m.list.some((x) => /High Bridge/.test(x)), `the map: the line, the stations listed, NJ Transit's credit (${m.paths} paths; ${m.credit}; ${m.list.slice(0, 3).join(", ")})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // Owner, Dec 29: the same key for PATH ("Path is a small system it should be easy").
     // PATH's own wording, from its alerts of Dec 28-29.
     name: 'PATH alerts: the spot each names, in PATH\'s own spellings; a direction or a tube',

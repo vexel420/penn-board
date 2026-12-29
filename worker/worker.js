@@ -10,7 +10,7 @@
 //   GET /alerts/subway-gct  subway notices for the lines at Grand Central (4 5 6 7 S)
 //   GET /alerts/subway-lines?lines=A,C,E&stops=A27  subway notices for any hub's lines and stations
 //   GET /path-alerts    PATH's alerts from the last 8 hours (Port Authority)
-//   GET /alert-log?src=path&month=2026-12  the alerts the relay has kept
+//   GET /alert-log?src=path&month=2026-12  the alerts the relay has kept (src=njt: NJ Transit rail)
 //                       (owner, Dec 29: a key to the places alerts name, as the
 //                       MTA's open data has for the subway; PATH keeps none past a day)
 //   GET /njt            NJ Transit's departures from Penn (station NY), with
@@ -80,8 +80,32 @@ const plain = (t) => (t && t.translation ? { translation: t.translation.filter((
 // a month to a KV key (alog:<src>:<YYYY-MM>, by id): when, the subject, the text,
 // the state. Not who sent it. One write a run at most, and only when there's
 // something new. scripts/build-alert-key.py reads them back through /alert-log.
-const ALOG_SRCS = ['path'];
+const ALOG_SRCS = ['path', 'njt'];
 async function logAlerts(env) {
+  await Promise.all([logPath(env).catch(() => {}), logNjt(env).catch(() => {})]);
+}
+// NJ Transit's rail advisories (getStationMSG): every station's when NJ Transit
+// answers for none named, else the busiest stations'. Text, kind, when, link.
+const NJT_LOG_STATIONS = ['NY', 'SE', 'NP', 'HB', 'TR', 'ND', 'LB', 'MP'];
+async function logNjt(env) {
+  if (!env.NJT_USERNAME || !env.NJT_PASSWORD) return;
+  const now = Date.now(), key = `alog:njt:${nyDate(now).slice(0, 7)}`;
+  let msgs = await njtCall(env, 'getStationMSG', { station: '', line: '' }).catch(() => null);
+  if (!Array.isArray(msgs)) msgs = (await Promise.all(NJT_LOG_STATIONS.map((station) => njtCall(env, 'getStationMSG', { station, line: '' }).catch(() => [])))).flat();
+  msgs = (msgs || []).filter((m) => m && m.MSG_TEXT);
+  if (!msgs.length) return;
+  const cur = (await env.NJT_KV.get(key, 'json')) || {};
+  let added = 0;
+  for (const m of msgs) {
+    const text = String(m.MSG_TEXT).replace(/\s+/g, ' ').trim().slice(0, 2000);
+    const id = String(m.MSG_ID || '') || text.slice(0, 80);
+    if (cur[id]) continue;
+    cur[id] = { t: now, text, type: String(m.MSG_TYPE || '').slice(0, 40), pub: String(m.MSG_PUBDATE || '').slice(0, 40), url: String(m.MSG_URL || '').slice(0, 300), lines: String(m.MSG_LINES || m.MSG_LINE || '').slice(0, 200) };
+    added++;
+  }
+  if (added) await env.NJT_KV.put(key, JSON.stringify(cur));
+}
+async function logPath(env) {
   const now = Date.now(), month = nyDate(now).slice(0, 7);
   const key = `alog:path:${month}`;
   let got;
@@ -99,7 +123,7 @@ async function logAlerts(env) {
   if (added) await env.NJT_KV.put(key, JSON.stringify(cur));
 }
 async function alertLog(env, src, month) {
-  if (!ALOG_SRCS.includes(src) || !/^\d{4}-\d{2}$/.test(month)) return fail(400, 'src=path&month=YYYY-MM');
+  if (!ALOG_SRCS.includes(src) || !/^\d{4}-\d{2}$/.test(month)) return fail(400, 'src=path|njt&month=YYYY-MM');
   return json(JSON.stringify((await env.NJT_KV.get(`alog:${src}:${month}`, 'json')) || {}), 600);
 }
 

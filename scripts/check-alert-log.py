@@ -9,8 +9,10 @@ far and lists the places alerts name ("at X", "between X and Y") that none of
 the board's PATH names match (maps.js PATH_NAMES, copied below), most often
 first. Add those to PATH_NAMES (and here), then run it again.
 
-    python3 scripts/check-alert-log.py            # every month since Dec 2026
-    python3 scripts/check-alert-log.py 2027-01    # one month
+    python3 scripts/check-alert-log.py                # PATH, every month since Dec 2026
+    python3 scripts/check-alert-log.py path 2027-01   # one month
+    python3 scripts/check-alert-log.py njt            # NJ Transit rail: the names
+                                                      # docs/njt-data.json's key misses
 """
 import json
 import re
@@ -20,6 +22,7 @@ from collections import Counter
 from datetime import date
 
 RELAY = 'https://penn-board-relay.pennstationboard.workers.dev'
+DOCS = __import__('pathlib').Path(__file__).resolve().parent.parent / 'docs'
 
 # maps.js PATH_NAMES, in Python.
 PATH_NAMES = {
@@ -45,13 +48,29 @@ def months(arg):
     return out
 
 
+def njt_canon(s):
+    """scripts/build-njt-data.py canon."""
+    s = s.lower().replace('&', ' & ').replace('-', ' ').replace('/', ' ').replace('.', '')
+    s = re.sub(r'\bst\b', 'street', s)
+    s = re.sub(r'\bave?\b', 'avenue', s)
+    s = re.sub(r'\bjct\b|\bjunc\b', 'junction', s)
+    s = re.sub(r'\bmt\b', 'mount', s)
+    return re.sub(r'\s+', ' ', s).strip()
+
+
 def main():
+    args = sys.argv[1:]
+    src = args.pop(0) if args and args[0] in ('path', 'njt') else 'path'
+    known = None
+    if src == 'njt':
+        key = json.loads((DOCS / 'njt-data.json').read_text())['key']
+        known = set(key['names'])
     alerts = {}
-    for mo in months(sys.argv[1] if len(sys.argv) > 1 else ''):
-        req = urllib.request.Request(f'{RELAY}/alert-log?src=path&month={mo}', headers={'user-agent': 'penn-board alert-log check'})
+    for mo in months(args[0] if args else ''):
+        req = urllib.request.Request(f'{RELAY}/alert-log?src={src}&month={mo}', headers={'user-agent': 'penn-board alert-log check'})
         with urllib.request.urlopen(req, timeout=60) as r:
             alerts.update(json.load(r))
-    print(f'{len(alerts)} PATH alerts kept')
+    print(f'{len(alerts)} {src.upper()} alerts kept')
     missed, placed, said = Counter(), 0, 0
     for a in alerts.values():
         text = PAIR.sub(' ', f"{a.get('text', '')}")
@@ -61,7 +80,7 @@ def main():
                 if len(name) < 2 or NOT_PLACE.match(name):
                     continue
                 said += 1
-                if any(re.search(rx, name, re.I) for rx in PATH_NAMES.values()):
+                if (njt_canon(name) in known or njt_canon(re.sub(r'\s+(?:station|stn)$', '', name, flags=re.I)) in known) if known is not None else any(re.search(rx, name, re.I) for rx in PATH_NAMES.values()):
                     placed += 1
                 else:
                     missed[name] += 1

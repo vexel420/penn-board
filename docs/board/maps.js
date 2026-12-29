@@ -1691,6 +1691,79 @@ function loadMnrData() {
 }
 if ((HUB.rails || []).includes('mnr')) loadMnrData().then(() => renderServiceNotices()).catch(() => {});
 const railNet = (c) => (c === 'lirr' ? lirrData : c === 'mnr' ? mnrData : null);
+// NJ Transit rail (owner, Dec 29: "let's try to work out how we can do the same for
+// path and NJT", then "Go ahead with the plan"): docs/njt-data.json, built by
+// scripts/build-njt-data.py from NJ Transit's timetable, with the key to the places
+// its advisories name. Only for the advisory map (Where to keeps its own lines).
+let njtData = null, njtDataLoading = null;
+function loadNjtData() {
+  if (njtData) return Promise.resolve(njtData);
+  if (!njtDataLoading) {
+    njtDataLoading = fetch(`njt-data.json?v=${BOARD_V}`).then((r) => { if (!r.ok) throw new Error('NJ Transit map data did not load'); return r.json(); })
+      .then((d) => { d.placeRe = d.key.places.map((x) => ({ ...x, re: new RegExp(`\\b(?:${x.re})\\b`, 'i') })); return (njtData = d); })
+      .catch((e) => { njtDataLoading = null; throw e; });
+  }
+  return njtDataLoading;
+}
+if ((HUB.rails || []).includes('njt')) loadNjtData().then(() => renderServiceNotices()).catch(() => {});
+// A name as the key writes it (scripts/build-njt-data.py canon).
+const njtCanon = (x) => String(x || '').toLowerCase().replace(/&/g, ' & ').replace(/[-/.]/g, (c) => (c === '.' ? '' : ' '))
+  .replace(/\bst\b/g, 'street').replace(/\bave?\b/g, 'avenue').replace(/\bjct\b|\bjunc\b/g, 'junction').replace(/\bmt\b/g, 'mount').replace(/\s+/g, ' ').trim();
+// A station a notice names: by the key, as written, then without "Station", a
+// trailing line name or "(…)".
+function njtPlace(D, raw) {
+  const k = D.key.names;
+  for (const x of [raw, String(raw).replace(/\([^)]*\)/g, ' '), String(raw).replace(/\s+(?:station|stn|train station)$/i, ''), String(raw).replace(/\s+(?:on|of) the .*$/i, '')]) {
+    const c = njtCanon(x);
+    if (c && k[c]) return k[c];
+  }
+  return null;
+}
+// What an NJ Transit advisory names: its lines, then a stretch ("between Newark
+// Penn and Trenton"), a bridge or tunnel ("Portal Bridge"), or a station ("at
+// Secaucus"). Its kind from its words.
+function njtModel(n) {
+  const D = njtData;
+  if (!D || !n || n.carrier !== 'njt') return null;
+  const text = String(n.text || '').replace(/https?:\/\/\S+/g, ' ').replace(/\bclick here\b[^.]*\.?/gi, ' ');
+  // (One train's news isn't a place: "NJCL train #3297 … is cancelled", "will operate today".)
+  if (/\btrains?\s*#?\s*\d{3,4}\b/i.test(text) && !/\bbetween\b|\bbridge\b|\btunnel/i.test(text)) return null;
+  const low = ` ${njtCanon(text)} `;
+  const named = [...new Set(Object.entries(D.key.lines).filter(([k]) => low.includes(` ${k} `)).flatMap(([, v]) => v))].filter((r) => D.routes[r]);
+  const pool = named.length ? named : Object.keys(D.routes);
+  const routes = new Set(), affected = new Set();
+  const addStretch = (a, b, lines) => {
+    for (const r of lines) {
+      const order = D.routes[r].order, i = order.indexOf(a), j = order.indexOf(b);
+      if (i < 0 || j < 0 || i === j) continue;
+      routes.add(r);
+      order.slice(Math.min(i, j), Math.max(i, j) + 1).forEach((id) => affected.add(id));
+    }
+  };
+  const bw = /\bbetween\s+(.+?)\s+(?:and|&)\s+(.+?)(?=[.,;:\n]|\s+(?:on|from|until|through|during|due|because|while|for|as|in both|in each|stations?)\b|$)/i.exec(text);
+  if (bw) { const a = njtPlace(D, bw[1]), b = njtPlace(D, bw[2]); if (a && b) addStretch(a, b, pool); }
+  if (!affected.size) for (const p of D.placeRe) if (p.re.test(text)) addStretch(p.at[0], p.at[1], named.length ? p.lines.filter((r) => named.includes(r)) : p.lines);
+  if (!affected.size) {
+    const at = /\b(?:at|near|outside|approaching)\s+([A-Z][\w.'/& -]{2,40}?)(?=[.,;:(\n]|\s+(?:station|due|for|in|on|while|with|is|are|and|after|until|because)\b|$)/g;
+    for (const m of text.matchAll(at)) {
+      const id = njtPlace(D, m[1]);
+      if (!id) continue;
+      const on = pool.filter((r) => D.routes[r].stops.includes(id));
+      if (!on.length) continue;
+      affected.add(id);
+      on.forEach((r) => routes.add(r));
+      break;
+    }
+  }
+  if (!routes.size || !affected.size) return null;
+  const t = text.toLowerCase();
+  let kind = /\bbus(?:es)?\b[^.]*\b(?:replac|substitut|in place of|instead of trains)|\bsubstitute bus/.test(t) ? 'bus' : /\bsuspend|\bno (?:rail |train )?service\b|not (?:operating|running)|\bshut ?down/.test(t) ? 'off' : /\bwill not (?:stop|make)|\bbypass|\bskip/.test(t) ? 'skip' : 'board';
+  if (affected.size < 2 && (kind === 'bus' || kind === 'off')) kind = 'board';
+  // (Lines that share the stretch: one name each, "North Jersey Coast Line" once.)
+  const one = [], seen = new Set();
+  for (const r of routes) if (!seen.has(D.routes[r].name)) { seen.add(D.routes[r].name); one.push(r); }
+  return { n, lirr: true, njt: true, D, routes: one, affected, kind, text: '', here: (() => { const h = HUB.njtStation || ((HUB.rails || []).includes('njt') ? 'NY' : null); return h && D.stops[h] ? h : null; })() };
+}
 
 // The stations a notice names a stretch by ("between Bridgeport and
 // Waterbury"), on its lines (or any line, when it names none): each line
@@ -1712,6 +1785,7 @@ function railStretch(n, D) {
 }
 
 function lirrModel(n) {
+  if (n && n.carrier === 'njt') return njtModel(n);
   const D = n && railNet(n.carrier);
   if (!D || !LIRR_CHANGE.test(n.type)) return null;
   let routes = Object.keys(n.affected || {}).filter((r) => D.routes[r] && (D.shapes[r] || []).length);
@@ -1785,7 +1859,7 @@ async function openLirrChange(model, view) {
     changeMap = Lf.map(box, { zoomSnap: 0.25, scrollWheelZoom: false });
     Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18, className: 'cm-tiles',
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Lines: MTA',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · ' + (model.njt ? 'Lines: NJ Transit timetable, drawn station to station' : 'Lines: MTA'),
     }).addTo(changeMap);
     drawLirrChange(changeMap, model, view);
   } catch (e) {
@@ -1802,7 +1876,8 @@ function drawLirrChange(map, model, view) {
   // lighter, so the way from here to the affected branch shows.
   for (const [r, paths] of Object.entries(D.shapes)) {
     if (routes.includes(r)) continue;
-    for (const path of paths) L.polyline(path, { color: D.routes[r].color, weight: 3, opacity: 0.55, interactive: false }).addTo(map);
+    // (NJ Transit's are all one colour here: the rest in grey, so the line affected stands out.)
+    for (const path of paths) L.polyline(path, { color: model.njt ? '#9a9a9a' : D.routes[r].color, weight: 3, opacity: 0.55, interactive: false }).addTo(map);
   }
   const all = [];
   for (const r of routes) {
