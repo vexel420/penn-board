@@ -128,9 +128,27 @@ RENAMES = {
     'Cortlandt St': {'1': 'WTC Cortlandt', 'R': 'Cortlandt St', 'W': 'Cortlandt St', 'N': 'Cortlandt St'},
     'Jamaica': {'E': 'Jamaica Center-York College', 'J': 'Jamaica Center-York College', 'Z': 'Jamaica Center-York College', 'F': 'Jamaica-179 St'},
     'Astoria': 'Astoria-Ditmars Blvd',
+    'Parsons/Archer': 'Jamaica Center-York College',
+    'Parsons/Archer Av': 'Jamaica Center-York College',
+    'Parsons-Archer/Jamaica Ctr': 'Jamaica Center-York College',
     '7 Av-53 St': {'B': '7 Av', 'D': '7 Av', 'E': '7 Av'},
 }
 # Bridges and tunnels -> {lines: (station, station)} at its two ends.
+# Train yards (owner, Dec 29: "Add yards and splits"). A yard isn't a station,
+# so its pin goes on the station its tracks join, on the line named.
+YARDS = {
+    ('Jamaica Yard',): ('E', 'Briarwood'),
+    ('Coney Island Yard', 'Coney Island Yards'): ('F', 'Coney Island-Stillwell Av'),
+    ('239 St Yard', '239th St Yard'): ('2', 'Nereid Av'),
+    ('240 St Yard', '240 Yard'): ('1', 'Van Cortlandt Park-242 St'),
+    ('Westchester Yard', 'Westchester Train Yard', 'Westchester Train Yards', 'Westchester Av Train Yard'): ('6', 'Westchester Sq-E Tremont Av'),
+    ('Concourse Yard', 'Concourse Yard storage facility'): ('D', 'Bedford Park Blvd'),
+    ('Canarsie Yard',): ('L', 'Canarsie-Rockaway Pkwy'),
+    ('Culver Yard', 'Av X Yard'): ('F', 'Avenue X'),
+    ('Livonia Yard',): ('3', 'New Lots Av'),
+    ('207 St Yard', '207th St Yard', '207 Street Yard'): ('A', 'Inwood-207 St'),
+}
+
 PLACES = {
     's(?:outh)? channel bridge': {'A': ('Broad Channel', 'Beach 67 St'), 'H': ('Broad Channel', 'Beach 90 St')},
     'n(?:orth)? channel bridge': {'A': ('Howard Beach-JFK Airport', 'Broad Channel')},
@@ -294,6 +312,13 @@ def main():
                     e['*'] = ids[0]
         if e:
             names[canon(old)] = e
+    for olds, (l, nm) in YARDS.items():
+        hit = [i for i in line_ids(l) if STOPS[i][0] == nm]
+        if not hit:
+            print(f'yard: no {nm!r} on the {l}', file=sys.stderr)
+            continue
+        for old in olds:
+            names[canon(old)] = {'*': hit[0]}
     # A spelling a letter or two off a station on the alert's own lines.
     votes = defaultdict(Counter)
     for (c, lines), n in misses.items():

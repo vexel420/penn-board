@@ -839,7 +839,29 @@ function placeNames(said) {
 }
 // A place as written -> its stations, for the notice's lines: on one of the
 // lines first (135 St on the B C, not the 2 3's).
+// Two places run together, "Far Rockaway/Lefferts Blvd" or "Main St or Jamaica
+// Center" (owner, Dec 29: "Add yards and splits"): a pin on each, when every part
+// is a station on the notice's lines. Not the LIRR's "Penn Station/Grand Central"
+// ticket notes: no subway spot is meant.
+// Not a street corner either, "Myrtle Ave/Broadway": one place, the station there.
+// ("Parsons/Archer" is Jamaica Center's old name; "Flushing" the part of town.)
+const SPLIT_STREET = /^[\w' .]*\b(?:av|ave|avs|avenue|st|sts|street|blvd|rd|road|pl|pkwy|broadway)\.?$/i;
+function placeSplit(name, lines) {
+  if (!subwayData || /grand central|\bgc\b/i.test(name) && /penn|atlantic|jamaica/i.test(name)) return [];
+  const own = new Set(lines.flatMap((l) => subwayData.routes[l].normal));
+  const at = (x) => (/^flushing$/i.test(x) ? [] : keyStation(x, lines).filter((id) => own.has(id)));
+  const got = [];
+  for (const one of String(name).replace(/\bparsons[\s/-]+archer(?:\s+av(?:e|enue)?)?\b/i, 'Jamaica Center').split(/\s+or\s+/i).map((x) => x.trim()).filter(Boolean)) {
+    const whole = at(one);
+    if (whole.length) { got.push(whole); continue; }
+    const parts = one.split(/\s*\/\s*/).map((x) => x.trim()).filter(Boolean);
+    if (parts.length < 2 || parts.length > 3 || (parts.length === 2 && parts.every((x) => SPLIT_STREET.test(x) && !/-/.test(x)))) return [];
+    for (const x of parts) got.push(at(x));
+  }
+  return got.length > 1 && got.length <= 3 && got.every((x) => x.length) ? [...new Set(got.flat())] : [];
+}
 function placeIds(name, lines) {
+  if (alertKey && /\/|\sor\s/i.test(name)) { const k = placeSplit(name, lines); if (k.length) return k; }
   if (alertKey) { const k = keyStation(name, lines), c = canonName(placeTrim(name)); if (k.length || NOT_A_PLACE.test(c) || /^[a-z0-9]{1,2}$|^\d+$/.test(c)) return k; }
   let id = null;
   for (const l of lines) { const pool = subwayData.routes[l].normal.filter((x) => subwayData.stops[x]); id = pool.find((x) => normName(subwayData.stops[x][0]) === normName(name)); if (id) break; }

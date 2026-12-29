@@ -1469,12 +1469,12 @@ module.exports = [
         if (bus) {
           const nm = wtBus.name[bus.a];
           out.stop = nm;
-          wtNotes = { bus: [{ id: 'b1', type: 'Detour', head: 'B82 SBS buses are detoured near Coney Island Av', desc: '', routes: ['B82-SBS'], stops: [], trips: [] }], lirr: [], mnr: [], path: [] };
+          wtNotes = { bus: [{ id: 'b1', type: 'Detour', head: bus.route.replace('-', ' ') + ' buses are detoured near Coney Island Av', desc: '', routes: [bus.route], stops: [], trips: [] }], lirr: [], mnr: [], path: [] };
           out.note = wtTripNotes(kb).map((n) => n.text);
           const div = document.createElement('div'); div.innerHTML = wtNotesHtml(kb);
           out.noteHtml = div.firstElementChild ? div.firstElementChild.getAttribute('aria-label') + ' | ' + div.textContent : '';
           const streets = String(nm).split('/').map((x) => x.trim());
-          wtNotes = { bus: [{ id: 'b2', type: 'Stops Skipped', head: 'Southbound and westbound B82 SBS buses will not stop at ' + streets[0] + ' and ' + streets[1], desc: '', routes: ['B82-SBS'], stops: [], trips: [] }], lirr: [], mnr: [], path: [] };
+          wtNotes = { bus: [{ id: 'b2', type: 'Stops Skipped', head: 'Southbound and westbound ' + bus.route.replace('-', ' ') + ' buses will not stop at ' + streets[0] + ' and ' + streets[1], desc: '', routes: [bus.route], stops: [], trips: [] }], lirr: [], mnr: [], path: [] };
           const c2 = ctxOf(noon, false);
           out.shut = wtBusShut(c2, bus.rd, bus.a);
           out.shutLeg = wtBusLeg(c2, bus.rd, bus.a, bus.b, noon);
@@ -1545,12 +1545,12 @@ module.exports = [
       t.check(cheap && cheap.fare === 3 && /ride:SI > ferry:/.test(cheap.chain) && /^\$3\.00 one way \(the ferry is free\): the change from the Staten Island Railway to the subway is free$/.test(cheap.text), `and the cheapest without an express bus, for Sort by Cheapest: the Staten Island Railway, the ferry and the subway, $3.00 (${cheap && `${cheap.chain}: ${cheap.text}`})`);
       const bk = r.back[0];
       t.check(bk && /^ride:.* > bus:SIM/.test(bk.chain) && bk.fare === 7.25 && /^\$7\.25 one way: the change from the subway to the express bus costs the difference, \$4\.25 more$/.test(bk.text), `Times Sq to Hylan Blvd: the subway, then an express bus; $3.00 and the $4.25 difference (${JSON.stringify(r.back.slice(0, 2))})`);
-      t.check(r.kh && /^bus:B82-SBS > walk:$/.test(r.kh.chain), `Kings Hwy (B Q) to Kings Hwy (F): the B82 SBS between them (${r.kh && r.kh.chain}, ${r.kh && r.kh.min} min)`);
+      t.check(r.kh && /^bus:B82(?:-SBS)? > walk:$/.test(r.kh.chain), `Kings Hwy (B Q) to Kings Hwy (F): the B82 (SBS or local, whichever comes first) between them (${r.kh && r.kh.chain}, ${r.kh && r.kh.min} min)`);
       t.check(r.kh && r.kh.fare === 3 && /^\$3\.00 one way/.test(r.kh.text), `the bus between two stations: one fare (${r.kh && r.kh.text})`);
       t.check(r.kh && r.kh.legs.some((x) => /^Walk to .+ \(about \d+ min\), then the B82/.test(x)) && r.kh.legs.some((x) => /^Walk to Kings Hwy \(about \d+ min\)/.test(x)) && !r.kh.legs.some((x) => /[A-Z]{4,}\/|\/[A-Z]{4,}/.test(x)) && r.kh.legs.some((x) => /Kings Hwy\/McDonald Av/.test(x)), `its steps: a walk to the stop, the bus, a walk to the station (about); stop names not in capitals (${r.kh && r.kh.legs.join(' / ')})`);
       t.check(JSON.stringify(r.maps) === JSON.stringify(['a:https://alerts.files.mta.info/m15_water%20main%20break-2.png', 'd:']), `a detour's own map from the notice; not over http, from another site or not a picture (${JSON.stringify(r.maps)})`);
       t.check(r.mapLink && r.mapLink.href === 'https://alerts.files.mta.info/m15_water%20main%20break-2.png' && r.mapLink.text === 'Detour map (MTA), opens in a new tab' && r.mapLink.tab === '_blank' && r.mapLink.rel === 'noopener', `the way's notice links it: "Detour map (MTA)" (${JSON.stringify(r.mapLink)})`);
-      t.check(r.note && r.note.length === 1 && /detoured/.test(r.note[0]) && /^Service notices for this way \| .*detoured/.test(r.noteHtml), `a notice for the B82 SBS shows on the way (${r.noteHtml})`);
+      t.check(r.note && r.note.length === 1 && /detoured/.test(r.note[0]) && /^Service notices for this way \| .*detoured/.test(r.noteHtml), `a notice for that B82 shows on the way (${r.noteHtml})`);
       t.check(r.shut === true && r.shutLeg === null && r.after === 0, `a notice that buses won't stop at ${r.stop}: that stop isn't used (${r.shut}, ${r.after} way(s) still from it)`);
       t.check(r.toRail.some((x) => /^lirr:/.test(x)), `a bus from Jamaica-179 St to an LIRR station (${r.toRail.slice(0, 6).join(', ')})`);
       t.check(r.train1 && r.cancels.includes(`lirr:${r.train1}`) && r.train2 && r.train2 !== r.train1, `the LIRR's train ${r.train1} cancelled: not used, train ${r.train2} instead`);
