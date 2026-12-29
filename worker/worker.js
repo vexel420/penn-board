@@ -10,7 +10,8 @@
 //   GET /alerts/subway-gct  subway notices for the lines at Grand Central (4 5 6 7 S)
 //   GET /alerts/subway-lines?lines=A,C,E&stops=A27  subway notices for any hub's lines and stations
 //   GET /path-alerts    PATH's alerts from the last 8 hours (Port Authority)
-//   GET /alert-log?src=path&month=2026-12  the alerts the relay has kept (src=njt: NJ Transit rail)
+//   GET /njt-bus-alerts NJ Transit's bus alerts (GTFS-realtime, decoded): routes, stops, text. Cached 60 s.
+//   GET /alert-log?src=path&month=2026-12  the alerts the relay has kept (src=njt: NJ Transit rail; njtbus: its buses)
 //                       (owner, Dec 29: a key to the places alerts name, as the
 //                       MTA's open data has for the subway; PATH keeps none past a day)
 //   GET /njt            NJ Transit's departures from Penn (station NY), with
@@ -75,14 +76,104 @@ async function upstream(url, seconds) {
 // Keep plain-English text only (drop the HTML copies) to shrink the response.
 const plain = (t) => (t && t.translation ? { translation: t.translation.filter((x) => x.language === 'en') } : t);
 
+// NJ Transit's bus data API (GTFSG2): one sign-in a day, its token kept in KV with
+// the server that issued it (shared by /njt-bus-gtfs and the bus alerts).
+const busForm = async (url, fields) => { const b = new FormData(); for (const [k, v] of Object.entries(fields)) b.append(k, v); return fetch(url, { method: 'POST', body: b }); };
+async function gtfsBusToken(env, fresh) {
+  const kv = env.NJT_KV;
+  let k = !fresh && kv && await kv.get('gtfs-token-bus', 'json');
+  if (k && k.token) return k;
+  if (kv && await kv.get('gtfs-bus-signin-blocked')) throw new Error('NJ Transit bus sign-ins paused for an hour');
+  for (const base of ['https://pcsdata.njtransit.com/api/GTFSG2/', 'https://testpcsdata.njtransit.com/api/GTFSG2/']) {
+    let j = null;
+    try { j = await (await busForm(base + 'authenticateUser', { username: String(env.NJT_USERNAME).trim(), password: String(env.NJT_PASSWORD).trim() })).json(); } catch {}
+    if (j && String(j.Authenticated).toLowerCase() === 'true' && j.UserToken) { k = { token: j.UserToken, base }; break; }
+  }
+  if (!k) {
+    if (kv) await kv.put('gtfs-bus-signin-blocked', '1', { expirationTtl: 3600 });
+    throw new Error('NJ Transit bus sign-in not accepted');
+  }
+  if (kv) await kv.put('gtfs-token-bus', JSON.stringify(k), { expirationTtl: 20 * 3600 });
+  return k;
+}
+// A GTFS-realtime feed's alerts, read from its protobuf (only the fields used):
+// [{id, start, end, routes, stops, cause, effect, head, desc, url}].
+function gtfsAlerts(buf) {
+  const b = new Uint8Array(buf);
+  const varint = (p) => { let x = 0, m = 1, c; do { c = b[p.i++]; x += (c & 127) * m; m *= 128; } while (c & 128); return x; };
+  const fields = (start, end) => {
+    const out = [], p = { i: start };
+    while (p.i < end) {
+      const tag = varint(p), f = Math.floor(tag / 8), w = tag & 7;
+      if (w === 0) out.push([f, varint(p)]);
+      else if (w === 2) { const n = varint(p); out.push([f, [p.i, p.i + n]]); p.i += n; }
+      else if (w === 1) p.i += 8; else if (w === 5) p.i += 4; else break;
+    }
+    return out;
+  };
+  const str = ([a, z]) => new TextDecoder().decode(b.subarray(a, z));
+  const text = (r) => { const t = fields(...r).filter(([f]) => f === 1).map(([, x]) => fields(...x)); const en = t.find((x) => x.some(([f, v]) => f === 2 && /^en/i.test(str(v)))) || t[0]; const s = en && en.find(([f]) => f === 1); return s ? str(s[1]) : ''; };
+  const alerts = [];
+  for (const [f, r] of fields(0, b.length)) {
+    if (f !== 2) continue;
+    const e = fields(...r), id = e.find(([g]) => g === 1), al = e.find(([g]) => g === 5);
+    if (!al) continue;
+    const a = { id: id ? str(id[1]) : '', start: 0, end: 0, routes: [], stops: [], cause: 0, effect: 0, head: '', desc: '', url: '' };
+    for (const [g, v] of fields(...al[1])) {
+      if (g === 1) for (const [h, t] of fields(...v)) { if (h === 1 && (!a.start || t < a.start)) a.start = t; if (h === 2 && t > a.end) a.end = t; }
+      else if (g === 5) for (const [h, t] of fields(...v)) { if (h === 2) a.routes.push(str(t)); if (h === 5) a.stops.push(str(t)); }
+      else if (g === 6) a.cause = v; else if (g === 7) a.effect = v;
+      else if (g === 8) a.url = text(v); else if (g === 10) a.head = text(v); else if (g === 11) a.desc = text(v);
+    }
+    a.routes = [...new Set(a.routes)]; a.stops = [...new Set(a.stops)];
+    alerts.push(a);
+  }
+  return alerts;
+}
+// NJ Transit's bus alerts (GTFSG2 getAlerts, GTFS-realtime): the routes and stops
+// each names, as NJ Transit lists them. Cached 60 s.
+async function njtBusAlerts(env) {
+  const key = new Request('https://penn-board-relay.internal/njt-bus-alerts');
+  try { const h = await caches.default.match(key); if (h) return await h.json(); } catch {}
+  let k = await gtfsBusToken(env, false), r = await busForm(k.base + 'getAlerts', { token: k.token });
+  const bad = (x) => !x.ok || /json|html|text/i.test(x.headers.get('content-type') || '');
+  if (bad(r)) {
+    // (Sign in again only when the token is what's refused: sign-ins are few a day.)
+    const why = await r.text().catch(() => '');
+    if (!/token|auth/i.test(why)) throw new Error(`NJ Transit bus alerts answered ${r.status}: ${why.slice(0, 120)}`);
+    k = await gtfsBusToken(env, true);
+    r = await busForm(k.base + 'getAlerts', { token: k.token });
+    if (bad(r)) throw new Error(`NJ Transit bus alerts answered ${r.status}`);
+  }
+  const out = gtfsAlerts(await r.arrayBuffer());
+  await caches.default.put(key, new Response(JSON.stringify(out), { headers: { 'cache-control': 'max-age=60' } }));
+  return out;
+}
+
 // The alert log (owner, Dec 29: "let's try to work out how we can do the same for
 // path and NJT"). Every 10 minutes the relay keeps the alerts it hasn't seen,
 // a month to a KV key (alog:<src>:<YYYY-MM>, by id): when, the subject, the text,
 // the state. Not who sent it. One write a run at most, and only when there's
 // something new. scripts/build-alert-key.py reads them back through /alert-log.
-const ALOG_SRCS = ['path', 'njt'];
+const ALOG_SRCS = ['path', 'njt', 'njtbus'];
 async function logAlerts(env) {
-  await Promise.all([logPath(env).catch(() => {}), logNjt(env).catch(() => {})]);
+  await Promise.all([logPath(env).catch(() => {}), logNjt(env).catch(() => {}), logNjtBus(env).catch(() => {})]);
+}
+// NJ Transit's bus alerts, as /njt-bus-alerts reads them: by id, once.
+async function logNjtBus(env) {
+  if (!env.NJT_USERNAME || !env.NJT_PASSWORD) return;
+  const got = await njtBusAlerts(env);
+  if (!got.length) return;
+  const key = `alog:njtbus:${nyDate(Date.now()).slice(0, 7)}`;
+  const cur = (await env.NJT_KV.get(key, 'json')) || {};
+  let added = 0;
+  for (const a of got) {
+    const id = a.id || `${a.head}`.slice(0, 80);
+    if (!id || cur[id]) continue;
+    cur[id] = { t: Date.now(), start: a.start, end: a.end, routes: a.routes.slice(0, 60), stops: a.stops.slice(0, 200), head: a.head.slice(0, 500), desc: a.desc.slice(0, 3000), url: a.url.slice(0, 300), effect: a.effect, cause: a.cause };
+    added++;
+  }
+  if (added) await env.NJT_KV.put(key, JSON.stringify(cur));
 }
 // NJ Transit's rail advisories (getStationMSG): every station's when NJ Transit
 // answers for none named, else the busiest stations'. Text, kind, when, link.
@@ -126,7 +217,7 @@ async function logPath(env) {
   if (added) await env.NJT_KV.put(key, JSON.stringify(cur));
 }
 async function alertLog(env, src, month) {
-  if (!ALOG_SRCS.includes(src) || !/^\d{4}-\d{2}$/.test(month)) return fail(400, 'src=path|njt&month=YYYY-MM');
+  if (!ALOG_SRCS.includes(src) || !/^\d{4}-\d{2}$/.test(month)) return fail(400, 'src=path|njt|njtbus&month=YYYY-MM');
   return json(JSON.stringify((await env.NJT_KV.get(`alog:${src}:${month}`, 'json')) || {}), 600);
 }
 
@@ -805,6 +896,7 @@ export default {
       }
       if (pathname === '/path') return json(await (await upstream(PATH_FEED, 15)).text(), 15);
       if (pathname === '/path-alerts') return json(await (await upstream(PATH_ALERTS, 20)).text(), 20);
+      if (pathname === '/njt-bus-alerts') return json(JSON.stringify(await njtBusAlerts(env)), 60);
       if (pathname === '/alert-log') return alertLog(env, new URL(request.url).searchParams.get('src') || '', new URL(request.url).searchParams.get('month') || '');
       if (pathname === '/njt-server') {
         // Which NJ Transit server the relay is using (no data, no secrets).
@@ -848,29 +940,13 @@ export default {
         const given = request.headers.get('x-rebuild-key') || '';
         const keyOk = env.REBUILD_KEY && given.length === env.REBUILD_KEY.length && given === env.REBUILD_KEY;
         if (!keyOk && !(await githubActionsCaller(request))) return fail(403, 'Forbidden');
-        const kv = env.NJT_KV;
-        const post = async (url, fields) => { const b = new FormData(); for (const [k, v] of Object.entries(fields)) b.append(k, v); return fetch(url, { method: 'POST', body: b }); };
-        let k = kv && await kv.get('gtfs-token-bus', 'json');
+        let k;
+        try { k = await gtfsBusToken(env, false); } catch (e) { return fail(/paused/.test(e.message) ? 503 : 502, e.message); }
         for (let attempt = 0; attempt < 2; attempt++) {
-          if (!k || !k.token) {
-            k = null;
-            if (kv && await kv.get('gtfs-bus-signin-blocked')) return fail(503, 'NJ Transit bus timetable sign-ins paused for an hour');
-            for (const base of ['https://pcsdata.njtransit.com/api/GTFSG2/', 'https://testpcsdata.njtransit.com/api/GTFSG2/']) {
-              let j = null;
-              try { j = await (await post(base + 'authenticateUser', { username: String(env.NJT_USERNAME).trim(), password: String(env.NJT_PASSWORD).trim() })).json(); } catch {}
-              if (j && String(j.Authenticated).toLowerCase() === 'true' && j.UserToken) { k = { token: j.UserToken, base }; break; }
-            }
-            if (!k) {
-              if (kv) await kv.put('gtfs-bus-signin-blocked', '1', { expirationTtl: 3600 });
-              return fail(502, 'NJ Transit bus timetable sign-in not accepted');
-            }
-            if (kv) await kv.put('gtfs-token-bus', JSON.stringify(k), { expirationTtl: 20 * 3600 });
-          }
-          const r = await post(k.base + 'getGTFS', { token: k.token });
+          if (attempt) { try { k = await gtfsBusToken(env, true); } catch (e) { return fail(502, e.message); } }
+          const r = await busForm(k.base + 'getGTFS', { token: k.token });
           const type = r.headers.get('content-type') || '';
           if (r.ok && !/json|html/i.test(type)) return new Response(r.body, { headers: { 'content-type': 'application/zip' } });
-          k = null;  // token refused: sign in again once
-          if (kv) await kv.delete('gtfs-token-bus');
         }
         return fail(502, 'NJ Transit bus timetable not available');
       }
