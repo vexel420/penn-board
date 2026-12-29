@@ -95,11 +95,14 @@ async function logNjt(env) {
   msgs = (msgs || []).filter((m) => m && m.MSG_TEXT);
   if (!msgs.length) return;
   const cur = (await env.NJT_KV.get(key, 'json')) || {};
+  // (The same message from several stations, some copies without an id: once, by its text.)
+  const have = new Set(Object.values(cur).map((x) => x.text));
   let added = 0;
   for (const m of msgs) {
     const text = String(m.MSG_TEXT).replace(/\s+/g, ' ').trim().slice(0, 2000);
     const id = String(m.MSG_ID || '') || text.slice(0, 80);
-    if (cur[id]) continue;
+    if (cur[id] || have.has(text)) continue;
+    have.add(text);
     cur[id] = { t: now, text, type: String(m.MSG_TYPE || '').slice(0, 40), pub: String(m.MSG_PUBDATE || '').slice(0, 40), url: String(m.MSG_URL || '').slice(0, 300), lines: String(m.MSG_LINES || m.MSG_LINE || '').slice(0, 200) };
     added++;
   }
