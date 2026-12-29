@@ -1784,8 +1784,60 @@ function railStretch(n, D) {
   return out;
 }
 
+// NJ Transit's bus alerts (step 3 of the plan; the relay's /njt-bus-alerts): the
+// route is given, the place is in the words, "detour on Scotland Rd between Tremont
+// St and Laurel St". NJ Transit names its stops by their corner ("Scotland Rd at
+// Tremont Ave"), so the stops of that route at those streets are found in
+// docs/njt-bus-stops.json (scripts/build-njt-bus-stops.py, daily). A street is
+// matched by its name without the kind of street: "Tremont St" is a stop's
+// "Tremont Ave" too, as NJ Transit's alerts and stops don't always agree.
+let njtBusStops = null, njtBusStopsLoading = null;
+function loadNjtBusStops() {
+  if (njtBusStops) return Promise.resolve(njtBusStops);
+  if (!njtBusStopsLoading) {
+    njtBusStopsLoading = fetch(`njt-bus-stops.json?v=${BOARD_V}`).then((r) => { if (!r.ok) throw new Error('NJ Transit bus stops did not load'); return r.json(); })
+      .then((d) => (njtBusStops = d)).catch((e) => { njtBusStopsLoading = null; throw e; });
+  }
+  return njtBusStopsLoading;
+}
+const STREET_KIND = /\b(?:st|street|ave?|avenue|rd|road|blvd|boulevard|dr|drive|pl|place|ln|lane|ct|court|pkwy|parkway|hwy|highway|ter|terrace|way|tpke|turnpike|plaza|sq|square)\b\.?/g;
+const streetCore = (x) => String(x || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/\bn\.?\b/g, 'north').replace(/\bs\.?\b/g, 'south').replace(/\be\.?\b/g, 'east').replace(/\bw\.?\b/g, 'west')
+  .replace(/\bmt\b/g, 'mount').replace(/\bst\b(?=\s+[a-z])/g, 'saint').replace(STREET_KIND, ' ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\b(\d+)(?:st|nd|rd|th)\b/g, '$1').replace(/\s+/g, ' ').trim();
+function njtBusModel(n) {
+  const S = njtBusStops;
+  const route = S && (n.lines || [])[0];
+  const R = route && S.routes[route];
+  if (!R) return null;
+  const text = String(n.text || '');
+  const corner = (id, on, cross) => { const [a, b] = String(S.stops[id][0]).split(/\s+at\s+/i).map(streetCore); return !!b && ((a === on && (!cross || b === cross)) || (b === on && (!cross || a === cross))); };
+  const affected = new Set();
+  const NAME = "[A-Z0-9][\\w.'& -]*?";
+  const bw = new RegExp(`\\bon (${NAME}) (?:between|from) (${NAME}) (?:and|to|&) (${NAME})(?= in | due| because| for| until|[.,;(]|$)`).exec(text);
+  const stop = new RegExp(`\\bstops? (?:on|at|located on) (${NAME}) (?:at|and|&|near) (${NAME})(?= will| is| has| are| in | due|[.,;(]|$)`).exec(text);
+  if (bw) {
+    const on = streetCore(bw[1]), a = streetCore(bw[2]), b = streetCore(bw[3]);
+    for (const dir of R.dirs) {
+      const i = dir.findIndex((id) => S.stops[id] && corner(id, on, a)), j = dir.findIndex((id) => S.stops[id] && corner(id, on, b));
+      if (i >= 0 && j >= 0) dir.slice(Math.min(i, j), Math.max(i, j) + 1).forEach((id) => affected.add(id));
+      else if (i >= 0 || j >= 0) affected.add(dir[i >= 0 ? i : j]);
+    }
+    // (Neither corner a stop: the route's stops on that street, if only a few.)
+    if (!affected.size) { const on1 = [...new Set(R.dirs.flat())].filter((id) => S.stops[id] && corner(id, on, '')); if (on1.length && on1.length <= 8) on1.forEach((id) => affected.add(id)); }
+  } else if (stop) {
+    const on = streetCore(stop[1]), cross = streetCore(stop[2]);
+    for (const id of new Set(R.dirs.flat())) if (S.stops[id] && corner(id, on, cross)) affected.add(id);
+  }
+  if (!affected.size) return null;
+  const t = text.toLowerCase();
+  const kind = /\bdetour/.test(t) ? 'detour' : /\bclosed\b|relocat|not (?:be )?(?:serv|stop)|\bskip|\bbypass/.test(t) ? 'skip' : 'board';
+  const ids = [...new Set(R.dirs.flat())].filter((id) => S.stops[id]);
+  const D = { routes: { [route]: { name: `Bus ${route}${R.name ? ` · ${R.name}` : ''}`, color: '#9A45C4', text: '#FFFFFF', stops: ids, order: R.dirs[0] } },
+    stops: Object.fromEntries(ids.map((id) => [id, S.stops[id]])), shapes: { [route]: R.dirs.map((d) => d.filter((id) => S.stops[id]).map((id) => [S.stops[id][1], S.stops[id][2]])) } };
+  return { n, lirr: true, njtbus: true, D, routes: [route], affected, kind, text: '', here: null };
+}
 function lirrModel(n) {
   if (n && n.carrier === 'njt') return njtModel(n);
+  if (n && n.carrier === 'njtbus') return njtBusModel(n);
   const D = n && railNet(n.carrier);
   if (!D || !LIRR_CHANGE.test(n.type)) return null;
   let routes = Object.keys(n.affected || {}).filter((r) => D.routes[r] && (D.shapes[r] || []).length);
@@ -1826,15 +1878,15 @@ async function openLirrChange(model, view) {
   const { n, D, routes, affected, kind, text } = model;
   const P = (id) => railLL(D, id), r0 = D.routes[routes[0]];
   $('chg-kind').textContent = friendlyType(n.type);
-  const sw = kind === 'skip' ? '' : kind === 'board' ? '<li><span class="sw-skip"></span>Where this applies</li>' : `<li><span class="sw ${kind === 'bus' ? 'bus' : 'off'}"></span>${kind === 'bus' ? 'Buses replace trains' : 'No trains'}</li>`;
+  const sw = kind === 'skip' ? '' : kind === 'board' ? '<li><span class="sw-skip"></span>Where this applies</li>' : kind === 'detour' ? '<li><span class="sw off"></span>Detoured: buses leave the route here</li>' : `<li><span class="sw ${kind === 'bus' ? 'bus' : 'off'}"></span>${kind === 'bus' ? 'Buses replace trains' : 'No trains'}</li>`;
   if (view === 1) {
     $('chg-h').innerHTML = `<span class="plate ${esc(n.carrier)}">${esc(CARRIERS[n.carrier] || '')}</span> ${esc(n.text)}`;
     $('chg-top').innerHTML = `<ul class="cm-key">
         <li><span class="sw" style="border-color:${esc(r0.color)}"></span>${esc(routes.map((r) => D.routes[r].name).join(', '))}</li>
-        ${kind === 'skip' ? '<li><span class="sw off"></span>Station skipped</li>' : sw}
+        ${kind === 'skip' ? `<li><span class="sw off"></span>${model.njtbus ? 'Stop not served' : 'Station skipped'}</li>` : sw}
       </ul>
       ${text ? '<button type="button" class="cm-go" data-view="2">How to get around this <span aria-hidden="true">→</span></button>' : liveDirectionsHtml()}`;
-    $('chg-below').innerHTML = zoomListHtml([...affected].filter((id) => D.stops[id]).map((id) => ({ name: D.stops[id][0], attr: zoomAt(P(id)), tag: kind === 'board' ? 'Applies here' : kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses' : 'No trains', cls: 'off' })));
+    $('chg-below').innerHTML = zoomListHtml([...affected].filter((id) => D.stops[id]).map((id) => ({ name: D.stops[id][0], attr: zoomAt(P(id)), tag: kind === 'board' ? 'Applies here' : kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses' : kind === 'detour' ? 'Detour' : 'No trains', cls: 'off' })));
   } else {
     $('chg-h').innerHTML = 'Getting around it';
     $('chg-top').innerHTML = `<button type="button" class="cm-back" data-view="1">← Whole ${n.carrier === 'lirr' ? 'branch' : 'line'}</button><p class="cm-sum">${esc(n.text)}</p>`;
@@ -1859,7 +1911,7 @@ async function openLirrChange(model, view) {
     changeMap = Lf.map(box, { zoomSnap: 0.25, scrollWheelZoom: false });
     Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18, className: 'cm-tiles',
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · ' + (model.njt ? 'Lines: NJ Transit timetable, drawn station to station' : 'Lines: MTA'),
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · ' + (model.njtbus ? 'Route: NJ Transit timetable, drawn stop to stop' : model.njt ? 'Lines: NJ Transit timetable, drawn station to station' : 'Lines: MTA'),
     }).addTo(changeMap);
     drawLirrChange(changeMap, model, view);
   } catch (e) {
@@ -1877,7 +1929,7 @@ function drawLirrChange(map, model, view) {
   for (const [r, paths] of Object.entries(D.shapes)) {
     if (routes.includes(r)) continue;
     // (NJ Transit's are all one colour here: the rest in grey, so the line affected stands out.)
-    for (const path of paths) L.polyline(path, { color: model.njt ? '#9a9a9a' : D.routes[r].color, weight: 3, opacity: 0.55, interactive: false }).addTo(map);
+    for (const path of paths) L.polyline(path, { color: model.njt || model.njtbus ? '#9a9a9a' : D.routes[r].color, weight: 3, opacity: 0.55, interactive: false }).addTo(map);
   }
   const all = [];
   for (const r of routes) {
@@ -1902,7 +1954,7 @@ function drawLirrChange(map, model, view) {
   // when it's one of them).
   const name = (id) => D.stops[id][0];
   const labels = [];
-  const note = kind === 'board' ? 'Applies here' : kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses' : 'No trains';
+  const note = kind === 'board' ? 'Applies here' : kind === 'skip' ? 'Skipped' : kind === 'bus' ? 'Buses' : kind === 'detour' ? 'Detour' : 'No trains';
   if (here) labels.push({ at: P(here), must: true, cls: 'here', html: `★ ${esc(name(here))}<small>You are here${affected.has(here) ? ` · ${note}` : ''}</small>`, w: textWidth(name(here)) + 10, h: 36 });
   for (const id of affected) if (id !== here) labels.push({ at: P(id), must: view === 2 || affected.size <= 6, cls: 'off', html: `${esc(name(id))}<small style="color:#ffd9d3">${note}</small>`, w: textWidth(name(id)), h: 36 });
   const labelLayer = L.layerGroup().addTo(map), ring = L.layerGroup().addTo(map);
@@ -1927,7 +1979,7 @@ function drawLirrChange(map, model, view) {
     $('chg-map').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 }
-const lirrModels = () => ((board && board.notices && board.notices.rail) || []).map(lirrModel).filter(Boolean);
+const lirrModels = () => [...((board && board.notices && board.notices.rail) || []), ...(typeof njtBusNotices !== 'undefined' ? njtBusNotices : [])].map(lirrModel).filter(Boolean);
 
 // ---------- PATH maps, NJ Transit fallback guides, delay options ----------
 // PATH's stations and lines (stations are fixed; lines drawn station to

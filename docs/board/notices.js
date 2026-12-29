@@ -19,8 +19,34 @@ function noticeWho(n) {
     if (lines.length > 12) return '<span class="who-all">Subway</span>';
     return lines.slice(0, 4).map((l) => bulletHtml(l, 'tiny')).join('') || bulletHtml('S', 'tiny');
   }
+  if (n.carrier === 'njtbus') return `<span class="plate njt">NJ Transit bus ${esc((n.lines || [])[0] || '')}</span>`;
   return `<span class="plate ${n.carrier}">${CARRIERS[n.carrier]}</span>`;
 }
+// NJ Transit's bus alerts (Dec 29, step 3 of the plan for a key to NJ Transit's
+// places; the relay's /njt-bus-alerts), on the boards that list NJ Transit buses:
+// those for the routes the board shows, with a map when the words name the
+// route's stops (maps.js njtBusModel).
+const NJT_BUS_BOARD = !!(HUB.busTerminal || (HUB.njtBusStops || []).length);
+let njtBusNotices = [];
+function njtBusRoutesHere() {
+  const s = new Set();
+  for (const r of (board && board.departures) || []) if (r.carrier === 'njtbus' && r.plate) s.add(String(r.plate));
+  if (typeof njtHubBus !== 'undefined' && njtHubBus) for (const r of njtHubBus.rows || []) if (r.plate) s.add(String(r.plate));
+  return s;
+}
+const njtBusNoticesHere = () => { const here = njtBusRoutesHere(); return njtBusNotices.filter((n) => here.has(n.lines[0])); };
+async function loadNjtBusAlerts() {
+  if (!NJT_BUS_BOARD || !window.PENN_RELAY) return;
+  try {
+    const got = await (await fetch(`${window.PENN_RELAY}/njt-bus-alerts`, { cache: 'no-store' })).json();
+    const now = Date.now() / 1000, seen = new Set();
+    njtBusNotices = (Array.isArray(got) ? got : []).filter((a) => a && a.routes && a.routes[0] && (a.desc || a.head) && (!a.end || a.end > now) && !seen.has(a.id) && seen.add(a.id))
+      .flatMap((a) => a.routes.filter(Boolean).map((r) => ({ id: `njtbus-${a.id}-${r}`, carrier: 'njtbus', type: /detour/i.test(a.desc) ? 'Detour' : 'Service notice', lines: [String(r)], text: String(a.desc || a.head).trim(), activeNow: !a.start || a.start <= now, urgent: false })));
+    if (njtBusNotices.length && typeof loadNjtBusStops === 'function') await loadNjtBusStops().catch(() => {});
+    if (board) renderAlertsTab();
+  } catch {}
+}
+if (NJT_BUS_BOARD) { setTimeout(loadNjtBusAlerts, 3000); setInterval(loadNjtBusAlerts, 120000); }
 // The MTA writes symbols into notice text: "[1]" is a line, "[SIR]" the
 // Staten Island Railway, "[airplane icon]" and the like are pictograms.
 // Known pictograms are drawn; unknown ones are dropped rather than shown as words.
@@ -813,9 +839,10 @@ function renderAlertsTab() {
     + (HUB.path ? group('PATH', board.notices.path || [], 'No PATH alerts right now.') : '')
     // Ferry advisories with the other alerts (owner, Dec 7: "Ferry service advisories should be under the normal tab").
     + (HUB.ferries && typeof ferryAlertsHere === 'function' ? `<h2 class="al-h">Ferries</h2>${ferryAlertsHere().length ? ferryAlertsHere().map((a) => `<div class="al-card"><span class="who"><span class="ferry-who">NYC Ferry</span></span><p><span class="kind">Service advisory</span>${esc(a.header || a.text)}${a.header && a.text && a.text !== a.header ? `<br><small>${esc(a.text)}</small>` : ''}</p></div>`).join('') : '<p class="al-none">No NYC Ferry advisories for Battery Park City right now. (NY Waterway publishes none.)</p>'}` : '')
+    + (NJT_BUS_BOARD ? group('NJ Transit buses', njtBusNoticesHere(), `No NJ Transit alerts for the buses at ${esc(HUB.short)} right now.`) : '')
     + (HUB_BUS_LINES.length ? `<h2 class="al-h">Buses</h2>${busAlerts.length ? busAlertsHtml('bus-al al-bus') : `<p class="al-none">No MTA alerts for the buses at ${esc(HUB.short)} right now.</p>`}` : '')
     + `<h2 class="al-h">Elevators and escalators</h2>${lifts || (ENE_NAMES.length ? `<p class="al-none">All elevators and escalators at ${esc(ENE_NAMES.join(' and '))} are working, per the MTA.</p>` : `<p class="al-none">The MTA lists no elevators or escalators at the ${esc(HUB.short)} subway station.</p>`)}`);
-  const n = rail.length + subway.length + (board.notices.path || []).length + (HUB.ferries && typeof ferryAlertsHere === 'function' ? ferryAlertsHere().length : 0) + eventsNow(Date.now() / 1000).length + cityEventsNow(Date.now() / 1000).length + busAlerts.length + eneOut.length;
+  const n = rail.length + subway.length + (board.notices.path || []).length + (NJT_BUS_BOARD ? njtBusNoticesHere().length : 0) + (HUB.ferries && typeof ferryAlertsHere === 'function' ? ferryAlertsHere().length : 0) + eventsNow(Date.now() / 1000).length + cityEventsNow(Date.now() / 1000).length + busAlerts.length + eneOut.length;
   $('alerts-count').textContent = n ? String(n) : '';
 }
 document.addEventListener('toggle', (e) => {

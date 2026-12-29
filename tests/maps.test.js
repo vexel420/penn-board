@@ -84,6 +84,35 @@ module.exports = [
     },
   },
   {
+    // Owner, Dec 29, step 3 of the plan: NJ Transit's bus alerts name streets, its stops
+    // are named by their corner ("Scotland Rd at Tremont Ave"): the route's stops there.
+    name: 'NJ Transit bus alerts: the route\'s stops at the streets named get the map',
+    async run(h, t) {
+      const p = await h.open('pabt.html', { settle: 1500 });
+      await p.evaluate(() => loadNjtBusStops());
+      const r = await p.evaluate(() => {
+        const mk = (route, text) => ({ id: `njtbus-t-${route}`, carrier: 'njtbus', type: /detour/i.test(text) ? 'Detour' : 'Service notice', lines: [route], text, activeNow: true });
+        const at = (route, text) => { const m = lirrModel(mk(route, text)); return m ? `${m.kind} @ ${[...m.affected].map((x) => m.D.stops[x][0]).join(', ')}` : 'none'; };
+        return [
+          at('92', 'Bus route 92, is on a detour on Scotland Rd between Tremont St and Laurel St in Orange due to construction. Buses will use Heywood Ave, Lincoln Ave, Tremont Ave and Scotland Rd.'),
+          at('92', 'We are currently experiencing 15-minute delays in both directions. Sorry for the inconvenience.'),
+          at('92', 'Bus route 92 is on a detour on Scotland Rd between Tremont Ave and Argyle Ave due to a water main break.'),
+          at('nope', 'Bus route nope is on a detour on Main St between A St and B St.'),
+        ];
+      });
+      t.check(/^detour @ Scotland Rd at Tremont Ave(, Scotland Rd at Tremont Ave)?$/.test(r[0]), `"on Scotland Rd between Tremont St and Laurel St": the stop at Tremont (each way) (${r[0]})`);
+      t.check(r[1] === 'none' && r[3] === 'none', `no place named, or a route not in the timetable: no map (${r[1]}; ${r[3]})`);
+      t.check(/^detour @ /.test(r[2]) && /Tremont Ave/.test(r[2]) && /Chestnut St/.test(r[2]) && /Argyle Ave/.test(r[2]), `"between Tremont Ave and Argyle Ave": the stops from one to the other (${r[2]})`);
+      await p.evaluate(() => { njtBusNotices = [{ id: 'njtbus-test', carrier: 'njtbus', type: 'Detour', lines: ['92'], text: 'Bus route 92 is on a detour on Scotland Rd between Tremont Ave and Argyle Ave due to a water main break.', activeNow: true }]; return openChange('njtbus-test'); });
+      await p.waitForFunction(() => typeof changeMap !== 'undefined' && changeMap && changeMap._loaded, null, { timeout: 30000 });
+      await p.waitForTimeout(1200);
+      const m = await p.evaluate(() => ({ head: $('chg-h').textContent + ' | ' + $('chg-top').textContent.replace(/\s+/g, ' '), credit: document.querySelector('#chg-map .leaflet-control-attribution').textContent }));
+      t.check(/NJ Transit/.test(m.head) && /Bus 92/.test(m.head) && /Detoured/.test(m.head) && /drawn stop to stop/.test(m.credit), `the map: the route, "Detoured", NJ Transit's credit (${m.head.slice(0, 160)})`);
+      t.check(!p.errors.length, `no errors${p.errors.length ? `: ${p.errors[0]}` : ''}`);
+      await p.close2();
+    },
+  },
+  {
     // Owner, Dec 29: the key for NJ Transit too ("NjT will be more complicated"), then
     // "Go ahead with the plan": its advisories on the rail map (docs/njt-data.json).
     name: 'NJ Transit advisories: a stretch, a bridge or a station gets the rail map; one train\'s news doesn\'t',
