@@ -42,10 +42,12 @@ jobs:
           # (Its buses at the hubs, the 62 among them, and the light rail,
           # stop by stop, for Where to: owner, Dec 16, "incorporate the 62".)
           python3 scripts/build-coach-timetable.py --out docs/njbus-timetable.json --patterns njt="$RUNNER_TEMP/njt-bus.zip"
+          # (Each bus route's stops, for the map of an NJ Transit bus alert: Dec 29.)
+          python3 scripts/build-njt-bus-stops.py "$RUNNER_TEMP/njt-bus.zip"
 
       - name: Commit if anything changed
         run: |
-          git add docs/lightrail-data.json docs/njbus-timetable.json
+          git add docs/lightrail-data.json docs/njbus-timetable.json docs/njt-bus-stops.json
           if git diff --cached --quiet; then
             echo "No light rail changes today."
             exit 0
